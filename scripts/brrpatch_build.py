@@ -51,6 +51,7 @@ MAX_CANDIDATES = 64
 # Launcher 0.1.0 and 0.1.1, which carry the same hash.
 EARLIER = [
     ("0.1.0", 644832, "6336472a3c8de069617215f7333a3d6b0d4414a1c05e2ad2a74d4eeaf473eb2b"),
+    ("0.1.1", 651488, "011f92d58d7943488ec2c0797e48b1027c9b40a19730c6a514311c3a59c6f60d"),
 ]
 
 
