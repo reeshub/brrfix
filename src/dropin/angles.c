@@ -14,8 +14,9 @@
  *    of 64 the result is the original's, bit for bit ([debug] prove_fine_angles checks all
  *    1,024^3 combinations against the original routine). The trucks' interpolated angles
  *    go through the same routine.
- *  - brr_fine_camera_angles recomputes the follow camera's (mode 4) pitch and yaw from the
- *    same inputs as FUN_00404778, without rounding to 64.
+ *  - brr_fine_camera_angles recomputes the follow camera's (mode 4) and the trackside
+ *    cameras' (mode 3) pitch and yaw from the same inputs as camera_aim (0x404778), without
+ *    rounding to 64.
  * Outside the race draw, or with the setting off, the original routine itself runs.
  *
  * Plain, portable C (builds with GCC and Open Watcom): no compiler extensions, no maths
@@ -166,10 +167,11 @@ static int16_t clamp_pitch(int32_t pitch)
 static int32_t read32(const uint8_t *p) { int32_t v; memcpy(&v, p, 4); return v; }
 static int16_t read16(const uint8_t *p) { int16_t v; memcpy(&v, p, 2); return v; }
 
-/* After camera_update for a view, during the race draw: the follow camera's (mode 4) pitch
- * and yaw, unrounded, into the drawn camera angles (int16 pitch, yaw, roll at angles).
- * camera_mode4 (0x403b58) aims the camera at the truck with FUN_00404778 (the arctangents
- * above, rounded to 64 units), then calls 0x403ae0, the Elasticam's look-ahead: it turns
+/* After camera_update for a view, during the race draw: the follow camera's (mode 4) and the
+ * trackside cameras' (mode 3) pitch and yaw, unrounded, into the drawn camera angles (int16
+ * pitch, yaw, roll at angles). camera_mode4 (0x403b58) aims the camera at the truck with
+ * camera_aim (0x404778; the arctangents above, rounded to 64 units), then calls 0x403ae0,
+ * the Elasticam's look-ahead: it turns
  * the camera part of the way toward the truck's heading (vehicle +0xE), by a quarter of
  * the difference (folded back beyond a right angle) times speed (vehicle +0x230, at most
  * 4000) / 4000. Both are repeated here without the rounding. */

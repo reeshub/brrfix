@@ -16,8 +16,8 @@ DirectDraw in its place (winracep() below; src/launcher/winfix.c does the same).
    Writes splashw.h from src/dropin/BRS2.RAW-wide.png: the widescreen version of the start-up
    splash (BRS2.RAW) made for Big Red Launcher, read here without Pillow.
 3. Compiles src/dropin/ with Open Watcom v2 (the pinned snapshot in tools/open-watcom/,
-   see docs/KNOWLEDGE.md, Tools; Linux programs in binl64/, or macOS ones built from
-   source in armo64/ or bino64/) for Windows 95 and later: 486 instructions, its own C
+   see docs/KNOWLEDGE.md, Tools; its Linux programs in binl64/, or on macOS armo64/ or
+   bino64/, which the snapshot also holds) for Windows 95 and later: 486 instructions, its own C
    runtime linked in, so the DLL needs only Windows system DLLs (not msvcrt.dll).
 4. Builds the launcher from src/launcher/ with the same compiler: the header corrector
    (winfix.c), and the "Patch the DOS version" button, which compiles in the DOS patcher
@@ -25,8 +25,9 @@ DirectDraw in its place (winracep() below; src/launcher/winfix.c does the same).
    made here from data/dos-patches.json and work/game/RACING.EXE (so run dos-build first
    if it changed that file). brrpatch.c and winfix.c use standard C file functions (for
    DOS and for tests on any machine); here they get Windows' own instead
-   (src/launcher/winfile.h, forced in), because Open Watcom's fread brings console
-   functions Windows 95 doesn't have.
+   (src/launcher/winfile.h, forced in), because Open Watcom's fread would bring the
+   runtime's console code into a Windows program (a size and tidiness choice: the four
+   console functions it imports are in data/win95-api.json's Windows 95 list).
 5. Checks both programs: imports from Windows system DLLs only, every function in
    data/win95-api.json (Windows 95's; dropin-compat --dlls checks against real ones),
    and PE headers marked for Windows 4.0; and the DLL has exactly the original
@@ -339,7 +340,8 @@ def write_splash():
 
 
 def watcom_bin():
-    """Open Watcom's programs: Linux (the release snapshot), or macOS ARM or Intel (built from source).
+    """Open Watcom's programs: Linux, or macOS ARM or Intel (all in the release snapshot; on the
+    director's Mac, armo64/ is replaced by a build from source).
     Chosen by this machine, not by what's there: a copied tools/ folder can hold another's."""
     if platform.system() == "Darwin":
         names = ("armo64", "bino64") if platform.machine() == "arm64" else ("bino64",)

@@ -155,7 +155,7 @@ static int enabled(const char *fix)
             || cfg.debug_capture_frames > 0 || cfg.debug_input[0] || cfg.debug_writeset_frames > 0
             || cfg.debug_dump_count > 0
             || cfg.debug_hold_pitch || cfg.debug_hold_roll || cfg.fine_angles || cfg.debug_prove_fine_angles;
-    if (!strcmp(fix, "camera_view"))  /* experimental, off by default */
+    if (!strcmp(fix, "camera_view"))  /* fine_angles and roll_fix (on by default), smoothing, tests */
         return cfg.camera_roll_fix || cfg.camera_smoothing > 0 || cfg.debug_hold_pitch || cfg.debug_hold_roll
             || cfg.fine_angles;
     if (!strcmp(fix, "version"))
@@ -187,7 +187,7 @@ static int enabled(const char *fix)
     if (!strcmp(fix, "language")) return cfg.language >= 1 && cfg.language <= 7;
     if (!strcmp(fix, "resolution")) return cfg.resolution_high;
     if (!strcmp(fix, "credits")) return 1;
-    if (!strcmp(fix, "render_max")) return cfg.render_max && brr_renderer_active;  /* experimental */
+    if (!strcmp(fix, "render_max")) return cfg.render_max && brr_renderer_active;
     if (!strcmp(fix, "full_colour")) return brr_full_colour;
     if (!strcmp(fix, "sky")) return brr_sky_active || brr_shade_active;  /* the 3D view's start, for both */
     if (!strcmp(fix, "shading")) return brr_shade_active;
@@ -218,7 +218,7 @@ static int enabled(const char *fix)
     /* the menu's mouse: the Modern renderer's mapping, or the joystick navigation's pointer */
     if (!strcmp(fix, "menu_mouse")) return brr_renderer_active || cfg.menu_navigation;
     if (!strcmp(fix, "no_screenshot")) return brr_renderer_active;  /* ours is to come (the director) */
-    if (!strcmp(fix, "draw_distance")) return cfg.max_draw_distance > 0;  /* experimental, off by default */
+    if (!strcmp(fix, "draw_distance")) return cfg.max_draw_distance > 0;  /* on unless max_draw_distance=0 */
     /* beyond the near pass's grid; also at 25 in widescreen, where the grid can't hold the
      * wider area (16:9 wants 24 squares either side at 25, it holds 18) and these fill the sides */
     if (!strcmp(fix, "draw_distance_far"))

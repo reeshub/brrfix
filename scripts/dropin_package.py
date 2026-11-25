@@ -1,8 +1,9 @@
 """dropin-package: zip Big Red Launcher for players: our files only.
 
-Writes work/release/big-red-launcher-<version>.zip containing our PATCH.DLL and launcher
-(Big Red Racing.exe, from work/build/dropin/ - run dropin-build first), BRRFIX.INI and
-ddraw.ini (defaults, with comments), "Install Game Files.bat" (the players' installer for
+Writes work/release/big-red-launcher-<version>.zip containing our PATCH.DLL, DPLAY.DLL
+(the stand-in for DirectX 3's DirectPlay), the launcher (Big Red Racing.exe) and its help
+file (Big Red Launcher Help.txt), all from work/build/dropin/ - run dropin-build first;
+BRRFIX.INI and ddraw.ini (defaults, with comments), "Install Game Files.bat" (the players' installer for
 the game and its music, made by setup-build), README.txt, THIRD-PARTY.txt, LICENSE.txt (the
 GNU GPL, version 3, from LICENSE) and cnc-ddraw (its ddraw.dll, renamed CNCDD.DLL, which the launcher's
 WINRACEP.EXE imports by that name, and the three shaders our presets use),

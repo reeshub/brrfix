@@ -29,8 +29,9 @@ struct brr_config {
     int quit_confirm;        /* [display] quit_confirm: Esc or Back asks END RACE? (pause.c, hud.c; Modern renderer) */
     int resolution_high;     /* [display] resolution=high: the game's 640x480 mode (keypad +) */
     int renderer_new;        /* [display] renderer=new: Phase 3c's renderer (render.c); original = the game's */
-    int render_max;          /* [display] render_resolution=max: experimental, races drawn at the
-                              * screen's (or window's) own height, 4:3 (render.c; the new renderer only) */
+    int render_max;          /* [display] render_resolution=max (the default): races drawn at
+                              * render_max_height's part of the screen's (or window's) height,
+                              * 4:3 or widescreen (render.c; the Modern renderer only) */
     int render_max_part;     /* [display] render_max_height=1/N: Max's rows are the screen's (or
                               * window's) height / N (2 by default; 1 = all of it): the game draws in
                               * software, so rows cost frame rate */
@@ -69,8 +70,8 @@ struct brr_config {
     int frame_limit;         /* frames per second; FRAME_LIMIT_AUTO = display refresh, 0 = unlocked */
     int window_scale;        /* 0 = auto (largest whole number that fits), else 1..8 */
     int window_aspect43;     /* [display] aspect=4:3: 320x200 pictures at the 4:3 shape (window; new renderer) */
-    int max_draw_distance;   /* [display] max_draw_distance: experimental; 0 = the game's own, 25 = the
-                              * furthest its grid holds, 26-60 = further, with extra passes (distance.c) */
+    int max_draw_distance;   /* [display] max_draw_distance: 0 = the game's own, 25 = the furthest its
+                              * grid holds, 26-60 = further, with extra passes (distance.c); 60 default */
     int debug_log_mouse;     /* log mouse positions in a window (tests) */
     int music, music_volume, music_follow_game;  /* [music] */
     int controller, pad_deadzone, pad_sensitivity, pad_curve, pad_triggers, pad_analogue;  /* [controller] */
@@ -86,7 +87,7 @@ struct brr_config {
     int pacing_dropin;       /* 1 = the drop-in paces frames (default); 0 = leave it to cnc-ddraw if present */
     int interp_delay_milli;  /* display delay in thousandths of a tick (2000) */
     int camera_smoothing;    /* experimental, 0 = off; time constant in tenths of a tick */
-    int camera_roll_fix;     /* experimental, 0 = off: mode-4 roll over 7 ticks */
+    int camera_roll_fix;     /* [camera] roll_fix, 1 by default (0 = off): mode-4 roll over 7 ticks */
     int log, log_clock, log_state, log_camera, check_restore;
     int debug_ignore_exe_checksum;  /* tests only: check the patch sites even if the file differs */
     int debug_camera_mode;          /* diagnostics: request this camera mode each tick (-1 = off) */
@@ -233,7 +234,7 @@ int brr_sky_view_of_row(int gy);
 void brr_sky_span(uint32_t *out, int fx, int fy, int count, int i);
 uint32_t __cdecl brr_render_mode(uint32_t windowed);
 void brr_hook_dd_setup(void);
-/* Experimental draw distance: site render_view_entry (thunks.asm) draws each view with the
+/* The draw distance: site render_view_entry (thunks.asm) draws each view with the
  * vision distance at 25 (the most the game's 64x64 visible-area grid holds; the game's own
  * limit is 22) and the texture distance at brr_draw_texture, then puts the player's own back */
 extern uint32_t brr_render_view_continue;
@@ -256,7 +257,7 @@ void brr_hook_landscape_walk(void);
 uint32_t brr_call_landscape_walk(void);     /* thunks.asm: the game's walk, 0x41D5E4 */
 void brr_call_landscape_tables(void);       /* the game's camera-space tables, 0x41D24C */
 void brr_call_landscape_far_walk(void);     /* the walk's loop (0x41D618) on our grid */
-/* Experimental "Max" render resolution (render.c): site set_view_entry sends the game's
+/* The "Max" render resolution (render.c): site set_view_entry sends the game's
  * set_view (0x425F78) through brr_view_size, which enlarges the single-view 640x480 race view */
 extern uint32_t brr_set_view_continue;
 uint32_t __cdecl brr_view_size(uint32_t width, uint32_t height);

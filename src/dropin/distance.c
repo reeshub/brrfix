@@ -1,4 +1,4 @@
-/* Experimental: the landscape drawn further than the game's 64x64 visible-area grid allows
+/* The landscape drawn further than the game's 64x64 visible-area grid allows
  * (Phase 3e; KNOWLEDGE "How far the draw distance can go").
  *
  * The game draws the ground near the camera as before (render_view's own steps, with the
@@ -42,7 +42,7 @@
 #define SIDE (2 * REACH + 1)
 #define WINDOW 61                   /* squares per window side: grid 1..61, corners up to 62 */
 
-/* The display list's two buffers, bigger ([display] big_lists, the Modern renderer; sites
+/* The display list's two buffers, bigger (patch group big_lists, always with the Modern renderer; sites
  * record_* and node_*): the game's 2,000 landscape records of 0xBD bytes (0x4CA430; its walk
  * stops 64 short, at 1,936) and its 999 object nodes of 17 bytes (0x5268D1-0x52AB28). At 44
  * squares in 16:9 the records were 93% full; at 60 they would run out. The list's sentinel
@@ -70,7 +70,9 @@ static void far_passes(int ring)
 
     if (!grid || FOCAL_X <= 0 || HALF_WIDTH <= 0 || ring < 7 || ring > 31)
         return;
-    /* the squares the near pass drew: grid x 31 and y 32 are the camera's square */
+    /* the squares the near pass drew, by the map word the walk reads for each grid byte:
+     * x = camera + gx - 31, y = camera + 32 - gy (the square drawn is one row south of the
+     * word, so grid byte (31, 31) is the camera's own square) */
     memset(near_drawn, 0, sizeof near_drawn);
     for (gy = y0 < 0 ? 0 : y0; gy <= y1 && gy < 64; gy++)
         for (gx = x0 < 0 ? 0 : x0; gx <= x1 && gx < 64; gx++)

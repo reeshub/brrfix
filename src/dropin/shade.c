@@ -3,8 +3,8 @@
  *
  * Every polygon is filled by a span routine picked through a fill descriptor (16 bytes: mode,
  * lighting set-up, edge routine 0x442CE0, span routine): the table fill_descriptors
- * (0x5430E0, 40 descriptors) and 16 more inside engine_draw_polygon's code (polygon types
- * 3-12). The census swaps each descriptor's span routine for a stub that counts the call and
+ * (0x5430E0-0x54337F, 42 descriptors, of which the census counts the first 40) and 16 more
+ * inside engine_draw_polygon's code (polygon types 3-12). The census swaps each descriptor's span routine for a stub that counts the call and
  * jumps on, and logs the counts every 10 seconds. In races nearly every shaded polygon is a
  * flat-coloured one lit per corner: poly_light_smooth (0x446D70) gives each corner the shade
  * table's palette index for its light level (0-255), and span_gouraud_z (0x4438D0; or

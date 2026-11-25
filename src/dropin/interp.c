@@ -1,12 +1,12 @@
 /* Smooth drawing without touching the physics. After each race tick, each vehicle's
- * drawn state (world position, angles, wheel heights) is compared with
+ * drawn state (world position, angles, the bottom corners' heights) is compared with
  * the last snapshot; when it has changed, the old snapshot becomes "previous". Before
  * the race is drawn, a blend of previous and current (at the time of drawing, minus
  * a delay of two ticks, the physics step) is written into the vehicle records; after
  * drawing, the blended fields are put back exactly, so the physics never sees the
- * blend. (The draw itself also writes each vehicle's level-of-detail model, +0x13 and
- * +0x18..+0x57, chosen by distance from the camera: that is the game's own render
- * state and is left as the draw wrote it, as in the original.)
+ * blend. (The draw itself also writes each vehicle's model set, +0x13 and +0x18..+0x57:
+ * outside, cockpit or wreck, chosen by the view and the damage. That is the game's own
+ * render state and is left as the draw wrote it, as in the original.)
  * Also writes the optional verification logs: per-tick vehicle state (BRRFIX-STATE.CSV)
  * and per-frame camera (BRRFIX-CAMERA.CSV). */
 #include "brrfix.h"
@@ -19,7 +19,7 @@
 struct look {
     int32_t pos[3];        /* +0x000 world position */
     int16_t angle[3];      /* +0x00C angles */
-    int32_t wheel[WHEELS]; /* +0x252, every 8 bytes: wheel heights */
+    int32_t wheel[WHEELS]; /* +0x252, every 8 bytes: the bottom four corners' y and ground height */
 };
 
 struct sample {
@@ -32,7 +32,7 @@ static struct sample samples[GAME_VEHICLE_COUNT];
 static struct look saved[GAME_VEHICLE_COUNT];
 
 /* The follow camera (mode 4, the default) keeps its own position in its record
- * (+2/+6/+0xA), moved during the tick by camera_control; the draw only aims it at
+ * (+2/+6/+0xA), moved during the tick by camera_mode4_tick; the draw only aims it at
  * the vehicle. That position is interpolated too, and put back after the draw. Other
  * modes compute their position from the (blended) vehicle while drawing. */
 static const uint32_t camera_records[2] = {0x4529C0, 0x452A27};
@@ -212,8 +212,8 @@ void __cdecl brr_after_tick(void)
             s->prev_tick = s->cur_tick = tick;
         } else if (memcmp(now.pos, s->cur.pos, sizeof now.pos) != 0 ||
                    memcmp(now.angle, s->cur.angle, sizeof now.angle) != 0) {
-            /* a physics step (position and angles change only then; wheel values change
-             * on other ticks too, so they don't count as a new step) */
+            /* a physics step (position and angles change only then; the corner values
+             * change on other ticks too, so they don't count as a new step) */
             s->prev = s->cur;
             s->prev_tick = s->cur_tick;
             s->cur = now;

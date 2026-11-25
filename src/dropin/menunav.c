@@ -71,7 +71,7 @@
  * Which items: the screen's mouse boxes (mbox lines), apart from the 2-pixel "back" boxes
  * in the corners, boxes under 16 pixels (the list cells of the recordings and the globe's
  * chosen tracks), a click anywhere, the sliders' bars (only their - and +), Windows' sound
- * screen's CD volume buttons (never drawn there), the arrows of the globe, logo and car
+ * screen's CD volume buttons when our CD row isn't drawn ([sound] cd_volume=0), the arrows of the globe, logo and car
  * screens (the stick's left and right are theirs), and any whose texts and sprites weren't
  * drawn in the last half second (another mode's buttons). A text, sprite or animated sprite
  * belongs to the box its position is in (texts: the "@Xx,y" that starts them), the smallest
@@ -108,7 +108,7 @@
 #define SCREEN_GAME   0x18    /* damage */
 #define SCREEN_QUIT   0x7F
 #define SCREEN_RACE   0x80
-#define SCREEN_RECO   0x83    /* "Load Recording" */
+#define SCREEN_RECO   0x83    /* the developers' Black Box Recorder (-REC) */
 #define MODE_DEMO     2       /* game_mode: the attract demo */
 #define ACTION_ESC    10      /* the race's and the flyover's Esc */
 #define MOUSE_GRACE   20      /* ticks after a screen change when the mouse isn't watched */
@@ -371,8 +371,8 @@ static int arrow_key(int action)
 
 /* Boxes that aren't items: all of the globe's (its button 1 is its own OK key: see
  * nav_before_tick), the slider bars between the - and + buttons (and the sound screen's eight
- * steps each), the sound screen's CD volume - and + where the game doesn't draw them
- * (Windows: sound_options_draw draws only the effects volume), and the arrows where the
+ * steps each), the sound screen's CD volume - and + when our CD row isn't drawn
+ * ([sound] cd_volume=0; Windows' sound_options_draw draws only the effects volume), and the arrows where the
  * stick's left and right already do what they do */
 static int left_out(int action)
 {

@@ -306,18 +306,19 @@ version's speed, while the race runs (they stop when you pause, as in DOS).
 
 The race dashboard (map, place, nitro, laps, damage and messages) is the
 game's 320x200 art, enlarged by whole numbers. Ticked, each of its pixels is
-a little taller than wide when the enlargement allows it (3x4 screen pixels
-with the Large size on the Steam Deck, 4x5 at 1080 rows), as the 320x200 art
+a little taller than wide when the enlargement allows it (from 4 of the race's
+pixels tall: 3x4, then 4x5; Large on a 1440-row screen is the first), as the 320x200 art
 looked on a 1996 4:3 monitor. Unticked, square: a little wider, as the art is
-in the files. At the Small size's 2x2 there's no whole-number 4:3 shape, so
+in the files. At smaller sizes there's no whole-number 4:3 shape, so
 it's square either way.
 
 **HUD size** (Modern renderer)
 
-- **Small** (the default): about half the 1996 size: 2 screen pixels for
-  each of the art's on 800 and 900 rows, 3 at 1080, 4 at 1440.
-- **Large (1996):** as big as the game's low resolution showed it (4 on the
-  Steam Deck, 5 at 1080).
+- **Small** (the default): smaller than in 1996: with the default Max limit,
+  2 screen pixels for each of the art's on 800 and 900 rows, 4 at 1080 and
+  1440.
+- **Large (1996):** about as big as the game's low resolution showed it (4 on the
+  Steam Deck, 6 at 1080, with the default Max limit).
 
 Either way the dashboard is laid out afresh: the map at the top left and the
 place at the top right sit the same distance from their edges, the nitro and

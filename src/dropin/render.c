@@ -1,7 +1,7 @@
 /* Phase 3c, the Modern renderer (SPEC Phase 3c). Since 2026-11-15 (the director: no black
  * borders, "everything handed to cnc-ddraw super crisp and ready for scaling", a deliberate
  * relaxation of the golden rule) DirectDraw's mode is always the size of the game's picture,
- * and cnc-ddraw enlarges it with the launcher's scaling preset (4:3 sharp by default):
+ * and cnc-ddraw enlarges it with the launcher's scaling preset (squaresharp, Square and Sharp, by default):
  *   - the menus: their own 320x200 (the doubling into 640x480, 0x4262B4, is removed: site
  *     menu_double_call), with the menu's mouse 1:1 (site menu_mouse);
  *   - races: the game's 640x480 (or 320x200 at low resolution), or with Max the bigger view
@@ -14,9 +14,10 @@
  * (0x44BFB8) set to it, only for the present. The game itself still runs at its own 320x200
  * or 640x480 display size. In a window the game runs full screen too, and cnc-ddraw shows it
  * in a window of the size the launcher writes into ddraw.ini (Alt+Enter: full screen).
- * Experimental, [display] render_resolution=max ("Max" in the launcher): single-view races
- * and the attract-mode demo drawn bigger than 640x480, at the screen's (or the window's) own
- * height, 4:3 (race_view_size, worked out once at start-up): the recip_* sites point the 3D
+ * [display] render_resolution=max (the default; "Max" in the launcher): single-view races
+ * and the attract-mode demo drawn bigger than 640x480, at [display] render_max_height's part
+ * (1/2 by default) of the screen's (or the window's) height, 4:3 or with widescreen the
+ * screen's shape (race_view_size, worked out once at start-up): the recip_* sites point the 3D
  * engine at a reciprocal table of ours, bigger than its own 1,024 entries; site view_max raises
  * the view record's maximum before the engine allocates its picture, depth buffer and row
  * table from it, and site set_view_entry turns the game's 640x480 race view into ours. The game's display stays 640x480 (menus,
@@ -821,7 +822,7 @@ void brr_render_palette_check(void)
     replaying = 0;
 }
 
-/* ---- Max: races drawn bigger (experimental) ---- */
+/* ---- Max: races drawn bigger ---- */
 
 /* The race view for a final picture of out_w x out_h, which cnc-ddraw enlarges to the screen:
  * 4:3 (the game's own field of view, and the shape its landscape grid is drawn for) or, with

@@ -22,8 +22,8 @@
  * holding Shift while starting also shows it. Anything else goes to the game. When the
  * window was shown, it comes back when the game ends (on the same tab); Quit leaves.
  *
- * The window's settings are on six tabs (General, Display, Renderer, Audio, Controller,
- * Advanced), with the buttons below them; General has the Period and Modern defaults. Choices
+ * The window's settings are on seven tabs (General, Display, Renderer, Audio, Controller,
+ * Advanced, Updates), with the buttons below them; General has the Period and Modern defaults. Choices
  * that are the 1996 game's own are marked "(1996)" (the director, 2026-11-16).
  *
  * The "Patch the DOS version" button patches (or restores) the DOS version's RACING.EXE

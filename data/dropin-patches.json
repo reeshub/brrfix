@@ -91,7 +91,7 @@
    "fix": "fine_angles",
    "address": "0x446670",
    "length": 5,
-   "patch": "FUN_00446670 (the 3D engine's rotation-matrix builder; drawing only, not reachable from the race tick): first 5 bytes (PUSH EDI; PUSH ESI; SHR EAX,5) -> JMP brr_hook_rotation. During the race draw with fine_angles, brr_rotation_fine builds the matrix from full 16-bit angles (bit-identical at multiples of 64); otherwise a trampoline repeats those three instructions and jumps to 0x446675, so the original runs",
+   "patch": "rotation_matrix (0x446670, the 3D engine's rotation-matrix builder; drawing only, not reachable from the race tick): first 5 bytes (PUSH EDI; PUSH ESI; SHR EAX,5) -> JMP brr_hook_rotation. During the race draw with fine_angles, brr_rotation_fine builds the matrix from full 16-bit angles (bit-identical at multiples of 64); otherwise a trampoline repeats those three instructions and jumps to 0x446675, so the original runs",
    "sha256": "9b6467fd8655ee2997f54ddc9241116021cc6cc8a42b4c632486535c3c405268"
   },
   {
@@ -123,7 +123,7 @@
    "fix": "interpolation",
    "address": "0x401DBB",
    "length": 4,
-   "patch": "WndProc, screen 0x83 (Load Recording): MOV EDX,0x413400 (its tick) -> brr_hook_playback_tick (before/after tick hooks, as the race's)",
+   "patch": "WndProc, screen 0x83 (the developers' Black Box Recorder, -REC): MOV EDX,0x413400 (its tick) -> brr_hook_playback_tick (before/after tick hooks, as the race's)",
    "sha256": "905ad66562a1177221b0e4488e08fd6c4f6889e6f468c75f10c22fe89c72ed4b"
   },
   {
@@ -131,7 +131,7 @@
    "fix": "interpolation",
    "address": "0x401DB6",
    "length": 4,
-   "patch": "WndProc, screen 0x83 (Load Recording): MOV EBX,0x4131DC (its draw) -> brr_hook_playback_draw (writes interpolated vehicles, draws, restores)",
+   "patch": "WndProc, screen 0x83 (the developers' Black Box Recorder, -REC): MOV EBX,0x4131DC (its draw) -> brr_hook_playback_draw (writes interpolated vehicles, draws, restores)",
    "sha256": "fb0b7c7ea16cf4c74fab569a44887fb5217dd56ce0f967e92782283b5af1d188"
   },
   {
@@ -283,7 +283,7 @@
    "fix": "version",
    "address": "0x406365",
    "length": 4,
-   "patch": "FUN_00406330 (main menu version text, \"%s%s %s\"): PUSH 0x44DA0C (the date \"(09-05-96)\") -> our \"FIX<version>\", so the menu reads V2.24WR FIX0.2.0",
+   "patch": "main_menu_draw (0x406330, the main menu's version text, \"%s%s %s\"): PUSH 0x44DA0C (the date \"(09-05-96)\") -> our \"FIX<version>\", so, with version_number, the menu reads V2.25WR FIX<version> (version.h)",
    "sha256": "fdb7e788cf056ca0da0039c2d10d89f4adcfbf59e70859ad870ef0b541929f51"
   },
   {
@@ -291,7 +291,7 @@
    "fix": "version",
    "address": "0x40636F",
    "length": 4,
-   "patch": "FUN_00406330 (main menu version text): PUSH 0x44DA1C (\"V2.24\", never updated for the v2.25 patch; the game's own \"V2.25\" is only on the network dialog) -> our \"V2.25\", so the menu reads V2.25WR FIX<version> (director, 2026-11-10)",
+   "patch": "main_menu_draw (0x406330, the main menu's version text): PUSH 0x44DA1C (\"V2.24\", never updated for the v2.25 patch; the game's own \"V2.25\" is only on the network dialog) -> our \"V2.25\", so the menu reads V2.25WR FIX<version> (director, 2026-11-10)",
    "sha256": "461fa5c7aaae4b74c2ebcf9e911445d5e5dcddbce67c37ff348ff3fcada452e0"
   },
   {
@@ -403,7 +403,7 @@
    "fix": "render_max",
    "address": "0x44BE64",
    "length": 4,
-   "patch": "Experimental, [display] render_resolution=max with the new renderer. The view record's maximum width and height (words 640, 480), from which the 3D engine (0x440610) allocates its 8-bit picture, 16-bit depth buffer and row table on its first call -> 1008, 756 (RENDER_MAX_W, RENDER_MAX_H), before WinMain",
+   "patch": "[display] render_resolution=max (the default) with the Modern renderer. The view record's maximum width and height (words 640, 480), from which the 3D engine (0x440610) allocates its 8-bit picture, 16-bit depth buffer and row table on its first call -> the Max race view's size worked out at start-up (brr_view_max_w and _h, render.c: at least 640, 480; at most RENDER_LIMIT_W, RENDER_LIMIT_H), before WinMain",
    "sha256": "e2bc3113551e4f212c03e36fd7ab43f4e606a99dedcc2c428ae7fa92b33628b1"
   },
   {
@@ -411,7 +411,7 @@
    "fix": "render_max",
    "address": "0x442CFD",
    "length": 4,
-   "patch": "Experimental, Max. edge_scan (0x442CE0): MOV EBX,[EBX*4+0x54A380], 2^32 / the edge's height -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
+   "patch": "Max. edge_scan (0x442CE0): MOV EBX,[EBX*4+0x54A380], 2^32 / the edge's height -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
    "sha256": "29ac93147b74bce02402ef1976c549704d19632b5ebd244491014f53e746452d"
   },
   {
@@ -419,7 +419,7 @@
    "fix": "render_max",
    "address": "0x442E2D",
    "length": 4,
-   "patch": "Experimental, Max. edge_scan_no_depth (0x442E10): the same, without depth -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
+   "patch": "Max. edge_scan_no_depth (0x442E10): the same, without depth -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
    "sha256": "29ac93147b74bce02402ef1976c549704d19632b5ebd244491014f53e746452d"
   },
   {
@@ -427,7 +427,7 @@
    "fix": "render_max",
    "address": "0x449362",
    "length": 4,
-   "patch": "Experimental, Max. line_draw (0x4492E0): MOV EAX,[ECX*4+0x54A380], 2^32 / the line's longer side -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
+   "patch": "Max. line_draw (0x4492E0): MOV EAX,[ECX*4+0x54A380], 2^32 / the line's longer side -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
    "sha256": "29ac93147b74bce02402ef1976c549704d19632b5ebd244491014f53e746452d"
   },
   {
@@ -435,7 +435,7 @@
    "fix": "render_max",
    "address": "0x4434C7",
    "length": 4,
-   "patch": "Experimental, Max. span_depth_only: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
+   "patch": "Max. span_depth_only: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
    "sha256": "7ae230112bac909228b465456483205286029f14b3f261f5785a9a00e9e4a83a"
   },
   {
@@ -443,7 +443,7 @@
    "fix": "render_max",
    "address": "0x443657",
    "length": 4,
-   "patch": "Experimental, Max. span_flat_z: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
+   "patch": "Max. span_flat_z: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
    "sha256": "7ae230112bac909228b465456483205286029f14b3f261f5785a9a00e9e4a83a"
   },
   {
@@ -451,7 +451,7 @@
    "fix": "render_max",
    "address": "0x443726",
    "length": 4,
-   "patch": "Experimental, Max. span_gouraud: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
+   "patch": "Max. span_gouraud: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
    "sha256": "7ae230112bac909228b465456483205286029f14b3f261f5785a9a00e9e4a83a"
   },
   {
@@ -459,7 +459,7 @@
    "fix": "render_max",
    "address": "0x4437DA",
    "length": 4,
-   "patch": "Experimental, Max. span_gouraud_lit: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
+   "patch": "Max. span_gouraud_lit: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
    "sha256": "7ae230112bac909228b465456483205286029f14b3f261f5785a9a00e9e4a83a"
   },
   {
@@ -467,7 +467,7 @@
    "fix": "render_max",
    "address": "0x4438E8",
    "length": 4,
-   "patch": "Experimental, Max. span_gouraud_z: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
+   "patch": "Max. span_gouraud_z: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
    "sha256": "7ae230112bac909228b465456483205286029f14b3f261f5785a9a00e9e4a83a"
   },
   {
@@ -475,7 +475,7 @@
    "fix": "render_max",
    "address": "0x4439D7",
    "length": 4,
-   "patch": "Experimental, Max. span_texture: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
+   "patch": "Max. span_texture: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
    "sha256": "7ae230112bac909228b465456483205286029f14b3f261f5785a9a00e9e4a83a"
   },
   {
@@ -483,7 +483,7 @@
    "fix": "render_max",
    "address": "0x443ACB",
    "length": 4,
-   "patch": "Experimental, Max. span_texture_z: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
+   "patch": "Max. span_texture_z: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
    "sha256": "7ae230112bac909228b465456483205286029f14b3f261f5785a9a00e9e4a83a"
   },
   {
@@ -491,7 +491,7 @@
    "fix": "render_max",
    "address": "0x443C1B",
    "length": 4,
-   "patch": "Experimental, Max. span_texture_lit: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
+   "patch": "Max. span_texture_lit: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
    "sha256": "7ae230112bac909228b465456483205286029f14b3f261f5785a9a00e9e4a83a"
   },
   {
@@ -499,7 +499,7 @@
    "fix": "render_max",
    "address": "0x443D2B",
    "length": 4,
-   "patch": "Experimental, Max. span_texture_lit_z: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
+   "patch": "Max. span_texture_lit_z: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
    "sha256": "7ae230112bac909228b465456483205286029f14b3f261f5785a9a00e9e4a83a"
   },
   {
@@ -507,7 +507,7 @@
    "fix": "render_max",
    "address": "0x443E8B",
    "length": 4,
-   "patch": "Experimental, Max. span_texture_gouraud: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
+   "patch": "Max. span_texture_gouraud: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
    "sha256": "7ae230112bac909228b465456483205286029f14b3f261f5785a9a00e9e4a83a"
   },
   {
@@ -515,7 +515,7 @@
    "fix": "render_max",
    "address": "0x443FDB",
    "length": 4,
-   "patch": "Experimental, Max. span_texture_gouraud_z: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
+   "patch": "Max. span_texture_gouraud_z: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
    "sha256": "7ae230112bac909228b465456483205286029f14b3f261f5785a9a00e9e4a83a"
   },
   {
@@ -523,7 +523,7 @@
    "fix": "render_max",
    "address": "0x444157",
    "length": 4,
-   "patch": "Experimental, Max. span code nothing calls (found by a byte search): MOV EBX,[ECX*4+0x54A384] -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
+   "patch": "Max. span code nothing calls (found by a byte search): MOV EBX,[ECX*4+0x54A384] -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
    "sha256": "7ae230112bac909228b465456483205286029f14b3f261f5785a9a00e9e4a83a"
   },
   {
@@ -531,7 +531,7 @@
    "fix": "render_max",
    "address": "0x44423B",
    "length": 4,
-   "patch": "Experimental, Max. span_gouraud_lit_dither: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
+   "patch": "Max. span_gouraud_lit_dither: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
    "sha256": "7ae230112bac909228b465456483205286029f14b3f261f5785a9a00e9e4a83a"
   },
   {
@@ -539,7 +539,7 @@
    "fix": "render_max",
    "address": "0x444383",
    "length": 4,
-   "patch": "Experimental, Max. span_gouraud_stipple: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
+   "patch": "Max. span_gouraud_stipple: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
    "sha256": "7ae230112bac909228b465456483205286029f14b3f261f5785a9a00e9e4a83a"
   },
   {
@@ -547,7 +547,7 @@
    "fix": "render_max",
    "address": "0x444467",
    "length": 4,
-   "patch": "Experimental, Max. span_gouraud_stipple_z: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
+   "patch": "Max. span_gouraud_stipple_z: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
    "sha256": "7ae230112bac909228b465456483205286029f14b3f261f5785a9a00e9e4a83a"
   },
   {
@@ -555,7 +555,7 @@
    "fix": "render_max",
    "address": "0x44456D",
    "length": 4,
-   "patch": "Experimental, Max. span code nothing calls (found by a byte search): MOV EBX,[ECX*4+0x54A384] -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
+   "patch": "Max. span code nothing calls (found by a byte search): MOV EBX,[ECX*4+0x54A384] -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
    "sha256": "7ae230112bac909228b465456483205286029f14b3f261f5785a9a00e9e4a83a"
   },
   {
@@ -563,7 +563,7 @@
    "fix": "render_max",
    "address": "0x4446DB",
    "length": 4,
-   "patch": "Experimental, Max. span_persp_z: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
+   "patch": "Max. span_persp_z: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
    "sha256": "7ae230112bac909228b465456483205286029f14b3f261f5785a9a00e9e4a83a"
   },
   {
@@ -571,7 +571,7 @@
    "fix": "render_max",
    "address": "0x44488B",
    "length": 4,
-   "patch": "Experimental, Max. span_persp: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
+   "patch": "Max. span_persp: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
    "sha256": "7ae230112bac909228b465456483205286029f14b3f261f5785a9a00e9e4a83a"
   },
   {
@@ -579,7 +579,7 @@
    "fix": "render_max",
    "address": "0x4449FB",
    "length": 4,
-   "patch": "Experimental, Max. span_persp_lit_z: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
+   "patch": "Max. span_persp_lit_z: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
    "sha256": "7ae230112bac909228b465456483205286029f14b3f261f5785a9a00e9e4a83a"
   },
   {
@@ -587,7 +587,7 @@
    "fix": "render_max",
    "address": "0x444B8B",
    "length": 4,
-   "patch": "Experimental, Max. span_persp_lit: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
+   "patch": "Max. span_persp_lit: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
    "sha256": "7ae230112bac909228b465456483205286029f14b3f261f5785a9a00e9e4a83a"
   },
   {
@@ -595,7 +595,7 @@
    "fix": "render_max",
    "address": "0x444CFB",
    "length": 4,
-   "patch": "Experimental, Max. span_persp_gouraud_z: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
+   "patch": "Max. span_persp_gouraud_z: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
    "sha256": "7ae230112bac909228b465456483205286029f14b3f261f5785a9a00e9e4a83a"
   },
   {
@@ -603,7 +603,7 @@
    "fix": "render_max",
    "address": "0x444EBB",
    "length": 4,
-   "patch": "Experimental, Max. span_persp_gouraud: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
+   "patch": "Max. span_persp_gouraud: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
    "sha256": "7ae230112bac909228b465456483205286029f14b3f261f5785a9a00e9e4a83a"
   },
   {
@@ -611,7 +611,7 @@
    "fix": "render_max",
    "address": "0x44506B",
    "length": 4,
-   "patch": "Experimental, Max. span code nothing calls (found by a byte search): MOV EBX,[ECX*4+0x54A384] -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
+   "patch": "Max. span code nothing calls (found by a byte search): MOV EBX,[ECX*4+0x54A384] -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
    "sha256": "7ae230112bac909228b465456483205286029f14b3f261f5785a9a00e9e4a83a"
   },
   {
@@ -619,7 +619,7 @@
    "fix": "render_max",
    "address": "0x4452AF",
    "length": 4,
-   "patch": "Experimental, Max. span code nothing calls (found by a byte search): MOV EBX,[ECX*4+0x54A384] -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
+   "patch": "Max. span code nothing calls (found by a byte search): MOV EBX,[ECX*4+0x54A384] -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
    "sha256": "7ae230112bac909228b465456483205286029f14b3f261f5785a9a00e9e4a83a"
   },
   {
@@ -627,7 +627,7 @@
    "fix": "render_max",
    "address": "0x44548A",
    "length": 4,
-   "patch": "Experimental, Max. span_persp_gouraud_opaque: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
+   "patch": "Max. span_persp_gouraud_opaque: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
    "sha256": "7ae230112bac909228b465456483205286029f14b3f261f5785a9a00e9e4a83a"
   },
   {
@@ -635,7 +635,7 @@
    "fix": "render_max",
    "address": "0x445636",
    "length": 4,
-   "patch": "Experimental, Max. span_gouraud_remap: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
+   "patch": "Max. span_gouraud_remap: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
    "sha256": "7ae230112bac909228b465456483205286029f14b3f261f5785a9a00e9e4a83a"
   },
   {
@@ -643,7 +643,7 @@
    "fix": "render_max",
    "address": "0x4456FA",
    "length": 4,
-   "patch": "Experimental, Max. span_table_2d: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
+   "patch": "Max. span_table_2d: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
    "sha256": "7ae230112bac909228b465456483205286029f14b3f261f5785a9a00e9e4a83a"
   },
   {
@@ -651,7 +651,7 @@
    "fix": "render_max",
    "address": "0x4458C6",
    "length": 4,
-   "patch": "Experimental, Max. span_translucent_gouraud: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
+   "patch": "Max. span_translucent_gouraud: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
    "sha256": "7ae230112bac909228b465456483205286029f14b3f261f5785a9a00e9e4a83a"
   },
   {
@@ -659,7 +659,7 @@
    "fix": "render_max",
    "address": "0x44598A",
    "length": 4,
-   "patch": "Experimental, Max. span_texture_gouraud_opaque: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
+   "patch": "Max. span_texture_gouraud_opaque: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
    "sha256": "7ae230112bac909228b465456483205286029f14b3f261f5785a9a00e9e4a83a"
   },
   {
@@ -667,7 +667,7 @@
    "fix": "render_max",
    "address": "0x445ACA",
    "length": 4,
-   "patch": "Experimental, Max. span_gouraud_lit_blend: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
+   "patch": "Max. span_gouraud_lit_blend: MOV EBX,[ECX*4+0x54A384], 2^32 / (the span's length + 1) -> the same entry of brr_reciprocals (render.c, 8,192 entries instead of the engine's 1,024), so views can be wider and taller than 1,022 pixels. The address within the instruction",
    "sha256": "7ae230112bac909228b465456483205286029f14b3f261f5785a9a00e9e4a83a"
   },
   {
@@ -675,7 +675,7 @@
    "fix": "render_max",
    "address": "0x42717A",
    "length": 11,
-   "patch": "Experimental, Max. sprite_draw_scaled (0x426F90, the HUD's sprites): MOV EDX,EBX; MOV EAX,EBX; SAR EDX,31; SUB EAX,EDX; SAR EAX,1 (the rows' error start, drawn height / 2) -> CALL brr_hook_sprite_rows (thunks.asm): max(drawn / 2, drawn - sprite height). Drawn more than twice as big (views wider than 1,280 pixels), the game's start reads one row past the sprite (the next sprite's size bytes showed as green specks under the map); up to twice the size the value is the game's own",
+   "patch": "Max. sprite_draw_scaled (0x426F90, the HUD's sprites): MOV EDX,EBX; MOV EAX,EBX; SAR EDX,31; SUB EAX,EDX; SAR EAX,1 (the rows' error start, drawn height / 2) -> CALL brr_hook_sprite_rows (thunks.asm): max(drawn / 2, drawn - sprite height). Drawn more than twice as big (views wider than 1,280 pixels), the game's start reads one row past the sprite (the next sprite's size bytes showed as green specks under the map); up to twice the size the value is the game's own",
    "sha256": "cc99c0b19cac28356abe22fe0a9ef5c77c44e88f528fd243485f33977e3d37e6"
   },
   {
@@ -683,7 +683,7 @@
    "fix": "render_max",
    "address": "0x427199",
    "length": 6,
-   "patch": "Experimental, Max. sprite_draw_scaled: MOV EAX,ESI; SUB EAX,EDX; SAR EAX,1 (the columns' error start, drawn width / 2; EDX is the width's sign from 0x427190) -> CALL brr_hook_sprite_columns: max(drawn / 2, drawn - sprite width), as sprite_scale_rows",
+   "patch": "Max. sprite_draw_scaled: MOV EAX,ESI; SUB EAX,EDX; SAR EAX,1 (the columns' error start, drawn width / 2; EDX is the width's sign from 0x427190) -> CALL brr_hook_sprite_columns: max(drawn / 2, drawn - sprite width), as sprite_scale_rows",
    "sha256": "6e8242f12ddc21b27e5d2716044aa5d8f85d1bd7c2add73b651d637f0b787d6c"
   },
   {
@@ -1915,7 +1915,7 @@
    "fix": "object_detail",
    "address": "0x4411BE",
    "length": 7,
-   "patch": "Modern renderer, [display] object_detail matched (the default) or highest. object_draw: CMP dword ptr [0x54B488],0 (the object's depth, 16.16, before the level-of-detail loop; ESI the model's table of (depth, offset) pairs ended by -1) -> CALL brr_hook_lod (thunks.asm) and 2 NOPs: brr_lod_select (render.c) sets brr_lod_depth (the depth x 512 / the horizontal scale: the depth the object would have in the game's 640-wide picture; or 0, the most detailed), then the same CMP for the JS after; a model's first version ending within a quarter of a square (the drivers' close-up heads, which the game draws only within 80 units; team 4's HEAD41 draws its mouth textured with no texture, the attract-demo crash) is chosen only where the game would choose it",
+   "patch": "Modern renderer, [display] object_detail highest (the default) or matched. object_draw: CMP dword ptr [0x54B488],0 (the object's depth, 16.16, before the level-of-detail loop; ESI the model's table of (depth, offset) pairs ended by -1) -> CALL brr_hook_lod (thunks.asm) and 2 NOPs: brr_lod_select (render.c) sets brr_lod_depth (the depth x 512 / the horizontal scale: the depth the object would have in the game's 640-wide picture; or 0, the most detailed), then the same CMP for the JS after; a model's first version ending within a quarter of a square (the drivers' close-up heads, which the game draws only within 80 units; team 4's HEAD41 draws its mouth textured with no texture, the attract-demo crash) is chosen only where the game would choose it",
    "sha256": "4cb0fc51182e46094ca99952b749a037f84642f5520b5c8cf9343c7513b55a5e"
   },
   {
@@ -1939,7 +1939,7 @@
    "fix": "object_detail",
    "address": "0x441525",
    "length": 4,
-   "patch": "Modern renderer, [display] object_detail. model_op_if_distance (model opcode 15, the models' own 'if nearer than' tests, which choose detailed parts such as the armco barriers' high-resolution texture): MOV ECX,[0x54B488] -> MOV ECX,[brr_lod_depth], the depth object_draw's level-of-detail choice has just worked out for the same object (site lod_select), so the models' parts switch where their versions do",
+   "patch": "Modern renderer, [display] object_detail. model_op_if_distance (model opcode 15, the models' own 'if nearer than' test; no model in the game uses it): MOV ECX,[0x54B488] -> MOV ECX,[brr_lod_depth], the depth object_draw's level-of-detail choice has just worked out for the same object (site lod_select), so the models' parts switch where their versions do",
    "sha256": "233272a4a2c52c6f3f251d66af4000482a114e1ec2938d5f333f8c7f3517b231"
   },
   {
@@ -1947,7 +1947,7 @@
    "fix": "big_lists",
    "address": "0x42B7E6",
    "length": 4,
-   "patch": "Modern renderer ([display] big_lists, always with it). display_list_init (start-up and each level's reset): MOV EDX,0x4CA430, the first landscape record -> brr_records (distance.c, 8,192 records of 0xBD bytes), so the game prepares ours (type 7, two 3-point triangles)",
+   "patch": "Modern renderer (patch group big_lists, always with it). display_list_init (start-up and each level's reset): MOV EDX,0x4CA430, the first landscape record -> brr_records (distance.c, 8,192 records of 0xBD bytes), so the game prepares ours (type 7, two 3-point triangles)",
    "sha256": "3219aa7bb226b033d6cc51f52b53f01f12a3e6aa8a8f4f12b38d28e4d8d58983"
   },
   {
@@ -1955,7 +1955,7 @@
    "fix": "big_lists",
    "address": "0x42B7EC",
    "length": 4,
-   "patch": "Modern renderer ([display] big_lists, always with it). display_list_init: CMP EDX,0x5268C0, the records' end before the loop -> the end of ours",
+   "patch": "Modern renderer (patch group big_lists, always with it). display_list_init: CMP EDX,0x5268C0, the records' end before the loop -> the end of ours",
    "sha256": "65daaf18d2a6cd5fba4b47558eb8375127600deff471bf0eab0df0521b806c67"
   },
   {
@@ -1963,7 +1963,7 @@
    "fix": "big_lists",
    "address": "0x42B81A",
    "length": 4,
-   "patch": "Modern renderer ([display] big_lists, always with it). display_list_init: the same CMP at the loop's end -> the end of ours",
+   "patch": "Modern renderer (patch group big_lists, always with it). display_list_init: the same CMP at the loop's end -> the end of ours",
    "sha256": "65daaf18d2a6cd5fba4b47558eb8375127600deff471bf0eab0df0521b806c67"
   },
   {
@@ -1971,7 +1971,7 @@
    "fix": "big_lists",
    "address": "0x42B857",
    "length": 4,
-   "patch": "Modern renderer ([display] big_lists, always with it). display_list_rewind (each landscape walk): MOV EDX,0x4CA430 -> brr_records",
+   "patch": "Modern renderer (patch group big_lists, always with it). display_list_rewind (each landscape walk): MOV EDX,0x4CA430 -> brr_records",
    "sha256": "3219aa7bb226b033d6cc51f52b53f01f12a3e6aa8a8f4f12b38d28e4d8d58983"
   },
   {
@@ -1979,7 +1979,7 @@
    "fix": "big_lists",
    "address": "0x41D642",
    "length": 4,
-   "patch": "Modern renderer ([display] big_lists, always with it). landscape_walk: CMP EDX,0x523980 (stop when the next column might not fit: 64 records short of 2,000) -> 64 short of our 8,192. At 44 squares in 16:9 the game's 1,936 were 93% full; 60 squares needs about 3,400",
+   "patch": "Modern renderer (patch group big_lists, always with it). landscape_walk: CMP EDX,0x523980 (stop when the next column might not fit: 64 records short of 2,000) -> 64 short of our 8,192. At 44 squares in 16:9 the game's 1,936 were 93% full; 60 squares needs about 3,400",
    "sha256": "5e99b9ca83e9560c535e217517761c5f5289bdf9ab8c9e16cbfbbc1c9bd632a7"
   },
   {
@@ -1987,7 +1987,7 @@
    "fix": "big_lists",
    "address": "0x42B82D",
    "length": 4,
-   "patch": "Modern renderer ([display] big_lists, always with it). display_list_clear (each view): MOV ECX,0x5268D1, the first object node -> brr_nodes (distance.c, 8,192 nodes of 17 bytes instead of 999)",
+   "patch": "Modern renderer (patch group big_lists, always with it). display_list_clear (each view): MOV ECX,0x5268D1, the first object node -> brr_nodes (distance.c, 8,192 nodes of 17 bytes instead of 999)",
    "sha256": "fc088c0710593debfdb75fcfeccf2ffc13a572e1e07953c69abc231e61bfe64a"
   },
   {
@@ -1995,7 +1995,7 @@
    "fix": "big_lists",
    "address": "0x42B87E",
    "length": 4,
-   "patch": "Modern renderer ([display] big_lists, always with it). display_list_rewind: MOV [0x52D6EC],0x5268D1 (the cells' insertion hint: the first node) -> brr_nodes",
+   "patch": "Modern renderer (patch group big_lists, always with it). display_list_rewind: MOV [0x52D6EC],0x5268D1 (the cells' insertion hint: the first node) -> brr_nodes",
    "sha256": "fc088c0710593debfdb75fcfeccf2ffc13a572e1e07953c69abc231e61bfe64a"
   },
   {
@@ -2003,7 +2003,7 @@
    "fix": "big_lists",
    "address": "0x42BCC7",
    "length": 4,
-   "patch": "Modern renderer ([display] big_lists, always with it). display_list_add_after_last: CMP ...,0x52AB28 (the object nodes' end: 999 nodes) -> the end of brr_nodes (8,192). Seen 157 at most at 25 squares; objects out to 60 need about 900",
+   "patch": "Modern renderer (patch group big_lists, always with it). display_list_add_after_last: CMP ...,0x52AB28 (the object nodes' end: 999 nodes) -> the end of brr_nodes (8,192). Seen 157 at most at 25 squares; objects out to 60 need about 900",
    "sha256": "d423bf964bcc68a31ef51aa7038a55f48ec7942f8c53237089c100b7e93a5769"
   },
   {
@@ -2011,7 +2011,7 @@
    "fix": "big_lists",
    "address": "0x42BD0E",
    "length": 4,
-   "patch": "Modern renderer ([display] big_lists, always with it). display_list_add_object: CMP ...,0x52AB28 (the object nodes' end: 999 nodes) -> the end of brr_nodes (8,192). Seen 157 at most at 25 squares; objects out to 60 need about 900",
+   "patch": "Modern renderer (patch group big_lists, always with it). display_list_add_object: CMP ...,0x52AB28 (the object nodes' end: 999 nodes) -> the end of brr_nodes (8,192). Seen 157 at most at 25 squares; objects out to 60 need about 900",
    "sha256": "d423bf964bcc68a31ef51aa7038a55f48ec7942f8c53237089c100b7e93a5769"
   },
   {
@@ -2019,7 +2019,7 @@
    "fix": "big_lists",
    "address": "0x42BDEA",
    "length": 4,
-   "patch": "Modern renderer ([display] big_lists, always with it). display_list_add_object_mode1: CMP ...,0x52AB28 (the object nodes' end: 999 nodes) -> the end of brr_nodes (8,192). Seen 157 at most at 25 squares; objects out to 60 need about 900",
+   "patch": "Modern renderer (patch group big_lists, always with it). display_list_add_object_mode1: CMP ...,0x52AB28 (the object nodes' end: 999 nodes) -> the end of brr_nodes (8,192). Seen 157 at most at 25 squares; objects out to 60 need about 900",
    "sha256": "d423bf964bcc68a31ef51aa7038a55f48ec7942f8c53237089c100b7e93a5769"
   },
   {
@@ -2027,7 +2027,7 @@
    "fix": "big_lists",
    "address": "0x42BEC6",
    "length": 4,
-   "patch": "Modern renderer ([display] big_lists, always with it). display_list_add_vehicle: CMP ...,0x52AB28 (the object nodes' end: 999 nodes) -> the end of brr_nodes (8,192). Seen 157 at most at 25 squares; objects out to 60 need about 900",
+   "patch": "Modern renderer (patch group big_lists, always with it). display_list_add_vehicle: CMP ...,0x52AB28 (the object nodes' end: 999 nodes) -> the end of brr_nodes (8,192). Seen 157 at most at 25 squares; objects out to 60 need about 900",
    "sha256": "d423bf964bcc68a31ef51aa7038a55f48ec7942f8c53237089c100b7e93a5769"
   },
   {
@@ -2035,7 +2035,7 @@
    "fix": "big_lists",
    "address": "0x42BFB5",
    "length": 4,
-   "patch": "Modern renderer ([display] big_lists, always with it). display_list_add_texture_tile: CMP ...,0x52AB28 (the object nodes' end: 999 nodes) -> the end of brr_nodes (8,192). Seen 157 at most at 25 squares; objects out to 60 need about 900",
+   "patch": "Modern renderer (patch group big_lists, always with it). display_list_add_texture_tile: CMP ...,0x52AB28 (the object nodes' end: 999 nodes) -> the end of brr_nodes (8,192). Seen 157 at most at 25 squares; objects out to 60 need about 900",
    "sha256": "d423bf964bcc68a31ef51aa7038a55f48ec7942f8c53237089c100b7e93a5769"
   },
   {
@@ -2043,7 +2043,7 @@
    "fix": "big_lists",
    "address": "0x42BFFE",
    "length": 4,
-   "patch": "Modern renderer ([display] big_lists, always with it). display_list_add_object_mode0: CMP ...,0x52AB28 (the object nodes' end: 999 nodes) -> the end of brr_nodes (8,192). Seen 157 at most at 25 squares; objects out to 60 need about 900",
+   "patch": "Modern renderer (patch group big_lists, always with it). display_list_add_object_mode0: CMP ...,0x52AB28 (the object nodes' end: 999 nodes) -> the end of brr_nodes (8,192). Seen 157 at most at 25 squares; objects out to 60 need about 900",
    "sha256": "d423bf964bcc68a31ef51aa7038a55f48ec7942f8c53237089c100b7e93a5769"
   },
   {
@@ -2051,7 +2051,7 @@
    "fix": "big_lists",
    "address": "0x42C0DA",
    "length": 4,
-   "patch": "Modern renderer ([display] big_lists, always with it). display_list_add_object_far: CMP ...,0x52AB28 (the object nodes' end: 999 nodes) -> the end of brr_nodes (8,192). Seen 157 at most at 25 squares; objects out to 60 need about 900",
+   "patch": "Modern renderer (patch group big_lists, always with it). display_list_add_object_far: CMP ...,0x52AB28 (the object nodes' end: 999 nodes) -> the end of brr_nodes (8,192). Seen 157 at most at 25 squares; objects out to 60 need about 900",
    "sha256": "d423bf964bcc68a31ef51aa7038a55f48ec7942f8c53237089c100b7e93a5769"
   },
   {
@@ -2059,7 +2059,7 @@
    "fix": "big_lists",
    "address": "0x42C1B6",
    "length": 4,
-   "patch": "Modern renderer ([display] big_lists, always with it). display_list_add_ground_object: CMP ...,0x52AB28 (the object nodes' end: 999 nodes) -> the end of brr_nodes (8,192). Seen 157 at most at 25 squares; objects out to 60 need about 900",
+   "patch": "Modern renderer (patch group big_lists, always with it). display_list_add_ground_object: CMP ...,0x52AB28 (the object nodes' end: 999 nodes) -> the end of brr_nodes (8,192). Seen 157 at most at 25 squares; objects out to 60 need about 900",
    "sha256": "d423bf964bcc68a31ef51aa7038a55f48ec7942f8c53237089c100b7e93a5769"
   },
   {
@@ -2067,7 +2067,7 @@
    "fix": "big_lists",
    "address": "0x42C292",
    "length": 4,
-   "patch": "Modern renderer ([display] big_lists, always with it). display_list_add_ground_object_mode1: CMP ...,0x52AB28 (the object nodes' end: 999 nodes) -> the end of brr_nodes (8,192). Seen 157 at most at 25 squares; objects out to 60 need about 900",
+   "patch": "Modern renderer (patch group big_lists, always with it). display_list_add_ground_object_mode1: CMP ...,0x52AB28 (the object nodes' end: 999 nodes) -> the end of brr_nodes (8,192). Seen 157 at most at 25 squares; objects out to 60 need about 900",
    "sha256": "d423bf964bcc68a31ef51aa7038a55f48ec7942f8c53237089c100b7e93a5769"
   },
   {
@@ -2075,7 +2075,7 @@
    "fix": "big_lists",
    "address": "0x42C36E",
    "length": 4,
-   "patch": "Modern renderer ([display] big_lists, always with it). display_list_add_ground_object_far: CMP ...,0x52AB28 (the object nodes' end: 999 nodes) -> the end of brr_nodes (8,192). Seen 157 at most at 25 squares; objects out to 60 need about 900",
+   "patch": "Modern renderer (patch group big_lists, always with it). display_list_add_ground_object_far: CMP ...,0x52AB28 (the object nodes' end: 999 nodes) -> the end of brr_nodes (8,192). Seen 157 at most at 25 squares; objects out to 60 need about 900",
    "sha256": "d423bf964bcc68a31ef51aa7038a55f48ec7942f8c53237089c100b7e93a5769"
   },
   {
@@ -2083,7 +2083,7 @@
    "fix": "big_lists",
    "address": "0x42C44B",
    "length": 4,
-   "patch": "Modern renderer ([display] big_lists, always with it). display_list_add_polygon: CMP ...,0x52AB28 (the object nodes' end: 999 nodes) -> the end of brr_nodes (8,192). Seen 157 at most at 25 squares; objects out to 60 need about 900",
+   "patch": "Modern renderer (patch group big_lists, always with it). display_list_add_polygon: CMP ...,0x52AB28 (the object nodes' end: 999 nodes) -> the end of brr_nodes (8,192). Seen 157 at most at 25 squares; objects out to 60 need about 900",
    "sha256": "d423bf964bcc68a31ef51aa7038a55f48ec7942f8c53237089c100b7e93a5769"
   },
   {
@@ -2099,7 +2099,7 @@
    "fix": "render_max",
    "address": "0x425F78",
    "length": 5,
-   "patch": "Experimental, [display] render_resolution=max with the new renderer. set_view's first instructions (PUSH EBX; PUSH ECX; PUSH ESI; MOV ESI,EDX) -> JMP brr_hook_set_view: brr_view_size (render.c) turns the single-view 640x480 race view (split-screen flag 0x44BE74 clear) into the biggest 4:3 view up to 1008x756 that fills the final picture best by a whole number; every other size passes through; then set_view runs as before from 0x425F7D",
+   "patch": "[display] render_resolution=max (the default) with the Modern renderer. set_view's first instructions (PUSH EBX; PUSH ECX; PUSH ESI; MOV ESI,EDX) -> JMP brr_hook_set_view: brr_view_size (render.c) turns the single-view 640x480 race view (split-screen flag 0x44BE74 clear) into the biggest 4:3 view up to 1008x756 that fills the final picture best by a whole number; every other size passes through; then set_view runs as before from 0x425F7D",
    "sha256": "7c030aa13f378d6f84082190a9636ef53af80882de32ff9ae933e4296aa6fde9"
   },
   {
@@ -2171,7 +2171,7 @@
    "fix": "draw_distance",
    "address": "0x4176C4",
    "length": 6,
-   "patch": "Experimental, [display] max_draw_distance above 0 only. render_view's first 6 instructions (PUSH EBX, ECX, EDX, ESI, EDI, EBP) -> JMP brr_hook_render_view + NOP: the view is drawn with vision distance (detail_level, 0x44B044) 25, the most the 64x64 visible-area grid holds (the game's limit is 22), and texture distance (0x44B048) max_draw_distance (the game's limit is 14); the player's values are put back afterwards; a trampoline repeats the PUSHes and continues at 0x4176CA",
+   "patch": "[display] max_draw_distance above 0 only (60 by default). render_view's first 6 instructions (PUSH EBX, ECX, EDX, ESI, EDI, EBP) -> JMP brr_hook_render_view + NOP: the view is drawn with vision distance (detail_level, 0x44B044) 25, the most the 64x64 visible-area grid holds (the game's limit is 22), and texture distance (0x44B048) max_draw_distance (the game's limit is 14); the player's values are put back afterwards; a trampoline repeats the PUSHes and continues at 0x4176CA",
    "sha256": "21f784e92e3fbe130cfc5c00c283283d3177b7e09bff21d535b1c31bda8ea6ec"
   },
   {
@@ -2179,7 +2179,7 @@
    "fix": "draw_distance_far",
    "address": "0x4177E7",
    "length": 5,
-   "patch": "Experimental, [display] max_draw_distance 26-60 only. render_view: CALL 0x41D5E4 (the landscape walk) -> CALL brr_hook_landscape_walk: the walk with the vision distance at max_draw_distance (the flat squares' and the display list's fades), then distance.c's far passes: the squares beyond the near pass, in 61x61 windows of the 64x64 grid, each with the tables rebuilt by 0x41D24C (camera square shifted) and the walk's loop from 0x41D618",
+   "patch": "[display] max_draw_distance 26-60 only (60 by default). render_view: CALL 0x41D5E4 (the landscape walk) -> CALL brr_hook_landscape_walk: the walk with the vision distance at max_draw_distance (the flat squares' and the display list's fades), then distance.c's far passes: the squares beyond the near pass, in 61x61 windows of the 64x64 grid, each with the tables rebuilt by 0x41D24C (camera square shifted) and the walk's loop from 0x41D618",
    "sha256": "8cee3a7e3d13d8fa410307122323f984664c15068f8654340efc3afd523bbc0c"
   },
   {
@@ -2191,7 +2191,7 @@
    "sha256": "ee617de270097cad1ebc33aadf85d88d65e1cc9b52db789610b265c73883836f"
   }
  ],
- "protected_about": "Game functions reachable from the race tick (direct calls, Phase 3 call graph) except approach_clamped and FUN_004274fc (the menus' mouse position, skipped in a race), which are patched on purpose, and (2026-11-16, [sound] distance_volume) ds_set_volume, ds_set_pan ([sound] stereo_pan) and sound_update_vehicles: the volume and pan DirectSound is given, and the order the vehicles' sounds are gathered in (each still once, so as many rand() calls); neither changes the game's state. The DLL hashes them before and after patching. With [sound] channels=16 the sound channel layer is patched throughout (ds_is_playing, ds_load_sample, ds_play, ds_set_frequency, ds_shutdown, ds_stop, sound_channel_find, sound_channel_find_free, sound_channel_mark_oneshot, sound_channel_play, sound_channel_stop, sound_channels_shutdown, sound_request_add, sound_update_channels, vehicle_sounds): its tables move to 16 channels and requests of our own, with the same layout, and its loops and limits follow; vehicle_sounds still calls rand() once per vehicle, so the game's state is unchanged.",
+ "protected_about": "Game functions reachable from the race tick (direct calls, Phase 3 call graph) except approach_clamped and menu_mouse_update (0x4274FC, the menus' mouse position, skipped in a race), which are patched on purpose, and (2026-11-16, [sound] distance_volume) ds_set_volume, ds_set_pan ([sound] stereo_pan) and sound_update_vehicles: the volume and pan DirectSound is given, and the order the vehicles' sounds are gathered in (each still once, so as many rand() calls); neither changes the game's state. The DLL hashes them before and after patching. With [sound] channels=16 the sound channel layer is patched throughout (ds_is_playing, ds_load_sample, ds_play, ds_set_frequency, ds_shutdown, ds_stop, sound_channel_find, sound_channel_find_free, sound_channel_mark_oneshot, sound_channel_play, sound_channel_stop, sound_channels_shutdown, sound_request_add, sound_update_channels, vehicle_sounds): its tables move to 16 channels and requests of our own, with the same layout, and its loops and limits follow; vehicle_sounds still calls rand() once per vehicle, so the game's state is unchanged.",
  "protected": [
   {
    "name": "fixed_mul15",
@@ -2656,7 +2656,7 @@
    "sha256": "1f5800c9a2946b3fd3d9704bdef7fe8d7ad4a18c1a2f98eb50387fd3db2db938"
   },
   {
-   "name": "thunk_FUN_0042f9c8",
+   "name": "rand_jump",
    "address": "0x412F40",
    "size": 5,
    "sha256": "abf8502fc0eaef24fca5b5bff2fb880c720810ad2c61ad4dca96b41e2ed280ad"
