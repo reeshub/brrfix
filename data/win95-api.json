@@ -61,6 +61,7 @@
    "GetProcessHeap",
    "GetStdHandle",
    "GetSystemDirectoryA",
+   "GetSystemInfo",
    "GetTickCount",
    "GetVersion",
    "HeapAlloc",

@@ -110,6 +110,8 @@
 #define IDC_RATE         1602
 #define IDC_CAP          1603
 #define IDC_LOG          1604
+#define IDC_THREADS      2000
+#define IDC_THREADS_LABEL 2001
 
 /* Updates */
 #define IDC_PAGE_UPDATES 1700

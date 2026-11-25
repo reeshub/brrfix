@@ -394,50 +394,83 @@ static double background_top(double visible)
     return MENU_H - visible;
 }
 
-/* After a menu picture is composed into out (out_w x out_h, rows out_pitch apart; 32-bit with
- * colours, else 8-bit): the background widened under the menu. pic: the menu picture composed. */
-static void widen_background(const uint8_t *pic, int pitch, void *out, int out_w, int out_h, int out_pitch,
-                             const struct layout *l, const uint32_t *colours)
+/* The widened background worked out for the picture being composed (widen_prepare), for widen_rows */
+static struct {
+    const uint8_t *pic;
+    int pitch, out_w, out_pitch;
+    struct layout l;
+    const uint32_t *colours;
+    double ky, top;
+    int16_t source_x[RENDER_LIMIT_W], menu_x[RENDER_LIMIT_W];
+} widen;
+
+/* Before the background is widened under a menu picture composed into a picture of out_w x out_h
+ * (rows out_pitch apart; 32-bit with colours, else 8-bit). pic: the menu picture composed. 1 if
+ * it is to be: then widen_rows widens it, a band of rows at a time (on any thread). */
+static int widen_prepare(const uint8_t *pic, int pitch, int out_w, int out_h, int out_pitch,
+                         const struct layout *l, const uint32_t *colours)
 {
-    static int16_t source_x[RENDER_LIMIT_W], menu_x[RENDER_LIMIT_W];
     static int logged;
-    double kx, ky, top;
-    int i, n = 0, same = 0, x, y;
+    double kx;
+    int i, n = 0, same = 0, x;
     if (!bg_valid || out_w > RENDER_LIMIT_W || out_w <= MENU_W * l->sx || MENU_SCREEN == 0x12)
-        return;  /* 0x12: the end video, which reads its chunks into the background's buffer */
+        return 0;  /* 0x12: the end video, which reads its chunks into the background's buffer */
     for (i = 0; i < MENU_W * MENU_H; i += 97, n++)  /* this picture is drawn on this background? */
         same += pic[(i / MENU_W) * pitch + i % MENU_W] == bg_copy[i];
     if (same * 5 < n)
-        return;
+        return 0;
     kx = (double)out_w / MENU_W;
-    ky = kx * l->sy / l->sx;
-    top = background_top(out_h / ky);
+    widen.ky = kx * l->sy / l->sx;
+    widen.top = background_top(out_h / widen.ky);
     if (!logged++)
-        brr_log("menu: widescreen backgrounds: %s widened %.2f x %.2f to %dx%d, rows from %.1f shown", bg_name, kx, ky,
-                out_w, out_h, top);
+        brr_log("menu: widescreen backgrounds: %s widened %.2f x %.2f to %dx%d, rows from %.1f shown", bg_name, kx,
+                widen.ky, out_w, out_h, widen.top);
     for (x = 0; x < out_w; x++) {
         int sxp = (int)((x + 0.5) / kx);
-        source_x[x] = (int16_t)(sxp > MENU_W - 1 ? MENU_W - 1 : sxp);
-        menu_x[x] = (int16_t)(x >= l->x && x < l->x + MENU_W * l->sx ? (x - l->x) / l->sx : -1);
+        widen.source_x[x] = (int16_t)(sxp > MENU_W - 1 ? MENU_W - 1 : sxp);
+        widen.menu_x[x] = (int16_t)(x >= l->x && x < l->x + MENU_W * l->sx ? (x - l->x) / l->sx : -1);
     }
-    for (y = 0; y < out_h; y++) {
-        int sy = (int)(top + (y + 0.5) / ky + 1000) - 1000;
+    widen.pic = pic;
+    widen.pitch = pitch;
+    widen.out_w = out_w;
+    widen.out_pitch = out_pitch;
+    widen.l = *l;
+    widen.colours = colours;
+    return 1;
+}
+
+/* The prepared background widened under the menu in out's rows y0 to y1 - 1 */
+static void widen_rows(void *out, int y0, int y1)
+{
+    const struct layout *l = &widen.l;
+    const uint32_t *colours = widen.colours;
+    int x, y, out_w = widen.out_w;
+    for (y = y0; y < y1; y++) {
+        int sy = (int)(widen.top + (y + 0.5) / widen.ky + 1000) - 1000;
         int my = y >= l->y && y < l->y + MENU_H * l->sy ? (y - l->y) / l->sy : -1;
-        const uint8_t *menu_row = my >= 0 ? pic + (size_t)my * pitch : NULL;
+        const uint8_t *menu_row = my >= 0 ? widen.pic + (size_t)my * widen.pitch : NULL;
         const uint8_t *bg_row = my >= 0 ? bg_copy + my * MENU_W : NULL;
         const uint8_t *src = sy >= 0 && sy < MENU_H ? bg_copy + sy * MENU_W : NULL;
         for (x = 0; x < out_w; x++) {
-            int mx = menu_x[x];
+            int mx = widen.menu_x[x];
             uint8_t v;
             if (menu_row && mx >= 0 && menu_row[mx] != bg_row[mx])
                 continue;  /* the menu's own pixel */
-            v = src ? src[source_x[x]] : 0;
+            v = src ? src[widen.source_x[x]] : 0;
             if (colours)
-                ((uint32_t *)out)[(size_t)y * out_pitch + x] = src ? colours[v] : 0;
+                ((uint32_t *)out)[(size_t)y * widen.out_pitch + x] = src ? colours[v] : 0;
             else
-                ((uint8_t *)out)[(size_t)y * out_pitch + x] = v;
+                ((uint8_t *)out)[(size_t)y * widen.out_pitch + x] = v;
         }
     }
+}
+
+/* After a menu picture is composed: the background widened under it, on this thread */
+static void widen_background(const uint8_t *pic, int pitch, void *out, int out_w, int out_h, int out_pitch,
+                             const struct layout *l, const uint32_t *colours)
+{
+    if (widen_prepare(pic, pitch, out_w, out_h, out_pitch, l, colours))
+        widen_rows(out, 0, out_h);
 }
 
 static int wide_menus(int w, int h)
@@ -612,37 +645,54 @@ static uint32_t blend256(uint32_t a, uint32_t b, uint32_t t)
          | (((a & 0x00FF00u) * (256 - t) + (b & 0x00FF00u) * t) >> 8 & 0x00FF00u);
 }
 
-/* As compose, in 32 bits: each game pixel through the palette, a smoothly shaded one (shade.c)
- * blended between its shade and the next, and the sky's marker pixels (sky.c) coloured per
- * final pixel, so a row with sky in it is worked out afresh each time. origin: where the
- * picture is in the game's memory (in may be a copy of it). */
-static void compose32(const uint8_t *in, const uint8_t *origin, int w, int h, int in_pitch, uint32_t *out,
-                      int out_w, int out_h, int out_pitch, const struct layout *l, int sky)
+/* One full-colour picture being composed, shared by its bands (brr_threads_run): only read
+ * while they run. */
+struct compose_job {
+    const uint8_t *in, *origin;
+    int w, h, in_pitch;
+    uint32_t *out;
+    int out_w, out_h, out_pitch;
+    struct layout l;
+    int sky;      /* the smooth sky's views are ready (sky.c) */
+    int picture;  /* compose the game's picture (not when the widescreen splash was drawn instead) */
+    int widen;    /* then widen the menu's background under it (prepared: widen_prepare) */
+    int hud;      /* then lay the race HUD over it (prepared: hud.c) */
+};
+
+/* As compose, in 32 bits, for the final picture's rows y0 to y1 - 1: each game pixel through the
+ * palette, a smoothly shaded one (shade.c) blended between its shade and the next, and the sky's
+ * marker pixels (sky.c) coloured per final pixel, so a row with sky in it is worked out afresh
+ * each time. origin: where the picture is in the game's memory (in may be a copy of it). A row
+ * repeating the one above is copied from it, except at y0, which belongs to another band's. */
+static void compose32_rows(const struct compose_job *j, int y0, int y1)
 {
-    int y, row = 0, cols = w, rows = h, view = -1, marked = 0;
-    int left = l->x, width = w * l->sx;
+    const struct layout *l = &j->l;
+    const uint8_t *in = j->in;
+    uint32_t *out = j->out;
+    int y, cols = j->w, rows = j->h, view = -1, marked = 0, out_w = j->out_w, in_pitch = j->in_pitch;
+    int left = l->x, width = j->w * l->sx;
     if (left + width > out_w) {
         cols = (out_w - left) / l->sx;
         width = cols * l->sx;
     }
-    if (l->y + rows * l->sy > out_h)
-        rows = (out_h - l->y) / l->sy;
-    for (y = 0; y < out_h; y++) {
-        uint32_t *o = out + (size_t)y * (size_t)out_pitch;
-        int first = (y - l->y) % l->sy == 0;
+    if (l->y + rows * l->sy > j->out_h)
+        rows = (j->out_h - l->y) / l->sy;
+    for (y = y0; y < y1; y++) {
+        uint32_t *o = out + (size_t)y * (size_t)j->out_pitch;
+        int row = (y - l->y) / l->sy, first = (y - l->y) % l->sy == 0 || y == y0;
         if (!(y >= l->y && row < rows)) {
             fill32(o, 0, out_w);
             continue;
         }
         if (first) {
-            view = sky ? brr_sky_view_of_row(row) : -1;
+            view = j->sky ? brr_sky_view_of_row(row) : -1;
             marked = view >= 0 && memchr(in + (size_t)row * (size_t)in_pitch, SKY_MARKER, (size_t)cols) != NULL;
         }
         if (!first && !marked) {  /* a repeat of the row above */
-            memcpy(o, o - out_pitch, (size_t)out_w * 4);
+            memcpy(o, o - j->out_pitch, (size_t)out_w * 4);
         } else {
             const uint8_t *p = in + (size_t)row * (size_t)in_pitch;
-            const uint16_t *side = brr_shade_row(origin + (size_t)row * (size_t)in_pitch, cols);
+            const uint16_t *side = brr_shade_row(j->origin + (size_t)row * (size_t)in_pitch, cols);
             uint32_t *q = o + left;
             int x, k;
             fill32(o, 0, left);
@@ -661,9 +711,120 @@ static void compose32(const uint8_t *in, const uint8_t *origin, int w, int h, in
             }
             fill32(o + left + width, 0, out_w - left - width);
         }
-        if ((y - l->y) % l->sy == l->sy - 1)
-            row++;
     }
+}
+
+/* Where band b of n starts in the final picture: at the start of a row of the game's picture,
+ * so that a band copies repeated rows only from its own */
+static int band_start(const struct compose_job *j, int b, int n)
+{
+    int y = j->out_h * b / n, sy = j->l.sy, ly = j->l.y;
+    if (b <= 0)
+        return 0;
+    if (b >= n)
+        return j->out_h;
+    if (y > ly)
+        y = ly + (y - ly + sy - 1) / sy * sy;
+    return y < j->out_h ? y : j->out_h;
+}
+
+/* A band of the picture: composed, a menu's background widened under it, then the HUD laid over
+ * it, as the whole picture would be one step after another (on any of the pool's threads) */
+static void __cdecl compose_band(void *ctx, int band, int bands)
+{
+    const struct compose_job *j = (const struct compose_job *)ctx;
+    int y0 = band_start(j, band, bands), y1 = band_start(j, band + 1, bands);
+    if (y1 <= y0)
+        return;
+    if (j->picture)
+        compose32_rows(j, y0, y1);
+    if (j->widen)
+        widen_rows(j->out, y0, y1);
+    if (j->hud)
+        brr_hud_rows(j->out, y0, y1);
+}
+
+/* [debug] threads_check: each picture composed in bands is composed again, as one band on this
+ * thread, and the two compared (not when the widescreen splash was drawn instead, before the
+ * bands); logged every 10 seconds, with the first few differences, and the time each way */
+static void threads_check(const struct compose_job *j, int bands, int64_t in_bands)
+{
+    static uint32_t *copy;
+    static size_t copy_size;
+    static uint32_t checked, differed, pixels, examples;
+    static int64_t time_bands, time_one;
+    static DWORD since;
+    struct compose_job serial = *j;
+    int64_t started;
+    size_t need = (size_t)j->out_pitch * (size_t)j->out_h * 4;
+    uint32_t diff = 0;
+    int x, y, fx = 0, fy = 0;
+    if (need > copy_size) {
+        if (copy)
+            HeapFree(GetProcessHeap(), 0, copy);
+        copy = (uint32_t *)HeapAlloc(GetProcessHeap(), 0, need);
+        copy_size = copy ? need : 0;
+        if (!copy)
+            return;
+    }
+    serial.out = copy;
+    started = brr_qpc();
+    compose_band(&serial, 0, 1);
+    time_one += brr_qpc() - started;
+    time_bands += in_bands;
+    for (y = 0; y < j->out_h; y++) {
+        const uint32_t *a = j->out + (size_t)y * (size_t)j->out_pitch, *b = copy + (size_t)y * (size_t)j->out_pitch;
+        for (x = 0; x < j->out_w; x++)
+            if (a[x] != b[x] && !diff++) {
+                fx = x;
+                fy = y;
+            }
+    }
+    checked++;
+    if (diff) {
+        differed++;
+        pixels += diff;
+        if (examples++ < 5)
+            brr_log("threads check: the %dx%d picture in %d bands differs from one band's in %lu pixels, the first at "
+                    "%d,%d (screen 0x%02X)", j->out_w, j->out_h, bands, (unsigned long)diff, fx, fy,
+                    (unsigned)*(volatile uint16_t *)G_screen_current);
+    }
+    if (!since)
+        since = GetTickCount();
+    if (GetTickCount() - since >= 10000) {
+        int64_t freq = brr_qpc_freq();
+        brr_log("threads check: %lu pictures composed both ways (in %d bands, and in one): %lu differed (%lu pixels); "
+                "%ld us a picture in the bands, %ld in one", (unsigned long)checked, bands, (unsigned long)differed,
+                (unsigned long)pixels, (long)(time_bands * 1000000 / freq / checked),
+                (long)(time_one * 1000000 / freq / checked));
+        since = GetTickCount();
+    }
+}
+
+/* The time composing takes, for the log every 10 seconds: in all, and in the bands */
+static int64_t compose_time, compose_worst, compose_since, compose_bands, compose_sky;
+static uint32_t compose_frames;
+
+static void compose_timed(int64_t started, int64_t in_sky, int64_t in_bands, int out_w, int out_h, int bands)
+{
+    int64_t now = brr_qpc(), took = now - started, freq = brr_qpc_freq();
+    compose_time += took;
+    compose_bands += in_bands;
+    compose_sky += in_sky;
+    if (took > compose_worst)
+        compose_worst = took;
+    compose_frames++;
+    if (!compose_since)
+        compose_since = now;
+    if (now - compose_since < freq * 10)
+        return;
+    brr_log("threads: composing: %ld us a picture on average (the sky's tables %ld, the bands %ld), %ld at most, over "
+            "%lu pictures (the last %dx%d, in %d band(s))", (long)(compose_time * 1000000 / freq / compose_frames),
+            (long)(compose_sky * 1000000 / freq / compose_frames), (long)(compose_bands * 1000000 / freq / compose_frames),
+            (long)(compose_worst * 1000000 / freq), (unsigned long)compose_frames, out_w, out_h, bands);
+    compose_since = now;
+    compose_time = compose_worst = compose_bands = compose_sky = 0;
+    compose_frames = 0;
 }
 
 /* The game picture last shown, kept for a fade's steps: an 8-bit screen keeps showing the
@@ -678,8 +839,10 @@ static int shown_w, shown_h, replaying, shown_hud;
  * 0 when there's nothing to compose. */
 int brr_render_compose32(uint32_t *out, int out_w, int out_h, int out_pitch)
 {
+    static struct compose_job job;
     const uint8_t *pixels, *origin;
-    int w, h, pitch, sky;
+    int w, h, pitch, bands;
+    int64_t started, in_sky, in_bands;
     struct layout l;
     if (!brr_full_colour || out_w <= 0 || out_h <= 0)
         return 0;
@@ -704,22 +867,43 @@ int brr_render_compose32(uint32_t *out, int out_w, int out_h, int out_pitch)
             shown_h = h;
         }
     }
+    started = brr_qpc();
     menu_square = brr_widescreen && globe_screen();
     fit(w, h, out_w, out_h, &l);
     palette_colours();
-    sky = brr_sky_begin(origin, w, h, pitch, l.sx, l.sy, l.x, l.y) > 0;
+    /* everything the bands read is made first: the palette, the sky's tables, the HUD's layout */
+    job.in = pixels;
+    job.origin = origin;
+    job.w = w;
+    job.h = h;
+    job.in_pitch = pitch;
+    job.out = out;
+    job.out_w = out_w;
+    job.out_h = out_h;
+    job.out_pitch = out_pitch;
+    job.l = l;
+    in_sky = brr_qpc();
+    job.sky = brr_sky_begin(origin, w, h, pitch, l.sx, l.sy, l.x, l.y) > 0;
+    in_sky = brr_qpc() - in_sky;
     if (!replaying)  /* a fade's steps keep the splash the picture was shown as */
         splash_shown = brr_splash_on;
-    if (!(wide_menus(w, h) && splash_shown && draw_splash_wide(out, out_w, out_h, out_pitch, &l, colours))) {
-        compose32(pixels, origin, w, h, pitch, out, out_w, out_h, out_pitch, &l, sky);
-        if (wide_menus(w, h))
-            widen_background(pixels, pitch, out, out_w, out_h, out_pitch, &l, colours);
-    }
+    job.picture = !(wide_menus(w, h) && splash_shown && draw_splash_wide(out, out_w, out_h, out_pitch, &l, colours));
+    job.widen = job.picture && wide_menus(w, h)
+             && widen_prepare(pixels, pitch, out_w, out_h, out_pitch, &l, colours);
     /* the race HUD (hud.c) on top; a fade's steps keep the HUD the picture was shown with */
     if (!replaying)
-        shown_hud = brr_hud_overlay(origin, w, h, out, out_w, out_h, out_pitch, l.x, l.y, l.sx, l.sy, colours, 0);
-    else if (shown_hud)
-        brr_hud_overlay(origin, w, h, out, out_w, out_h, out_pitch, l.x, l.y, l.sx, l.sy, colours, 1);
+        job.hud = shown_hud = brr_hud_prepare(origin, w, h, out_w, out_h, out_pitch, l.x, l.y, l.sx, l.sy, colours, 0);
+    else
+        job.hud = shown_hud && brr_hud_prepare(origin, w, h, out_w, out_h, out_pitch, l.x, l.y, l.sx, l.sy, colours, 1);
+    bands = brr_threads_bands();
+    if (bands > out_h)
+        bands = out_h;
+    in_bands = brr_qpc();
+    brr_threads_run(bands, compose_band, &job);
+    in_bands = brr_qpc() - in_bands;
+    if (cfg.debug_threads_check && bands > 1 && job.picture)
+        threads_check(&job, bands, in_bands);
+    compose_timed(started, in_sky, in_bands, out_w, out_h, bands);
     final_w = out_w;
     final_h = out_h;
     log_layout(w, h, out_w, out_h, &l);

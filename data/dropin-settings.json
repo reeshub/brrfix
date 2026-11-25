@@ -76,6 +76,9 @@
                 "choices": [["256 colours (1996)", "0"], ["Full colour", "1"]]}},
   {"section": "display", "key": "smooth_sky", "type": "int", "default": 1, "launcher": {"control": "IDC_SMOOTH_SKY"}},
   {"section": "display", "key": "smooth_shading", "type": "int", "default": 1, "launcher": {"control": "IDC_SMOOTH_SHADING"}},
+  {"section": "display", "key": "threads", "type": "int", "default": "auto", "keywords": {"auto": 0}, "min": 0, "max": 16,
+   "invalid": 0, "launcher": {"control": "IDC_THREADS", "list": "thread_counts",
+   "choices": [["Automatic", "auto"], ["1 (off)", "1"], ["2", "2"], ["4", "4"], ["8", "8"]]}},
   {"section": "display", "key": "hud", "type": "choice", "default": "lowres", "field": "hud_lowres",
    "choices": [{"value": "lowres", "number": 1}, {"value": "game", "number": 0}], "other": 1},
   {"section": "display", "key": "hud_size", "type": "choice", "default": "small", "field": "hud_large",
@@ -181,6 +184,7 @@
   {"section": "debug", "key": "horizon_log", "type": "int", "default": 0},
   {"section": "debug", "key": "sound_log", "type": "int", "default": 0},
   {"section": "debug", "key": "shot_tick", "type": "int", "default": 0},
+  {"section": "debug", "key": "threads_check", "type": "int", "default": 0},
   {"section": "debug", "key": "shade_no_corners", "type": "int", "default": 0},
   {"section": "debug", "key": "patch_dump", "type": "int", "default": 0},
   {"section": "debug", "key": "close_ups", "type": "int", "default": 0}
