@@ -269,7 +269,9 @@ int brr_sky_view_of_row(int gy)
     return -1;
 }
 
-/* count final pixels from (fx, fy) in the sky of view i */
+/* count final pixels from (fx, fy) in the sky of view i. s0, ds_dx and ds_dy are whole numbers,
+ * so the starting s is exact, and a run of pixels gets the same colours as each pixel worked
+ * out on its own. */
 void brr_sky_span(uint32_t *out, int fx, int fy, int count, int i)
 {
     const struct sky_view *v = &views[i];

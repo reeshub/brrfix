@@ -698,8 +698,13 @@ static void compose32_rows(const struct compose_job *j, int y0, int y1)
             fill32(o, 0, left);
             for (x = 0; x < cols; x++, q += l->sx) {
                 uint8_t v = p[x];
-                if (v == SKY_MARKER && marked) {
-                    brr_sky_span(q, left + x * l->sx, y, l->sx, view);
+                if (v == SKY_MARKER && marked) {  /* a run of sky at once: the same colours as pixel by pixel */
+                    int run = 1;
+                    while (x + run < cols && p[x + run] == SKY_MARKER)
+                        run++;
+                    brr_sky_span(q, left + x * l->sx, y, run * l->sx, view);
+                    x += run - 1;
+                    q += (run - 1) * l->sx;
                 } else {
                     uint32_t c = colours[v];
                     if (side && (side[x] & 0xFF) && (side[x] >> 8) == v && v != 255
@@ -751,7 +756,7 @@ static void threads_check(const struct compose_job *j, int bands, int64_t in_ban
 {
     static uint32_t *copy;
     static size_t copy_size;
-    static uint32_t checked, differed, pixels, examples;
+    static uint32_t checked, differed, pixels, examples, window;
     static int64_t time_bands, time_one;
     static DWORD since;
     struct compose_job serial = *j;
@@ -794,10 +799,12 @@ static void threads_check(const struct compose_job *j, int bands, int64_t in_ban
     if (GetTickCount() - since >= 10000) {
         int64_t freq = brr_qpc_freq();
         brr_log("threads check: %lu pictures composed both ways (in %d bands, and in one): %lu differed (%lu pixels); "
-                "%ld us a picture in the bands, %ld in one", (unsigned long)checked, bands, (unsigned long)differed,
-                (unsigned long)pixels, (long)(time_bands * 1000000 / freq / checked),
-                (long)(time_one * 1000000 / freq / checked));
+                "the last 10 s, %ld us a picture in the bands, %ld in one", (unsigned long)checked, bands,
+                (unsigned long)differed, (unsigned long)pixels, (long)(time_bands * 1000000 / freq / (checked - window)),
+                (long)(time_one * 1000000 / freq / (checked - window)));
         since = GetTickCount();
+        window = checked;
+        time_bands = time_one = 0;
     }
 }
 
