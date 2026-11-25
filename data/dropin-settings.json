@@ -181,6 +181,9 @@
   {"section": "debug", "key": "horizon_log", "type": "int", "default": 0},
   {"section": "debug", "key": "sound_log", "type": "int", "default": 0},
   {"section": "debug", "key": "shot_tick", "type": "int", "default": 0},
+  {"section": "debug", "key": "shot_every", "type": "int", "default": 0},
+  {"section": "debug", "key": "shot_count", "type": "int", "default": 100, "min": 0, "max": 10000},
+  {"section": "debug", "key": "demo_ticks", "type": "int", "default": 0, "min": 0, "max": 1000000},
   {"section": "debug", "key": "shade_no_corners", "type": "int", "default": 0},
   {"section": "debug", "key": "patch_dump", "type": "int", "default": 0},
   {"section": "debug", "key": "close_ups", "type": "int", "default": 0}

@@ -3390,6 +3390,18 @@
     }
    ],
    "patch": "The model cache's post-load hook (the .3DW cache 0x542A90, +0x10: model_link 0x445F20) -> brr_hook_model_link (thunks.asm): the content patches (patch.c, brr_content_model) on the model's data as loaded, then model_link as before."
+  },
+  {
+   "name": "demo_length",
+   "fix": "demo_length",
+   "address": "0x414C40",
+   "original": "34 08 00 00",
+   "code": [
+    {
+     "u32": "cfg.debug_demo_ticks > 1 ? cfg.debug_demo_ticks - 1 : 0x834"
+    }
+   ],
+   "patch": "[debug] demo_ticks (tests: python3 brr.py fault-scan films more of each course). race_check_end (0x414BD4, from race_draw), in the attract demo only (game mode 2, without -DEMO): CMP dword [race_clock],0x834; JLE (the demo ends once the race clock passes 2,100 ticks, about 30 s) -> demo_ticks - 1"
   }
  ],
  "protected_about": "Game functions reachable from the race tick (direct calls, Phase 3 call graph) except approach_clamped and menu_mouse_update (0x4274FC, the menus' mouse position, skipped in a race), which are patched on purpose, and (2026-11-16, [sound] distance_volume) ds_set_volume, ds_set_pan ([sound] stereo_pan) and sound_update_vehicles: the volume and pan DirectSound is given, and the order the vehicles' sounds are gathered in (each still once, so as many rand() calls); neither changes the game's state. The DLL hashes them before and after patching. With [sound] channels=16 the sound channel layer is patched throughout (ds_is_playing, ds_load_sample, ds_play, ds_set_frequency, ds_shutdown, ds_stop, sound_channel_find, sound_channel_find_free, sound_channel_mark_oneshot, sound_channel_play, sound_channel_stop, sound_channels_shutdown, sound_request_add, sound_update_channels, vehicle_sounds): its tables move to 16 channels and requests of our own, with the same layout, and its loops and limits follow; vehicle_sounds still calls rand() once per vehicle, so the game's state is unchanged.",

@@ -64,6 +64,7 @@ struct sky_view {
 static struct sky_view views[VIEWS];
 static int view_count, presented;      /* presented: the next sky_draw starts a new frame */
 static uint32_t frames_logged;
+static int layout_sx, layout_sy, layout_lx, layout_ly;  /* the last brr_sky_begin's enlargement */
 
 /* sky_draw (0x41A4D0, stdcall) is called as GC_sky_draw (gamesyms.c: through a variable holding
  * its address, as Watcom compiles a call through a constant address cast to a function pointer
@@ -196,6 +197,10 @@ int brr_sky_begin(const uint8_t *picture, int pic_w, int pic_h, int pitch, int s
     int i, j;
     (void)pic_w;
     presented = 1;
+    layout_sx = sx;
+    layout_sy = sy;
+    layout_lx = lx;
+    layout_ly = ly;
     if (!brr_sky_active)
         return 0;
     for (i = 0; i < view_count; i++) {
@@ -236,6 +241,38 @@ int brr_sky_begin(const uint8_t *picture, int pic_w, int pic_h, int pitch, int s
                 view_count, views[0].height_d, views[0].pitch, (int)CAMERA_ROLL, views[0].cx, views[0].cy,
                 views[0].psx, views[0].psy);
     return view_count;
+}
+
+/* For [debug] shot_every (debug.c): the model of each view in the picture last presented, and
+ * that picture's enlargement into the final one (layout[4]: sx, sy, lx, ly). Returns the views. */
+int brr_sky_views(struct brr_sky_info *out, int max, int *layout)
+{
+    int i, n = 0;
+    layout[0] = layout_sx;
+    layout[1] = layout_sy;
+    layout[2] = layout_lx;
+    layout[3] = layout_ly;
+    if (!brr_sky_active)
+        return 0;
+    for (i = 0; i < view_count && n < max; i++) {
+        const struct sky_view *v = &views[i];
+        if (!v->bands)
+            continue;
+        out[n].ox = v->ox;
+        out[n].oy = v->oy;
+        out[n].width = v->width;
+        out[n].height = v->height;
+        out[n].cx = v->cx;
+        out[n].cy = v->cy;
+        out[n].psx = v->psx;
+        out[n].psy = v->psy;
+        out[n].nx = v->nx;
+        out[n].ny = v->ny;
+        out[n].height_d = v->height_d;
+        out[n].pitch = v->pitch;
+        n++;
+    }
+    return n;
 }
 
 /* The view (or -1) that the game picture's row gy belongs to */
