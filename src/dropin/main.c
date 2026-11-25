@@ -216,6 +216,7 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved)
         brr_interp_setup();
         brr_debug_setup();
         brr_shade_census_setup();
+        brr_frames_setup();  /* after the census: the pixel count wraps its stubs */
     } else if (reason == DLL_PROCESS_DETACH) {
         brr_interp_close();
         if (log_file) {

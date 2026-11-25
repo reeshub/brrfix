@@ -11,7 +11,7 @@
 #include "menunav.h"
 
 extern int64_t brr_prof_draw, brr_prof_ticks;  /* clock.c: the clock log's split of a frame */
-static int64_t prof_mark;
+static int64_t prof_mark, waited_before;
 
 static void (*const BEFORE_TICK[])(void) = {
     brr_debug_before_tick,      /* debug.c: scripted inputs and the write-set */
@@ -72,19 +72,23 @@ void __cdecl brr_before_tick(void)
 
 void __cdecl brr_after_tick(void)
 {
-    brr_prof_ticks += brr_qpc() - prof_mark;
+    int64_t ticked = brr_qpc() - prof_mark;
+    brr_prof_ticks += ticked;
+    brr_frames_add(FT_TICKS, ticked);
     RUN(AFTER_TICK);
 }
 
 void __cdecl brr_before_draw(void)
 {
-    prof_mark = brr_qpc();
+    prof_mark = brr_draw_began = brr_qpc();
+    waited_before = brr_paced_waited;
     RUN(BEFORE_DRAW);
 }
 
 void __cdecl brr_after_draw(void)
 {
-    brr_prof_draw += brr_qpc() - prof_mark;
+    brr_prof_draw += brr_qpc() - prof_mark - (brr_paced_waited - waited_before);  /* not the present's wait */
+    brr_draw_began = 0;
     RUN(AFTER_DRAW);
 }
 

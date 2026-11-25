@@ -205,6 +205,8 @@ static int returning;     /* the window is back after the game */
 
 static int page_of(int id)
 {
+    if (id >= IDC_ADVANCED_MORE && id <= IDC_ADVANCED_MORE_LAST)  /* resource.h: more of the Advanced tab */
+        return (IDC_PAGE_ADVANCED - IDC_PAGE_GENERAL) / 100;
     return id >= IDC_PAGE_GENERAL && id < IDC_PAGE_GENERAL + TAB_COUNT * 100 ? (id - IDC_PAGE_GENERAL) / 100 : -1;
 }
 
@@ -345,6 +347,11 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_SORT_FOOT:
     case IDC_CLOSE_GAPS:
     case IDC_HORIZON:
+    case IDC_FRAME_GROUP:
+    case IDC_FRAME_DISPLAY:
+    case IDC_FRAME_DISPLAY_LABEL:
+    case IDC_PACE:
+    case IDC_PACE_LABEL:
         return !fresh;
     }
     return 0;
@@ -605,6 +612,10 @@ static const struct { int id; const char *text; } tips[] = {
     {IDC_RATE, "Game ticks a second: 70.0 as the DOS version (real time), or 71.43 as the 1996 Windows version ran (2% fast)."},
     {IDC_CAP, "After a pause, how much missed game time is caught up at once: 8 ticks, or 35 as the original (see Help)."},
     {IDC_LOG, "Writes BRRFIX.LOG next to the launcher: what was fixed, for bug reports."},
+    {IDC_FRAME_DISPLAY, "Shows the frame rate in the picture's bottom right corner, or the frame rate and a graph of "
+                        "the last frames' times, split into what took them (see Help)."},
+    {IDC_PACE, "When shown: each picture is worked out for the moment it's handed to the screen, and handed over "
+               "then, for steadier motion. Frame start: for when the frame starts, as before (see Help)."},
     {IDC_RELEASES, "Opens github.com/reeshub/brrfix/releases in your web browser, to see if there's a newer version."},
     {IDC_DRAWDIST, "How far the ground, scenery and other vehicles are drawn: the options menu's sliders, or 25, "
                    "44 or 60 squares (the most the engine's numbers allow). Further costs frame rate."},

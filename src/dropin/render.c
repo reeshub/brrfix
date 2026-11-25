@@ -579,6 +579,7 @@ const uint8_t *brr_render_compose(int out_w, int out_h, int out_pitch)
             widen_background(pixels, pitch, out, out_w, out_h, out_pitch, &l, NULL);
     }
     brr_hud_overlay(pixels, w, h, out, out_w, out_h, out_pitch, l.x, l.y, l.sx, l.sy, NULL, 0);
+    brr_frame_display_draw(out, out_w, out_h, out_pitch, NULL);
     final_w = out_w;
     final_h = out_h;
     log_layout(w, h, out_w, out_h, &l);
@@ -720,6 +721,7 @@ int brr_render_compose32(uint32_t *out, int out_w, int out_h, int out_pitch)
         shown_hud = brr_hud_overlay(origin, w, h, out, out_w, out_h, out_pitch, l.x, l.y, l.sx, l.sy, colours, 0);
     else if (shown_hud)
         brr_hud_overlay(origin, w, h, out, out_w, out_h, out_pitch, l.x, l.y, l.sx, l.sy, colours, 1);
+    brr_frame_display_draw(out, out_w, out_h, out_pitch, colours);
     final_w = out_w;
     final_h = out_h;
     log_layout(w, h, out_w, out_h, &l);
@@ -771,7 +773,10 @@ static int present_full_colour(void)
     surface = *(uint8_t **)(desc + 0x24);
     bits = *(DWORD *)(desc + 0x54);  /* ddpfPixelFormat.dwRGBBitCount */
     if (bits == 32 && surface) {
-        if (brr_render_compose32((uint32_t *)surface, (int)width, (int)height, pitch / 4))
+        int64_t composing = brr_qpc();
+        int composed = brr_render_compose32((uint32_t *)surface, (int)width, (int)height, pitch / 4);
+        brr_frames_add(FT_COMPOSE, brr_qpc() - composing);
+        if (composed)
             brr_debug_frame_shot((const uint32_t *)surface, (int)width, (int)height, pitch / 4);
         else
             for (; height > 0; height--)
@@ -783,6 +788,7 @@ static int present_full_colour(void)
             brr_log("render: full colour: the surface has %lu bits per pixel, not 32", (unsigned long)bits);
         return 1;
     }
+    brr_frames_handover();  /* pace=present: the wait for the deadline (frametime.c) */
     result = ((flip_fn)METHOD(primary, 0x2C))(primary, NULL, 0);
     if (result == DDERR_LOST)
         ((restore_fn)METHOD(primary, 0x6C))(primary);
@@ -1230,36 +1236,49 @@ void brr_mouse_settle(void)
 static int64_t present_mark;  /* for the clock log's presenting time */
 extern int64_t brr_prof_present;
 
+static int handed_over(int result)
+{
+    brr_frames_handover();  /* the game's own Flip (or the window's blit) follows */
+    return result;
+}
+
 int __cdecl brr_render_before_present(void)
 {
     const uint8_t *out;
+    int64_t composing;
     present_mark = brr_qpc();
+    brr_frames_present_begin();
     game_source = NULL;
     display_list_sample();
     brr_shade_census_report();
     brr_debug_every_frame();
     if (!brr_renderer_active || *GAME_WINDOWED || !mode_w || switching)
-        return 0;  /* the game's own window: display.c */
+        return handed_over(0);  /* the game's own window: display.c */
     follow_picture_size();
     if (!DD_READY || !mode_w)
-        return 0;
+        return handed_over(0);
     if (brr_full_colour)
-        return present_full_colour();
+        return handed_over(present_full_colour());
+    composing = brr_qpc();
     out = brr_render_compose(mode_w, mode_h, mode_w);
+    brr_frames_add(FT_COMPOSE, brr_qpc() - composing);
     if (!out)
-        return 0;
+        return handed_over(0);
     game_source = PRESENT_SOURCE;
     game_frame_w = FRAME_W;
     game_frame_h = FRAME_H;
     PRESENT_SOURCE = (uint8_t *)out;
     FRAME_W = mode_w;
     FRAME_H = mode_h;
-    return 0;
+    return handed_over(0);
 }
 
 void __cdecl brr_render_after_present(void)
 {
-    brr_prof_present += brr_qpc() - present_mark;
+    static int64_t waited;
+    brr_prof_present += brr_qpc() - present_mark - (brr_paced_waited - waited);  /* not pace=present's wait */
+    waited = brr_paced_waited;
+    brr_frames_present_end();
     if (game_source) {
         PRESENT_SOURCE = game_source;
         FRAME_W = game_frame_w;

@@ -139,9 +139,12 @@ static void wait_until(int64_t target_raw)
     }
 }
 
+void brr_clock_wait_until(int64_t when) { wait_until(load_qpc + when); }
+
 /* ---- frame pacing ---- */
 int brr_cnc_ddraw, brr_vsync_active;
 static void *direct_draw;  /* our own IDirectDraw, only for WaitForVerticalBlank */
+static int pace_present;   /* [clock] pace=present: the deadline from frametime.c, waited for at the present */
 
 static void *create_direct_draw(void)
 {
@@ -171,6 +174,7 @@ static void choose_pacing(void)
         frame_limit_hz = 0;
         brr_log("pacing: by cnc-ddraw ([clock] pacing=cnc-ddraw): its maxgameticks and vsync in ddraw.ini; "
                 "the drop-in's frame limit and vsync are off");
+        brr_frames_pacing(0, refresh_rate(), 0);
         return;
     }
     if (cfg.vsync && brr_cnc_ddraw)
@@ -187,6 +191,9 @@ static void choose_pacing(void)
     brr_log("pacing: by the drop-in%s; frame limit %s%lu fps; vsync %s", brr_cnc_ddraw ? " (cnc-ddraw present)" : "",
             frame_limit_hz ? "" : "unlocked: ", (unsigned long)frame_limit_hz,
             brr_vsync_active ? "on (before the windowed present; then frame_limit=auto steps aside in a window)" : "off");
+    /* the Modern renderer only: the original's frames stay as they were */
+    pace_present = cfg.pace_present && brr_renderer_active && frame_limit_hz && !brr_vsync_active;
+    brr_frames_pacing(frame_limit_hz, refresh_rate(), cfg.pace_present && brr_renderer_active && !brr_vsync_active);
 }
 
 /* Before the game blits its frame into its window (0x42CD2C, from the present). */
@@ -250,6 +257,7 @@ void brr_clock_report(int final)
     }
     stats_draw = stats_present = 0;
     stats_draw_frames = 0;
+    brr_frames_report(final);
     brr_display_list_report();
     if (cfg.clock_original && cb_count) {
         int64_t mean_us = cb_sum * 1000000 / freq / cb_count;
@@ -274,6 +282,7 @@ void brr_clock_report(int final)
 uint32_t __cdecl brr_clock_read(void)
 {
     static int started;
+    brr_frames_frame_start();
     if (cfg.music)
         brr_music_reassert();
     if (!started) {
@@ -305,7 +314,11 @@ uint32_t __cdecl brr_clock_read(void)
     int64_t wait_start = qpc_raw();
     /* in a window with vsync on, the vertical-blank wait paces an automatic limit */
     int vsync_paces = brr_vsync_active && cfg.frame_limit == FRAME_LIMIT_AUTO && *GAME_WINDOWED;
-    if (frame_limit_hz && !vsync_paces) {
+    int64_t moment = 0;
+    if (pace_present) {
+        /* the frame is worked out for its deadline, which its present waits for (frametime.c) */
+        moment = load_qpc + brr_frames_deadline(qpc_raw() - load_qpc);
+    } else if (frame_limit_hz && !vsync_paces) {
         int64_t period = freq / frame_limit_hz;
         int64_t now = qpc_raw();
         if (pace_next && now < pace_next)
@@ -317,7 +330,13 @@ uint32_t __cdecl brr_clock_read(void)
     int64_t now = qpc_raw();
     int64_t this_wait = now - wait_start;
     uint32_t fraction;
-    uint32_t count = ticks_at(now, &fraction);
+    uint32_t count;
+    if (!pace_present)
+        moment = now;
+    else
+        this_wait = 0;  /* pace=present: frametime.c counts its own waits */
+    count = ticks_at(moment, &fraction);
+    brr_frames_add(FT_WAIT, this_wait);
     frame_fraction_milli = fraction;
     if (started && last_count) {
         stats_clock_advanced += count - last_count;

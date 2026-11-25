@@ -87,6 +87,9 @@ struct brr_config {
     int display_mode;        /* DISPLAY_WINDOWED, DISPLAY_FULLSCREEN or DISPLAY_ASK */
     int vsync;               /* wait for the vertical blank before the windowed present */
     int pacing_dropin;       /* 1 = the drop-in paces frames (default); 0 = leave it to cnc-ddraw if present */
+    int pace_present;        /* [clock] pace=present: the Modern renderer's frames worked out for the moment
+                              * they're shown, and handed over then (frametime.c); 0 = start, as before */
+    int frame_display;       /* [display] frame_display: 0 off, 1 the frame rate, 2 with a graph (frametime.c) */
     int interp_delay_milli;  /* display delay in thousandths of a tick (2000) */
     int camera_smoothing;    /* experimental, 0 = off; time constant in tenths of a tick */
     int camera_roll_fix;     /* [camera] roll_fix, 1 by default (0 = off): mode-4 roll over 7 ticks */
@@ -112,6 +115,7 @@ struct brr_config {
     int debug_shade_no_corners;     /* tests: smooth shading without the corners' fractions */
     int debug_patch_dump;           /* tests: BRRFIX-PATCHES.TXT, every site's bytes after patching (patch-matrix) */
     int debug_close_ups;            /* tests: with object_detail, the drivers' heads' close-up versions at any distance too */
+    int debug_count_pixels;         /* tests: the pixels the engine's span routines fill, every 10 s (shade.c) */
 };
 
 extern struct brr_config cfg;
@@ -140,6 +144,30 @@ float brr_clock_frame_fraction(void);
 int64_t brr_qpc(void);
 int64_t brr_qpc_freq(void);
 void brr_clock_report(int final);
+
+/* frametime.c: measuring frames (the frame display, the split, present times, the refresh)
+ * and pacing the present ([clock] pace=present) */
+enum { FT_WAIT, FT_TICKS, FT_DRAW, FT_COMPOSE, FT_HANDOVER, FT_PARTS };
+enum { MARK_NONE, MARK_VIEW, MARK_SKY, MARK_GATHER, MARK_WALK, MARK_FAR, MARK_PAINT, MARK_HUD, MARK_AFTER_HUD,
+       MARKS };
+extern int brr_measuring;              /* the marks below are taken (the clock log, or the pixel count) */
+extern int64_t brr_draw_began;         /* the race draw's start (hooks.c sets it) */
+extern int64_t brr_paced_waited;       /* pace=present's waits in presents, in total (QPC counts) */
+void brr_frames_add(int part, int64_t counts);
+void __cdecl brr_mark(int mark);
+void brr_frames_frame_start(void);
+void brr_frames_present_begin(void);
+void brr_frames_handover(void);
+void brr_frames_present_end(void);
+void brr_frames_setup(void);
+void brr_frames_pacing(uint32_t frame_limit_hz, uint32_t vrefresh_hz, int pace_present);
+int64_t brr_frames_deadline(int64_t now);
+void brr_frames_report(int final);
+void brr_clock_wait_until(int64_t when);  /* clock.c: until brr_qpc() reaches it */
+void brr_frame_display_draw(void *out, int out_w, int out_h, int out_pitch, const uint32_t *colours);
+void brr_count_pixels_setup(void);
+void brr_count_pixels_view(int pixels);
+void brr_count_pixels_report(void);
 void brr_display_list_report(void);
 void brr_mouse_settle(void);            /* render.c: no mouse-camera jump at a race's start */  /* render.c: the display list's fill, every report */
 
