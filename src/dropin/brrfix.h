@@ -9,18 +9,19 @@
 #include <stdint.h>
 
 #include "version.h"
+#include "gamesyms.h"  /* the game's names: G_ addresses, GF_ fields, GS_ sizes (python3 brr.py game-symbols) */
 
 /* Addresses in WINRACE.EXE v2.25 (image base 0x400000, never relocated). */
-#define GAME_FRAME_TICKS   ((volatile uint8_t *)0x44BF80)
-#define GAME_TICK_COUNT    ((volatile int32_t *)0x44BF84)
-#define GAME_WINDOWED      ((volatile uint8_t *)0x52D72C)  /* the present blits into a window */
-#define GAME_VEHICLES      0x452A90u
-#define GAME_VEHICLE_SIZE  0x395u
+#define GAME_FRAME_TICKS   ((volatile uint8_t *)G_frame_ticks)
+#define GAME_TICK_COUNT    ((volatile int32_t *)G_tick_count)
+#define GAME_WINDOWED      ((volatile uint8_t *)G_dd_windowed)  /* the present blits into a window */
+#define GAME_VEHICLES      ((uint32_t)G_vehicles)
+#define GAME_VEHICLE_SIZE  ((uint32_t)GS_vehicle)
 #define GAME_VEHICLE_COUNT 7
-#define GAME_CAMERA_POS    0x451310u
-#define GAME_CAMERA_ANGLES 0x45131Cu
-#define GAME_RACE_TICK     0x415204u
-#define GAME_RACE_DRAW     0x414DBCu
+#define GAME_CAMERA_POS    ((uint32_t)G_camera_pos)
+#define GAME_CAMERA_ANGLES ((uint32_t)G_camera_angles)
+#define GAME_RACE_TICK     ((uint32_t)G_race_tick)
+#define GAME_RACE_DRAW     ((uint32_t)G_race_draw)
 
 struct brr_config {
     int fix_vga, fix_clock, fix_cap, fix_interpolation, fix_camera, fix_mode_switch;

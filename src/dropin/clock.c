@@ -289,15 +289,15 @@ uint32_t __cdecl brr_clock_read(void)
     }
     {   /* log screen changes (screen numbers as in WndProc's dispatch) */
         static int last_screen = -1;
-        int screen = *(volatile uint16_t *)0x4B13C0;
+        int screen = *(volatile uint16_t *)G_screen_current;
         if (screen != last_screen && cfg.log_clock) {
             static int logged;
             if (logged++ < 200) {
                 if (screen == 0x80)  /* level_name: which level the race (or the demo) is on */
-                    brr_log("screen: 0x80 (game mode %d, level %.8s)", *(volatile int16_t *)0x49C5C0,
-                            (const char *)0x44AF5A);
+                    brr_log("screen: 0x80 (game mode %d, level %.8s)", *(volatile int16_t *)G_game_type,
+                            (const char *)G_level_name);
                 else
-                    brr_log("screen: 0x%02X (game mode %d)", screen, *(volatile int16_t *)0x49C5C0);
+                    brr_log("screen: 0x%02X (game mode %d)", screen, *(volatile int16_t *)G_game_type);
             }
             last_screen = screen;
         }
@@ -324,7 +324,7 @@ uint32_t __cdecl brr_clock_read(void)
         if (count - last_count > (uint32_t)(cfg.fix_cap ? cfg.cap : 35))
             brr_log("clock: long frame (screen 0x%02X; usually a screen loading): %lu ticks since the last frame (cap %d); last frame: "
                     "pacing wait %ld us, race ticks %ld us, race draw %ld us (presenting %ld us), everything else %ld us",
-                    *(volatile uint16_t *)0x4B13C0, (unsigned long)(count - last_count), cfg.fix_cap ? cfg.cap : 35,
+                    *(volatile uint16_t *)G_screen_current, (unsigned long)(count - last_count), cfg.fix_cap ? cfg.cap : 35,
                     (long)(prof_wait * 1000000 / freq), (long)(brr_prof_ticks * 1000000 / freq),
                     (long)(brr_prof_draw * 1000000 / freq), (long)(brr_prof_present * 1000000 / freq),
                     (long)((now - prof_read_exit - prof_wait - brr_prof_ticks - brr_prof_draw) * 1000000 / freq));

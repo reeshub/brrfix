@@ -67,7 +67,7 @@ static float yaw_at(struct view_state *v, float when)
 
 void __cdecl brr_after_camera_update(uint32_t record)
 {
-    int index = record == 0x4529C0u ? 0 : record == 0x452A27u ? 1 : -1;
+    int index = record == ((uint32_t)G_camera_view1) ? 0 : record == ((uint32_t)G_camera_view2) ? 1 : -1;
     if (index < 0)
         return;
     memcpy(game_pos, CAMERA_POS, sizeof game_pos);  /* the game's own, for after the draw */

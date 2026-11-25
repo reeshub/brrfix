@@ -39,18 +39,18 @@
 #include "menunav.h"
 #include <string.h>
 
-#define VIEW_W         (*(volatile int16_t *)0x44BE60)
-#define VIEW_H         (*(volatile int16_t *)0x44BE62)
-#define VIEW_BUFFER    (*(uint8_t *volatile *)0x44BE68)
-#define DISPLAY_W      (*(volatile int32_t *)0x44A618)
-#define DISPLAY_H      (*(volatile int32_t *)0x44A61C)
-#define FRAME_W        (*(volatile int32_t *)0x44BFB8)
-#define FRAME_H        (*(volatile int32_t *)0x44BFBC)
-#define PRESENT_SOURCE (*(uint8_t *volatile *)0x52D738)
-#define MOUSE_X        (*(volatile int16_t *)0x44BBEC)  /* in the final picture's pixels */
-#define MOUSE_Y        (*(volatile int16_t *)0x44BBEE)
-#define DETAIL_LEVEL   (*(volatile int32_t *)0x44B044)  /* the vision distance */
-#define SPLIT_SCREEN   (*(volatile int32_t *)0x44BE74)  /* -1: two views, one above the other */
+#define VIEW_W         (*(volatile int16_t *)G_view_record)
+#define VIEW_H         (*(volatile int16_t *)(G_view_record + GF_view_height))
+#define VIEW_BUFFER    (*(uint8_t *volatile *)G_view_buffer)
+#define DISPLAY_W      (*(volatile int32_t *)G_display_width)
+#define DISPLAY_H      (*(volatile int32_t *)G_display_height)
+#define FRAME_W        (*(volatile int32_t *)G_frame_width)
+#define FRAME_H        (*(volatile int32_t *)G_frame_height)
+#define PRESENT_SOURCE (*(uint8_t *volatile *)G_present_buffer)
+#define MOUSE_X        (*(volatile int16_t *)G_mouse_x)  /* in the final picture's pixels */
+#define MOUSE_Y        (*(volatile int16_t *)G_mouse_y)
+#define DETAIL_LEVEL   (*(volatile int32_t *)G_detail_level)  /* the vision distance */
+#define SPLIT_SCREEN   (*(volatile int32_t *)G_view_split)  /* -1: two views, one above the other */
 
 #define MENU_W 320
 #define MENU_H 200
@@ -59,7 +59,7 @@
 
 int brr_renderer_active;               /* the new renderer's sites are patched */
 int brr_full_colour;                   /* it presents 32-bit pictures */
-uint32_t brr_dd_setup_continue = 0x42C599;
+uint32_t brr_dd_setup_continue = (G_dd_setup + 0x9);
 static int screen_w, screen_h;         /* the screen's own resolution */
 static int mode_w, mode_h;             /* the mode we gave DirectDraw (0: the game's own window) */
 static int want_w, want_h;             /* the size the next set-up is for (0: the menus') */
@@ -67,7 +67,7 @@ static int switching;                  /* re-creating DirectDraw, from the prese
 static int mode_switches;
 static int window_w, window_h;         /* cnc-ddraw's window (ddraw.ini width, height; 0: the game's size) */
 static int final_w, final_h;           /* the last final picture's size, for the mouse */
-uint32_t brr_set_view_continue = 0x425F7D;  /* set_view after the 5 bytes site set_view_entry replaces */
+uint32_t brr_set_view_continue = (G_set_view + 0x5);  /* set_view after the 5 bytes site set_view_entry replaces */
 static int race_w, race_h;             /* Max: the race view we last gave the game (0: none) */
 static int race_max_w, race_max_h;     /* Max: the race picture's size for this screen or window */
 
@@ -319,9 +319,9 @@ static void compose(const uint8_t *in, int w, int h, int in_pitch, uint8_t *out,
  * cropped top and bottom), each level's picture (VIEW.RAW) placed to keep its title. Inside
  * the menu's 4:3 area, the pixels that differ from the background are the menu's (text,
  * sprites, 3D), drawn where they were; the rest is the widened background. */
-#define MENU_BACKGROUND (*(const uint8_t *volatile *)0x44BDAC)
-#define LEVEL_NAME      ((const char *)0x44AF5A)
-#define MENU_SCREEN     (*(volatile uint16_t *)0x4B13C0)  /* screen_current */
+#define MENU_BACKGROUND (*(const uint8_t *volatile *)G_menu_background)
+#define LEVEL_NAME      ((const char *)G_level_name)
+#define MENU_SCREEN     (*(volatile uint16_t *)G_screen_current)  /* screen_current */
 static char raw_name[16], raw_level[16];       /* the last picture loaded, and the level then */
 static uint8_t bg_copy[MENU_W * MENU_H];       /* the background of the menu picture composed */
 static char bg_name[16], bg_level[16];
@@ -458,7 +458,7 @@ static int wide_menus(int w, int h)
  * uses BRS2.RAW's palette, so the game's fades work on it; if the game's palette then isn't
  * that one, the 1996 picture stays. */
 #include "splashw.h"
-#define SCREEN_PALETTE ((const uint8_t *)0x452660)  /* the palette raw_picture_load read (6 bits a channel) */
+#define SCREEN_PALETTE ((const uint8_t *)G_screen_palette)  /* the palette raw_picture_load read (6 bits a channel) */
 static int splash_shown;  /* the picture last composed (full colour: not a fade's step) is the splash */
 
 static int splash_palette_ok(void)
@@ -594,7 +594,7 @@ static PALETTEENTRY shown_palette[256];  /* the colours of the last full-colour 
 
 static void palette_colours(void)
 {
-    const PALETTEENTRY *p = (const PALETTEENTRY *)0x52D758;
+    const PALETTEENTRY *p = (const PALETTEENTRY *)G_dd_palette_entries;
     int i;
     memcpy(shown_palette, p, sizeof shown_palette);
     for (i = 0; i < 256; i++)
@@ -730,11 +730,11 @@ int brr_render_compose32(uint32_t *out, int out_w, int out_h, int out_pitch)
 
 /* Full screen in full colour: our picture straight into the back surface, then the flip
  * (as dd_present 0x42CE78 does, without dd_copy_frame's 8-bit copy). 1 when done. */
-#define DD_PRIMARY         (*(void *volatile *)0x52D710)
-#define DD_BACK            (*(void *volatile *)0x52D714)
-#define DD_READY           (*(volatile uint8_t *)0x52D720)
-#define DD_PALETTE_PENDING (*(volatile uint8_t *)0x44BFC4)
-#define DD_CLEAR_PENDING   (*(volatile uint8_t *)0x52D754)
+#define DD_PRIMARY         (*(void *volatile *)G_dd_primary)
+#define DD_BACK            (*(void *volatile *)G_dd_back)
+#define DD_READY           (*(volatile uint8_t *)G_dd_ready)
+#define DD_PALETTE_PENDING (*(volatile uint8_t *)G_dd_palette_pending)
+#define DD_CLEAR_PENDING   (*(volatile uint8_t *)G_dd_clear_pending)
 #define DDERR_LOST         ((HRESULT)0x887601C2L)
 #define METHOD(object, offset) (*(void **)(*(uint8_t **)(object) + (offset)))
 typedef HRESULT (__stdcall *lock_fn)(void *self, RECT *rect, void *desc, DWORD flags, HANDLE event);
@@ -801,7 +801,7 @@ void brr_render_palette_check(void)
 {
     static int fade_logged;
     if (!brr_full_colour || *GAME_WINDOWED || !mode_w
-        || !memcmp(shown_palette, (const void *)0x52D758, sizeof shown_palette))
+        || !memcmp(shown_palette, (const void *)G_dd_palette_entries, sizeof shown_palette))
         return;
     if (!fade_logged++)
         brr_log("render: full colour: a palette fade, shown a step at a time (on the picture last shown)");
@@ -814,7 +814,7 @@ void brr_render_palette_check(void)
                 || memcmp(now, shown_pixels, (size_t)w * (size_t)h))) {
             ahead_logged++;
             brr_log("render: full colour: a fade step while the game's buffer already holds a picture not yet "
-                    "shown (screen 0x%02X); the one on screen is used", (unsigned)*(volatile uint16_t *)0x4B13C0);
+                    "shown (screen 0x%02X); the one on screen is used", (unsigned)*(volatile uint16_t *)G_screen_current);
         }
     }
     replaying = 1;
@@ -950,7 +950,7 @@ uint32_t __cdecl brr_render_mode(uint32_t windowed)
     if (logged++ < 12)
         brr_log("render: DirectDraw at %dx%d, the picture's own size%s (screen 0x%02X; the game's display %ldx%ld)",
                 mode_w, mode_h, brr_modern_window ? ", in cnc-ddraw's window" : "",
-                (unsigned)*(volatile uint16_t *)0x4B13C0, (long)DISPLAY_W, (long)DISPLAY_H);
+                (unsigned)*(volatile uint16_t *)G_screen_current, (long)DISPLAY_W, (long)DISPLAY_H);
     return (uint32_t)mode_h << 16 | (uint32_t)mode_w;
 }
 
@@ -1027,17 +1027,17 @@ static int32_t game_frame_w, game_frame_h;
  * Read after each race frame is drawn (nothing resets them until the next view): the node pool
  * (objects, vehicles, effects: 999 nodes of 17 bytes from 0x5268D1, full at 0x52AB28) and the
  * landscape records (0xBD bytes from 0x4CA430; the walk stops at 0x523980, 1,936 records). */
-#define NODE_NEXT    (*(volatile uint32_t *)0x52D6F0)
-#define RECORD_NEXT  (*(volatile uint32_t *)0x52D6F4)
+#define NODE_NEXT    (*(volatile uint32_t *)G_display_node_next)
+#define RECORD_NEXT  (*(volatile uint32_t *)G_display_list_next)
 static uint32_t list_frames, list_full_frames, nodes_max, records_max, records_sum, nodes_sum;
 
 /* the buffers in use: the game's, or ours (sites node_first and record_rewind, distance.c) */
 static void list_buffers(uint32_t *node_base, uint32_t *node_count, uint32_t *record_base, uint32_t *record_count)
 {
-    int ours = brr_record_limit != 0x523980u;
-    *node_base = ours ? (uint32_t)brr_nodes : 0x5268D1u;
+    int ours = brr_record_limit != ((uint32_t)G_display_records + 1936 * 0xBD);
+    *node_base = ours ? (uint32_t)brr_nodes : ((uint32_t)G_display_nodes);
     *node_count = ours ? BRR_NODES : 999;
-    *record_base = ours ? (uint32_t)brr_records : 0x4CA430u;
+    *record_base = ours ? (uint32_t)brr_records : ((uint32_t)G_display_records);
     *record_count = ours ? BRR_RECORDS - 64 : 1936;
 }
 
@@ -1045,7 +1045,7 @@ static void display_list_sample(void)
 {
     uint32_t nodes, records, node_base, node_count, record_base, record_count;
     list_buffers(&node_base, &node_count, &record_base, &record_count);
-    if (*(volatile uint16_t *)0x4B13C0 != 0x80 || NODE_NEXT < node_base || RECORD_NEXT < record_base)
+    if (*(volatile uint16_t *)G_screen_current != 0x80 || NODE_NEXT < node_base || RECORD_NEXT < record_base)
         return;
     nodes = (NODE_NEXT - node_base) / 17;
     records = (RECORD_NEXT - record_base) / 0xBD;
@@ -1096,7 +1096,7 @@ static void lod_log(const int32_t *table)
  * (site if_distance_depth, through brr_lod_depth), so all three agree. */
 int32_t __cdecl brr_lod_scale(int32_t depth)
 {
-    int32_t scale = *(volatile int32_t *)0x542000;
+    int32_t scale = *(volatile int32_t *)G_proj_scale_x;
     if (cfg.object_detail == 2)
         return depth < 0 ? depth : 0;
     if (cfg.object_detail == 1 && scale > 512)
@@ -1116,7 +1116,7 @@ uint32_t brr_close_ups_skipped;
 
 void __cdecl brr_lod_select(const int32_t *table)
 {
-    int32_t depth = *(volatile int32_t *)0x54B488;
+    int32_t depth = *(volatile int32_t *)(G_object_view_pos + 0x8);
     if (cfg.debug_lod_log)
         lod_log(table);
     brr_lod_depth = brr_lod_scale(depth);
@@ -1131,8 +1131,8 @@ void __cdecl brr_lod_select(const int32_t *table)
  * entries of (their size, the data, the name)) keeps for a model's data, or "?" (crash reports) */
 const char *brr_model_name(const void *model)
 {
-    const uint8_t *entry = *(const uint8_t *const *)0x542A98;
-    int32_t left = *(const int32_t *)0x542A94;
+    const uint8_t *entry = *(const uint8_t *const *)(G_model_cache + 0x8);
+    int32_t left = *(const int32_t *)(G_model_cache + 0x4);
     while (entry && left > 0) {
         uint32_t size = *(const uint32_t *)entry;
         if (*(const void *const *)(entry + 4) == model)
@@ -1209,8 +1209,8 @@ void brr_display_list_report(void)
  * hundreds of pixels: a violent twitch (the director, 2026-11-16, a laptop's touchpad). For a
  * second from a race's first frame and from each change of size, the last position is kept
  * equal to the current one. Called before each race (and playback) draw (interp.c). */
-#define MOUSE_LAST_X (*(volatile int16_t *)0x44BF3A)
-#define MOUSE_LAST_Y (*(volatile int16_t *)0x44BF3C)
+#define MOUSE_LAST_X (*(volatile int16_t *)G_menu_mouse_x)
+#define MOUSE_LAST_Y (*(volatile int16_t *)G_menu_mouse_y)
 void brr_mouse_settle(void)
 {
     static int64_t last_call, settle_until;
@@ -1273,8 +1273,8 @@ void __cdecl brr_render_after_present(void)
 /* The menu pointer's pixels around the mouse (menu_hotspot_draw 0x427C7C draws ALWAYS.SPR's
  * frame 0x44BF47 at x - 4, y - 4; frames 0 to the count at 0x44BF46, pointer_anim), over every
  * frame: x0..x1, y0..y1, inclusive. 0 if the sprites aren't loaded. */
-#define ALWAYS_SPRITES (*(const uint8_t *volatile *)0x44BD88)
-#define POINTER_FRAMES (*(volatile uint8_t *)0x44BF46)
+#define ALWAYS_SPRITES (*(const uint8_t *volatile *)G_always_sprites)
+#define POINTER_FRAMES (*(volatile uint8_t *)(G_pointer_anim + 0x6))
 
 static int pointer_extent(int *x0, int *y0, int *x1, int *y1)
 {
@@ -1323,7 +1323,7 @@ static int pointer_extent(int *x0, int *y0, int *x1, int *y1)
  * original's own mapping, exactly. Then the navigation (menunav.c) has its say: while the
  * joystick has the menus, the pointer is at the selection and button 1 is the left button.
  * Returns x | y << 16. */
-#define BUTTONS_NOW (*(volatile int16_t *)0x4B13B2)  /* mouse_buttons_now, just read from 0x4988B0 */
+#define BUTTONS_NOW (*(volatile int16_t *)G_mouse_buttons_now)  /* mouse_buttons_now, just read from 0x4988B0 */
 uint32_t __cdecl brr_menu_mouse(void)
 {
     static int last_x = -32768, last_y;

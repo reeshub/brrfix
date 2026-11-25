@@ -35,7 +35,7 @@ static struct look saved[GAME_VEHICLE_COUNT];
  * (+2/+6/+0xA), moved during the tick by camera_mode4_tick; the draw only aims it at
  * the vehicle. That position is interpolated too, and put back after the draw. Other
  * modes compute their position from the (blended) vehicle while drawing. */
-static const uint32_t camera_records[2] = {0x4529C0, 0x452A27};
+static const uint32_t camera_records[2] = {G_camera_view1, G_camera_view2};
 struct cam_sample {
     int valid;
     int32_t prev[3], cur[3];
@@ -324,7 +324,7 @@ void __cdecl brr_after_draw(void)
 {
     brr_prof_draw += brr_qpc() - prof_mark;
     brr_debug_after_draw();  /* before anything is restored */
-    uint8_t *camera = (uint8_t *)0x4529C0;  /* camera_view1 */
+    uint8_t *camera = (uint8_t *)G_camera_view1;  /* camera_view1 */
     uint32_t followed = *(uint32_t *)(camera + 0x40);
     int slot = (followed >= GAME_VEHICLES && followed < GAME_VEHICLES + GAME_VEHICLE_COUNT * GAME_VEHICLE_SIZE)
              ? (int)((followed - GAME_VEHICLES) / GAME_VEHICLE_SIZE) : -1;

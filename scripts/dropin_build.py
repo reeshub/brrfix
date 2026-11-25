@@ -37,7 +37,9 @@ Example:
     python3 brr.py dropin-build
 """
 
+import contextlib
 import hashlib
+import io
 import json
 import os
 import platform
@@ -401,7 +403,7 @@ def compile_dll(dll):
         files.append(obj)
     for name in ASM_FILES:
         obj = objects / (name.rsplit(".", 1)[0] + ".obj")
-        run_tool([str(watcom_bin() / "wasm"), "-q", "-4", f"-fo={obj}", str(SOURCE / name)],
+        run_tool([str(watcom_bin() / "wasm"), "-q", "-4", f"-i={SOURCE}", f"-fo={obj}", str(SOURCE / name)],
                  env, f"assembling {name}")
         files.append(obj)
     script = OUT / "patch.lnk"
@@ -628,6 +630,12 @@ def build():
     if sha256(data) != manifest["sha256"]:
         raise BuildError("work/game/WINRACE.EXE isn't the v2.25 file in data/game-manifest.json")
     OUT.mkdir(parents=True, exist_ok=True)
+    if (ROOT / "symbols" / "WINRACE.EXE.csv").exists():  # not in the public repository
+        import game_symbols
+        with contextlib.redirect_stdout(io.StringIO()) as report:
+            failed = game_symbols.main(["--check"])
+        if failed:
+            raise BuildError("the game's names: " + report.getvalue().strip())
     doc = check_sites(PE(data))
     print(f"  WINRACE.EXE v2.25 checked; {len(doc['sites'])} patch sites and "
           f"{len(doc['protected'])} protected functions match")

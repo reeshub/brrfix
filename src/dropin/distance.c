@@ -19,24 +19,24 @@
 #include <math.h>
 #include <string.h>
 
-#define GRID_PTR      (*(uint8_t *volatile *)0x44BA14)  /* 64x64 bytes: 0x80 + ring = drawn */
-#define DETAIL_LEVEL  (*(volatile int32_t *)0x44B044)  /* the vision distance */
-#define LIST_WRITE    (*(volatile uint32_t *)0x52D6F4)  /* next polygon record */
+#define GRID_PTR      (*(uint8_t *volatile *)(G_landscape_grid_view + GF_view_buffer))  /* 64x64 bytes: 0x80 + ring = drawn */
+#define DETAIL_LEVEL  (*(volatile int32_t *)G_detail_level)  /* the vision distance */
+#define LIST_WRITE    (*(volatile uint32_t *)G_display_list_next)  /* next polygon record */
 #define LIST_LIMIT    brr_record_limit                  /* the walk's own limit (site record_limit) */
-#define BOUND_X_MIN   (*(volatile int32_t *)0x46BBC0)   /* the walk's grid bounds */
-#define BOUND_X_MAX   (*(volatile int32_t *)0x46BBC4)
-#define BOUND_Y_MIN   (*(volatile int32_t *)0x46BBBC)
-#define BOUND_Y_MAX   (*(volatile int32_t *)0x46BBC8)
-#define MAP_X_FIRST   (*(volatile int16_t *)0x46BBDC)   /* map square of BOUND_X_MIN */
-#define MAP_X_LAST    (*(volatile int16_t *)0x46BBD8)
-#define MAP_Y_FIRST   (*(volatile int16_t *)0x46BBD2)   /* map square of BOUND_Y_MIN */
-#define MAP_Y_LAST    (*(volatile int16_t *)0x46BBD4)
+#define BOUND_X_MIN   (*(volatile int32_t *)G_landscape_grid_x_min)   /* the walk's grid bounds */
+#define BOUND_X_MAX   (*(volatile int32_t *)G_landscape_grid_x_max)
+#define BOUND_Y_MIN   (*(volatile int32_t *)G_landscape_grid_y_min)
+#define BOUND_Y_MAX   (*(volatile int32_t *)G_landscape_grid_y_max)
+#define MAP_X_FIRST   (*(volatile int16_t *)G_landscape_map_x_first)   /* map square of BOUND_X_MIN */
+#define MAP_X_LAST    (*(volatile int16_t *)G_landscape_map_x_last)
+#define MAP_Y_FIRST   (*(volatile int16_t *)G_landscape_map_y_first)   /* map square of BOUND_Y_MIN */
+#define MAP_Y_LAST    (*(volatile int16_t *)G_landscape_map_y_last)
 #define CAMERA_X      (*(volatile int32_t *)(GAME_CAMERA_POS + 0))
 #define CAMERA_Z      (*(volatile int32_t *)(GAME_CAMERA_POS + 8))
-#define ENGINE_CAMERA ((volatile int32_t *)0x54A2D4)    /* x, y, z */
-#define ENGINE_MATRIX ((volatile int32_t *)0x54A2B0)    /* rows: camera x, y, z */
-#define FOCAL_X       (*(volatile int32_t *)0x542000)
-#define HALF_WIDTH    (*(volatile int32_t *)0x54201C)
+#define ENGINE_CAMERA ((volatile int32_t *)G_camera_position)    /* x, y, z */
+#define ENGINE_MATRIX ((volatile int32_t *)G_camera_matrix)    /* rows: camera x, y, z */
+#define FOCAL_X       (*(volatile int32_t *)G_proj_scale_x)
+#define HALF_WIDTH    (*(volatile int32_t *)G_view_centre_x)
 
 #define REACH 94                    /* squares either side of the camera considered (60 x 1.5 + 4) */
 #define SIDE (2 * REACH + 1)
@@ -49,10 +49,10 @@
  * (0x5268C0) and the 100 shadow polygons (0x52AB28) stay where they are. */
 uint8_t brr_records[BRR_RECORDS * 0xBD];
 uint8_t brr_nodes[BRR_NODES * 17];
-uint32_t brr_record_limit = 0x523980u;  /* the game's until the sites are patched */
+uint32_t brr_record_limit = ((uint32_t)G_display_records + 1936 * 0xBD);  /* the game's until the sites are patched */
 
-uint32_t brr_landscape_walk_fn = 0x41D5E4, brr_landscape_walk_loop = 0x41D618;
-uint32_t brr_landscape_tables_fn = 0x41D24C;
+uint32_t brr_landscape_walk_fn = G_landscape_walk, brr_landscape_walk_loop = (G_landscape_walk + 0x34);
+uint32_t brr_landscape_tables_fn = G_landscape_camera_tables;
 int brr_far_distance;               /* squares; 0 = no far passes */
 
 static uint8_t near_drawn[SIDE][SIDE], wanted[SIDE][SIDE];  /* [dz][dx], + REACH; wanted: its ring, or 0 */

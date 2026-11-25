@@ -25,12 +25,12 @@
 #include "brrfix.h"
 #include <string.h>
 
-#define SINE_TABLE   ((const int16_t *)0x542080)  /* 1,280 entries */
-#define COSINE_TABLE ((const int16_t *)0x542280)  /* = SINE_TABLE + 256 */
-#define ROT_A        ((volatile uint32_t *)0x54A308)  /* the original's byte offsets */
-#define ROT_B        ((volatile uint32_t *)0x54A30C)
-#define ROT_C        ((volatile uint32_t *)0x54A310)
-#define ROT_SIN_A    ((volatile int32_t *)0x54A304)
+#define SINE_TABLE   ((const int16_t *)G_sine_table)  /* 1,280 entries */
+#define COSINE_TABLE ((const int16_t *)(G_sine_table + 0x200))  /* = SINE_TABLE + 256 */
+#define ROT_A        ((volatile uint32_t *)G_rotation_pitch_index)  /* the original's byte offsets */
+#define ROT_B        ((volatile uint32_t *)G_rotation_yaw_index)
+#define ROT_C        ((volatile uint32_t *)G_rotation_roll_index)
+#define ROT_SIN_A    ((volatile int32_t *)G_rotation_sin_a)
 #define PI 3.14159265358979323846
 
 int brr_fine_angles_active;  /* set by the race draw hook; read by the thunk */
@@ -196,7 +196,7 @@ void brr_fine_camera_angles(uint32_t record, int16_t *angles)
             offset += (read32(camera + 0x48) - offset) * (int32_t)(camera[0x44] & 0x7F) / 100;
         offset = -offset;
     } else  /* FUN_004046fc: a height per vehicle type, from the table at 0x451230 */
-        offset = (int16_t)(*(const uint32_t *)(0x451230 + (uint32_t)(read32(vehicle + 0x24) >> 16) * 8) >> 16);
+        offset = (int16_t)(*(const uint32_t *)(G_vehicle_model_internal + (uint32_t)(read32(vehicle + 0x24) >> 16) * 8) >> 16);
     dx = (double)(read32(vehicle) - read32(camera + 2));
     dz = (double)(read32(vehicle + 8) - read32(camera + 0x0A));
     dy = (double)(read32(vehicle + 4) + offset - read32(camera + 6));

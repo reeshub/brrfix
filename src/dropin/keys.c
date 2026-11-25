@@ -36,16 +36,16 @@
 #include "menunav.h"
 #include <string.h>
 
-#define KEY_GENERATE_IMPORT 0x56C640u  /* WINRACE.EXE's import slots for KEY.DLL's data */
-#define KEY_DOWN_IMPORT     0x56C644u
-#define KEY_PRESSED_IMPORT  0x56C648u
-#define HOTSPOTS            0x4B03B0u  /* 0x24 bytes each: +2 type, +4 key (type 6), +6 action */
-#define HOTSPOT_COUNT       ((volatile int16_t *)0x44BF38)
-#define HOTSPOT_ACTION      ((volatile int16_t *)0x44BF2C)
-#define HOTSPOT_LATCH       ((volatile int16_t *)0x44BF30)
-#define SCREEN              ((volatile uint16_t *)0x4B13C0)
+#define KEY_GENERATE_IMPORT ((uint32_t)G_imp_KEY_GenerateMessage)  /* WINRACE.EXE's import slots for KEY.DLL's data */
+#define KEY_DOWN_IMPORT     ((uint32_t)G_imp_KEY_down)
+#define KEY_PRESSED_IMPORT  ((uint32_t)G_imp_KEY_pressed)
+#define HOTSPOTS            ((uint32_t)G_menu_hotspots)  /* 0x24 bytes each: +2 type, +4 key (type 6), +6 action */
+#define HOTSPOT_COUNT       ((volatile int16_t *)G_menu_hotspot_count)
+#define HOTSPOT_ACTION      ((volatile int16_t *)G_hotspot_action)
+#define HOTSPOT_LATCH       ((volatile int16_t *)G_hotspot_key_latch)
+#define SCREEN              ((volatile uint16_t *)G_screen_current)
 
-uint32_t brr_orig_menu_hotspots = 0x427E28;
+uint32_t brr_orig_menu_hotspots = G_menu_hotspots_tick;
 static HHOOK hook;
 static int hook_failed, index_mismatch_logged;
 static uint8_t fired[256];   /* fired a menu action during this press */

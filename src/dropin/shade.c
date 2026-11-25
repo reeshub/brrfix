@@ -23,34 +23,34 @@
 #include "brrfix.h"
 #include <string.h>
 
-#define VIEW_BUFFER    (*(uint8_t *volatile *)0x44BE68)
-#define VIEW_PICTURE   (*(uint8_t *volatile *)0x542030)
-#define VIEW_WIDTH     (*(volatile int32_t *)0x542014)
-#define VIEW_HEIGHT    (*(volatile int32_t *)0x542024)
-#define VIEW_STRIDE    (*(volatile int32_t *)0x542018)
-#define SHADE_TABLE    (*(const uint8_t *volatile *)0x54A35C)  /* [level x 256 + colour] */
+#define VIEW_BUFFER    (*(uint8_t *volatile *)G_view_buffer)
+#define VIEW_PICTURE   (*(uint8_t *volatile *)G_view_picture)
+#define VIEW_WIDTH     (*(volatile int32_t *)G_view_width)
+#define VIEW_HEIGHT    (*(volatile int32_t *)G_view_height)
+#define VIEW_STRIDE    (*(volatile int32_t *)G_view_stride)
+#define SHADE_TABLE    (*(const uint8_t *volatile *)G_shade_table)  /* [level x 256 + colour] */
 #define SIDE_PIXELS    ((uint32_t)brr_view_max_w * (uint32_t)brr_view_max_h)  /* the engine's buffer */
 
-#define FILL_DESCRIPTORS 0x5430E0u
+#define FILL_DESCRIPTORS ((uint32_t)G_fill_descriptors)
 #define FILL_COUNT       40
 #define SLOTS            (FILL_COUNT + 16)
 
 static const uint32_t inline_spans[16] = {
-    0x44211B, 0x44212B, 0x44223B, 0x44224B, 0x44235B, 0x44236B, 0x44247A, 0x44248A,
-    0x44259D, 0x4425AD, 0x4426CA, 0x4426DA, 0x4427DA, 0x4427EA, 0x4428FB, 0x44290B,
+    (G_engine_draw_polygon + 0x56B), (G_engine_draw_polygon + 0x57B), (G_engine_draw_polygon + 0x68B), (G_engine_draw_polygon + 0x69B), (G_engine_draw_polygon + 0x7AB), (G_engine_draw_polygon + 0x7BB), (G_engine_draw_polygon + 0x8CA), (G_engine_draw_polygon + 0x8DA),
+    (G_engine_draw_polygon + 0x9ED), (G_engine_draw_polygon + 0x9FD), (G_engine_draw_polygon + 0xB1A), (G_engine_draw_polygon + 0xB2A), (G_engine_draw_polygon + 0xC2A), (G_engine_draw_polygon + 0xC3A), (G_engine_draw_polygon + 0xD4B), (G_engine_draw_polygon + 0xD5B),
 };
 
 static const struct { uint32_t address; const char *name; } span_names[] = {
-    {0x443590, "flat"}, {0x443640, "flat_z"}, {0x443710, "gouraud"}, {0x4437C0, "gouraud_lit"},
-    {0x4438D0, "gouraud_z"}, {0x4439C0, "texture"}, {0x443AB0, "texture_z"},
-    {0x443C00, "texture_lit"}, {0x443D10, "texture_lit_z"}, {0x443E70, "texture_gouraud"},
-    {0x443FC0, "texture_gouraud_z"}, {0x444220, "gouraud_lit_dither"},
-    {0x444350, "gouraud_stipple"}, {0x444430, "gouraud_stipple_z"}, {0x4446C0, "persp_z"},
-    {0x444870, "persp"}, {0x4449E0, "persp_lit_z"}, {0x444B70, "persp_lit"},
-    {0x444CE0, "persp_gouraud_z"}, {0x444EA0, "persp_gouraud"},
-    {0x445470, "persp_gouraud_opaque"}, {0x445620, "gouraud_remap"}, {0x4456E0, "table_2d"},
-    {0x445800, "translucent"}, {0x4458B0, "translucent_gouraud"},
-    {0x445970, "texture_gouraud_opaque"}, {0x445AB0, "gouraud_lit_blend"},
+    {G_span_flat, "flat"}, {G_span_flat_z, "flat_z"}, {G_span_gouraud, "gouraud"}, {G_span_gouraud_lit, "gouraud_lit"},
+    {G_span_gouraud_z, "gouraud_z"}, {G_span_texture, "texture"}, {G_span_texture_z, "texture_z"},
+    {G_span_texture_lit, "texture_lit"}, {G_span_texture_lit_z, "texture_lit_z"}, {G_span_texture_gouraud, "texture_gouraud"},
+    {G_span_texture_gouraud_z, "texture_gouraud_z"}, {G_span_gouraud_lit_dither, "gouraud_lit_dither"},
+    {G_span_gouraud_stipple, "gouraud_stipple"}, {G_span_gouraud_stipple_z, "gouraud_stipple_z"}, {G_span_persp_z, "persp_z"},
+    {G_span_persp, "persp"}, {G_span_persp_lit_z, "persp_lit_z"}, {G_span_persp_lit, "persp_lit"},
+    {G_span_persp_gouraud_z, "persp_gouraud_z"}, {G_span_persp_gouraud, "persp_gouraud"},
+    {G_span_persp_gouraud_opaque, "persp_gouraud_opaque"}, {G_span_gouraud_remap, "gouraud_remap"}, {G_span_table_2d, "table_2d"},
+    {G_span_translucent, "translucent"}, {G_span_translucent_gouraud, "translucent_gouraud"},
+    {G_span_texture_gouraud_opaque, "texture_gouraud_opaque"}, {G_span_gouraud_lit_blend, "gouraud_lit_blend"},
 };
 #define NAMES (sizeof span_names / sizeof span_names[0])
 
@@ -130,7 +130,7 @@ void brr_shade_census_report(void)
     }
     for (i = 0; i < slots; i++)
         slot_reported[i] = slot_calls[i];
-    brr_log("span census: (screen 0x%02X)", (unsigned)*(volatile uint8_t *)0x4B13C0);
+    brr_log("span census: (screen 0x%02X)", (unsigned)*(volatile uint8_t *)G_screen_current);
 }
 
 /* ---- smooth shading ---- */
@@ -141,7 +141,7 @@ uint32_t brr_shade_lo, brr_shade_hi; /* the picture's memory the side buffer cov
 uint32_t brr_shade_side_off;         /* side word of the pixel at address A: side_off + 2 A */
 uint32_t brr_shade_delta;            /* the same from span_gouraud_z's depth pointer */
 int16_t *brr_shade_vertex_delta;     /* [level x 256 + colour]: the corner's fraction, 16.16 */
-uint32_t brr_light_level_fn = 0x4468E0;  /* light_level, called by brr_poly_light_smooth */
+uint32_t brr_light_level_fn = G_light_level;  /* light_level, called by brr_poly_light_smooth */
 
 static const uint8_t *built_table;
 static uint32_t built_sum;

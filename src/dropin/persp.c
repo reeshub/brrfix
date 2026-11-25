@@ -58,7 +58,7 @@
  * wasn't written for: a non-positive w, a texture coordinate of 256 or more, or no end). */
 #include "brrfix.h"
 
-#define POLY_RING   (*(uint8_t *volatile *)0x542B70)  /* the polygon's first clip vertex */
+#define POLY_RING   (*(uint8_t *volatile *)G_poly_ring)  /* the polygon's first clip vertex */
 
 #define V_W(v)      (*(int32_t *)((v) + 0x14))
 #define V_U(v)      (*(int32_t *)((v) + 0x18))
@@ -74,7 +74,7 @@
  * broken ring */
 #define RING_MAX    64
 
-uint32_t brr_persp_setup_original = 0x446FF0;  /* poly_setup_perspective, for the thunk */
+uint32_t brr_persp_setup_original = G_poly_setup_perspective;  /* poly_setup_perspective, for the thunk */
 uint32_t brr_count_persp;                      /* polygons set up here (for a log line) */
 
 int __cdecl brr_persp_setup(void)

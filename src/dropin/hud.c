@@ -33,15 +33,15 @@
 #include "brrfix.h"
 #include <string.h>
 
-#define VIEW_W        (*(volatile int16_t *)0x44BE60)
-#define VIEW_H        (*(volatile int16_t *)0x44BE62)
-#define VIEW_HIRES    (*(volatile int32_t *)0x44BE5C)
-#define VIEW_TARGET   (*(uint8_t *volatile *)0x542030)  /* where the 2D routines draw */
-#define SPLIT_SCREEN  (*(volatile int32_t *)0x44BE74)
-#define SCREEN        (*(volatile uint16_t *)0x4B13C0)
-#define RACE_PAUSED   (*(volatile int32_t *)0x44B744)   /* race_paused: Break, or a pad's Start */
-#define FONTS         ((void *const volatile *)0x44B61C) /* fonts: 8 slots (fonts_load) */
-#define FONT_GLYPHS   ((const volatile uint8_t *)0x44B63C) /* character -> glyph + 0x20 */
+#define VIEW_W        (*(volatile int16_t *)G_view_record)
+#define VIEW_H        (*(volatile int16_t *)(G_view_record + GF_view_height))
+#define VIEW_HIRES    (*(volatile int32_t *)G_view_hires)
+#define VIEW_TARGET   (*(uint8_t *volatile *)G_view_picture)  /* where the 2D routines draw */
+#define SPLIT_SCREEN  (*(volatile int32_t *)G_view_split)
+#define SCREEN        (*(volatile uint16_t *)G_screen_current)
+#define RACE_PAUSED   (*(volatile int32_t *)G_race_paused)   /* race_paused: Break, or a pad's Start */
+#define FONTS         ((void *const volatile *)G_fonts) /* fonts: 8 slots (fonts_load) */
+#define FONT_GLYPHS   ((const volatile uint8_t *)G_font_heights) /* character -> glyph + 0x20 */
 #define HUD_W 320
 #define HUD_H 200
 #define HUD_PIXELS (HUD_W * HUD_H)
@@ -65,8 +65,8 @@ struct box { int x0, y0, x1, y1; };  /* HUD pixels, x1 and y1 past the end; empt
 
 int brr_hud_active;                /* decided at patch time */
 int brr_hud_drawing;               /* inside hud_draw: thunks.asm's sprite hook reads it */
-uint32_t brr_orig_hud_draw = 0x423658, brr_orig_hud_icon = 0x4236F0;
-uint32_t brr_sprite_scaled_continue = 0x426F96;
+uint32_t brr_orig_hud_draw = G_hud_draw, brr_orig_hud_icon = G_hud_draw_playback_icon;
+uint32_t brr_sprite_scaled_continue = (G_sprite_draw_scaled + 0x6);
 
 static uint8_t *layers;
 static int touched[LAYERS];
@@ -89,15 +89,15 @@ static uint8_t *saved_target;
  * WINRACE.EXE v2.25): its element, and whether it defines the element's edges. Anything else
  * goes to OTHER, drawn where the game put it. */
 static const struct { uint32_t ret; uint8_t element, edges; } callers[] = {
-    {0x422F81, PLACE, 1}, {0x422FB7, PLACE, 1},   /* hud_draw_position: the place and its suffix */
-    {0x42307C, NITRO, 1}, {0x4230A7, NITRO, 1},   /* hud_draw_nitro: bottles, or the bar's frame (its bar follows) */
-    {0x423180, MAP, 1}, {0x4231E0, MAP, 0},       /* hud_draw_map: the map, and the vehicles' dots on it */
-    {0x42345A, MESSAGE, 1},                       /* hud_draw_messages: FINAL LAP, MISSED CHECK, WRONG WAY */
-    {0x423497, LAPS, 1}, {0x4234B0, LAPS, 1}, {0x4234D2, LAPS, 1},  /* hud_draw_messages: lap N / laps */
-    {0x423250, MESSAGE, 1}, {0x423276, MESSAGE, 1}, {0x4232B8, MESSAGE, 1}, {0x4232F0, MESSAGE, 1},
-    {0x423320, MESSAGE, 1},                       /* hud_draw_damage: DAMAGE: N% */
-    {0x42361A, TICKER, 1},                        /* credits_tick: the ticker's box (its text follows) */
-    {0x423757, ICON, 1},                          /* hud_draw_playback_icon */
+    {(G_hud_draw_position + 0x35), PLACE, 1}, {(G_hud_draw_position + 0x6B), PLACE, 1},   /* hud_draw_position: the place and its suffix */
+    {(G_hud_draw_nitro + 0xBC), NITRO, 1}, {(G_hud_draw_nitro + 0xE7), NITRO, 1},   /* hud_draw_nitro: bottles, or the bar's frame (its bar follows) */
+    {(G_hud_draw_map + 0x98), MAP, 1}, {(G_hud_draw_map + 0xF8), MAP, 0},       /* hud_draw_map: the map, and the vehicles' dots on it */
+    {(G_hud_draw_messages + 0x12E), MESSAGE, 1},                       /* hud_draw_messages: FINAL LAP, MISSED CHECK, WRONG WAY */
+    {(G_hud_draw_messages + 0x16B), LAPS, 1}, {(G_hud_draw_messages + 0x184), LAPS, 1}, {(G_hud_draw_messages + 0x1A6), LAPS, 1},  /* hud_draw_messages: lap N / laps */
+    {(G_hud_draw_damage + 0x58), MESSAGE, 1}, {(G_hud_draw_damage + 0x7E), MESSAGE, 1}, {(G_hud_draw_damage + 0xC0), MESSAGE, 1}, {(G_hud_draw_damage + 0xF8), MESSAGE, 1},
+    {(G_hud_draw_damage + 0x128), MESSAGE, 1},                       /* hud_draw_damage: DAMAGE: N% */
+    {(G_credits_tick + 0x56), TICKER, 1},                        /* credits_tick: the ticker's box (its text follows) */
+    {(G_hud_draw_playback_icon + 0x67), ICON, 1},                          /* hud_draw_playback_icon */
 };
 
 void brr_hud_setup(void)
@@ -230,7 +230,7 @@ static int dim_ready;
 
 static void dim_map_update(void)
 {
-    const PALETTEENTRY *p = (const PALETTEENTRY *)0x52D758;
+    const PALETTEENTRY *p = (const PALETTEENTRY *)G_dd_palette_entries;
     int i, j;
     if (dim_ready && !memcmp(p, dim_palette, sizeof dim_palette))
         return;
@@ -338,7 +338,7 @@ void __cdecl brr_hud_end(void)
  * for the sprites seen. */
 static int light_colour(uint8_t v)
 {
-    const uint8_t *entry = (const uint8_t *)0x44A008 + (size_t)v * 3;
+    const uint8_t *entry = (const uint8_t *)G_palette_current + (size_t)v * 3;
     return entry[0] >= 32 || entry[1] >= 32 || entry[2] >= 32;
 }
 

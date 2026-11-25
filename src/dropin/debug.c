@@ -28,12 +28,12 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define KEY_TABLE_IMPORT 0x56C648u   /* WINRACE.EXE's import slot for KEY.DLL's _KEY_pressed */
-#define CONTROL_SET      0x44B00Au   /* player 1's six key-table indices */
-#define FRAME_BUFFER_PTR 0x52D738u   /* the buffer the present copies */
-#define FRAME_WIDTH      0x44BFB8u
-#define FRAME_HEIGHT     0x44BFBCu
-#define PALETTE          0x52D758u   /* 256 PALETTEENTRY (r, g, b, flags) */
+#define KEY_TABLE_IMPORT ((uint32_t)G_imp_KEY_pressed)   /* WINRACE.EXE's import slot for KEY.DLL's _KEY_pressed */
+#define CONTROL_SET      ((uint32_t)G_controls_player1)   /* player 1's six key-table indices */
+#define FRAME_BUFFER_PTR ((uint32_t)G_present_buffer)   /* the buffer the present copies */
+#define FRAME_WIDTH      ((uint32_t)G_frame_width)
+#define FRAME_HEIGHT     ((uint32_t)G_frame_height)
+#define PALETTE          ((uint32_t)G_dd_palette_entries)   /* 256 PALETTEENTRY (r, g, b, flags) */
 #define MAX_INPUTS 16
 
 struct capture_header {             /* 64 bytes, little-endian */
@@ -58,8 +58,8 @@ static uint8_t *capture;
 static uint32_t capture_record, capture_count, capture_width, capture_height, capture_done;
 static uint32_t draw_start_us;
 
-#define WS_START 0x44A000u
-#define WS_END   0x56C000u
+#define WS_START ((uint32_t)G_section_DGROUP)
+#define WS_END   ((uint32_t)G_section_idata)
 static uint8_t *ws_snap;
 static uint16_t *ws_tick, *ws_notick, *ws_draw;
 static uint32_t ws_frames, ws_tick_frames, ws_done;
@@ -273,7 +273,7 @@ void brr_debug_after_draw(void)
     h.interpolation = (uint8_t)cfg.fix_interpolation;
     h.frame_ticks = *GAME_FRAME_TICKS;
     {   /* spare bytes: view 1's camera "nearly still" flag (+0x45), mode, and its pitch and yaw */
-        const uint8_t *camera = (const uint8_t *)0x4529C0;
+        const uint8_t *camera = (const uint8_t *)G_camera_view1;
         h.reserved[0] = camera[0x45];
         h.reserved[1] = camera[0];
         memcpy(&h.reserved[2], camera + 0x0E, 2);
@@ -293,9 +293,9 @@ void brr_debug_after_draw(void)
 void brr_debug_every_frame(void)
 {
     static int logged;
-    if (!cfg.debug_level[0] || *(volatile uint16_t *)0x4B13C0 == 0x80)
+    if (!cfg.debug_level[0] || *(volatile uint16_t *)G_screen_current == 0x80)
         return;
-    lstrcpynA((char *)0x44AF5A, cfg.debug_level, 9);
+    lstrcpynA((char *)G_level_name, cfg.debug_level, 9);
     if (!logged++)
         brr_log("debug level: races will be on %s", cfg.debug_level);
 }
@@ -311,7 +311,7 @@ void brr_debug_frame_shot(const uint32_t *picture, int width, int height, int pi
     DWORD written;
     HANDLE file;
     int row;
-    if (cfg.debug_shot_tick <= 0 || done || *(volatile uint16_t *)0x4B13C0 != 0x80
+    if (cfg.debug_shot_tick <= 0 || done || *(volatile uint16_t *)G_screen_current != 0x80
         || *GAME_TICK_COUNT < cfg.debug_shot_tick || width <= 0 || height <= 0)
         return;
     done = 1;

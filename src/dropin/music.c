@@ -37,8 +37,8 @@ int stb_vorbis_get_samples_short_interleaved(stb_vorbis *f, int channels, short 
 unsigned int stb_vorbis_stream_length_in_samples(stb_vorbis *f);
 void stb_vorbis_close(stb_vorbis *f);
 
-#define MCI_SLOT      ((uint32_t *)0x56C160)   /* WINRACE.EXE's import of mciSendCommandA */
-#define GAME_LEVEL    ((volatile int32_t *)0x44AE84)
+#define MCI_SLOT      ((uint32_t *)G_imp_mciSendCommandA)   /* WINRACE.EXE's import of mciSendCommandA */
+#define GAME_LEVEL    ((volatile int32_t *)G_cd_audio_level)
 #define DEVICE_ID     0x4252u                  /* "BR": our emulated cdaudio */
 #define BUFFERS       4
 #define BUFFER_FRAMES 4096
@@ -389,7 +389,7 @@ static MCIERROR WINAPI brr_mci(MCIDEVICEID device, UINT message, DWORD_PTR flags
 /* At patch time: is the import where we expect it, and does it name mciSendCommandA? */
 int brr_music_check(void)
 {
-    const uint8_t *base = (const uint8_t *)0x400000;
+    const uint8_t *base = (const uint8_t *)G_image_base;
     const IMAGE_NT_HEADERS *nt = (const IMAGE_NT_HEADERS *)(base + ((const IMAGE_DOS_HEADER *)base)->e_lfanew);
     const IMAGE_IMPORT_DESCRIPTOR *d = (const IMAGE_IMPORT_DESCRIPTOR *)
         (base + nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress);
@@ -485,11 +485,11 @@ void brr_music_start(void)
  * sound_cd_draw, thunks.asm) and, after the hotspots' tick, the actions, into cd_volume and
  * the music's level (0x44AE88, and 0x44AE84 now, which the gain above follows). */
 #include "menunav.h"
-#define CD_VOLUME     ((volatile int16_t *)0x44AFEE)   /* cd_volume: 0-7 */
-#define CD_LEVEL_SET  ((volatile int32_t *)0x44AE88)   /* each track's level: cd_volume x 255 / 7 */
-#define SOUND_STEP    ((volatile int16_t *)0x44AEC0)   /* sound_options_anim: the buttons' step */
-#define MENU_ACTION   ((volatile int16_t *)0x44BF2C)   /* hotspot_action: -1 none */
-#define MENU_SCREEN   ((volatile uint16_t *)0x4B13C0)
+#define CD_VOLUME     ((volatile int16_t *)G_cd_volume)   /* cd_volume: 0-7 */
+#define CD_LEVEL_SET  ((volatile int32_t *)G_cd_audio_volume)   /* each track's level: cd_volume x 255 / 7 */
+#define SOUND_STEP    ((volatile int16_t *)G_sound_options_anim)   /* sound_options_anim: the buttons' step */
+#define MENU_ACTION   ((volatile int16_t *)G_hotspot_action)   /* hotspot_action: -1 none */
+#define MENU_SCREEN   ((volatile uint16_t *)G_screen_current)
 #define SCREEN_SOUND  0x0B
 
 void __cdecl brr_sound_cd_draw(void)

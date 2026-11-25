@@ -74,8 +74,8 @@ void brr_sound_setup(void)
  * as two digits ("-." free) */
 static int channel_use(int *made, char *kinds)
 {
-    const uint8_t *channels = cfg.sound_channels > 8 ? (const uint8_t *)brr_snd_channels : (const uint8_t *)0x4544C8;
-    void *const *buffers = cfg.sound_channels > 8 ? (void *const *)brr_ds_buffers : (void *const *)0x52F240;
+    const uint8_t *channels = cfg.sound_channels > 8 ? (const uint8_t *)brr_snd_channels : (const uint8_t *)G_sound_channels;
+    void *const *buffers = cfg.sound_channels > 8 ? (void *const *)brr_ds_buffers : (void *const *)G_ds_buffers;
     int busy = 0, n = cfg.sound_channels, i;
     *made = 0;
     for (i = 0; i < n; i++) {
@@ -98,7 +98,7 @@ void __cdecl brr_sound_debug(const int32_t *frame)
 {
     static int64_t next;
     static int most;
-    const volatile int32_t *m = (const volatile int32_t *)0x54A2B0, *c = (const volatile int32_t *)0x54A2D4;
+    const volatile int32_t *m = (const volatile int32_t *)G_camera_matrix, *c = (const volatile int32_t *)G_camera_position;
     char kinds[2 * SOUND_CHANNELS_MAX + 1];
     int64_t now;
     int i, made, busy = channel_use(&made, kinds);
@@ -116,7 +116,7 @@ void __cdecl brr_sound_debug(const int32_t *frame)
     brr_log("sound: %d of %d channels playing, %d DirectSound buffers made; owner and kind per channel: %s", busy,
             cfg.sound_channels, made, kinds);
     for (i = 0; i < 7; i++) {
-        const int32_t *p = (const int32_t *)(0x452A90 + i * 0x395);
+        const int32_t *p = (const int32_t *)(G_vehicles + i * 0x395);
         double dx = p[0] - c[0], dy = p[1] - c[1], dz = p[2] - c[2];
         double right = (m[0] * dx + m[1] * dy + m[2] * dz) / 32768.0;
         double ahead = (m[6] * dx + m[7] * dy + m[8] * dz) / 32768.0;

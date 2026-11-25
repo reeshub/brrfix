@@ -14,12 +14,12 @@
 #include "brrfix.h"
 #include <string.h>
 
-#define ANIM_ON       (*(volatile int32_t *)0x44BADC)
-#define ANIM_COUNTER  (*(volatile int32_t *)0x44BAD8)
-#define ANIM_RATE     (*(volatile int32_t *)0x44BAE0)
-#define ANIM_FIRST    (*(volatile int32_t *)0x44BAE4)
-#define ANIM_LAST     (*(volatile int32_t *)0x44BAE8)
-#define PALETTE       ((uint8_t *)0x44A008)  /* 256 x RGB, 6 bits each */
+#define ANIM_ON       (*(volatile int32_t *)G_palette_anim_on)
+#define ANIM_COUNTER  (*(volatile int32_t *)G_palette_anim_counter)
+#define ANIM_RATE     (*(volatile int32_t *)G_palette_anim_rate)
+#define ANIM_FIRST    (*(volatile int32_t *)G_palette_anim_first)
+#define ANIM_LAST     (*(volatile int32_t *)G_palette_anim_last)
+#define PALETTE       ((uint8_t *)G_palette_current)  /* 256 x RGB, 6 bits each */
 
 /* palette_set (0x42D1E8): EAX the entries, EDX the first, EBX the count (thunks.asm) */
 void __cdecl brr_call_palette_set(const uint8_t *rgb, int first, int count);

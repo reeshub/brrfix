@@ -23,20 +23,20 @@
 #include <stddef.h>
 #include <string.h>
 
-#define DEFAULT_SKY    ((int16_t *)0x44B980)
-#define DEFAULT_GROUND ((int16_t *)0x44B9A8)
-#define CAMERA_PITCH   (*(volatile int16_t *)0x45131C)
-#define CAMERA_ROLL    (*(volatile int16_t *)0x451320)
-#define CAMERA_HEIGHT  (*(volatile int32_t *)0x54A2D8)
-#define PROJ_SCALE_X   (*(volatile int32_t *)0x542000)
-#define PROJ_SCALE_Y   (*(volatile int32_t *)0x542004)
-#define VIEW_CENTRE_X  (*(volatile int32_t *)0x54201C)
-#define VIEW_CENTRE_Y  (*(volatile int32_t *)0x542028)
-#define VIEW_WIDTH     (*(volatile int32_t *)0x542014)
-#define VIEW_HEIGHT    (*(volatile int32_t *)0x542024)
-#define VIEW_STRIDE    (*(volatile int32_t *)0x542018)
-#define VIEW_PICTURE   (*(uint8_t *volatile *)0x542030)
-#define GAME_PALETTE   ((const PALETTEENTRY *)0x52D758)
+#define DEFAULT_SKY    ((int16_t *)G_sky_bands_unused)
+#define DEFAULT_GROUND ((int16_t *)G_ground_bands_unused)
+#define CAMERA_PITCH   (*(volatile int16_t *)G_camera_angles)
+#define CAMERA_ROLL    (*(volatile int16_t *)(G_camera_angles + 0x4))
+#define CAMERA_HEIGHT  (*(volatile int32_t *)(G_camera_position + 0x4))
+#define PROJ_SCALE_X   (*(volatile int32_t *)G_proj_scale_x)
+#define PROJ_SCALE_Y   (*(volatile int32_t *)G_proj_scale_y)
+#define VIEW_CENTRE_X  (*(volatile int32_t *)G_view_centre_x)
+#define VIEW_CENTRE_Y  (*(volatile int32_t *)G_view_centre_y)
+#define VIEW_WIDTH     (*(volatile int32_t *)G_view_width)
+#define VIEW_HEIGHT    (*(volatile int32_t *)G_view_height)
+#define VIEW_STRIDE    (*(volatile int32_t *)G_view_stride)
+#define VIEW_PICTURE   (*(uint8_t *volatile *)G_view_picture)
+#define GAME_PALETTE   ((const PALETTEENTRY *)G_dd_palette_entries)
 #define BANDS          20
 #define LUT_SIZE       4096
 #define VIEWS          2

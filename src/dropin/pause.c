@@ -30,16 +30,16 @@
  * Each input counts when pressed, so the press that opened it doesn't close it. */
 #include "brrfix.h"
 
-#define SCREEN          (*(volatile uint16_t *)0x4B13C0)
-#define RACE_PAUSED     (*(volatile int32_t *)0x44B744)
-#define RACE_COUNTDOWN  (*(volatile int32_t *)0x44B74C)  /* ticks to the green light; then negative */
-#define HOTSPOT_ACTION  (*(volatile int16_t *)0x44BF2C)
-#define GAME_MODE       (*(volatile int16_t *)0x44AF58)  /* 0 normal, 2 demo, 4 -REC, 5 a recording */
-#define GAME_TYPE       (*(volatile int16_t *)0x49C5C0)  /* 0x1E race, 0x1F tournament, 0x20 split, 0x23 network */
-#define SPLIT_SCREEN    (*(volatile int32_t *)0x44BE74)
-#define DS_READY        (*(volatile uint8_t *)0x52F234)
-#define DS_BUFFERS      ((void *const *)0x52F240)        /* the game's 8 effect channels */
-#define KEY_TABLE       (*(uint8_t *volatile *)0x56C648) /* KEY.DLL's _KEY_pressed */
+#define SCREEN          (*(volatile uint16_t *)G_screen_current)
+#define RACE_PAUSED     (*(volatile int32_t *)G_race_paused)
+#define RACE_COUNTDOWN  (*(volatile int32_t *)G_race_countdown)  /* ticks to the green light; then negative */
+#define HOTSPOT_ACTION  (*(volatile int16_t *)G_hotspot_action)
+#define GAME_MODE       (*(volatile int16_t *)G_game_mode)  /* 0 normal, 2 demo, 4 -REC, 5 a recording */
+#define GAME_TYPE       (*(volatile int16_t *)G_game_type)  /* 0x1E race, 0x1F tournament, 0x20 split, 0x23 network */
+#define SPLIT_SCREEN    (*(volatile int32_t *)G_view_split)
+#define DS_READY        (*(volatile uint8_t *)G_ds_ready)
+#define DS_BUFFERS      ((void *const *)G_ds_buffers)        /* the game's 8 effect channels */
+#define KEY_TABLE       (*(uint8_t *volatile *)G_imp_KEY_pressed) /* KEY.DLL's _KEY_pressed */
 #define SCREEN_RACE     0x80
 #define ACTION_QUIT     10
 #define ACTION_PAUSE    11

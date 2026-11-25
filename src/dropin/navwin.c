@@ -7,9 +7,9 @@
 #include "menunav.h"
 #include "joyclick.h"
 
-uint32_t brr_orig_hotspot_draw = 0x427C7C;  /* menu_hotspot_draw */
-uint32_t brr_orig_text_draw = 0x4124A0;     /* text_draw */
-uint32_t brr_orig_sprite_draw = 0x426D48;   /* sprite_draw */
+uint32_t brr_orig_hotspot_draw = G_menu_hotspot_draw;  /* menu_hotspot_draw */
+uint32_t brr_orig_text_draw = G_text_draw;     /* text_draw */
+uint32_t brr_orig_sprite_draw = G_sprite_draw;   /* sprite_draw */
 static int click_ready, cursor_hidden;
 
 /* Windows' pointer, in a window with the Original renderer (the game draws its own only full

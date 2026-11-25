@@ -51,15 +51,15 @@
 #include <mmsystem.h>
 #include <string.h>
 
-#define JOY_CAPTURED  ((volatile uint8_t *)0x44B9C8)   /* [j]: joystick j+1's messages are stored */
-#define JOY_X(j)      ((volatile uint16_t *)(0x44B9CA + 6 * (j)))
-#define JOY_Y(j)      ((volatile uint16_t *)(0x44B9CC + 6 * (j)))
-#define JOY_BUTTONS   ((volatile uint8_t *)0x44B9D6)   /* [j] */
-#define JOY_CALIBRATE ((volatile uint16_t *)0x44B9E4)  /* axis n: [3n] max, [3n+1] centre, [3n+2] min */
-#define JOY_ANALOGUE  ((volatile uint8_t *)0x44B9D8)   /* per axis: use the position, not just on/off */
-#define PLAYER_TYPE(p) (*(volatile uint8_t *)((p) ? 0x44B028 : 0x44B010))  /* 0 keys, 1 JS1, 2 JS2, 3-4 pedals */
-#define SCREEN        ((volatile uint16_t *)0x4B13C0)  /* screen_current: 0x80 a race */
-#define RACE_PAUSED   ((volatile int32_t *)0x44B744)   /* race_paused: Break; the tick count goes on */
+#define JOY_CAPTURED  ((volatile uint8_t *)G_joystick1_captured)   /* [j]: joystick j+1's messages are stored */
+#define JOY_X(j)      ((volatile uint16_t *)(G_joystick1_x + 6 * (j)))
+#define JOY_Y(j)      ((volatile uint16_t *)(G_joystick1_y + 6 * (j)))
+#define JOY_BUTTONS   ((volatile uint8_t *)G_joystick1_buttons)   /* [j] */
+#define JOY_CALIBRATE ((volatile uint16_t *)G_joystick_calibration)  /* axis n: [3n] max, [3n+1] centre, [3n+2] min */
+#define JOY_ANALOGUE  ((volatile uint8_t *)G_joystick_analogue)   /* per axis: use the position, not just on/off */
+#define PLAYER_TYPE(p) (*(volatile uint8_t *)((p) ? G_controls_player2_type : G_controls_player1_type))  /* 0 keys, 1 JS1, 2 JS2, 3-4 pedals */
+#define SCREEN        ((volatile uint16_t *)G_screen_current)  /* screen_current: 0x80 a race */
+#define RACE_PAUSED   ((volatile int32_t *)G_race_paused)   /* race_paused: Break; the tick count goes on */
 #define V_MODEL       0x26   /* short: -1 an unused slot */
 #define V_STATE       0x30   /* short: 1 player one, 2 player two */
 #define V_DAMAGE      0x38D  /* int: damage points; -1 at the wreck, then counting down */
@@ -98,7 +98,7 @@ struct rumble {
     DWORD result;          /* the pad's answer: 0 done, else not connected */
 };
 
-uint32_t brr_orig_joystick_to_keys = 0x41A950;
+uint32_t brr_orig_joystick_to_keys = G_joystick_to_keys;
 static void vibration_start(void);
 static xinput_get_state_fn get_state;
 static xinput_set_state_fn set_state;
@@ -410,7 +410,7 @@ static void read_pads(xinput_state states[SLOTS], int ok[SLOTS])
 static void race_buttons(WORD buttons)
 {
     static int held_start, held_back;
-    uint8_t *keys = *(uint8_t **)0x56C648;  /* KEY.DLL's _KEY_pressed */
+    uint8_t *keys = *(uint8_t **)G_imp_KEY_pressed;  /* KEY.DLL's _KEY_pressed */
     int start, back;
     start = *SCREEN == 0x80 && (buttons & PAD_START);
     back = *SCREEN == 0x80 && (buttons & PAD_BACK);
@@ -681,7 +681,7 @@ void __cdecl brr_before_joystick(void)
             PLAYER_TYPE(j) = (uint8_t)cfg.debug_player_type[j];
     if (cfg.debug_pad_test) {  /* tests: a pad on JS1 steering right (pad_test=1 half, 2 full lock) with full throttle from race tick 380 */
         int32_t tick = *GAME_TICK_COUNT;
-        uint8_t *map = *(uint8_t **)0x4546BC;
+        uint8_t *map = *(uint8_t **)G_controls_current;
         memset(&states[0], 0, sizeof states[0]);
         if (*SCREEN == 0x80 && map) {
             /* as choosing the joystick in the controls menu: accelerate, brake, left, right */
@@ -698,7 +698,7 @@ void __cdecl brr_before_joystick(void)
             PLAYER_TYPE(0) = 1;
         }
         if (tick == 400) {  /* what the game sees */
-            const uint8_t *keys = *(const uint8_t **)0x56C648;
+            const uint8_t *keys = *(const uint8_t **)G_imp_KEY_pressed;
             char line[160];
             int k, n = 0;
             for (k = 0; k < 12 && map; k++)

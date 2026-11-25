@@ -12,13 +12,13 @@
 
 int brr_patched;
 uint32_t brr_orig_race_tick = GAME_RACE_TICK, brr_orig_race_draw = GAME_RACE_DRAW;
-uint32_t brr_orig_playback_tick = 0x413400, brr_orig_playback_draw = 0x4131DC;
-uint32_t brr_orig_preview_tick = 0x423CCC, brr_orig_preview_draw = 0x423D24;
-uint32_t brr_orig_camera_update = 0x404908;
-uint32_t brr_rotation_continue = 0x446675, brr_game_atan = 0x412A20;
-uint32_t brr_orig_present_window = 0x42CD2C;
-uint32_t brr_orig_music_check = 0x409F00;
-uint32_t brr_render_view_continue = 0x4176CA;  /* render_view after its six PUSHes */
+uint32_t brr_orig_playback_tick = G_replay_tick, brr_orig_playback_draw = G_replay_draw;
+uint32_t brr_orig_preview_tick = G_track_preview_tick, brr_orig_preview_draw = G_track_preview_draw;
+uint32_t brr_orig_camera_update = G_camera_update;
+uint32_t brr_rotation_continue = (G_rotation_matrix + 0x5), brr_game_atan = G_atan2_units;
+uint32_t brr_orig_present_window = G_dd_blit_to_window;
+uint32_t brr_orig_music_check = G_cd_audio_detect;
+uint32_t brr_render_view_continue = (G_render_view + 0x6);  /* render_view after its six PUSHes */
 uint32_t brr_draw_vision = DRAW_DISTANCE_GRID_MAX, brr_draw_texture = DRAW_DISTANCE_GRID_MAX;
 int32_t brr_object_vision = DRAW_DISTANCE_GRID_MAX;
 /* shown on the main menu instead of the build date: "V2.25WR FIX0.1.0" (it fits where
@@ -31,9 +31,9 @@ static const char version_number[] = "V2.25";  /* the installed patch; the game 
  * credit_count) and the lookup (site credit_lookup_call) gives our line there and CRED_<n-1>
  * after it. Written like the file's own entries (position and colour, the line, a blank
  * line); the game's font draws it in capitals, as it does theirs. */
-#define CREDIT_INDEX ((volatile int32_t *)0x44BCE0)
+#define CREDIT_INDEX ((volatile int32_t *)G_credits_line)
 #define CREDIT_STEP 2
-uint32_t brr_orig_credit_lookup = 0x42818C;
+uint32_t brr_orig_credit_lookup = G_text_lookup;
 static const char credit_text[] = "@X50,28 @C5\r\nCamera / Modern Windows fix by ctrl-alt-rees\r\n\r\n";
 static char language_code[4];       /* the game's start-up language, from [display] language */
 static char language_scratch[256];  /* where the config files' lang lines go instead */
@@ -303,7 +303,7 @@ static int replacement(const struct site_info *s, uint8_t *out)
     } else if (!strcmp(n, "version_number") && s->length == 4) {
         put_abs32(out, (void *)version_number);
     } else if ((!strcmp(n, "window_command_66") || !strcmp(n, "window_command_67")) && s->length == 4) {
-        put_rel32(out, s->address + 4, (void *)0x402619);  /* WndProc's default: DefWindowProcA */
+        put_rel32(out, s->address + 4, (void *)(G_WndProc + 0xFA9));  /* WndProc's default: DefWindowProcA */
     } else if (!strcmp(n, "scn_commit_call") && s->length == 5) {
         out[0] = 0xE8;  /* CALL brr_hook_scn_commit: the commit, then the joystick twins noted */
         put_rel32(out + 1, s->address + 5, (void *)brr_hook_scn_commit);
@@ -330,7 +330,7 @@ static int replacement(const struct site_info *s, uint8_t *out)
         out[0] = 0x74;  /* MOV [ESP+0x24],ESI: the window class has no menu */
     } else if (!strcmp(n, "window_command_resolution") && s->length == 7) {
         out[0] = 0xE9;  /* commands 0x64 and 0x65 (keypad - and +, the Modes menu) -> DefWindowProcA */
-        put_rel32(out + 1, s->address + 5, (void *)0x402619);
+        put_rel32(out + 1, s->address + 5, (void *)(G_WndProc + 0xFA9));
     } else if (!strcmp(n, "set_menu_call") && s->length == 7) {
         out[0] = 0xE8;
         put_rel32(out + 1, s->address + 5, (void *)brr_set_menu);
@@ -447,9 +447,9 @@ static int replacement(const struct site_info *s, uint8_t *out)
             0x89, 0x47, 0x30};             /* MOV [EDI+0x30],EAX */
         memcpy(out, code, 31);
     } else if (!strcmp(n, "ground_ring_routine") && s->length == 4) {
-        put_abs32(out, (void *)0x41C9CCu);  /* landscape_draw_cell_near, for every textured ring */
+        put_abs32(out, (void *)((uint32_t)G_landscape_draw_cell_near));  /* landscape_draw_cell_near, for every textured ring */
     } else if (!strcmp(n, "ground_near_range") && s->length == 4) {
-        put_abs32(out, (void *)0x46BB9Cu);  /* landscape_texture_range: perspective as far as textured */
+        put_abs32(out, (void *)((uint32_t)G_landscape_texture_range));  /* landscape_texture_range: perspective as far as textured */
     } else if (!strcmp(n, "persp_setup_hook") && s->length == 4) {
         put_abs32(out, (void *)brr_hook_persp_setup);
     } else if (!strncmp(n, "sort_radius_", 12) && s->length == 1) {
@@ -583,11 +583,11 @@ static int replacement(const struct site_info *s, uint8_t *out)
         memcpy(out, (const void *)s->address, s->length);
         for (k = 0; k < s->length; k += 4) {
             uint32_t *slot = (uint32_t *)(out + k);
-            if (*slot == 0x446D70u)
+            if (*slot == ((uint32_t)G_poly_light_smooth))
                 *slot = (uint32_t)brr_poly_light_smooth;
-            else if (*slot == 0x4438D0u)
+            else if (*slot == ((uint32_t)G_span_gouraud_z))
                 *slot = (uint32_t)brr_span_gouraud_z;
-            else if (*slot == 0x443710u)
+            else if (*slot == ((uint32_t)G_span_gouraud))
                 *slot = (uint32_t)brr_span_gouraud;
         }
     } else if (!strcmp(n, "sky_draw_call") && s->length == 5) {
@@ -650,10 +650,10 @@ static void report_crash(const EXCEPTION_RECORD *rec, const CONTEXT *ctx)
     }
     {   /* the 3D engine's object being drawn (object_draw: object_current 0x5430B8, its model at
          * +0x18, the model's table of (depth, offset) versions at +0x20), and its depth */
-        const uint32_t *object = *(const uint32_t *const *)0x5430B8;
+        const uint32_t *object = *(const uint32_t *const *)G_object_current;
         brr_log("crash: 3D object %08lX, model %s, depth %ld/512 squares (the version chosen by %ld)",
                 (unsigned long)object, object && readable((uint32_t)object, 0x20) ? brr_model_name((const void *)object[6]) : "?",
-                (long)(*(volatile int32_t *)0x54B488 >> 16), (long)(brr_lod_depth >> 16));
+                (long)(*(volatile int32_t *)(G_object_view_pos + 0x8) >> 16), (long)(brr_lod_depth >> 16));
         if (object && readable((uint32_t)object, 0x20)) {
             const uint32_t *model = (const uint32_t *)object[6];
             n = sprintf(line, "crash: object");

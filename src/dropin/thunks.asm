@@ -4,6 +4,7 @@
 ; Open Watcom assembler (wasm); 386 instructions only.
         .386
         .model  flat
+        include gamesyms.inc            ; the game's names (python3 brr.py game-symbols)
 
         extrn   _brr_timer_start:near
         extrn   _brr_timer_stop:near
@@ -380,7 +381,7 @@ present_original:
         push    ebx
         push    ecx
         push    edx
-        cmp     byte ptr ds:[52D720h], 0
+        cmp     byte ptr ds:[G_dd_ready], 0
         jmp     dword ptr [_brr_present_continue]
 
 ; Site sky_draw_call (render_view, 0x4176F6): CALL sky_draw(ground, sky), stdcall, with the
@@ -401,9 +402,9 @@ _brr_hook_sky_draw:
 _brr_hook_scn_commit:
         push    ecx
         push    edx
-        movsx   eax, word ptr ds:[44BF38h]
+        movsx   eax, word ptr ds:[G_menu_hotspot_count]
         push    eax
-        mov     eax, 427FACh
+        mov     eax, G_menu_hotspot_commit
         call    eax
         call    _brr_menu_pad_commit
         add     esp, 4
@@ -419,7 +420,7 @@ _brr_hook_scn_end:
         call    _brr_menu_pad_append
         pop     edx
         pop     ecx
-        mov     eax, 412EACh
+        mov     eax, G_menu_background_save
         jmp     eax
 
 ; brr_call_dd_set_mode(width, height), cdecl: the game's dd_set_mode (0x42D044; EAX the
@@ -430,7 +431,7 @@ _brr_call_dd_set_mode:
         mov     eax, [esp + 8]
         mov     edx, [esp + 12]
         xor     ebx, ebx
-        mov     ecx, 42D044h
+        mov     ecx, G_dd_set_mode
         call    ecx
         pop     ebx
         ret
@@ -442,7 +443,7 @@ _brr_call_palette_set:
         mov     eax, [esp + 8]
         mov     edx, [esp + 12]
         mov     ebx, [esp + 16]
-        mov     ecx, 42D1E8h
+        mov     ecx, G_palette_set
         call    ecx
         pop     ebx
         ret
@@ -452,7 +453,7 @@ _brr_call_palette_set:
 _brr_call_sky_draw:
         push    dword ptr [esp + 8]             ; sky
         push    dword ptr [esp + 8]             ; ground
-        mov     eax, 41A4D0h
+        mov     eax, G_sky_draw
         call    eax
         ret
 
@@ -537,10 +538,10 @@ _brr_hook_sound_draw:
         call    _brr_sound_cd_draw
         popad
         mov     eax, 1
-        mov     edx, 427DD8h
+        mov     edx, G_menu_draw_group
         call    edx
         mov     eax, 15h
-        mov     edx, 427DD8h
+        mov     edx, G_menu_draw_group
         jmp     edx
 
 ; brr_call_sprite_draw(frame, x, y), cdecl: the game's sprite_draw (0x426D48) from the
@@ -550,7 +551,7 @@ _brr_call_sprite_draw:
         push    esi
         push    edi
         push    ebp
-        mov     eax, dword ptr ds:[44BF34h]
+        mov     eax, dword ptr ds:[G_menu_sprites]
         mov     edx, [esp + 20]
         mov     ebx, [esp + 24]
         mov     ecx, [esp + 28]
@@ -573,7 +574,7 @@ _brr_call_font_char:
         mov     edx, [esp + 24]
         mov     ebx, [esp + 28]
         mov     ecx, [esp + 32]
-        mov     esi, 412918h
+        mov     esi, G_font_draw_sprite_char
         call    esi
         movsx   eax, ax
         pop     ebp
@@ -587,7 +588,7 @@ _brr_call_font_char:
 _brr_call_play_sample:
         push    ebx
         mov     eax, [esp + 8]
-        mov     ebx, 415A28h
+        mov     ebx, G_sound_play_sample
         call    ebx
         pop     ebx
         ret
@@ -650,14 +651,14 @@ _brr_hook_set_view:
 ; (32 at 640x480). The quotient stays within 3.4 million (|x| < 2^23, scale < 6,600, depth >=
 ; 16,384): the IDIV can't overflow. Each product that wouldn't fit 32 bits is counted (OF).
 _brr_project_x:
-        imul    dword ptr ds:[542000h]
+        imul    dword ptr ds:[G_proj_scale_x]
         jno     px_ok
         inc     dword ptr [_brr_count_project]
 px_ok:
         ret
 
 _brr_project_y:
-        imul    dword ptr ds:[542004h]
+        imul    dword ptr ds:[G_proj_scale_y]
         jno     py_ok
         inc     dword ptr [_brr_count_project]
 py_ok:
@@ -733,13 +734,13 @@ cty_done:
 ; it is off screen (x 128 was half the radius at 320 wide, a twelfth at 1,440 rows). EAX and EDX
 ; are reloaded after it.
 _brr_cull_margin:
-        mov     eax, dword ptr ds:[542004h]
-        cmp     eax, dword ptr ds:[542000h]
+        mov     eax, dword ptr ds:[G_proj_scale_y]
+        cmp     eax, dword ptr ds:[G_proj_scale_x]
         jge     cm_mul
-        mov     eax, dword ptr ds:[542000h]
+        mov     eax, dword ptr ds:[G_proj_scale_x]
 cm_mul:
-        imul    eax, dword ptr ds:[54B498h]
-        mov     dword ptr ds:[54B498h], eax
+        imul    eax, dword ptr ds:[G_object_radius]
+        mov     dword ptr ds:[G_object_radius], eax
         ret
 
 ; Sites unlit_restore_6 and unlit_restore_9 (display_list_draw 0x42BAFF, 0x42BB26): after an
@@ -757,7 +758,7 @@ sr_near:
         mov     eax, 2
 sr_set:
         push    eax
-        mov     eax, 446860h
+        mov     eax, G_engine_set_shading
         call    eax
         ret
 
@@ -771,7 +772,7 @@ _brr_hook_lod:
         call    _brr_lod_select
         add     esp, 4
         popad
-        cmp     dword ptr ds:[54B488h], 0
+        cmp     dword ptr ds:[G_object_view_pos+08h], 0
         ret
 
 ; Site fit_depth (scenery_fit_lods_to_ground 0x42B744, where its two branches meet: XOR EAX,EAX;
@@ -812,7 +813,7 @@ _brr_hook_proj_scale:
         je      ps_store
         mov     eax, dword ptr [_brr_proj_scale]
 ps_store:
-        mov     dword ptr ds:[542000h], eax
+        mov     dword ptr ds:[G_proj_scale_x], eax
         ret
 
 ; Site landscape_width (landscape_setup 0x41CD16, EAX = 7 x vision: MOV EDX,EAX; MOV EBX,10;
@@ -855,7 +856,7 @@ _brr_hook_hud_draw:
 ; 0x542008 bit 0x10, how the ground is drawn) brr_persp_setup (persp.c) sets the polygon up
 ; with more precision; with it, or if that declines (returns 0), the game's own set-up.
 _brr_hook_persp_setup:
-        test    dword ptr ds:[542008h], 10h
+        test    dword ptr ds:[G_render_flags], 10h
         jz      short ps_game                   ; depth buffer on: the game's set-up
         pushfd
         pushad
@@ -894,7 +895,7 @@ sn_loop:
         cmp     byte ptr [esp + eax + 4 + 48h], 0
         jne     short sn_next
         imul    edx, eax, 395h
-        cmp     word ptr [edx + 452A90h + 26h], 0
+        cmp     word ptr [edx + G_vehicles + 26h], 0
         jl      short sn_next
         mov     edx, [esp + eax*4 + 4 + 1Ch]
         cmp     edx, ebx
@@ -929,7 +930,7 @@ _brr_hook_display_list:
         pushad
         call    _brr_horizon_cull
         popad
-        mov     eax, 42B8B4h
+        mov     eax, G_display_list_draw
         call    eax
         pushad
         call    _brr_horizon_drawn
@@ -950,10 +951,10 @@ _brr_hook_scenery_pos:
         pushfd
         push    edx
         push    ebx
-        mov     edx, dword ptr ds:[498054h]
+        mov     edx, dword ptr ds:[G_scenery_objects]
         cmp     esi, edx
         jb      short sp_done
-        movzx   ebx, word ptr ds:[498572h]
+        movzx   ebx, word ptr ds:[G_scenery_object_count]
         imul    ebx, ebx, 39
         add     ebx, edx
         cmp     esi, ebx
@@ -984,7 +985,7 @@ _brr_hook_raw_name:
         call    _brr_raw_loaded
         add     esp, 4
         popad
-        mov     edx, 411B78h
+        mov     edx, G_file_open
         jmp     edx
 
 ; Site splash_present (game_init 0x4240D4: CALL present_view, just after BRS2.RAW is loaded) ->
@@ -994,7 +995,7 @@ _brr_hook_splash_present:
         pushad
         call    _brr_splash_shown
         popad
-        push    426360h
+        push    G_present_view
         ret
 
 ; Site frame_message (WndProc 0x401749: JZ 0x401972, the frame message 0x9000) -> JZ here.
@@ -1007,10 +1008,10 @@ _brr_hook_frame_message:
         test    eax, eax
         popad
         jnz     fm_hold
-        push    401972h
+        push    G_WndProc+0302h
         ret
 fm_hold:
-        push    4025E1h
+        push    G_WndProc+0F71h
         ret
 
 _brr_hook_hud_icon:
@@ -1135,7 +1136,7 @@ dd_setup_keep:
 ; updated when this frame ran at least one tick (frame_ticks, 44BF80h).
 _brr_hook_cam4:
         mov     ax, word ptr [esi + 10h]
-        cmp     byte ptr ds:[44BF80h], 0
+        cmp     byte ptr ds:[G_frame_ticks], 0
         je      cam4_done
         mov     word ptr [esi + 46h], ax
 cam4_done:
@@ -1148,20 +1149,20 @@ cam4_done:
 ; the options, the config file and auto detail never see ours (the game's own trick for its
 ; special screens, 0x423B5C). EAX, render_view's result, is kept.
 _brr_hook_render_view:
-        push    dword ptr ds:[44B048h]
-        push    dword ptr ds:[44B044h]
+        push    dword ptr ds:[G_texture_distance]
+        push    dword ptr ds:[G_detail_level]
         push    eax
         mov     eax, [_brr_draw_vision]
-        mov     dword ptr ds:[44B044h], eax
+        mov     dword ptr ds:[G_detail_level], eax
         mov     eax, [_brr_draw_texture]
         test    eax, eax                        ; 0: the player's own texture distance
         jz      rv_texture_kept
-        mov     dword ptr ds:[44B048h], eax
+        mov     dword ptr ds:[G_texture_distance], eax
 rv_texture_kept:
         pop     eax
         call    render_view_original
-        pop     dword ptr ds:[44B044h]
-        pop     dword ptr ds:[44B048h]
+        pop     dword ptr ds:[G_detail_level]
+        pop     dword ptr ds:[G_texture_distance]
         ret
 render_view_original:
         push    ebx
@@ -1211,12 +1212,12 @@ far_walk_entry:
         push    esi
         push    edi
         push    ebp
-        mov     eax, dword ptr ds:[44BA14h]
-        mov     dword ptr ds:[46BBACh], eax
-        mov     ax, word ptr ds:[46BBC0h]
-        mov     word ptr ds:[46BBDAh], ax
-        mov     ax, word ptr ds:[46BBDCh]
-        mov     word ptr ds:[46BBD0h], ax
+        mov     eax, dword ptr ds:[G_landscape_grid_view+GF_view_buffer]
+        mov     dword ptr ds:[G_landscape_walk_grid], eax
+        mov     ax, word ptr ds:[G_landscape_grid_x_min]
+        mov     word ptr ds:[G_landscape_walk_grid_x], ax
+        mov     ax, word ptr ds:[G_landscape_map_x_first]
+        mov     word ptr ds:[G_landscape_walk_map_x], ax
         jmp     dword ptr [_brr_landscape_walk_loop]
 
 ; ---- Smooth shading (shade.c): copies of the 3D engine's Gouraud spans and smooth lighting ----
@@ -1233,12 +1234,12 @@ _brr_span_gouraud_z:
         mov     ebx, eax
         sar     ebx, 16
         inc     ebx
-        imul    ebx, dword ptr ds:[542018h]
+        imul    ebx, dword ptr ds:[G_view_stride]
         add     ebx, edi
         cmp     ebx, _brr_shade_hi
         ja      sgz_original
         mov     ebx, _brr_shade_side_off
-        sub     ebx, dword ptr ds:[54203Ch]
+        sub     ebx, dword ptr ds:[G_depth_offset]
         mov     _brr_shade_delta, ebx           ; side word = depth pointer + delta
 sgz_row:
         xor     ebx, ebx
@@ -1253,7 +1254,7 @@ sgz_row:
         mov     ebx, dword ptr [ecx*4 + _brr_reciprocals + 4]  ; the bigger table (recip_* sites)
         push    esi
         push    ebp
-        mov     dword ptr ds:[54A15Ch], ecx
+        mov     dword ptr ds:[G_span_pixels_left], ecx
         mov     ecx, dword ptr [esi + 1Ch]
         mov     eax, dword ptr [ebp + 1Ch]
         push    ecx
@@ -1262,7 +1263,7 @@ sgz_row:
         mov     eax, dword ptr [ebp + 20h]
         mov     ebp, edx
         mov     ecx, dword ptr [esi + 20h]
-        mov     esi, dword ptr ds:[54203Ch]
+        mov     esi, dword ptr ds:[G_depth_offset]
         sub     eax, ecx
         imul    ebx
         lea     esi, [esi + edi*2]
@@ -1284,7 +1285,7 @@ sgz_hidden:
         add     ecx, edx
         add     esi, 2
         inc     edi
-        dec     dword ptr ds:[54A15Ch]
+        dec     dword ptr ds:[G_span_pixels_left]
         jnz     sgz_pixel
         pop     ebp
         pop     esi
@@ -1303,7 +1304,7 @@ sgz_next:
         add     dword ptr [esi + 18h], ebx
         add     dword ptr [esi + 1Ch], ecx
         add     dword ptr [esi + 20h], edx
-        add     edi, dword ptr ds:[542018h]
+        add     edi, dword ptr ds:[G_view_stride]
         sub     eax, 10000h
         js      sgz_done
         cmp     eax, dword ptr [esi + 30h]
@@ -1319,10 +1320,10 @@ sgz_left:
         add     ebp, 34h
         jmp     sgz_row
 sgz_done:
-        inc     word ptr ds:[542B58h]
+        inc     word ptr ds:[G_object_gouraud_count]
         ret
 sgz_original:
-        push    4438D0h
+        push    G_span_gouraud_z
         ret
 
 ; span_gouraud (0x443710): the same without depth; EAX is free in the pixel loop
@@ -1332,7 +1333,7 @@ _brr_span_gouraud:
         mov     ebx, eax
         sar     ebx, 16
         inc     ebx
-        imul    ebx, dword ptr ds:[542018h]
+        imul    ebx, dword ptr ds:[G_view_stride]
         add     ebx, edi
         cmp     ebx, _brr_shade_hi
         ja      sg_original
@@ -1379,7 +1380,7 @@ sg_next:
         mov     edx, dword ptr [esi + 8]
         add     dword ptr [esi + 18h], ebx
         add     dword ptr [esi + 20h], edx
-        add     edi, dword ptr ds:[542018h]
+        add     edi, dword ptr ds:[G_view_stride]
         sub     eax, 10000h
         js      sg_done
         cmp     eax, dword ptr [esi + 30h]
@@ -1395,10 +1396,10 @@ sg_left:
         add     ebp, 34h
         jmp     sg_row
 sg_done:
-        inc     word ptr ds:[542B58h]
+        inc     word ptr ds:[G_object_gouraud_count]
         ret
 sg_original:
-        push    443710h
+        push    G_span_gouraud
         ret
 
 ; poly_light_smooth (0x446D70): for each corner of the polygon ring (0x542B70), light_level
@@ -1406,25 +1407,25 @@ sg_original:
 ; writes the whole 16.16 shade at +18h, with shade.c's fraction, where the original wrote
 ; only the index at +1Ah
 _brr_poly_light_smooth:
-        mov     eax, dword ptr ds:[54A1E4h]
-        mov     edi, dword ptr ds:[542B70h]
-        mov     dword ptr ds:[54A1E8h], eax
+        mov     eax, dword ptr ds:[G_vertex_normals]
+        mov     edi, dword ptr ds:[G_poly_ring]
+        mov     dword ptr ds:[G_light_normals], eax
 pls_corner:
         mov     ecx, dword ptr [edi + 8]
         mov     eax, dword ptr [edi]
         sar     ecx, 16
         mov     ebx, dword ptr [edi + 4]
-        mov     dword ptr ds:[54B4A4h], eax
-        mov     dword ptr ds:[54B4A8h], ebx
+        mov     dword ptr ds:[G_poly_centre], eax
+        mov     dword ptr ds:[G_poly_centre+04h], ebx
         mov     ebx, dword ptr [edi + 30h]
-        mov     dword ptr ds:[54B4ACh], ecx
-        mov     dword ptr ds:[54B4A0h], ebx
+        mov     dword ptr ds:[G_poly_centre+08h], ecx
+        mov     dword ptr ds:[G_face_vertex_list], ebx
         mov     eax, 1
         call    dword ptr [_brr_light_level_fn]
-        mov     ebx, dword ptr ds:[542B74h]
+        mov     ebx, dword ptr ds:[G_poly_colour]
         shl     eax, 8
         and     ebx, 0FFh
-        mov     ecx, dword ptr ds:[54A35Ch]
+        mov     ecx, dword ptr ds:[G_shade_table]
         add     ebx, eax
         movzx   eax, byte ptr [ecx + ebx]
         push    edx                             ; ours: index x 65536 + the fraction
@@ -1437,7 +1438,7 @@ pls_corner:
         pop     eax
         pop     edx
         mov     edi, dword ptr [edi + 28h]
-        cmp     edi, dword ptr ds:[542B70h]
+        cmp     edi, dword ptr ds:[G_poly_ring]
         jnz     pls_corner
         ret
 
