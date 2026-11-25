@@ -92,7 +92,7 @@ void __cdecl brr_after_draw(void)
  * camera_update; brr_after_camera_update, camera.c, then changes the drawn camera) */
 int brr_camera_hook_wanted(void)
 {
-    return camera_wants() || cfg.fine_angles;
+    return camera_wants() || cfg.fine_angles || cfg.debug_camera_at[0];
 }
 
 /* The menus' tick (site menu_hotspots_call: run_screen_frame's per-tick call of

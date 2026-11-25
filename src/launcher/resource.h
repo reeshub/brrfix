@@ -1,6 +1,6 @@
 /* Control and resource numbers for the launcher's settings window. Each tab's controls are
- * numbered in its own hundred (launcher.c, page_of): a label or frame with no ID of its own
- * takes its tab's first number, so the tabs can show and hide it too. */
+ * numbered in its own hundred (launcher.c, tab_pages and page_of): a label or frame with no ID
+ * of its own takes its tab's first number, so the tabs can show and hide it too. */
 #define IDI_APP          1
 #define IDD_SETTINGS     100
 
@@ -110,6 +110,15 @@
 #define IDC_RATE         1602
 #define IDC_CAP          1603
 #define IDC_LOG          1604
+
+/* Data (the Modern renderer's; shown between Renderer and Audio: launcher.c, tab_pages) */
+#define IDC_PAGE_DATA    1900
+#define IDC_DATA_NOTE    1901
+#define IDC_DATA_GROUP   1902
+#define IDC_DATA_GAPS    1903
+#define IDC_DATA_COLLISION 1904
+#define IDC_DATA_LEVELS  1905
+#define IDC_DATA_BALES   1906
 
 /* Updates */
 #define IDC_PAGE_UPDATES 1700

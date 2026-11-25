@@ -46,6 +46,9 @@ static int rule(int fix, int *known)
     case FIX_sort_footprint: return cfg.sort_footprint && brr_renderer_active;
     case FIX_ground_perspective: return cfg.ground_perspective && brr_renderer_active;
     case FIX_close_gaps: return cfg.close_gaps && brr_renderer_active;
+    /* level pieces drawn on the multiple of 256, unless the Data tab's copies have them there */
+    case FIX_scenery_snap: return cfg.close_gaps && brr_renderer_active && !brr_data_gaps_everywhere;
+    case FIX_data: return brr_data_active;  /* the game reads the Data tab's copies (datafix.c) */
     case FIX_distance_volume: return cfg.distance_volume;  /* both renderers */
     case FIX_stereo_pan: return cfg.stereo_pan;
     case FIX_sound_channels: return cfg.sound_channels > 8;
@@ -70,7 +73,7 @@ static int rule(int fix, int *known)
         return cfg.max_draw_distance > DRAW_DISTANCE_GRID_MAX
             || (cfg.max_draw_distance == DRAW_DISTANCE_GRID_MAX && brr_widescreen);
     case FIX_big_lists: return brr_renderer_active;
-    case FIX_content: return cfg.fix_content;  /* both renderers: corrections to the game's own files */
+    case FIX_content: return 1;  /* both renderers, always: slips in the game's own files that break it */
     }
     *known = 0;
     return 0;

@@ -143,6 +143,7 @@ void __cdecl brr_after_camera_update(uint32_t record)
         CAMERA_ANGLES[2] = (int16_t)(int32_t)wrap_angle(v->roll);
         frames_smoothed++;
     }
+    brr_debug_camera_pin();  /* debug.c: [debug] camera_at */
 }
 
 /* After the race is drawn: put back the game's own last camera values. */

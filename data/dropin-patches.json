@@ -1,5 +1,5 @@
 {
- "about": "Big Red Launcher's PATCH.DLL: where it patches the player's own v2.25 WINRACE.EXE in memory, and the code it must leave untouched. Each site keeps the bytes it replaces (original, checked by 'python3 brr.py dropin-build' against work/game/WINRACE.EXE and by the DLL in memory before anything is patched; recorded by the build when missing) and says what goes there (code): parts laid one after another, the rest NOPs. Parts: call, jmp, jz (to a C expression: our function or a G_ name), rel32, abs32 (a C expression's value), u8, u16, u32 (a C expression read at run time, with optional min and max: out of range, nothing is patched), asm (assembled by the build; {abs32:EXPR} for a pointer inside it), hex (bytes as they are), original_with (the original bytes with each named G_ address replaced by an expression's). SOUND_N is [sound] channels. A site with trampoline gets a routine of that name that runs the bytes it replaced, then goes on in the game. The protected ranges are checked by SHA-256 before and after patching. Content patches (content) correct the game's own files as they load, in memory: each names the file, its size and SHA-256 (the whole file as loaded must match, so nothing else is ever touched), and the bytes at an offset before and after; the DLL applies them to .3DW models through the model cache's post-load hook (site model_link_hook), before the game links the model. dropin-build checks them against the player's archives.",
+ "about": "Big Red Launcher's PATCH.DLL: where it patches the player's own v2.25 WINRACE.EXE in memory, and the code it must leave untouched. Each site keeps the bytes it replaces (original, checked by 'python3 brr.py dropin-build' against work/game/WINRACE.EXE and by the DLL in memory before anything is patched; recorded by the build when missing) and says what goes there (code): parts laid one after another, the rest NOPs. Parts: call, jmp, jz (to a C expression: our function or a G_ name), rel32, abs32 (a C expression's value), u8, u16, u32 (a C expression read at run time, with optional min and max: out of range, nothing is patched), asm (assembled by the build; {abs32:EXPR} for a pointer inside it), hex (bytes as they are), original_with (the original bytes with each named G_ address replaced by an expression's). SOUND_N is [sound] channels. A site with trampoline gets a routine of that name that runs the bytes it replaced, then goes on in the game. The protected ranges are checked by SHA-256 before and after patching. Content patches (content) correct the game's own files as they load, in memory: each names the file, its size and SHA-256 (the whole file as loaded must match, so nothing else is ever touched), and the bytes at an offset before and after; the DLL applies them to .3DW models through the model cache's post-load hook (site model_link_hook), before the game links the model. dropin-build checks them against the player's archives. These are always applied: they correct slips that break the game. Optional fixes to the game's files are the launcher's Data tab's, in data/dropin-data.json.",
  "target": {
   "file": "WINRACE.EXE",
   "version": "V2.25",
@@ -2642,7 +2642,7 @@
   },
   {
    "name": "scenery_snap",
-   "fix": "close_gaps",
+   "fix": "scenery_snap",
    "address": "0x448D06",
    "original": "8B 06 8B 5E 04 8B 4E 08",
    "code": [
@@ -2650,7 +2650,19 @@
      "call": "brr_hook_scenery_pos"
     }
    ],
-   "patch": "object_transform (0x448CA0): MOV EAX,[ESI]; MOV EBX,[ESI+4]; MOV ECX,[ESI+8] (the object's position) -> CALL brr_hook_scenery_pos (thunks.asm) + 3 NOPs: the same loads; for the level's own objects (scenery_objects *0x498054, 39-byte records, count 0x498572) an x or z one unit past a multiple of 256 is drawn on it. Across the 23 levels' MAP.DAT, 5,257 positions sit on a multiple of 256 and 5,053 one past it, the level editor's off-by-one: Italy's tunnel sections and the start's billboards were a world unit apart, a slit of sky 2 to 4 pixels wide at 1080 rows. Drawing only (object_transform's callers are object_draw, view_setup and light_level); 13 joints of BLOCK1 pieces made one unit apart on purpose open instead"
+   "patch": "object_transform (0x448CA0): MOV EAX,[ESI]; MOV EBX,[ESI+4]; MOV ECX,[ESI+8] (the object's position) -> CALL brr_hook_scenery_pos (thunks.asm) + 3 NOPs: the same loads; for the level's own objects (scenery_objects *0x498054, 39-byte records, count 0x498572) an x or z one unit past a multiple of 256 is drawn on it. Across the 23 levels' MAP.DAT, 5,257 positions sit on a multiple of 256 and 5,053 one past it, the level editor's off-by-one: Italy's tunnel sections and the start's billboards were a world unit apart, a slit of sky 2 to 4 pixels wide at 1080 rows. Drawing only, and only when the Data tab's close_gaps copies aren't in use (they move these objects themselves, leaving those 13 joints as they are) (object_transform's callers are object_draw, view_setup and light_level); 13 joints of BLOCK1 pieces made one unit apart on purpose open instead"
+  },
+  {
+   "name": "data_patch_list",
+   "fix": "data",
+   "address": "0x44B038",
+   "original": "2C B0 44 00",
+   "code": [
+    {
+     "abs32": "brr_data_list"
+    }
+   ],
+   "patch": "patch_file_name (0x44B038): the pointer to the name of the game's own patch list, 'PATCHES.TXT' (0x44B02C), which file_patches_load (0x41191C, from game_init) reads: each line 'ARCHIVE FILE PATH' makes the game read PATH instead of FILE whenever ARCHIVE is open (file_patch_lookup 0x4119C0, called by file_open, file_load, file_load_alloc, file_load_aligned and file_get_size) -> brr_data_list, the Data folder's list of the copies datafix.c made (the Data tab, Modern renderer only). -PATCH <file> on the command line still has the last word (parse_args runs after the patching)"
   },
   {
    "name": "edge_slope_1",
