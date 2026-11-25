@@ -43,6 +43,10 @@ static void put_u32(uint8_t *out, uint32_t value) { memcpy(out, &value, 4); }
 
 /* the sites: name, group, length, address, original bytes; and site_bytes(i, out) */
 struct site_info { const char *name; uint8_t fix; uint8_t length; uint32_t address; const uint8_t *original; };
+struct content_info {
+    const char *name; uint8_t fix; const char *file; uint32_t size; const char *sha256;
+    uint32_t offset, length; const uint8_t *original, *replacement;
+};
 #include "sites.h"
 
 static void hash_hex(const void *data, size_t size, char out[65])
@@ -162,6 +166,30 @@ static void bytes_hex(const uint8_t *data, size_t size, char *out)
     }
     if (!size)
         out[0] = 0;
+}
+
+/* ---- content patches: the game's own files corrected as they load ([fixes] content) ----
+ * Called by brr_hook_model_link (thunks.asm; site model_link_hook) with a .3DW model's data as
+ * the model cache loaded it, before the game links it. An entry applies only to the very file
+ * it was made for: the bytes at its offset first (cheap), then the whole file's size and SHA-256. */
+void __cdecl brr_content_model(uint8_t *data)
+{
+    static uint8_t logged[sizeof CONTENT / sizeof CONTENT[0]];
+    char hex[65];
+    size_t i;
+    for (i = 0; i < sizeof CONTENT / sizeof CONTENT[0]; i++) {
+        const struct content_info *c = &CONTENT[i];
+        if (!c->length || brr_fix_on(c->fix) != 1 || !readable((uint32_t)data, c->size)
+            || memcmp(data + c->offset, c->original, c->length) != 0)
+            continue;
+        hash_hex(data, c->size, hex);
+        if (strcmp(hex, c->sha256) != 0)
+            continue;
+        memcpy(data + c->offset, c->replacement, c->length);
+        if (!logged[i]++)
+            brr_log("content: %s corrected (%s, %lu bytes at +0x%lX)", c->file, c->name, (unsigned long)c->length,
+                    (unsigned long)c->offset);
+    }
 }
 
 /* What the sites point at, once the renderer is decided: the draw distance's (sites

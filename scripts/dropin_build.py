@@ -239,12 +239,31 @@ def winracep_sha256(cnc_ddraw=True):
     return sha256(winracep((GAME / "WINRACE.EXE").read_bytes(), cnc_ddraw))
 
 
+def game_file():
+    """A reader of the game's archived files for checking content patches, (archive, name) ->
+    bytes or None; None where the archive reader isn't (the public repository)."""
+    try:
+        import wap
+    except ImportError:
+        return None
+
+    def read(archive, name):
+        path = next(GAME.rglob(archive), None)
+        if path is None:
+            return None
+        for entry, method, size, packed in wap.entries(path.read_bytes()):
+            if entry.upper() == name.upper():
+                return wap.unpack(method, size, packed)
+        return None
+    return read
+
+
 def check_sites(exe):
     """Check (or record) each site's original bytes and each protected range's SHA-256; return
     the patches document."""
     doc = json.loads(PATCHES.read_text())
     try:
-        recorded = dropin_sites.check(doc, exe.read)
+        recorded = dropin_sites.check(doc, exe.read, game_file())
     except dropin_sites.SiteError as error:
         raise BuildError(str(error))
     if recorded:
@@ -278,7 +297,7 @@ def write_header(doc, exe_sha, exe_size):
     except dropin_sites.SiteError as error:
         raise BuildError(str(error))
     rules = set(re.findall(r"case FIX_(\w+):", (SOURCE / "features.c").read_text()))
-    groups = {site["fix"] for site in doc["sites"]}
+    groups = {site["fix"] for site in doc["sites"]} | {entry["fix"] for entry in doc.get("content", [])}
     if groups - rules or rules - groups:
         raise BuildError("src/dropin/features.c's rules and data/dropin-patches.json's groups differ: "
                          + ", ".join(sorted(groups ^ rules)))

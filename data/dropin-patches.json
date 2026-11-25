@@ -1,5 +1,5 @@
 {
- "about": "Big Red Launcher's PATCH.DLL: where it patches the player's own v2.25 WINRACE.EXE in memory, and the code it must leave untouched. Each site keeps the bytes it replaces (original, checked by 'python3 brr.py dropin-build' against work/game/WINRACE.EXE and by the DLL in memory before anything is patched; recorded by the build when missing) and says what goes there (code): parts laid one after another, the rest NOPs. Parts: call, jmp, jz (to a C expression: our function or a G_ name), rel32, abs32 (a C expression's value), u8, u16, u32 (a C expression read at run time, with optional min and max: out of range, nothing is patched), asm (assembled by the build; {abs32:EXPR} for a pointer inside it), hex (bytes as they are), original_with (the original bytes with each named G_ address replaced by an expression's). SOUND_N is [sound] channels. A site with trampoline gets a routine of that name that runs the bytes it replaced, then goes on in the game. The protected ranges are checked by SHA-256 before and after patching.",
+ "about": "Big Red Launcher's PATCH.DLL: where it patches the player's own v2.25 WINRACE.EXE in memory, and the code it must leave untouched. Each site keeps the bytes it replaces (original, checked by 'python3 brr.py dropin-build' against work/game/WINRACE.EXE and by the DLL in memory before anything is patched; recorded by the build when missing) and says what goes there (code): parts laid one after another, the rest NOPs. Parts: call, jmp, jz (to a C expression: our function or a G_ name), rel32, abs32 (a C expression's value), u8, u16, u32 (a C expression read at run time, with optional min and max: out of range, nothing is patched), asm (assembled by the build; {abs32:EXPR} for a pointer inside it), hex (bytes as they are), original_with (the original bytes with each named G_ address replaced by an expression's). SOUND_N is [sound] channels. A site with trampoline gets a routine of that name that runs the bytes it replaced, then goes on in the game. The protected ranges are checked by SHA-256 before and after patching. Content patches (content) correct the game's own files as they load, in memory: each names the file, its size and SHA-256 (the whole file as loaded must match, so nothing else is ever touched), and the bytes at an offset before and after; the DLL applies them to .3DW models through the model cache's post-load hook (site model_link_hook), before the game links the model. dropin-build checks them against the player's archives.",
  "target": {
   "file": "WINRACE.EXE",
   "version": "V2.25",
@@ -3378,6 +3378,18 @@
     }
    ],
    "patch": "WinMain: CALL 0x409F00 (the start-up music check, just after the DirectDraw set-up) -> CALL brr_hook_music_check, which puts our mciSendCommandA back in the import slot 0x56C160 (cnc-ddraw's hooks replace it during the set-up), then runs the check"
+  },
+  {
+   "name": "model_link_hook",
+   "fix": "content",
+   "address": "0x542AA0",
+   "original": "20 5F 44 00",
+   "code": [
+    {
+     "abs32": "brr_hook_model_link"
+    }
+   ],
+   "patch": "The model cache's post-load hook (the .3DW cache 0x542A90, +0x10: model_link 0x445F20) -> brr_hook_model_link (thunks.asm): the content patches (patch.c, brr_content_model) on the model's data as loaded, then model_link as before."
   }
  ],
  "protected_about": "Game functions reachable from the race tick (direct calls, Phase 3 call graph) except approach_clamped and menu_mouse_update (0x4274FC, the menus' mouse position, skipped in a race), which are patched on purpose, and (2026-11-16, [sound] distance_volume) ds_set_volume, ds_set_pan ([sound] stereo_pan) and sound_update_vehicles: the volume and pan DirectSound is given, and the order the vehicles' sounds are gathered in (each still once, so as many rand() calls); neither changes the game's state. The DLL hashes them before and after patching. With [sound] channels=16 the sound channel layer is patched throughout (ds_is_playing, ds_load_sample, ds_play, ds_set_frequency, ds_shutdown, ds_stop, sound_channel_find, sound_channel_find_free, sound_channel_mark_oneshot, sound_channel_play, sound_channel_stop, sound_channels_shutdown, sound_request_add, sound_update_channels, vehicle_sounds): its tables move to 16 channels and requests of our own, with the same layout, and its loops and limits follow; vehicle_sounds still calls rand() once per vehicle, so the game's state is unchanged.",
@@ -4533,6 +4545,20 @@
    "address": "0x42ED80",
    "size": 24,
    "sha256": "8993d8d327eb515e1e4a1f18e7dec695878380c72957b1673469d599990288c4"
+  }
+ ],
+ "content": [
+  {
+   "name": "head41_close_up_mouth",
+   "fix": "content",
+   "file": "HEAD41.3DW",
+   "archive": "TEAMS.TEA",
+   "size": 4620,
+   "sha256": "841b2af6275bad50b0d0d4664b1d502a8c6d073fdced92ddd189e6b831da900b",
+   "offset": "0x474",
+   "original": "06 00 00 00 05 00 00 00 0F 00 00 00 00 00 00 00 16 00 00 00 0A 00 00 00 09 00 00 00 15 00 00 00",
+   "replacement": "02 00 00 00 04 00 00 00 0B 00 00 00 0F 00 00 00 16 00 00 00 0A 00 00 00 09 00 00 00 15 00 00 00",
+   "patch": "Team 4's driver's head, its close-up version (to 0.156 squares): the mouth, a textured polygon (op 6, corners 0, 22, 10, 9, 21) with no texture op before it, so it read whatever the engine last had (the attract-demo crash, KNOWLEDGE) -> a flat polygon (op 2) in colour 11 over corners 22, 10, 9, 21, as the race version's mouth, the same 32 bytes. Colour 11 is MOUTH.TM's own colour over 85% of the mouth's area (u 120-159, v 0-39), the face's skin shade; the race version keeps its texture."
   }
  ]
 }

@@ -1118,7 +1118,7 @@ void __cdecl brr_lod_select(const int32_t *table)
         lod_log(table);
     brr_lod_depth = brr_lod_scale(depth);
     if (table[0] != -1 && table[0] < CLOSE_UP_VERSION && table[2] != -1 && depth > table[0]
-        && brr_lod_depth <= table[0]) {
+        && brr_lod_depth <= table[0] && !cfg.debug_close_ups) {
         brr_lod_depth = table[0] + 1;  /* past the close-up: the next version, as the game */
         brr_close_ups_skipped++;
     }

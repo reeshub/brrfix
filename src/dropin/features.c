@@ -70,6 +70,7 @@ static int rule(int fix, int *known)
         return cfg.max_draw_distance > DRAW_DISTANCE_GRID_MAX
             || (cfg.max_draw_distance == DRAW_DISTANCE_GRID_MAX && brr_widescreen);
     case FIX_big_lists: return brr_renderer_active;
+    case FIX_content: return cfg.fix_content;  /* both renderers: corrections to the game's own files */
     }
     *known = 0;
     return 0;

@@ -67,6 +67,7 @@
 #define G_span_translucent_gouraud 0x4458B0  /* Span routine: pixel = 0x54A18C[existing pixel x 256 + interpolated value], a blend whose amount... */
 #define G_span_texture_gouraud_opaque 0x445970  /* Span routine: affine lit texture without transparency or depth (engine_draw_polygon type 5 with... */
 #define G_span_gouraud_lit_blend 0x445AB0  /* Span routine, three interpolants: the first two (colour, light level) pick a lit colour from the... */
+#define G_model_link 0x445F20  /* Post-load hook of the model cache (EAX = .3DW data): sizes the vertex, flag and vertex-to-face... */
 #define G_engine_set_shading 0x446860  /* Selects the lighting mode (stack arg): keeps only the depth bit of the render flags 0x542008 and... */
 #define G_light_level 0x4468E0  /* Light level 0-255 for one normal (index 0x54B4A0 into 0x54A1E8): rotated by the object matrix... */
 #define G_poly_light_smooth 0x446D70  /* Descriptor lighting set-up (smooth lighting of flat-coloured polygons): per vertex, light_level... */

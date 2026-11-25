@@ -13,6 +13,8 @@ laid one after another, the rest NOPs:
 A site with "trampoline": NAME also gets a routine of that name that runs the instructions the site
 replaced and goes on in the game after them (they must be ones that can run anywhere: no relative
 jumps or calls, which objdump checks where it's installed).
+Content patches ("content") correct the game's own files as they load: a file (and its archive),
+its size and SHA-256, and the bytes at an offset before (original) and after (replacement).
 Writes into work/build/dropin/:
   fixes.h           the patch groups (fix), FIX_<name>, for features.c and patch.c
   sites.h           the sites, their original bytes, and site_bytes(): each site's new bytes
@@ -41,11 +43,25 @@ def game_names(header):
             for m in re.finditer(r"#define (G_\w+) 0x([0-9A-F]+)", header.read_text())}
 
 
-def check(doc, read):
+def check(doc, read, game_file=None):
     """Check (or record) each site's original bytes and each protected range's SHA-256 against
-    the game (read(address, size) -> bytes); returns how many were recorded."""
+    the game (read(address, size) -> bytes), and each content patch against its file
+    (game_file(archive, name) -> bytes or None; without it, content patches aren't checked);
+    returns how many values were recorded."""
     import hashlib
     recorded = 0
+    for entry in doc.get("content", []):
+        original, replacement = bytes.fromhex(entry["original"]), bytes.fromhex(entry["replacement"])
+        if len(original) != len(replacement):
+            raise SiteError(f"content {entry['name']}: original and replacement differ in length")
+        data = game_file(entry["archive"], entry["file"]) if game_file else None
+        if data is None:
+            continue
+        offset = int(entry["offset"], 16)
+        if (len(data) != entry["size"] or hashlib.sha256(data).hexdigest() != entry["sha256"]
+                or data[offset:offset + len(original)] != original):
+            raise SiteError(f"content {entry['name']}: {entry['archive']}'s {entry['file']} isn't as "
+                            f"data/dropin-patches.json describes it")
     for site in doc["sites"]:
         address = int(site["address"], 16)
         if "original" not in site:
@@ -175,6 +191,16 @@ def render_c(doc, fixes, built):
     for i in range(0, len(blob), 16):
         sites.append("    " + ", ".join(f"0x{b:02X}" for b in blob[i:i + 16]) + ",")
     sites += ["};", "static const struct site_info SITES[] = {", *rows, "};", "",
+              "/* the content patches: name, group, file, its size and SHA-256, offset, length, before, after */",
+              "static const struct content_info CONTENT[] = {"]
+    for entry in doc.get("content", []):
+        before, after = bytes.fromhex(entry["original"]), bytes.fromhex(entry["replacement"])
+        sites.append(f'    {{"{entry["name"]}", FIX_{entry["fix"]}, "{entry["file"]}", {entry["size"]}u, '
+                     f'"{entry["sha256"]}", {entry["offset"]}u, {len(before)}u, '
+                     f'(const uint8_t *)"{c_bytes(before)}", (const uint8_t *)"{c_bytes(after)}"}},')
+    if not doc.get("content"):
+        sites.append('    {"", 0, "", 0, "", 0, 0, NULL, NULL}')
+    sites += ["};", "",
               "/* The new bytes for site i into out; 0 if a value is out of its range (nothing is then patched). */",
               "static int site_bytes(size_t i, uint8_t *out)", "{", "    long v = 0;", "    switch (i) {"]
     for i, (site, (data, fields)) in enumerate(zip(doc["sites"], built)):
@@ -277,7 +303,7 @@ def listing(doc, built):
 def write(doc, out, names, run_wasm):
     """Writes fixes.h, sites.h, trampolines.asm and patch-listing.txt into out; returns
     (number of sites, assembly parts, trampolines checked or None without objdump)."""
-    fixes = list(dict.fromkeys(site["fix"] for site in doc["sites"]))
+    fixes = list(dict.fromkeys([site["fix"] for site in doc["sites"]] + [c["fix"] for c in doc.get("content", [])]))
     texts = {part["asm"] for site in doc["sites"] for part in site["code"] if "asm" in part and "hex" not in part}
     assembled = {text: assemble(text, out / "obj" / "parts", run_wasm) for text in sorted(texts)}
     built = [build_site(site, names, assembled) for site in doc["sites"]]

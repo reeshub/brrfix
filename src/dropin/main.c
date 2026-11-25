@@ -78,6 +78,7 @@ static void load_config(void)
     cfg.fix_camera = ini_int(path, "fixes", "camera", 1);
     cfg.fix_menu_keys = ini_int(path, "fixes", "menu_keys", 1);
     cfg.fix_pause = ini_int(path, "fixes", "pause", 1);
+    cfg.fix_content = ini_int(path, "fixes", "content", 1);
     cfg.quit_confirm = ini_int(path, "display", "quit_confirm", 1);
     cfg.fix_mode_switch = ini_int(path, "fixes", "mode_switch", 1);
     GetPrivateProfileStringA("display", "resolution", "high", text, sizeof text, path);
@@ -249,6 +250,7 @@ static void load_config(void)
     cfg.debug_shot_tick = ini_int(path, "debug", "shot_tick", 0);
     cfg.debug_shade_no_corners = ini_int(path, "debug", "shade_no_corners", 0);
     cfg.debug_patch_dump = ini_int(path, "debug", "patch_dump", 0);
+    cfg.debug_close_ups = ini_int(path, "debug", "close_ups", 0);
     if (cfg.clock_original)
         cfg.fix_clock = 0;
     if (!cfg.fix_clock && cfg.fix_interpolation) {

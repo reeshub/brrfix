@@ -126,7 +126,8 @@
         public  _brr_hook_proj_scale, _brr_hook_landscape_width
         public  _brr_backface, _brr_clip_t_x, _brr_clip_t_y, _brr_cull_margin, _brr_shading_restore
         public  _brr_project_x, _brr_project_y, _brr_hook_shading_threshold, _brr_hook_lod
-        public  _brr_hook_fit_depth
+        public  _brr_hook_fit_depth, _brr_hook_model_link
+        extrn   _brr_content_model:near
 
         .code
 
@@ -965,6 +966,18 @@ _brr_hook_sprite_columns:
         jle     ssc_done
         mov     eax, edx
 ssc_done:
+        ret
+
+; Site model_link_hook: the model cache's post-load hook (0x542AA0, model_link 0x445F20; EAX
+; the .3DW data as loaded, in the game's register convention) -> here: the content patches
+; (patch.c, brr_content_model) on the data, then model_link, which returns to the cache.
+_brr_hook_model_link:
+        pushad
+        push    eax
+        call    _brr_content_model
+        add     esp, 4
+        popad
+        push    G_model_link
         ret
 
 ; The credits ticker's text lookup (0x423511, site credit_lookup_call): EAX = the entry's

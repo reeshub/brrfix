@@ -26,6 +26,7 @@
 struct brr_config {
     int fix_vga, fix_clock, fix_cap, fix_interpolation, fix_camera, fix_mode_switch;
     int fix_menu_keys;       /* one menu action per key press (keys.c) */
+    int fix_content;         /* [fixes] content: the game's own files corrected as they load (patch.c) */
     int fix_pause;           /* [fixes] pause: no pause before the start; the effects pause with the race (pause.c) */
     int quit_confirm;        /* [display] quit_confirm: Esc or Back asks END RACE? (pause.c, hud.c; Modern renderer) */
     int resolution_high;     /* [display] resolution=high: the game's 640x480 mode (keypad +) */
@@ -110,6 +111,7 @@ struct brr_config {
     int debug_shot_tick;            /* tests: save the full-colour picture at this race tick */
     int debug_shade_no_corners;     /* tests: smooth shading without the corners' fractions */
     int debug_patch_dump;           /* tests: BRRFIX-PATCHES.TXT, every site's bytes after patching (patch-matrix) */
+    int debug_close_ups;            /* tests: with object_detail, the drivers' heads' close-up versions at any distance too */
 };
 
 extern struct brr_config cfg;
@@ -143,6 +145,8 @@ void brr_mouse_settle(void);            /* render.c: no mouse-camera jump at a r
 
 /* patch.c */
 void brr_patch_all(void);
+void __cdecl brr_content_model(uint8_t *data);  /* content patches on a .3DW model as it loads */
+void brr_hook_model_link(void);                  /* thunks.asm: site model_link_hook */
 void brr_sha256(const void *data, size_t size, uint8_t out[32]);
 extern uint32_t brr_orig_credit_lookup;
 const char *__cdecl brr_credit_text(char *name);
