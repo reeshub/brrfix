@@ -108,6 +108,7 @@ struct brr_config {
     int debug_horizon_log;          /* tests: N: the coverage line for N frames from tick 300; 999: no culling, timed (horizon.c) */
     int debug_shot_tick;            /* tests: save the full-colour picture at this race tick */
     int debug_shade_no_corners;     /* tests: smooth shading without the corners' fractions */
+    int debug_patch_dump;           /* tests: BRRFIX-PATCHES.TXT, every site's bytes after patching (patch-matrix) */
 };
 
 extern struct brr_config cfg;

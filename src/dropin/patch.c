@@ -715,7 +715,7 @@ static LONG CALLBACK io_handler(EXCEPTION_POINTERS *info)
     return EXCEPTION_CONTINUE_EXECUTION;
 }
 
-void brr_patch_all(void)
+static void patch_all(void)
 {
     char hex[65];
     uint8_t bytes[64];
@@ -821,4 +821,58 @@ void brr_patch_all(void)
             "bounce_pitch, bounce_roll and everything else the race tick calls) %s",
             applied, (unsigned)count, (unsigned)(sizeof PROTECTED / sizeof PROTECTED[0]),
             changed ? "CHANGED (this is a bug)" : "unchanged (SHA-256 identical before and after)");
+}
+
+/* [debug] patch_dump=1 (patch-matrix): BRRFIX-PATCHES.TXT beside the DLL, every site's bytes as
+ * they are after patching (patched or not), the state patching leaves, and the DLL's own place
+ * in memory, so two builds can be compared once our own addresses are named from their maps. */
+static void dump_patches(void)
+{
+    static const struct { const char *name; const void *at; unsigned size; } globals[] = {
+        {"brr_patched", &brr_patched, 4}, {"brr_renderer_active", &brr_renderer_active, 4},
+        {"brr_full_colour", &brr_full_colour, 4}, {"brr_sky_active", &brr_sky_active, 4},
+        {"brr_shade_active", &brr_shade_active, 4}, {"brr_hud_active", &brr_hud_active, 4},
+        {"brr_modern_window", &brr_modern_window, 4}, {"brr_widescreen", &brr_widescreen, 4},
+        {"brr_view_max_w", &brr_view_max_w, 4}, {"brr_view_max_h", &brr_view_max_h, 4},
+        {"brr_draw_vision", &brr_draw_vision, 4}, {"brr_draw_texture", &brr_draw_texture, 4},
+        {"brr_far_distance", &brr_far_distance, 4}, {"brr_object_vision", &brr_object_vision, 4},
+        {"brr_record_limit", &brr_record_limit, 4}, {"language_code", language_code, 4},
+        {"cfg", &cfg, sizeof cfg}};
+    char path[MAX_PATH];
+    MEMORY_BASIC_INFORMATION info;
+    const IMAGE_NT_HEADERS *nt;
+    size_t i;
+    unsigned k;
+    FILE *out;
+    brr_path_beside_dll(path, sizeof path, "BRRFIX-PATCHES.TXT");
+    out = fopen(path, "w");
+    if (!out)
+        return;
+    VirtualQuery((const void *)dump_patches, &info, sizeof info);
+    nt = (const IMAGE_NT_HEADERS *)((const uint8_t *)info.AllocationBase
+                                    + ((const IMAGE_DOS_HEADER *)info.AllocationBase)->e_lfanew);
+    fprintf(out, "dll %08lX %08lX\n", (unsigned long)info.AllocationBase,
+            (unsigned long)nt->OptionalHeader.SizeOfImage);
+    for (i = 0; i < sizeof SITES / sizeof SITES[0]; i++) {
+        const uint8_t *p = (const uint8_t *)SITES[i].address;
+        fprintf(out, "site %06lX %lu ", (unsigned long)SITES[i].address, (unsigned long)SITES[i].length);
+        for (k = 0; k < SITES[i].length; k++)
+            fprintf(out, "%02X", p[k]);
+        fputc('\n', out);
+    }
+    for (i = 0; i < sizeof globals / sizeof globals[0]; i++) {
+        const uint8_t *p = (const uint8_t *)globals[i].at;
+        fprintf(out, "global %s ", globals[i].name);
+        for (k = 0; k < globals[i].size; k++)
+            fprintf(out, "%02X", p[k]);
+        fputc('\n', out);
+    }
+    fclose(out);
+}
+
+void brr_patch_all(void)
+{
+    patch_all();
+    if (cfg.debug_patch_dump)
+        dump_patches();
 }

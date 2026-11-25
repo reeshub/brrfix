@@ -248,6 +248,7 @@ static void load_config(void)
     cfg.debug_sound_log = ini_int(path, "debug", "sound_log", 0);
     cfg.debug_shot_tick = ini_int(path, "debug", "shot_tick", 0);
     cfg.debug_shade_no_corners = ini_int(path, "debug", "shade_no_corners", 0);
+    cfg.debug_patch_dump = ini_int(path, "debug", "patch_dump", 0);
     if (cfg.clock_original)
         cfg.fix_clock = 0;
     if (!cfg.fix_clock && cfg.fix_interpolation) {
