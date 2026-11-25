@@ -492,15 +492,21 @@ void brr_music_start(void)
 #define MENU_SCREEN   ((volatile uint16_t *)G_screen_current)
 #define SCREEN_SOUND  0x0B
 
+/* the game's sprite_draw, from the screen's sprite bank (menu_sprites) */
+static void menu_sprite_draw(int frame, int x, int y)
+{
+    GC_sprite_draw(*(void *const *)G_menu_sprites, (int16_t)frame, x, y);
+}
+
 void __cdecl brr_sound_cd_draw(void)
 {
     int step = *SOUND_STEP, volume = *CD_VOLUME;
     if (!cfg.cd_volume)
         return;
-    brr_call_sprite_draw(nav_sprite_frame(step + 5, 0x67, 0x32, 1), 0x67, 0x32);
-    brr_call_sprite_draw(nav_sprite_frame(step, 0xEC, 0x32, 1), 0xEC, 0x32);
+    menu_sprite_draw(nav_sprite_frame(step + 5, 0x67, 0x32, 1), 0x67, 0x32);
+    menu_sprite_draw(nav_sprite_frame(step, 0xEC, 0x32, 1), 0xEC, 0x32);
     if (volume >= 0 && volume <= 7)
-        brr_call_sprite_draw(nav_sprite_frame(step + 15 + 5 * volume, 0x81, 0x2D, 1), 0x81, 0x2D);
+        menu_sprite_draw(nav_sprite_frame(step + 15 + 5 * volume, 0x81, 0x2D, 1), 0x81, 0x2D);
 }
 
 void brr_sound_cd_action(void)

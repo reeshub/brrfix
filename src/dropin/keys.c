@@ -166,11 +166,11 @@ static int is_hotspot_key(int k)
 }
 
 /* Each tick, just before menu_hotspots_tick (on the game's thread). */
-void __cdecl brr_before_menu_hotspots(void)
+/* The menus' tick (hooks.c), before menu_hotspots_tick: after the joystick navigation */
+void brr_keys_before_tick(void)
 {
     uint8_t *keys = *(uint8_t **)KEY_PRESSED_IMPORT;
     int k, latch;
-    nav_before_tick();  /* the joystick menu navigation first, as the key table really is */
     if (!hook && !hook_failed) {
         /* after KEY_Init_ (WinMain), so ours is called first */
         hook = SetWindowsHookExA(WH_KEYBOARD, keys_hook, NULL, GetCurrentThreadId());
@@ -213,7 +213,8 @@ void __cdecl brr_before_menu_hotspots(void)
 }
 
 /* Each tick, just after menu_hotspots_tick. */
-void __cdecl brr_after_menu_hotspots(void)
+/* After menu_hotspots_tick (hooks.c): before the navigation's answers, the CD volume and the pause */
+void brr_keys_after_tick(void)
 {
     uint8_t *keys = *(uint8_t **)KEY_PRESSED_IMPORT;
     int16_t latch = *HOTSPOT_LATCH;
@@ -228,9 +229,6 @@ void __cdecl brr_after_menu_hotspots(void)
     if (cfg.debug_log_keys && *HOTSPOT_ACTION != -1)
         brr_log("keys: tick %ld fired action %d (latch 0x%02X)", (long)*GAME_TICK_COUNT, *HOTSPOT_ACTION,
                 (unsigned)(uint16_t)latch);
-    nav_after_tick();  /* the joystick menu navigation's answers, before the screen's tick reads them */
-    brr_sound_cd_action();  /* the sound screen's CD volume, which Windows' tick doesn't take */
-    brr_pause_tick();  /* a race's pause and END RACE? (pause.c) */
 }
 
 /* ---- Controller menu navigation ([controller] menu_navigation; both renderers) ----

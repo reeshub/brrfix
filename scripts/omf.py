@@ -92,7 +92,23 @@ def read_library(path):
     data = open(path, "rb").read()
     if not data or data[0] != 0xF0:
         raise OmfError(f"{path}: not an OMF library")
-    page = struct.unpack_from("<H", data, 1)[0] + 3
+    return _modules(data, struct.unpack_from("<H", data, 1)[0] + 3)
+
+
+def read_object(path):
+    """The one module of an object file (.obj, as wasm and wcc386 write them)."""
+    data = open(path, "rb").read()
+    if not data or data[0] not in (0x80, 0x82):
+        raise OmfError(f"{path}: not an OMF object")
+    modules = _modules(data, None)
+    if len(modules) != 1:
+        raise OmfError(f"{path}: {len(modules)} modules")
+    return modules[0]
+
+
+def _modules(data, page):
+    """The modules in OMF records from the start of data; page: a library's page size (its
+    modules start on page boundaries), or None for an object file."""
     modules, module, lnames, last = [], None, [None], None
     o = 0
     while o + 3 <= len(data):
@@ -195,6 +211,7 @@ def read_library(path):
         elif kind in (0x8A, 0x8B):
             modules.append(module)
             module = None
-            following = (following + page - 1) // page * page
+            if page:
+                following = (following + page - 1) // page * page
         o = following
     return modules

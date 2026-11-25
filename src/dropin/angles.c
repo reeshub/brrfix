@@ -34,6 +34,22 @@
 #define PI 3.14159265358979323846
 
 int brr_fine_angles_active;  /* set by the race draw hook; read by the thunk */
+
+/* The race draw's hook points (hooks.c): the finer rotation for the draw only */
+void brr_fine_angles_before_draw(void)
+{
+    static int proved;
+    if (cfg.debug_prove_fine_angles && !proved) {
+        proved = 1;
+        brr_prove_fine_angles();
+    }
+    brr_fine_angles_active = cfg.fine_angles;
+}
+
+void brr_fine_angles_after_draw(void)
+{
+    brr_fine_angles_active = 0;
+}
 static uint32_t camera_fine_frames, camera_kept_game, camera_like_game, kept_lines, rotations, rotations_fine;
 static int last_kept;
 
@@ -317,7 +333,7 @@ void brr_prove_fine_angles(void)
         x = (int32_t)(seed % 40001) - 20000;
         if (y == 0 && x == 0)
             continue;
-        game = (int16_t)brr_call_game_atan(y, x);
+        game = GC_atan2_units(y, x);
         exact = atan2_units((double)y, (double)x);
         fine = to_angle(exact);
         d = (long)(int16_t)(uint16_t)(fine - game);

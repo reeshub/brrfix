@@ -50,7 +50,6 @@ int __cdecl brr_display_choice(uint32_t depth)
 #define GAME_CLEAR_FLAG  (*(volatile uint8_t *)G_dd_clear_pending)  /* clear the screen this frame, then reset */
 #define GAME_PALETTE     ((const PALETTEENTRY *)G_dd_palette_entries)
 
-uint32_t brr_present_continue = (G_dd_present + 0xA);
 int brr_gdi_present;  /* set when the game runs in a window on a desktop that isn't 256 colours */
 static uint32_t gdi_frames;
 

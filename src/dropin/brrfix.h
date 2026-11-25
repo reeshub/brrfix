@@ -148,13 +148,24 @@ extern uint32_t brr_orig_credit_lookup;
 const char *__cdecl brr_credit_text(char *name);
 void brr_hook_credit_lookup(void);
 
-/* interp.c */
-void brr_interp_setup(void);
-void brr_interp_close(void);
+/* features.c: whether a patch group (FIX_<name>, fixes.h) is on: 1, 0, or -1 for no rule */
+int brr_fix_on(int fix);
+
+/* hooks.c: the hook points features share (the race's tick and draw, the camera, the menus' tick) */
 void __cdecl brr_before_tick(void);
 void __cdecl brr_after_tick(void);
 void __cdecl brr_before_draw(void);
 void __cdecl brr_after_draw(void);
+int brr_race_hooks_wanted(void);
+int brr_camera_hook_wanted(void);
+int brr_menu_tick_wanted(void);
+
+/* interp.c */
+void brr_interp_setup(void);
+void brr_interp_close(void);
+void brr_interp_after_tick(void);
+void brr_interp_before_draw(void);
+void brr_interp_after_draw(void);
 
 #define FRAME_LIMIT_AUTO (-2)
 #define DISPLAY_WINDOWED 0
@@ -163,7 +174,6 @@ void __cdecl brr_after_draw(void);
 
 /* render.c (Phase 3c) */
 extern int brr_renderer_active;
-extern uint32_t brr_dd_setup_continue;
 int brr_renderer_decide(int cnc_ddraw);
 HMODULE brr_ddraw_module(void);
 int brr_is_cnc_ddraw(HMODULE ddraw);
@@ -210,7 +220,8 @@ void __cdecl brr_horizon_cull(void);       /* horizon.c */
 void brr_hook_sound_nearest(void);         /* thunks.asm: site sound_nearest_first */
 extern int32_t brr_ds_volumes[128];          /* sound.c: site ds_volume_curve */
 extern int32_t brr_ds_pans[255];             /* sound.c: site ds_pan_curve */
-#define SOUND_CHANNELS_MAX 32  /* sound.c: sites snd@ */
+#define SOUND_CHANNELS_MAX 32  /* sound.c: sites snd_* */
+#define SOUND_N ((long)cfg.sound_channels)  /* [sound] channels, in the sound sites' formulas */
 extern int32_t brr_snd_keep[SOUND_CHANNELS_MAX], brr_snd_data[SOUND_CHANNELS_MAX], brr_snd_busy[SOUND_CHANNELS_MAX];
 extern uint8_t brr_snd_requests[SOUND_CHANNELS_MAX * 0x1B], brr_snd_channels[SOUND_CHANNELS_MAX * 0x1B];
 extern void *brr_ds_buffers[SOUND_CHANNELS_MAX];
@@ -239,7 +250,6 @@ void brr_hook_dd_setup(void);
 /* The draw distance: site render_view_entry (thunks.asm) draws each view with the
  * vision distance at 25 (the most the game's 64x64 visible-area grid holds; the game's own
  * limit is 22) and the texture distance at brr_draw_texture, then puts the player's own back */
-extern uint32_t brr_render_view_continue;
 extern uint32_t brr_draw_vision, brr_draw_texture;
 #define DRAW_DISTANCE_GRID_MAX 25
 #define DRAW_DISTANCE_FAR_MAX 60   /* keeps depths under 32,767 and the tables' sums in 32 bits */
@@ -261,7 +271,6 @@ void brr_call_landscape_tables(void);       /* the game's camera-space tables, 0
 void brr_call_landscape_far_walk(void);     /* the walk's loop (0x41D618) on our grid */
 /* The "Max" render resolution (render.c): site set_view_entry sends the game's
  * set_view (0x425F78) through brr_view_size, which enlarges the single-view 640x480 race view */
-extern uint32_t brr_set_view_continue;
 uint32_t __cdecl brr_view_size(uint32_t width, uint32_t height);
 void brr_hook_set_view(void);
 /* The 3D engine's reciprocal table (2^32 / n, 0x54A380) has 1,024 entries: spans up to 1,022
@@ -307,7 +316,6 @@ void brr_hook_menu_mouse(void);
 void __cdecl brr_sound_cd_draw(void);
 void brr_sound_cd_action(void);
 void brr_hook_sound_draw(void);
-void __cdecl brr_call_sprite_draw(int frame, int x, int y);
 
 /* controller.c */
 extern uint32_t brr_orig_joystick_to_keys;
@@ -317,10 +325,12 @@ void __cdecl brr_before_joystick(void);
 void brr_hook_joystick(void);
 int brr_controller_any_button(void);       /* a button on any pad or joystick, read now (splash.c) */
 
-/* keys.c */
+/* keys.c, and the menus' tick (hooks.c) */
 extern uint32_t brr_orig_menu_hotspots;
 void __cdecl brr_before_menu_hotspots(void);
 void __cdecl brr_after_menu_hotspots(void);
+void brr_keys_before_tick(void);
+void brr_keys_after_tick(void);
 void brr_hook_menu_hotspots(void);
 
 /* navwin.c, thunks.asm: the joystick menu navigation (the core: menunav.h) */
@@ -331,7 +341,6 @@ void brr_sound_sprite_down(void);              /* sites sound_button_*: frame ba
 void brr_sound_sprite_up(void);                /* base + step */
 void brr_sound_sprite_up2(void);               /* base + 2 x step */
 void brr_knob_sprite(void);                    /* sites slider_knob_*: animation 1's frame */
-void __cdecl brr_call_play_sample(const char *name);  /* the game's sound_play_sample */
 
 /* music.c */
 int brr_music_check(void);
@@ -346,7 +355,6 @@ int __cdecl brr_present_gdi(void);
 BOOL WINAPI brr_set_menu(HWND window, HMENU menu);
 void brr_hook_present(void);
 extern int brr_gdi_present;
-extern uint32_t brr_present_continue;
 void brr_hook_display_choice(void);
 
 /* clock.c: frame pacing, decided at the first frame */
@@ -358,14 +366,14 @@ extern uint32_t brr_orig_music_check;
 
 /* angles.c */
 extern int brr_fine_angles_active;
-extern uint32_t brr_rotation_continue, brr_game_atan;
+void brr_fine_angles_before_draw(void);
+void brr_fine_angles_after_draw(void);
 void __cdecl brr_rotation_fine(uint32_t pitch, uint32_t yaw, uint32_t roll, int32_t *m, uint32_t *regs);
 void brr_fine_camera_angles(uint32_t record, int16_t *angles);
 void brr_fine_angles_report(void);
 void brr_prove_fine_angles(void);
 void brr_hook_rotation(void);
 void __cdecl brr_call_rotation_original(uint32_t pitch, uint32_t yaw, uint32_t roll, int32_t *m, uint32_t *regs);
-int __cdecl brr_call_game_atan(int32_t y, int32_t x);
 
 /* debug.c */
 void brr_debug_setup(void);

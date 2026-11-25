@@ -138,21 +138,11 @@ static void log_state(int32_t tick)
     }
 }
 
-/* After every race tick (called by brr_hook_race_tick). */
-extern int64_t brr_prof_draw, brr_prof_ticks;
-static int64_t prof_mark;
-
-void __cdecl brr_before_tick(void)
-{
-    prof_mark = brr_qpc();
-    brr_debug_before_tick();
-}
-
 static int race_reached;
 
-void __cdecl brr_after_tick(void)
+/* After every race tick (hooks.c, the race's hook points) */
+void brr_interp_after_tick(void)
 {
-    brr_prof_ticks += brr_qpc() - prof_mark;
     int32_t tick = *GAME_TICK_COUNT;
     if (tick < last_tick_seen) {  /* a new race screen: start again */
         memset(samples, 0, sizeof samples);
@@ -224,19 +214,9 @@ void __cdecl brr_after_tick(void)
     }
 }
 
-/* Before race_draw (called by brr_hook_race_draw). */
-void __cdecl brr_before_draw(void)
+/* Before race_draw (hooks.c, after the fine angles, the camera and the debug tools) */
+void brr_interp_before_draw(void)
 {
-    static int proved;
-    prof_mark = brr_qpc();
-    if (cfg.debug_prove_fine_angles && !proved) {
-        proved = 1;
-        brr_prove_fine_angles();
-    }
-    brr_fine_angles_active = cfg.fine_angles;
-    brr_camera_before_draw();
-    brr_mouse_settle();
-    brr_debug_before_draw();
     frames_drawn++;
     if (cfg.check_restore)
         for (int i = 0; i < GAME_VEHICLE_COUNT; i++)
@@ -319,11 +299,9 @@ void __cdecl brr_before_draw(void)
 }
 
 /* After race_draw: put the true values back, and optionally check that the draw left
- * the vehicle records exactly as they were. */
-void __cdecl brr_after_draw(void)
+ * the vehicle records exactly as they were (hooks.c: after the debug tools' frame capture) */
+void brr_interp_after_draw(void)
 {
-    brr_prof_draw += brr_qpc() - prof_mark;
-    brr_debug_after_draw();  /* before anything is restored */
     uint8_t *camera = (uint8_t *)G_camera_view1;  /* camera_view1 */
     uint32_t followed = *(uint32_t *)(camera + 0x40);
     int slot = (followed >= GAME_VEHICLES && followed < GAME_VEHICLES + GAME_VEHICLE_COUNT * GAME_VEHICLE_SIZE)
@@ -369,7 +347,4 @@ void __cdecl brr_after_draw(void)
                             (unsigned long)b);
                 }
     }
-    brr_camera_restore();
-    brr_debug_end_of_draw();  /* after every restore */
-    brr_fine_angles_active = 0;
 }

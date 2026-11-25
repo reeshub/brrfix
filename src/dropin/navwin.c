@@ -55,7 +55,7 @@ void nav_install_click(void)
 void nav_play_click(void)
 {
     if (click_ready)
-        brr_call_play_sample(NAV_CLICK_NAME);
+        GC_sound_play_sample((char *)NAV_CLICK_NAME);
 }
 
 int nav_name_load(char *name, int size)

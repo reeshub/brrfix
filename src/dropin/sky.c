@@ -67,7 +67,6 @@ static uint32_t frames_logged;
 
 /* sky_draw (0x41A4D0, stdcall), called from thunks.asm: Watcom compiles a call through a
  * constant address cast to a function pointer wrongly (call dword ptr [eax] with the wrong EAX) */
-void __cdecl brr_call_sky_draw(int16_t *ground, int16_t *sky);
 
 /* the (colour, angle) pairs of a table, up to and including the one at angle 0 */
 static int table_length(const int16_t *table)
@@ -130,7 +129,7 @@ void __cdecl brr_sky_draw(int16_t *ground, int16_t *sky)
     int n_sky, n_ground, i;
     brr_shade_view_begin();  /* smooth shading (shade.c): this view's part of the side buffer */
     if (!brr_sky_active) {
-        brr_call_sky_draw(ground, sky);
+        GC_sky_draw(ground, sky);
         return;
     }
     record(g, s);
@@ -144,7 +143,7 @@ void __cdecl brr_sky_draw(int16_t *ground, int16_t *sky)
         saved[BANDS + i] = g[2 * i];
         g[2 * i] = SKY_MARKER;
     }
-    brr_call_sky_draw(ground, sky);
+    GC_sky_draw(ground, sky);
     for (i = 0; i < n_sky; i++)
         s[2 * i] = saved[i];
     for (i = 0; i < n_ground; i++)

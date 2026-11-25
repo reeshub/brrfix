@@ -59,7 +59,6 @@
 
 int brr_renderer_active;               /* the new renderer's sites are patched */
 int brr_full_colour;                   /* it presents 32-bit pictures */
-uint32_t brr_dd_setup_continue = (G_dd_setup + 0x9);
 static int screen_w, screen_h;         /* the screen's own resolution */
 static int mode_w, mode_h;             /* the mode we gave DirectDraw (0: the game's own window) */
 static int want_w, want_h;             /* the size the next set-up is for (0: the menus') */
@@ -67,7 +66,6 @@ static int switching;                  /* re-creating DirectDraw, from the prese
 static int mode_switches;
 static int window_w, window_h;         /* cnc-ddraw's window (ddraw.ini width, height; 0: the game's size) */
 static int final_w, final_h;           /* the last final picture's size, for the mouse */
-uint32_t brr_set_view_continue = (G_set_view + 0x5);  /* set_view after the 5 bytes site set_view_entry replaces */
 static int race_w, race_h;             /* Max: the race view we last gave the game (0: none) */
 static int race_max_w, race_max_h;     /* Max: the race picture's size for this screen or window */
 
@@ -931,7 +929,6 @@ int __cdecl brr_landscape_width(int q)
 /* ---- DirectDraw at the picture's own size ---- */
 
 /* the game's dd_set_mode (0x42D044; EAX width, EDX height, BL 0: no window swap), thunks.asm */
-void __cdecl brr_call_dd_set_mode(int width, int height);
 
 /* Site dd_setup_entry: the DirectDraw set-up's mode, given its windowed flag. Returns the
  * mode as height << 16 | width, or 0 to keep the game's (its own window: the original
@@ -1014,7 +1011,7 @@ static void follow_picture_size(void)
     want_w = w;
     want_h = h;
     mode_switches++;
-    brr_call_dd_set_mode(w, h);
+    GC_dd_set_mode((int16_t)w, (int16_t)h, 0);  /* no swap between window and full screen */
     switching = 0;
 }
 

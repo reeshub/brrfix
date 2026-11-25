@@ -43,7 +43,6 @@
         extrn   _brr_sound_debug:near
         extrn   _brr_sound_debug_on:dword
         extrn   _brr_ds_pans:dword
-        extrn   _brr_sprite_scaled_continue:dword
         extrn   _brr_orig_race_tick:dword
         extrn   _brr_orig_race_draw:dword
         extrn   _brr_orig_playback_tick:dword
@@ -52,8 +51,9 @@
         extrn   _brr_orig_preview_draw:dword
         extrn   _brr_orig_camera_update:dword
         extrn   _brr_fine_angles_active:dword
-        extrn   _brr_rotation_continue:dword
-        extrn   _brr_game_atan:dword
+        ; trampolines.asm (generated): each runs the instructions its site replaced, then goes on in the game
+        extrn   _brr_tramp_present:near, _brr_tramp_set_view:near, _brr_tramp_dd_setup:near
+        extrn   _brr_tramp_render_view:near, _brr_tramp_sprite_scaled:near, _brr_tramp_rotation:near
         extrn   _brr_before_present_window:near
         extrn   _brr_display_choice:near
         extrn   _brr_before_joystick:near
@@ -68,13 +68,12 @@
         extrn   _nav_sprite_frame:near
         public  _brr_sound_sprite_down, _brr_sound_sprite_up, _brr_sound_sprite_up2, _brr_knob_sprite
         extrn   _brr_sound_cd_draw:near
-        public  _brr_hook_sound_draw, _brr_call_sprite_draw, _brr_call_font_char
+        public  _brr_hook_sound_draw
         extrn   _nav_before_draw:near
         extrn   _nav_after_draw:near
-        public  _brr_hook_hotspot_draw, _brr_call_play_sample, _brr_hook_label_draw
+        public  _brr_hook_hotspot_draw, _brr_hook_label_draw
         extrn   _brr_present_gdi:near
         extrn   _brr_gdi_present:dword
-        extrn   _brr_present_continue:dword
         extrn   _brr_display_windowed:dword
         extrn   _brr_display_fullscreen:dword
         extrn   _brr_display_prompt:dword
@@ -85,9 +84,7 @@
         extrn   _brr_menu_mouse:near
         extrn   _brr_music_reassert:near
         extrn   _brr_render_mode:near
-        extrn   _brr_dd_setup_continue:dword
         extrn   _brr_orig_music_check:dword
-        extrn   _brr_render_view_continue:dword
         extrn   _brr_draw_vision:dword
         extrn   _brr_draw_texture:dword
         extrn   _brr_landscape_walk:near
@@ -96,7 +93,6 @@
         extrn   _brr_landscape_tables_fn:dword
         extrn   _brr_credit_text:near
         extrn   _brr_view_size:near
-        extrn   _brr_set_view_continue:dword
         extrn   _brr_orig_credit_lookup:dword
         extrn   _brr_shade_lo:dword
         extrn   _brr_shade_hi:dword
@@ -112,18 +108,16 @@
         public  _brr_hook_race_draw, _brr_hook_camera_update, _brr_hook_rotation
         public  _brr_hook_playback_tick, _brr_hook_playback_draw
         public  _brr_hook_preview_tick, _brr_hook_preview_draw
-        public  _brr_rotation_original, _brr_call_rotation_original
-        public  _brr_call_game_atan, _brr_hook_cam4, _brr_hook_present_window
+        public  _brr_call_rotation_original
+        public  _brr_hook_cam4, _brr_hook_present_window
         public  _brr_hook_display_choice, _brr_hook_present, _brr_hook_joystick
         public  _brr_hook_menu_hotspots, _brr_hook_menu_mouse, _brr_hook_music_check
         public  _brr_hook_dd_setup, _brr_hook_render_view, _brr_hook_landscape_walk
-        public  _brr_hook_sky_draw, _brr_call_sky_draw
+        public  _brr_hook_sky_draw
         public  _brr_call_landscape_walk, _brr_call_landscape_tables, _brr_call_landscape_far_walk
         public  _brr_hook_credit_lookup, _brr_hook_set_view
         public  _brr_span_gouraud, _brr_span_gouraud_z, _brr_poly_light_smooth
-        public  _brr_call_palette_set
         public  _brr_hook_scn_commit, _brr_hook_scn_end
-        public  _brr_call_dd_set_mode
         public  _brr_hook_sprite_rows, _brr_hook_sprite_columns
         public  _brr_hook_hud_draw, _brr_hook_hud_icon, _brr_hook_sprite_scaled
         public  _brr_hook_raw_name, _brr_hook_persp_setup, _brr_hook_scenery_pos, _brr_hook_display_list
@@ -256,7 +250,7 @@ _brr_hook_camera_update:
 ; draw with fine angles on, our C version builds it; otherwise the original runs.
 _brr_hook_rotation:
         cmp     dword ptr [_brr_fine_angles_active], 0
-        je      _brr_rotation_original
+        je      _brr_tramp_rotation
         push    edi
         push    esi
         sub     esp, 16                 ; regs[4]: what the original leaves in EAX..EDX
@@ -277,14 +271,6 @@ _brr_hook_rotation:
         pop     edi
         ret
 
-; The original routine: its first three instructions (the five bytes the JMP replaced),
-; then the rest of it in place.
-_brr_rotation_original:
-        push    edi
-        push    esi
-        shr     eax, 5
-        jmp     dword ptr [_brr_rotation_continue]
-
 ; void brr_call_rotation_original(pitch, yaw, roll, int32_t *m, uint32_t *regs): for the proof
 _brr_call_rotation_original:
         push    ebp
@@ -295,7 +281,7 @@ _brr_call_rotation_original:
         mov     ebx, [esp + 24]
         mov     ecx, [esp + 28]
         mov     ebp, [esp + 32]
-        call    _brr_rotation_original
+        call    _brr_tramp_rotation         ; the original routine
         mov     esi, [esp + 36]
         mov     [esi], eax
         mov     [esi + 4], ebx
@@ -305,15 +291,6 @@ _brr_call_rotation_original:
         pop     esi
         pop     ebx
         pop     ebp
-        ret
-
-; int brr_call_game_atan(int y, int x): the game's FUN_00412a20 (EAX = y, EDX = x)
-_brr_call_game_atan:
-        push    ebx
-        mov     eax, [esp + 8]
-        mov     edx, [esp + 12]
-        call    dword ptr [_brr_game_atan]
-        pop     ebx
         ret
 
 ; The present's call to the windowed blit (0x42CD2C): wait for the vertical blank first
@@ -371,18 +348,12 @@ present_not_done:
         mov     eax, 1
         jmp     present_done
 present_game:
-        call    present_original
+        call    _brr_tramp_present              ; the original, as a subroutine
 present_done:
         pushad
         call    _brr_render_after_present
         popad
         ret
-present_original:
-        push    ebx
-        push    ecx
-        push    edx
-        cmp     byte ptr ds:[G_dd_ready], 0
-        jmp     dword ptr [_brr_present_continue]
 
 ; Site sky_draw_call (render_view, 0x4176F6): CALL sky_draw(ground, sky), stdcall, with the
 ; game's code keeping every register but EAX. brr_sky_draw (cdecl) records the view and calls it.
@@ -422,40 +393,6 @@ _brr_hook_scn_end:
         pop     ecx
         mov     eax, G_menu_background_save
         jmp     eax
-
-; brr_call_dd_set_mode(width, height), cdecl: the game's dd_set_mode (0x42D044; EAX the
-; width, EDX the height, BL 0: no swap between window and full screen; it keeps ECX, ESI,
-; EDI and EBP): DirectDraw re-created at that size, through dd_setup (site dd_setup_entry)
-_brr_call_dd_set_mode:
-        push    ebx
-        mov     eax, [esp + 8]
-        mov     edx, [esp + 12]
-        xor     ebx, ebx
-        mov     ecx, G_dd_set_mode
-        call    ecx
-        pop     ebx
-        ret
-
-; brr_call_palette_set(rgb, first, count), cdecl: the game's palette_set (0x42D1E8; EAX the
-; 6-bit entries, EDX the first, EBX the count; it keeps every register but EAX)
-_brr_call_palette_set:
-        push    ebx
-        mov     eax, [esp + 8]
-        mov     edx, [esp + 12]
-        mov     ebx, [esp + 16]
-        mov     ecx, G_palette_set
-        call    ecx
-        pop     ebx
-        ret
-
-; brr_call_sky_draw(ground, sky), cdecl: the game's sky_draw (0x41A4D0, stdcall; it keeps
-; EBX, ESI, EDI and EBP)
-_brr_call_sky_draw:
-        push    dword ptr [esp + 8]             ; sky
-        push    dword ptr [esp + 8]             ; ground
-        mov     eax, G_sky_draw
-        call    eax
-        ret
 
 ; Site menu_mouse (0x4274FC's mapping of the mouse into the menu): CX = the menu's x and
 ; BX = its y for the stores that follow; EAX is free there, EDX must survive.
@@ -544,55 +481,6 @@ _brr_hook_sound_draw:
         mov     edx, G_menu_draw_group
         jmp     edx
 
-; brr_call_sprite_draw(frame, x, y), cdecl: the game's sprite_draw (0x426D48) from the
-; screen's sprite bank (menu_sprites 0x44BF34): EAX the bank, EDX the frame, EBX x, ECX y
-_brr_call_sprite_draw:
-        push    ebx
-        push    esi
-        push    edi
-        push    ebp
-        mov     eax, dword ptr ds:[G_menu_sprites]
-        mov     edx, [esp + 20]
-        mov     ebx, [esp + 24]
-        mov     ecx, [esp + 28]
-        call    dword ptr [_brr_orig_sprite_draw]
-        pop     ebp
-        pop     edi
-        pop     esi
-        pop     ebx
-        ret
-
-; brr_call_font_char(ch, font, x, y), cdecl: the game's font_draw_sprite_char (0x412918; EAX
-; the character, EDX the font slot, EBX x, ECX y, into the view at 0x542030; it changes EBX,
-; ECX and EDX) for hud.c's prompt; returns the glyph's advance (AX, sign-extended)
-_brr_call_font_char:
-        push    ebx
-        push    esi
-        push    edi
-        push    ebp
-        mov     eax, [esp + 20]
-        mov     edx, [esp + 24]
-        mov     ebx, [esp + 28]
-        mov     ecx, [esp + 32]
-        mov     esi, G_font_draw_sprite_char
-        call    esi
-        movsx   eax, ax
-        pop     ebp
-        pop     edi
-        pop     esi
-        pop     ebx
-        ret
-
-; brr_call_play_sample(name), cdecl: the game's sound_play_sample (0x415A28; EAX the
-; sample's name, played from SAMPLES\<name>.WAV once; it keeps EBX, ECX and EDX)
-_brr_call_play_sample:
-        push    ebx
-        mov     eax, [esp + 8]
-        mov     ebx, G_sound_play_sample
-        call    ebx
-        pop     ebx
-        ret
-
 ; run_screen_frame's call to joystick_to_keys (0x428D1D): the pad's state goes into
 ; the game's joystick variables first, then the original runs.
 _brr_hook_joystick:
@@ -624,7 +512,8 @@ _brr_hook_music_check:
 
 ; set_view (0x425F78; width in EAX, height in EDX) is entered by a JMP to here (site
 ; set_view_entry): brr_view_size may give a bigger race view (render.c, Max). Then set_view's
-; first instructions (replaced by the JMP), and on. set_view itself changes EAX and EDX.
+; first instructions (replaced by the JMP) and on, through its trampoline. set_view itself
+; changes EAX and EDX.
 _brr_hook_set_view:
         push    ecx
         push    edx
@@ -635,11 +524,7 @@ _brr_hook_set_view:
         mov     edx, eax
         shr     edx, 16
         and     eax, 0FFFFh
-        push    ebx
-        push    ecx
-        push    esi
-        mov     esi, edx
-        jmp     dword ptr [_brr_set_view_continue]
+        jmp     _brr_tramp_set_view
 
 ; ---- The 3D engine's maths at any resolution ([display] precise_3d; KNOWLEDGE "Exact 3D maths") ----
 ; The engine was written for 320x200 and 640x480, where its 32-bit products never overflowed.
@@ -1046,11 +931,7 @@ _brr_hook_sprite_scaled:
         add     esp, 20
         popad
 hss_continue:
-        push    esi
-        push    edi
-        push    ebp
-        sub     esp, 50h
-        jmp     dword ptr [_brr_sprite_scaled_continue]
+        jmp     _brr_tramp_sprite_scaled
 
 ; sprite_draw_scaled (0x426F90), the HUD's sprite routine, steps through the sprite with an
 ; error term starting at half the drawn size; drawn more than twice as big, the last row and
@@ -1108,7 +989,8 @@ credit_done:
 ; arguments: EAX the window, EDX and EBX the display mode's width and height, ECX the frame's
 ; width, then on the stack the frame's height, the frame buffer and the windowed flag. With the
 ; new renderer in full screen (render.c), the mode becomes the screen's own size; the frame
-; stays the game's. Then the set-up's first instructions (replaced by the JMP), and on.
+; stays the game's. Then the set-up's first instructions (replaced by the JMP) and on, through
+; its trampoline.
 _brr_hook_dd_setup:
         push    eax
         push    ecx
@@ -1126,11 +1008,7 @@ _brr_hook_dd_setup:
         mov     ebx, eax
 dd_setup_keep:
         pop     eax
-        push    esi
-        push    edi
-        push    ebp
-        sub     esp, 84h
-        jmp     dword ptr [_brr_dd_setup_continue]
+        jmp     _brr_tramp_dd_setup
 
 ; camera_mode4: AX = [ESI+10h] as before, but "previous" ([ESI+46h]) is only
 ; updated when this frame ran at least one tick (frame_ticks, 44BF80h).
@@ -1160,18 +1038,10 @@ _brr_hook_render_view:
         mov     dword ptr ds:[G_texture_distance], eax
 rv_texture_kept:
         pop     eax
-        call    render_view_original
+        call    _brr_tramp_render_view
         pop     dword ptr ds:[G_detail_level]
         pop     dword ptr ds:[G_texture_distance]
         ret
-render_view_original:
-        push    ebx
-        push    ecx
-        push    edx
-        push    esi
-        push    edi
-        push    ebp
-        jmp     dword ptr [_brr_render_view_continue]
 
 ; Site landscape_walk_call: render_view's CALL 0x41D5E4 (the landscape walk) comes here:
 ; distance.c runs the walk, then the far passes. EAX is the walk's result.

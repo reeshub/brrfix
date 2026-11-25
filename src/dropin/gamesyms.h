@@ -11,16 +11,11 @@
 #define G_cd_audio_detect 0x409F00  /* Start-up CD music check (WinMain 0x4011D3): tries to play track 2 up to ten times, 100 ms apart... */
 #define G_file_open 0x411B78  /* Opens a game file for reading after file_patch_lookup: a plain file (handle 0x452638, size to... */
 #define G_text_draw 0x4124A0  /* Draws a text entry: @X position, @C colour ramp, @F font, @M another entry's text; stops at NUL... */
-#define G_font_draw_sprite_char 0x412918  /* Draws character EAX in sprite font EDX (a .SPR bank in fonts 0x44B61C; character map at... */
-#define G_atan2_units 0x412A20  /* atan2(EAX = y, EDX = x) in 16-bit angle units (0x4000 = 90 degrees), always a multiple of 64;... */
 #define G_menu_background_save 0x412EAC  /* Copies the view buffer (0x44BE68, width x height) to the menu background (0x44BDAC) once a... */
 #define G_replay_draw 0x4131DC  /* Screen 0x83 (RECOSCN.SCN, the developers' Black Box Recorder; -REC) draw callback: run once per... */
 #define G_replay_tick 0x413400  /* Screen 0x83 (RECOSCN.SCN, the developers' Black Box Recorder; -REC) tick callback, once per 70... */
 #define G_race_draw 0x414DBC  /* The race screen's draw callback, once per drawn frame after that frame's ticks: race_draw_scene... */
 #define G_race_tick 0x415204  /* The race screen's tick callback (70 Hz), in order: network (net_race_tick); camera_tick on even... */
-#define G_sound_play_sample 0x415A28  /* If sound is on, plays SAMPLES\<name>.WAV once on a free channel at full effects volume... */
-#define G_render_view 0x4176C4  /* Draws one view for a camera record (draw_frame, once per view): camera_update (not in game mode... */
-#define G_sky_draw 0x41A4D0  /* sky_draw(ground_bands, sky_bands) (stdcall; render_view stage 3): looking down more than 13,000... */
 #define G_joystick_to_keys 0x41A950  /* Per tick: turns the joystick state into virtual key-table entries 0x73-0x7e */
 #define G_landscape_draw_cell_near 0x41C9CC  /* Ring routine for the nearest rings, 0 to landscape_ring_near (0x46BBB4; table 0x4552E0, reached... */
 #define G_landscape_camera_tables 0x41D24C  /* Fills the landscape's camera-space lookup tables from the engine matrix (0x54A2B0) and camera... */
@@ -35,21 +30,15 @@
 #define G_hud_draw_playback_icon 0x4236F0  /* Called by render_view only in game mode 5 (playing back a recording): animates a 40x40 icon at... */
 #define G_track_preview_tick 0x423CCC  /* Screen 0x10, the track preview (track_select's 'preview' button, TRAKSCN mbox 2, text VIE_PRV):... */
 #define G_track_preview_draw 0x423D24  /* Screen 0x10, the track preview (track_select's 'preview' button, TRAKSCN mbox 2, text VIE_PRV):... */
-#define G_set_view 0x425F78  /* The 3D view's size (EAX width, EDX height): projection scales 0x542000/0x542004,... */
 #define G_present_view 0x426360  /* Points the present 0x52D738 at the view buffer 0x44BE68 and calls the DirectDraw present... */
 #define G_sprite_draw 0x426D48  /* Draws sprite n of a .SPR bank at x, y at 1:1 (EAX bank, EDX index, EBX x, ECX y), clipped to the... */
-#define G_sprite_draw_scaled 0x426F90  /* Draws sprite n scaled to the view: x, y in 640-wide units, size x view width / 320, or / 640... */
 #define G_menu_hotspot_draw 0x427C7C  /* Draws hotspot n by type: 1 sprite +4 at +6, +8 from the screen's bank 0x44BF34; 2 stext; 3... */
 #define G_menu_draw_group 0x427DD8  /* Draws every hotspot whose draw group (+0) equals the argument (menu_hotspot_draw); screens' draw... */
 #define G_menu_hotspots_tick 0x427E28  /* Per tick: clickable menu areas and their keys */
 #define G_menu_hotspot_commit 0x427FAC  /* Finishes adding the hotspot just filled in at index menu_hotspot_count 0x44BF38: draw group -1... */
 #define G_text_lookup 0x42818C  /* A named entry from the loaded language text files; fatal "Language String not found" if none has it */
 #define G_display_list_draw 0x42B8B4  /* Paints the display list far to near: flat lighting and depth off first; per node by type... */
-#define G_dd_setup 0x42C590  /* Creates the DirectDraw objects for the window in EAX at width x height: full screen accepts only... */
 #define G_dd_blit_to_window 0x42CD2C  /* Windowed present: Blt (+0x14) of the back surface 0x52D714 onto the primary at the window's... */
-#define G_dd_present 0x42CE78  /* Presents the frame whose pointer is in present_buffer 0x52D738: dd_copy_frame, then... */
-#define G_dd_set_mode 0x42D044  /* Re-creates DirectDraw at width x height: dd_release, saves or restores the window rectangle... */
-#define G_palette_set 0x42D1E8  /* Twin of RACING.EXE vga_set_palette 0002fe1b (found through calls), with its own register order:... */
 #define G_engine_draw_polygon 0x441BB0  /* Draws one polygon record: +0 type (low byte 0-12) plus 0x100 world or 0x200 view coordinates... */
 #define G_span_flat 0x443590  /* Span routine: flat colour 0x542B74, no depth, two pixels at a time; counts the polygon in... */
 #define G_span_flat_z 0x443640  /* Span routine: flat colour 0x542B74 with depth test and write (nearer = larger value) */
@@ -78,7 +67,6 @@
 #define G_span_translucent_gouraud 0x4458B0  /* Span routine: pixel = 0x54A18C[existing pixel x 256 + interpolated value], a blend whose amount... */
 #define G_span_texture_gouraud_opaque 0x445970  /* Span routine: affine lit texture without transparency or depth (engine_draw_polygon type 5 with... */
 #define G_span_gouraud_lit_blend 0x445AB0  /* Span routine, three interpolants: the first two (colour, light level) pick a lit colour from the... */
-#define G_rotation_matrix 0x446670  /* 3x3 rotation matrix at EBP (nine ints, row by row) from pitch, yaw, roll (AX, BX, CX; only bits... */
 #define G_engine_set_shading 0x446860  /* Selects the lighting mode (stack arg): keeps only the depth bit of the render flags 0x542008 and... */
 #define G_light_level 0x4468E0  /* Light level 0-255 for one normal (index 0x54B4A0 into 0x54A1E8): rotated by the object matrix... */
 #define G_poly_light_smooth 0x446D70  /* Descriptor lighting set-up (smooth lighting of flat-coloured polygons): per vertex, light_level... */
@@ -235,5 +223,34 @@
 #define GF_view_height 0x2  /* Height in pixels (clamped to max_height) */
 #define GF_view_buffer 0x8  /* 8-bit picture, allocated on the first call; null in the file */
 #define GS_vehicle 0x395  /* A vehicle (truck, buggy, helicopter...): 7 records at vehicles (WINRACE.EXE 0x452A90) */
+
+/* The game's functions our C calls (GC_<name>(...)), in the registers they take */
+/* font_draw_sprite_char, 0x412918: Draws character EAX in sprite font EDX (a .SPR bank in fonts 0x44B61C; character map at... */
+typedef int16_t GC_font_draw_sprite_char_t(uint8_t, int32_t, int16_t, int16_t);
+#pragma aux GC_font_draw_sprite_char_t "*" parm [eax] [edx] [ebx] [ecx] value [ax] modify exact [eax ebx ecx edx esi edi ebp];
+extern GC_font_draw_sprite_char_t *GC_font_draw_sprite_char;  /* __watcall */
+/* atan2_units, 0x412A20: atan2(EAX = y, EDX = x) in 16-bit angle units (0x4000 = 90 degrees), always a multiple of 64;... */
+typedef int16_t GC_atan2_units_t(int32_t, int32_t);
+#pragma aux GC_atan2_units_t "*" parm [eax] [edx] [ebx] [ecx] value [ax] modify exact [eax edx];
+extern GC_atan2_units_t *GC_atan2_units;  /* __watkeep_bc */
+/* sound_play_sample, 0x415A28: If sound is on, plays SAMPLES\<name>.WAV once on a free channel at full effects volume... */
+typedef void GC_sound_play_sample_t(char *);
+#pragma aux GC_sound_play_sample_t "*" parm [eax] [edx] [ebx] [ecx] modify exact [eax];
+extern GC_sound_play_sample_t *GC_sound_play_sample;  /* __watkeep_bcd */
+/* sky_draw, 0x41A4D0: sky_draw(ground_bands, sky_bands) (stdcall; render_view stage 3): looking down more than 13,000... */
+typedef void __stdcall GC_sky_draw_t(int16_t *, int16_t *);
+extern GC_sky_draw_t *GC_sky_draw;  /* __stdcall */
+/* sprite_draw, 0x426D48: Draws sprite n of a .SPR bank at x, y at 1:1 (EAX bank, EDX index, EBX x, ECX y), clipped to the... */
+typedef void GC_sprite_draw_t(void *, int16_t, int32_t, int32_t);
+#pragma aux GC_sprite_draw_t "*" parm [eax] [edx] [ebx] [ecx] modify exact [eax ebx ecx edx esi edi ebp];
+extern GC_sprite_draw_t *GC_sprite_draw;  /* __watcall */
+/* dd_set_mode, 0x42D044: Re-creates DirectDraw at width x height: dd_release, saves or restores the window rectangle... */
+typedef void GC_dd_set_mode_t(int16_t, int16_t, char);
+#pragma aux GC_dd_set_mode_t "*" parm [eax] [edx] [ebx] [ecx] modify exact [eax ebx edx];
+extern GC_dd_set_mode_t *GC_dd_set_mode;  /* __watkeep_c */
+/* palette_set, 0x42D1E8: Twin of RACING.EXE vga_set_palette 0002fe1b (found through calls), with its own register order:... */
+typedef void GC_palette_set_t(uint8_t *, int16_t, int16_t);
+#pragma aux GC_palette_set_t "*" parm [eax] [edx] [ebx] [ecx] modify exact [eax ebx edx];
+extern GC_palette_set_t *GC_palette_set;  /* __watkeep_c */
 
 #endif

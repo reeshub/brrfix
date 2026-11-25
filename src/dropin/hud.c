@@ -59,14 +59,12 @@
 
 enum { MAP, PLACE, NITRO, LAPS, MESSAGE, TICKER, ICON, OTHER, PROMPT, LAYERS };  /* drawn in this order */
 
-int __cdecl brr_call_font_char(int ch, int font, int x, int y);  /* thunks.asm */
 
 struct box { int x0, y0, x1, y1; };  /* HUD pixels, x1 and y1 past the end; empty if x1 <= x0 */
 
 int brr_hud_active;                /* decided at patch time */
 int brr_hud_drawing;               /* inside hud_draw: thunks.asm's sprite hook reads it */
 uint32_t brr_orig_hud_draw = G_hud_draw, brr_orig_hud_icon = G_hud_draw_playback_icon;
-uint32_t brr_sprite_scaled_continue = (G_sprite_draw_scaled + 0x6);
 
 static uint8_t *layers;
 static int touched[LAYERS];
@@ -147,7 +145,7 @@ static void draw_text(const char *text, int cx, int y, int font, int *shown)
     int x = cx - text_width(text) / 2;
     for (; *text && *shown > 0; text++, (*shown)--)
         if (glyph_advance(font, *text))
-            x += brr_call_font_char((uint8_t)*text, font, x, y);
+            x += GC_font_draw_sprite_char((uint8_t)*text, font, (int16_t)x, (int16_t)y);
 }
 
 /* Inside hud_draw's view (320x200, our layers): the prompt into its layer, drawn by the game.
