@@ -9,10 +9,15 @@ import of DDRAW.dll changed to CNCDD.DLL, so Wine and Proton can't put their own
 DirectDraw in its place (winracep() below; src/launcher/winfix.c does the same).
 1. Checks work/game/WINRACE.EXE is the v2.25 file from the game manifest.
 2. Checks every patch site and protected range in data/dropin-patches.json against it
-   by SHA-256 (recording the values the first time), and writes sites.h from them, with
-   the checksums of WINRACEP.EXE (with and without cnc-ddraw), and of WINRACE.EXE as
+   (each site's original bytes; each range by SHA-256, recording values the first time),
+   and each content patch against the player's own game files; writes exe.h with the
+   checksums of WINRACEP.EXE (with and without cnc-ddraw), and of WINRACE.EXE as
    installed and header-corrected in place (as launchers before 2026-11-15 did): the DLL
-   accepts all four.
+   accepts all four; and the sites made into code (dropin_sites.py: fixes.h, sites.h,
+   trampolines.asm, patch-listing.txt).
+   Makes the settings' reader and the launcher's lists and rows from
+   data/dropin-settings.json (dropin_settings.py: settings.h, settings_ui.h), checking
+   src/dropin/BRRFIX.INI lists every setting with its default.
    Writes splashw.h from src/dropin/BRS2.RAW-wide.png: the widescreen version of the start-up
    splash (BRS2.RAW) made for Big Red Launcher, read here without Pillow.
 3. Compiles src/dropin/ with Open Watcom v2 (the pinned snapshot in tools/open-watcom/,
@@ -51,6 +56,7 @@ import textwrap
 import urllib.request
 import zlib
 
+import dropin_settings
 import dropin_sites
 from common import DATA, ROOT, WORK
 from prepkit import rel
@@ -60,6 +66,7 @@ HELP = "build Big Red Launcher (PATCH.DLL and the launcher) into work/build/drop
 SOURCE = ROOT / "src" / "dropin"
 OUT = WORK / "build" / "dropin"
 PATCHES = DATA / "dropin-patches.json"
+SETTINGS = DATA / "dropin-settings.json"
 WIN95_API = DATA / "win95-api.json"
 MANIFEST = DATA / "game-manifest.json"
 GAME = WORK / "game"
@@ -304,6 +311,17 @@ def write_header(doc, exe_sha, exe_size):
     print(f"  {count} patch sites made into code ({parts} pieces of assembly assembled); "
           + (f"{checked} trampolines checked with objdump; listing in {rel(OUT / 'patch-listing.txt')}"
              if checked is not None else "no objdump here: trampolines unchecked, no listing"))
+
+
+def write_settings():
+    """settings.h and settings_ui.h from data/dropin-settings.json, which BRRFIX.INI must match."""
+    try:
+        total, read, rows = dropin_settings.write(SETTINGS, OUT, (SOURCE / "BRRFIX.INI").read_text(),
+                                                  (LAUNCHER_SOURCE / "resource.h").read_text())
+    except dropin_settings.SettingsError as error:
+        raise BuildError(str(error))
+    print(f"  {total} settings in {rel(SETTINGS)}: {read} read from its table by PATCH.DLL, {rows} "
+          f"launcher rows; {rel(SOURCE / 'BRRFIX.INI')} lists each with its default")
 
 
 def png_indexed(path):
@@ -668,6 +686,7 @@ def build():
     print(f"  WINRACE.EXE v2.25 checked; {len(doc['sites'])} patch sites and "
           f"{len(doc['protected'])} protected functions match")
     write_header(doc, manifest["sha256"], manifest["size"])
+    write_settings()
     write_splash()
     dll = OUT / "PATCH.DLL"
     dll.unlink(missing_ok=True)

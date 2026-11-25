@@ -65,8 +65,9 @@ static struct sky_view views[VIEWS];
 static int view_count, presented;      /* presented: the next sky_draw starts a new frame */
 static uint32_t frames_logged;
 
-/* sky_draw (0x41A4D0, stdcall), called from thunks.asm: Watcom compiles a call through a
- * constant address cast to a function pointer wrongly (call dword ptr [eax] with the wrong EAX) */
+/* sky_draw (0x41A4D0, stdcall) is called as GC_sky_draw (gamesyms.c: through a variable holding
+ * its address, as Watcom compiles a call through a constant address cast to a function pointer
+ * wrongly: call dword ptr [eax] with the wrong EAX) */
 
 /* the (colour, angle) pairs of a table, up to and including the one at angle 0 */
 static int table_length(const int16_t *table)

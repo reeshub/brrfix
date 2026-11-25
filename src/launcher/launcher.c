@@ -50,29 +50,13 @@ static int windows_9x;
 /* ---- choices, in the order the combo boxes show them ---- */
 struct choice { const char *label, *value; };
 
-static const struct choice modes[] = {
-    {"Full screen", "fullscreen"}, {"Windowed", "windowed"}, {0, 0}};
-/* the Original renderer shows the first two; Max is the Modern renderer's (resolution=high
- * with render_resolution=max in BRRFIX.INI) */
-static const struct choice resolutions[] = {
-    {"Low (320x200) (1996)", "low"}, {"High (640x480) (1996)", "high"}, {"Max", "max"}, {0, 0}};
+/* the settings' choice lists and the rows load and save handle, with each setting's default
+ * (DEFAULT_<SECTION>_<KEY>) and Period default (PERIOD_...): made by dropin-build from
+ * data/dropin-settings.json */
+#include "settings_ui.h"
+/* the Original renderer shows the first two resolutions; Max is the Modern renderer's
+ * (resolution=high with render_resolution=max in BRRFIX.INI) */
 #define ORIGINAL_RESOLUTIONS 2
-static const struct choice renderers[] = {{"Modern", "new"}, {"Original", "original"}, {0, 0}};
-static const struct choice distances[] = {{"In-game sliders (1996)", "0"}, {"Engine max (25)", "25"},
-                                          {"Far (44)", "44"}, {"Max out (60)", "60"}, {0, 0}};
-static const struct choice texture_distances[] = {{"As draw distance", "draw"}, {"Engine max (25)", "25"},
-                                                  {"In-game slider (1996)", "slider"}, {0, 0}};
-static const struct choice lightings[] = {{"Flat", "flat"}, {"Smooth", "smooth"}, {"Original (1996)", "game"}, {0, 0}};
-static const struct choice details[] = {
-    {"Highest", "highest"}, {"Matched", "matched"}, {"Original (1996)", "original"}, {0, 0}};
-static const struct choice hud_sizes[] = {{"Small", "small"}, {"Large (1996)", "large"}, {0, 0}};
-static const struct choice colour_depths[] = {{"256 colours (1996)", "0"}, {"Full colour", "1"}, {0, 0}};
-static const struct choice languages[] = {
-    {"English", "ENG"}, {"USA", "USA"}, {"French", "FRE"},
-    {"German", "GER"}, {"Italian", "ITA"}, {"Spanish", "SPA"}, {"Japanese", "JAP"}, {0, 0}};
-static const struct choice scales[] = {  /* the Modern renderer's window: multiples of 640x480 */
-    {"Largest that fits", "auto"}, {"1x (640x480)", "1"}, {"2x (1280x960)", "2"}, {"3x (1920x1440)", "3"},
-    {"4x (2560x1920)", "4"}, {"5x", "5"}, {"6x", "6"}, {0, 0}};
 /* cnc-ddraw's scaling presets, each under its Scaling aspect (the director, 2026-11-16: the same
  * names in each), with its ddraw.ini keys: boxing, maintas, aspect_ratio, shader, d3d9_filter.
  * Integer is square only: cnc-ddraw's whole-number scaling keeps the picture's own shape. */
@@ -93,33 +77,10 @@ static const struct preset {
     {1, "Integer", "integer", {"true", "true", "", SHADER_NEAREST, "0"}},
     {1, "Stretch", "stretch", {"false", "false", "", SHADER_NEAREST, "0"}}};
 #define PRESET_COUNT ((int)(sizeof presets / sizeof presets[0]))
-#define PRESET_ORIGINAL "squaresharp" /* the Original renderer's default (director, 2026-11-17) */
-#define PRESET_MODERN "squaresharp"   /* the Modern renderer's (director, 2026-11-16) */
+#define PRESET_ORIGINAL DEFAULT_DISPLAY_FULLSCREEN_SCALING /* the Original renderer's (director, 2026-11-17) */
+#define PRESET_MODERN DEFAULT_DISPLAY_MODERN_SCALING      /* the Modern renderer's (director, 2026-11-16) */
 #define PRESET_WINDOW "stretch"       /* the Original renderer's own window: no letterbox */
 static const struct choice aspects[] = {{"4:3", "4:3"}, {"Square", "square"}, {0, 0}};
-/* Max's limit (Modern renderer): that part of the screen's (or window's) height (director, 2026-11-16) */
-static const struct choice max_limits[] = {
-    {"1/5 screen height", "1/5"}, {"1/4 screen height", "1/4"}, {"1/3 screen height", "1/3"},
-    {"1/2 screen height", "1/2"}, {"Screen height", "screen"}, {0, 0}};
-static const struct choice channel_counts[] = {{"8 (1996)", "8"}, {"16", "16"}, {"32", "32"}, {0, 0}};
-static const struct choice smoothings[] = {
-    {"Off", "0"}, {"Light", "25"}, {"Medium", "50"}, {"Strong", "100"}, {0, 0}};
-static const struct choice frame_limits[] = {
-    {"Display rate", "auto"}, {"Unlocked", "0"}, {"30 fps", "30"}, {"60 fps", "60"}, {"120 fps", "120"},
-    {"144 fps", "144"}, {"240 fps", "240"}, {0, 0}};
-static const struct choice intensities[] = {
-    {"100%", "100"}, {"80%", "80"}, {"60%", "60"}, {"40%", "40"}, {"20%", "20"}, {0, 0}};
-static const struct choice volumes[] = {
-    {"100%", "100"}, {"90%", "90"}, {"80%", "80"}, {"70%", "70"}, {"60%", "60"}, {"50%", "50"}, {"40%", "40"},
-    {"30%", "30"}, {"20%", "20"}, {"10%", "10"}, {"0%", "0"}, {0, 0}};
-static const struct choice deadzones[] = {
-    {"0%", "0"}, {"5%", "5"}, {"10%", "10"}, {"15%", "15"}, {"20%", "20"}, {"25%", "25"}, {"30%", "30"}, {0, 0}};
-static const struct choice sensitivities[] = {
-    {"50%", "50"}, {"75%", "75"}, {"100%", "100"}, {"125%", "125"}, {"150%", "150"}, {"200%", "200"}, {0, 0}};
-static const struct choice layouts[] = {{"Triggers", "triggers"}, {"Stick", "stick"}, {0, 0}};
-static const struct choice menu_animations[] = {{"Original-ish", "original"}, {"Inverted", "inverted"}, {0, 0}};
-static const struct choice rates[] = {{"70.0 (DOS original)", "70.0"}, {"71.43 (Windows original)", "71.43"}, {0, 0}};
-static const struct choice caps[] = {{"8 ticks", "8"}, {"35 (original)", "35"}, {0, 0}};
 
 /* the scaling preset each renderer uses (index into presets): 0 the Original's
  * (fullscreen_scaling), 1 the Modern one's (modern_scaling); the combo box shows the chosen
@@ -729,26 +690,48 @@ static void show_track_count(HWND dialog)
  * period for 1990s PCs, which can't draw the 640x480 3D quickly, and modern for the rest) */
 enum { FROM_FILES, MODERN_DEFAULTS, PERIOD_DEFAULTS };
 
+/* The rows of data/dropin-settings.json that need nothing special (settings_ui.h): a tick
+ * box for a 0/1 setting, or a box of choices */
+static void load_rows(HWND dialog, int defaults)
+{
+    char v[MAX_PATH];
+    const struct row *r;
+    for (r = rows; r->id; r++) {
+        const char *fallback = defaults == PERIOD_DEFAULTS ? r->period : r->modern;
+        if (defaults && (r->flags & ROW_KEEP))
+            continue;
+        if (!r->list || (r->flags & ROW_FLAG)) {
+            int on = defaults ? lstrcmpA(fallback, "0") != 0 : ini_flag(r->section, r->key, lstrcmpA(fallback, "0") != 0);
+            if (!r->list) {
+                check(dialog, r->id, on);
+                continue;
+            }
+            lstrcpyA(v, on ? "1" : "0");
+        } else
+            ini_get(defaults ? NULL : brrfix_ini, r->section, r->key, fallback, v, sizeof v);
+        if (r->alias && !lstrcmpiA(v, r->alias))
+            lstrcpyA(v, r->alias_to);
+        fill(dialog, r->id, r->list, (r->flags & ROW_LISTED) ? listed(r->list, v, fallback) : v);
+    }
+}
+
 static void load(HWND dialog, int defaults)
 {
     char v[MAX_PATH];
     const char *f = defaults ? NULL : brrfix_ini, *d = defaults ? NULL : ddraw_ini;
     int period = defaults == PERIOD_DEFAULTS;
 #define GET(file, section, key, fallback) (ini_get(file, section, key, fallback, v, sizeof v), v)
-    fill(dialog, IDC_MODE, modes, GET(f, "display", "mode", "fullscreen"));
-    fill(dialog, IDC_RENDERER, renderers, GET(f, "display", "renderer", period ? "original" : "new"));
+#define DEFAULT(name) (period ? PERIOD_##name : DEFAULT_##name)
+    load_rows(dialog, defaults);  /* first: the resolutions offered follow the renderer */
     {
         char resolution[16];
-        ini_get(f, "display", "resolution", period ? "low" : "high", resolution, sizeof resolution);
+        ini_get(f, "display", "resolution", DEFAULT(DISPLAY_RESOLUTION), resolution, sizeof resolution);
         /* Max is the Modern renderer's default (director, 2026-11-15) */
         if (!lstrcmpiA(resolution, "high")
-            && !lstrcmpiA(GET(f, "display", "render_resolution", period ? "original" : "max"), "max"))
+            && !lstrcmpiA(GET(f, "display", "render_resolution", DEFAULT(DISPLAY_RENDER_RESOLUTION)), "max"))
             lstrcpyA(resolution, "max");
         fill_resolutions(dialog, resolution);
     }
-    fill(dialog, IDC_LANGUAGE, languages, GET(f, "display", "language", "ENG"));
-    fill(dialog, IDC_SCALE, scales, GET(f, "display", "window_scale", "auto"));
-    fill(dialog, IDC_MAXLIMIT, max_limits, listed(max_limits, GET(f, "display", "render_max_height", "1/2"), "1/2"));
     {   /* the full-screen preset: as saved in BRRFIX.INI, or else whichever ddraw.ini matches,
          * by its boxing, maintas, aspect_ratio and shader */
         char boxing[16], aspect[16], shader[MAX_PATH], maintas[16];
@@ -770,60 +753,24 @@ static void load(HWND dialog, int defaults)
         preset_of[1] = preset_index(GET(f, "display", "modern_scaling", PRESET_MODERN), PRESET_MODERN);
         shown_fresh = -1;  /* update_enabled fills the boxes with the chosen renderer's */
     }
-    check(dialog, IDC_INTERP, defaults ? 1 : ini_flag("fixes", "interpolation", 1));
-    fill(dialog, IDC_SMOOTHING, smoothings, GET(f, "camera", "smoothing", "0"));
-    fill(dialog, IDC_FRAMES, frame_limits, GET(f, "clock", "frame_limit", "auto"));
     if (windows_9x || defaults)
         check(dialog, IDC_VSYNC, defaults ? 0 : ini_flag("clock", "vsync", 0));
     else {  /* with cnc-ddraw, vsync is its setting */
         GET(d, "ddraw", "vsync", "false");
         check(dialog, IDC_VSYNC, !lstrcmpiA(v, "true"));
     }
-    check(dialog, IDC_MUSIC, defaults ? 1 : ini_flag("music", "music", 1));
-    check(dialog, IDC_DISTANCE_VOL, defaults ? 1 : ini_flag("sound", "distance_volume", 1));
-    check(dialog, IDC_STEREO_PAN, defaults ? 1 : ini_flag("sound", "stereo_pan", 1));
     /* auto (BRRFIX.INI's default): 32; Period defaults 8. Shown only with the Modern renderer: the
      * Original always has the game's 8 (the director, 2026-11-24), so on Windows 95, 98 and ME too,
      * where each sound playing costs a 1990s processor time */
     fill(dialog, IDC_CHANNELS, channel_counts,
-         listed(channel_counts, GET(f, "sound", "channels", "auto"), period || (windows_9x && !defaults) ? "8" : "32"));
-    fill(dialog, IDC_VOLUME, volumes, GET(f, "music", "volume", "100"));
-    SetDlgItemTextA(dialog, IDC_FOLDER, GET(f, "music", "folder", "Music"));
-    check(dialog, IDC_PAD, defaults ? 1 : ini_flag("controller", "enabled", 1));
-    fill(dialog, IDC_DEADZONE, deadzones, GET(f, "controller", "deadzone", "15"));
-    fill(dialog, IDC_SENSITIVITY, sensitivities, GET(f, "controller", "sensitivity", "100"));
-    fill(dialog, IDC_LAYOUT, layouts, GET(f, "controller", "layout", "triggers"));
-    check(dialog, IDC_VIBRATION, defaults ? 1 : ini_flag("controller", "vibration", 1));
-    check(dialog, IDC_NITRO_RUMBLE, defaults ? 1 : ini_flag("controller", "nitro_rumble", 1));
-    check(dialog, IDC_MENU_NAV, defaults ? 1 : ini_flag("controller", "menu_navigation", 1));
-    fill(dialog, IDC_MENU_ANIM, menu_animations, GET(f, "controller", "menu_animations", period ? "original" : "inverted"));
+         listed(channel_counts, GET(f, "sound", "channels", DEFAULT_SOUND_CHANNELS),
+                period || (windows_9x && !defaults) ? PERIOD_SOUND_CHANNELS : "32"));
+    SetDlgItemTextA(dialog, IDC_FOLDER, GET(f, "music", "folder", DEFAULT_MUSIC_FOLDER));
     {  /* still titles with Inverted, animated with Original-ish, unless set */
         int inverted = lstrcmpiA(chosen(dialog, IDC_MENU_ANIM, menu_animations), "original") != 0;
         check(dialog, IDC_MENU_TITLES, defaults ? inverted : ini_flag("controller", "still_titles", inverted));
     }
-    fill(dialog, IDC_INTENSITY, intensities, GET(f, "controller", "vibration_intensity", "80"));
-    fill(dialog, IDC_RATE, rates, GET(f, "clock", "tick_rate", "70.0"));
-    fill(dialog, IDC_CAP, caps, GET(f, "clock", "catch_up_cap", "8"));
-    check(dialog, IDC_LOG, defaults ? 0 : ini_flag("log", "log", 0));
-    GET(f, "display", "max_draw_distance", period ? "0" : "60");  /* Max out: the Modern default (director, 2026-11-16) */
-    fill(dialog, IDC_DRAWDIST, distances, !lstrcmpiA(v, "1") ? "25" : v);  /* 1: the first experiment's on */
-    fill(dialog, IDC_TEXTURES, texture_distances, GET(f, "display", "texture_distance", "draw"));
-    fill(dialog, IDC_LIGHTING, lightings, GET(f, "display", "object_shading", "flat"));  /* the director, 2026-11-16 */
-    fill(dialog, IDC_DETAIL, details, GET(f, "display", "object_detail", "highest"));  /* the director, 2026-11-16 */
-    fill(dialog, IDC_HUDSIZE, hud_sizes, GET(f, "display", "hud_size", "small"));
-    fill(dialog, IDC_COLOUR, colour_depths, defaults ? "1" : (ini_flag("display", "full_colour", 1) ? "1" : "0"));
-    check(dialog, IDC_SMOOTH_SKY, defaults ? 1 : ini_flag("display", "smooth_sky", 1));
-    check(dialog, IDC_SMOOTH_SHADING, defaults ? 1 : ini_flag("display", "smooth_shading", 1));
-    check(dialog, IDC_COLOUR_ANIM, defaults ? 1 : ini_flag("display", "colour_animation", 1));
-    check(dialog, IDC_WIDESCREEN, defaults ? 1 : ini_flag("display", "widescreen", 1));
-    check(dialog, IDC_HUD43, defaults ? 0 : ini_flag("display", "hud_aspect43", 0));
-    check(dialog, IDC_WIDEMENUS, defaults ? 1 : ini_flag("display", "widescreen_menus", 1));
-    check(dialog, IDC_GROUND_PERSP, defaults ? 1 : ini_flag("display", "ground_perspective", 1));
-    check(dialog, IDC_SORT_FOOT, defaults ? 1 : ini_flag("display", "sort_footprint", 1));
-    check(dialog, IDC_CLOSE_GAPS, defaults ? 1 : ini_flag("display", "close_gaps", 1));
-    check(dialog, IDC_HORIZON, defaults ? 0 : ini_flag("display", "horizon_culling", 0));
-    if (!defaults)
-        check(dialog, IDC_SKIP, ini_flag("launcher", "skip", 0));
+#undef DEFAULT
 #undef GET
     show_track_count(dialog);
     update_enabled(dialog);
@@ -843,9 +790,12 @@ static void save(HWND dialog)
     const char *mode = chosen(dialog, IDC_MODE, modes);
     int preset = shown_preset(dialog), i, fresh_now = new_renderer(dialog);
     static const char *const preset_names[5] = {"boxing", "maintas", "aspect_ratio", "shader", "d3d9_filter"};
-    ini_set(brrfix_ini, "display", "mode", mode);
-    if (!windows_9x)  /* there the DLL keeps the original renderer whatever the file says */
-        ini_set(brrfix_ini, "display", "renderer", chosen(dialog, IDC_RENDERER, renderers));
+    const struct row *r;
+    /* on Windows 95, 98 and ME the DLL keeps the original renderer whatever the file says */
+    for (r = rows; r->id; r++)
+        if (!(r->flags & ROW_NOT_9X) || !windows_9x)
+            ini_set(brrfix_ini, r->section, r->key,
+                    r->list ? chosen(dialog, r->id, r->list) : checked(dialog, r->id) ? "1" : "0");
     {
         const char *resolution = chosen(dialog, IDC_RESOLUTION, resolutions);
         int max = !lstrcmpiA(resolution, "max");
@@ -853,55 +803,16 @@ static void save(HWND dialog)
         if (!windows_9x)
             ini_set(brrfix_ini, "display", "render_resolution", max ? "max" : "original");
     }
-    ini_set(brrfix_ini, "display", "language", chosen(dialog, IDC_LANGUAGE, languages));
     if (preset >= 0 && preset < PRESET_COUNT)
         preset_of[fresh_now] = preset;
     preset = preset_of[fresh_now];
     ini_set(brrfix_ini, "display", "fullscreen_scaling", presets[preset_of[0]].value);
     if (!windows_9x)
         ini_set(brrfix_ini, "display", "modern_scaling", presets[preset_of[1]].value);
-    ini_set(brrfix_ini, "display", "window_scale", chosen(dialog, IDC_SCALE, scales));
-    ini_set(brrfix_ini, "display", "render_max_height", chosen(dialog, IDC_MAXLIMIT, max_limits));
-    ini_set(brrfix_ini, "fixes", "interpolation", checked(dialog, IDC_INTERP) ? "1" : "0");
-    ini_set(brrfix_ini, "camera", "smoothing", chosen(dialog, IDC_SMOOTHING, smoothings));
-    ini_set(brrfix_ini, "clock", "frame_limit", chosen(dialog, IDC_FRAMES, frame_limits));
-    ini_set(brrfix_ini, "clock", "tick_rate", chosen(dialog, IDC_RATE, rates));
-    ini_set(brrfix_ini, "clock", "catch_up_cap", chosen(dialog, IDC_CAP, caps));
-    ini_set(brrfix_ini, "music", "music", checked(dialog, IDC_MUSIC) ? "1" : "0");
-    ini_set(brrfix_ini, "music", "volume", chosen(dialog, IDC_VOLUME, volumes));
     GetDlgItemTextA(dialog, IDC_FOLDER, text, sizeof text);
-    ini_set(brrfix_ini, "music", "folder", text[0] ? text : "Music");
-    ini_set(brrfix_ini, "controller", "enabled", checked(dialog, IDC_PAD) ? "1" : "0");
-    ini_set(brrfix_ini, "controller", "deadzone", chosen(dialog, IDC_DEADZONE, deadzones));
-    ini_set(brrfix_ini, "controller", "sensitivity", chosen(dialog, IDC_SENSITIVITY, sensitivities));
-    ini_set(brrfix_ini, "controller", "layout", chosen(dialog, IDC_LAYOUT, layouts));
-    ini_set(brrfix_ini, "controller", "vibration", checked(dialog, IDC_VIBRATION) ? "1" : "0");
-    ini_set(brrfix_ini, "controller", "nitro_rumble", checked(dialog, IDC_NITRO_RUMBLE) ? "1" : "0");
-    ini_set(brrfix_ini, "controller", "menu_navigation", checked(dialog, IDC_MENU_NAV) ? "1" : "0");
-    ini_set(brrfix_ini, "controller", "menu_animations", chosen(dialog, IDC_MENU_ANIM, menu_animations));
+    ini_set(brrfix_ini, "music", "folder", text[0] ? text : DEFAULT_MUSIC_FOLDER);
     ini_set(brrfix_ini, "controller", "still_titles", checked(dialog, IDC_MENU_TITLES) ? "1" : "0");
-    ini_set(brrfix_ini, "controller", "vibration_intensity", chosen(dialog, IDC_INTENSITY, intensities));
-    ini_set(brrfix_ini, "log", "log", checked(dialog, IDC_LOG) ? "1" : "0");
-    ini_set(brrfix_ini, "display", "max_draw_distance", chosen(dialog, IDC_DRAWDIST, distances));
-    ini_set(brrfix_ini, "display", "texture_distance", chosen(dialog, IDC_TEXTURES, texture_distances));
-    ini_set(brrfix_ini, "display", "object_shading", chosen(dialog, IDC_LIGHTING, lightings));
-    ini_set(brrfix_ini, "display", "object_detail", chosen(dialog, IDC_DETAIL, details));
-    ini_set(brrfix_ini, "display", "hud_size", chosen(dialog, IDC_HUDSIZE, hud_sizes));
-    ini_set(brrfix_ini, "display", "full_colour", chosen(dialog, IDC_COLOUR, colour_depths));
-    ini_set(brrfix_ini, "display", "smooth_sky", checked(dialog, IDC_SMOOTH_SKY) ? "1" : "0");
-    ini_set(brrfix_ini, "display", "smooth_shading", checked(dialog, IDC_SMOOTH_SHADING) ? "1" : "0");
-    ini_set(brrfix_ini, "display", "colour_animation", checked(dialog, IDC_COLOUR_ANIM) ? "1" : "0");
-    ini_set(brrfix_ini, "display", "widescreen", checked(dialog, IDC_WIDESCREEN) ? "1" : "0");
-    ini_set(brrfix_ini, "display", "hud_aspect43", checked(dialog, IDC_HUD43) ? "1" : "0");
-    ini_set(brrfix_ini, "display", "widescreen_menus", checked(dialog, IDC_WIDEMENUS) ? "1" : "0");
-    ini_set(brrfix_ini, "display", "ground_perspective", checked(dialog, IDC_GROUND_PERSP) ? "1" : "0");
-    ini_set(brrfix_ini, "display", "sort_footprint", checked(dialog, IDC_SORT_FOOT) ? "1" : "0");
-    ini_set(brrfix_ini, "display", "close_gaps", checked(dialog, IDC_CLOSE_GAPS) ? "1" : "0");
-    ini_set(brrfix_ini, "display", "horizon_culling", checked(dialog, IDC_HORIZON) ? "1" : "0");
-    ini_set(brrfix_ini, "sound", "distance_volume", checked(dialog, IDC_DISTANCE_VOL) ? "1" : "0");
-    ini_set(brrfix_ini, "sound", "stereo_pan", checked(dialog, IDC_STEREO_PAN) ? "1" : "0");
     ini_set(brrfix_ini, "sound", "channels", chosen(dialog, IDC_CHANNELS, channel_counts));
-    ini_set(brrfix_ini, "launcher", "skip", checked(dialog, IDC_SKIP) ? "1" : "0");
     if (windows_9x)
         ini_set(brrfix_ini, "clock", "vsync", checked(dialog, IDC_VSYNC) ? "1" : "0");
     else {

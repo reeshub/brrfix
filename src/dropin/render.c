@@ -928,7 +928,8 @@ int __cdecl brr_landscape_width(int q)
 
 /* ---- DirectDraw at the picture's own size ---- */
 
-/* the game's dd_set_mode (0x42D044; EAX width, EDX height, BL 0: no window swap), thunks.asm */
+/* the game's dd_set_mode (0x42D044; EAX width, EDX height, BL 0: no window swap) is called as
+ * GC_dd_set_mode (gamesyms.c) */
 
 /* Site dd_setup_entry: the DirectDraw set-up's mode, given its windowed flag. Returns the
  * mode as height << 16 | width, or 0 to keep the game's (its own window: the original
