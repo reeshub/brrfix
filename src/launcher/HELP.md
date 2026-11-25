@@ -673,6 +673,23 @@ Writes BRRFIX.LOG next to Big Red Racing.exe: what was fixed and how the clock
 ran. It's off by default; turn it on if you're reporting a problem, and send
 the file with your report.
 
+**Drawing threads** (Modern renderer, full colour)
+
+Each picture the game draws is finished by Big Red Launcher before it goes to
+the screen: turned into full colour, with the smooth sky, the smoother
+shading, the widescreen menu backgrounds and the race dashboard laid on top.
+With several threads, that work is split into strips done by several
+processor cores at once, which is quicker. The picture is exactly the same
+either way.
+
+- **Automatic** (the default): one thread per processor core, up to 9.
+- **1 (off):** all of it on the game's own thread, as before.
+- **2, 4, 8:** that many.
+
+It needs PATCHNT.DLL next to Big Red Racing.exe (it's in the zip), and
+Windows XP or later, Wine or Proton; without it, the game's own thread does
+the work. Try 1 if you suspect a problem with it.
+
 ## Updates
 
 Shows this Big Red Launcher's version and the day it was built. **Open the
