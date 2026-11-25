@@ -66,7 +66,8 @@ BEGIN
     /* Renderer (launcher.c, layout_renderer: the Modern renderer's groups, or with the Original
      * just Smoothness and Miscellaneous) */
     GROUPBOX        "Smoothness", IDC_PAGE_RENDERER, 12, 24, 156, 44
-    AUTOCHECKBOX    "&Interpolation (smooth motion)", IDC_INTERP, 18, 36, 144, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Interpolation", IDC_INTERP, 18, 36, 64, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Cur&ved motion", IDC_INTERP_CURVE, 86, 36, 76, 10, WS_TABSTOP
     LTEXT           "Camera smoot&hing:", IDC_PAGE_RENDERER, 18, 52, 60, 8
     COMBOBOX        IDC_SMOOTHING, 80, 50, 82, 70, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
     GROUPBOX        "Full colour", IDC_GRADIENT_GROUP, 174, 24, 138, 44

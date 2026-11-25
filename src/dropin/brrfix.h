@@ -90,6 +90,8 @@ struct brr_config {
     int interp_delay_milli;  /* display delay in thousandths of a tick (2000) */
     int camera_smoothing;    /* experimental, 0 = off; time constant in tenths of a tick */
     int camera_roll_fix;     /* [camera] roll_fix, 1 by default (0 = off): mode-4 roll over 7 ticks */
+    int camera_mouse_per_tick;  /* [camera] mouse_per_tick: the mouse's movement once per camera tick (camera.c; Modern) */
+    int interp_curve;        /* [interpolation] curve: a curve through three physics steps (interp.c; Modern) */
     int log, log_clock, log_state, log_camera, check_restore;
     int debug_ignore_exe_checksum;  /* tests only: check the patch sites even if the file differs */
     int debug_camera_mode;          /* diagnostics: request this camera mode each tick (-1 = off) */
@@ -398,5 +400,7 @@ void brr_hook_camera_update(void);
 void __cdecl brr_after_camera_update(uint32_t record);
 void brr_camera_before_draw(void);
 void brr_camera_restore(void);
+void brr_mouse_before_tick(void);   /* camera.c: the camera's mouse movement, once per camera tick */
+void brr_mouse_gather_hold(void);   /* camera.c: movement up to now doesn't count */
 
 #endif

@@ -104,9 +104,11 @@
    "choices": [{"value": "dropin", "number": 1}, {"value": "cnc-ddraw", "number": 0}], "other": 1},
 
   {"section": "interpolation", "key": "delay", "type": "milli", "default": "2.0", "field": "interp_delay_milli", "min": 0, "max": 8000},
+  {"section": "interpolation", "key": "curve", "type": "int", "default": 1, "field": "interp_curve", "launcher": {"control": "IDC_INTERP_CURVE"}},
 
   {"section": "camera", "key": "fine_angles", "type": "int", "default": 1},
   {"section": "camera", "key": "roll_fix", "type": "int", "default": 1, "field": "camera_roll_fix"},
+  {"section": "camera", "key": "mouse_per_tick", "type": "int", "default": 1, "field": "camera_mouse_per_tick"},
   {"section": "camera", "key": "smoothing", "type": "int", "default": 0, "field": "camera_smoothing", "min": 0, "max": 1000,
    "launcher": {"control": "IDC_SMOOTHING", "list": "smoothings",
                 "choices": [["Off", "0"], ["Light", "25"], ["Medium", "50"], ["Strong", "100"]]}},

@@ -7,9 +7,16 @@
  * blend. (The draw itself also writes each vehicle's model set, +0x13 and +0x18..+0x57:
  * outside, cockpit or wreck, chosen by the view and the damage. That is the game's own
  * render state and is left as the draw wrote it, as in the original.)
+ * With the Modern renderer the blend rounds to the nearest unit instead of toward zero, and
+ * ([interpolation] curve) follows a curve through the last three physics steps instead of the
+ * straight line between the last two: a cubic Hermite segment whose end slopes are those of
+ * the parabola through the three, limited (Fritsch-Carlson) so that it never leaves the range
+ * between the two samples it joins. Speed then changes smoothly between steps instead of
+ * jumping at each one; steady motion is drawn exactly as before.
  * Also writes the optional verification logs: per-tick vehicle state (BRRFIX-STATE.CSV)
  * and per-frame camera (BRRFIX-CAMERA.CSV). */
 #include "brrfix.h"
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -24,8 +31,9 @@ struct look {
 
 struct sample {
     int valid;
-    struct look prev, cur;
-    int32_t prev_tick, cur_tick;
+    int steps;                 /* distinct samples held, up to 3 (older, prev, cur) */
+    struct look older, prev, cur;
+    int32_t older_tick, prev_tick, cur_tick;
 };
 
 static struct sample samples[GAME_VEHICLE_COUNT];
@@ -38,12 +46,19 @@ static struct look saved[GAME_VEHICLE_COUNT];
 static const uint32_t camera_records[2] = {G_camera_view1, G_camera_view2};
 struct cam_sample {
     int valid;
-    int32_t prev[3], cur[3];
-    int32_t prev_tick, cur_tick;
+    int steps;
+    int32_t older[3], prev[3], cur[3];
+    int32_t older_tick, prev_tick, cur_tick;
 };
 static struct cam_sample cams[2];
 static int32_t cam_saved[2][3];
 static int cam_saved_valid[2];
+/* Modern renderer: the follow camera's extra delay, in ticks. At a race's start (and after a
+ * respot) its rope shortens on every second camera tick only, so it moves every 4 ticks, and
+ * a blend over the usual 2 ticks moved it half the time and held it the other half. While it
+ * moves every 3 or 4 ticks it is drawn 1 or 2 ticks later still, so its blend spans the whole
+ * gap; the delay changes by at most a quarter of a tick per tick, so there's no jump. */
+static float cam_lag[2], cam_lag_when[2];
 
 static int camera_mode(int c) { return *(uint16_t *)camera_records[c]; }
 static void camera_pos(int c, int32_t out[3]) { memcpy(out, (void *)(camera_records[c] + 2), 12); }
@@ -55,7 +70,7 @@ static int32_t last_tick_seen = -1;
 static FILE *state_csv, *camera_csv;
 static uint32_t frames_drawn, restore_problems;
 /* why vehicles were or weren't blended, reported every 1,400 race frames */
-static uint32_t n_blended, n_inactive, n_changed, n_current, n_teleport;
+static uint32_t n_blended, n_inactive, n_changed, n_current, n_teleport, n_curved;
 
 static uint8_t *vehicle(int i) { return (uint8_t *)(GAME_VEHICLES + (uint32_t)i * GAME_VEHICLE_SIZE); }
 static int active(int i) { return *(int16_t *)(vehicle(i) + 0x26) >= 0; }
@@ -86,6 +101,62 @@ static int16_t lerp_angle(int16_t a, int16_t b, float t)
     return (int16_t)(a + (int16_t)((float)d * t));
 }
 
+/* The Modern renderer's blend (see the top): rounded to the nearest unit */
+static int32_t nearest(float x) { return (int32_t)(x >= 0.0f ? x + 0.5f : x - 0.5f); }
+
+struct curve {
+    int on;     /* the three samples are evenly spaced: the curve, else the straight line */
+    float u;    /* where the drawn moment falls between prev (0) and cur (1) */
+    float h01, h10, h11;  /* the Hermite weights at u */
+};
+
+/* How far from prev toward cur (0 to 1) the value is drawn: before = older - prev, delta =
+ * cur - prev. The slopes, in units of the segment, are the parabola's through the three samples
+ * (at prev (cur - older) / 2, at cur (3 cur - 4 prev + older) / 2), kept to the region where
+ * the segment can't turn back or overshoot (Fritsch and Carlson, 1980) */
+static float curve_part(const struct curve *c, float before, float delta)
+{
+    if (!c->on || delta == 0.0f)
+        return c->u;
+    float a = (delta - before) * 0.5f / delta, b = (3.0f * delta + before) * 0.5f / delta;
+    if (a < 0.0f)
+        a = 0.0f;
+    if (b < 0.0f)
+        b = 0.0f;
+    float r = a * a + b * b;
+    if (r > 9.0f) {
+        float k = 3.0f / (float)sqrt(r);
+        a *= k;
+        b *= k;
+    }
+    return c->h01 + a * c->h10 + b * c->h11;
+}
+
+static int32_t blend32(const struct curve *c, int32_t older, int32_t prev, int32_t cur)
+{
+    int32_t delta = cur - prev;
+    return prev + nearest((float)delta * curve_part(c, (float)(older - prev), (float)delta));
+}
+
+static int16_t blend_angle(const struct curve *c, int16_t older, int16_t prev, int16_t cur)
+{
+    int16_t delta = (int16_t)(cur - prev), before = (int16_t)(older - prev);  /* the short way round */
+    struct curve line = *c;
+    if (delta > 0x2000 || delta < -0x2000 || before > 0x2000 || before < -0x2000)
+        line.on = 0;  /* a flip end over end turns yaw and roll by half a turn at once */
+    return (int16_t)(prev + nearest((float)delta * curve_part(&line, (float)before, (float)delta)));
+}
+
+static void curve_at(struct curve *c, float u, int on)
+{
+    float u2 = u * u, u3 = u2 * u;
+    c->on = on && cfg.interp_curve;
+    c->u = u;
+    c->h01 = 3.0f * u2 - 2.0f * u3;
+    c->h10 = u3 - 2.0f * u2 + u;
+    c->h11 = u3 - u2;
+}
+
 static uint32_t fnv1a(const uint8_t *p, size_t n)
 {
     uint32_t h = 2166136261u;
@@ -105,11 +176,15 @@ void brr_interp_setup(void)
         if (state_csv)
             fprintf(state_csv, "tick,slot,state,x,y,z,o1,o2,o3,fwd,side,spin1,spin2,spin3,contacts,record_fnv1a\n");
     }
+    if (cfg.fix_interpolation && brr_renderer_active)
+        brr_log("interpolation: the Modern renderer's blend, rounded to the nearest unit%s",
+                cfg.interp_curve ? ", on a curve through the last three physics steps" : "");
     if (cfg.log_camera) {
         brr_path_beside_dll(path, sizeof path, "BRRFIX-CAMERA.CSV");
         camera_csv = fopen(path, "w");
         if (camera_csv)
-            fprintf(camera_csv, "frame,qpc_us,tick_count,fraction_milli,cam_x,cam_y,cam_z,cam_a1,cam_a2,cam_a3,cam_mode,cam_vehicle,drawn_x,drawn_z\n");
+            fprintf(camera_csv, "frame,qpc_us,tick_count,fraction_milli,cam_x,cam_y,cam_z,cam_a1,cam_a2,cam_a3,cam_mode,cam_vehicle,drawn_x,drawn_z,"
+                                "drawn_y,drawn_a1,drawn_a2,drawn_a3,cam_lag_milli\n");
     }
 }
 
@@ -147,6 +222,7 @@ void brr_interp_after_tick(void)
     if (tick < last_tick_seen) {  /* a new race screen: start again */
         memset(samples, 0, sizeof samples);
         memset(cams, 0, sizeof cams);
+        memset(cam_lag, 0, sizeof cam_lag);
         brr_log("interpolation: race screen restarted at tick %ld", (long)tick);
     }
     last_tick_seen = tick;
@@ -178,14 +254,19 @@ void brr_interp_after_tick(void)
         camera_pos(c, now);
         if (!s->valid) {
             s->valid = 1;
+            s->steps = 1;
             memcpy(s->prev, now, 12);
             memcpy(s->cur, now, 12);
             s->prev_tick = s->cur_tick = tick;
         } else if (memcmp(now, s->cur, 12) != 0) {
+            memcpy(s->older, s->prev, 12);
+            s->older_tick = s->prev_tick;
             memcpy(s->prev, s->cur, 12);
             s->prev_tick = s->cur_tick;
             memcpy(s->cur, now, 12);
             s->cur_tick = tick;
+            if (s->steps < 3)
+                s->steps++;
         }
     }
     for (int i = 0; i < GAME_VEHICLE_COUNT; i++) {
@@ -198,16 +279,21 @@ void brr_interp_after_tick(void)
         read_look(i, &now);
         if (!s->valid) {
             s->valid = 1;
+            s->steps = 1;
             s->prev = s->cur = now;
             s->prev_tick = s->cur_tick = tick;
         } else if (memcmp(now.pos, s->cur.pos, sizeof now.pos) != 0 ||
                    memcmp(now.angle, s->cur.angle, sizeof now.angle) != 0) {
             /* a physics step (position and angles change only then; the corner values
              * change on other ticks too, so they don't count as a new step) */
+            s->older = s->prev;
+            s->older_tick = s->prev_tick;
             s->prev = s->cur;
             s->prev_tick = s->cur_tick;
             s->cur = now;
             s->cur_tick = tick;
+            if (s->steps < 3)
+                s->steps++;
         } else {
             memcpy(s->cur.wheel, now.wheel, sizeof now.wheel);
         }
@@ -248,10 +334,11 @@ void brr_interp_before_draw(void)
         }  /* nothing to blend: the current state is right */
         float t = shown <= (float)t0 ? 0.0f : (shown - (float)t0) / (float)(t1 - t0);
         const struct look *a = &s->prev, *b = &s->cur;
-        int teleport = 0;
+        int teleport = 0, older_jump = 0;
         for (int k = 0; k < 3; k++) {
-            int32_t d = b->pos[k] - a->pos[k];
+            int32_t d = b->pos[k] - a->pos[k], e = a->pos[k] - s->older.pos[k];
             teleport |= d > TELEPORT || d < -TELEPORT;
+            older_jump |= e > TELEPORT || e < -TELEPORT;
         }
         if (teleport) {
             n_teleport++;
@@ -260,12 +347,26 @@ void brr_interp_before_draw(void)
         n_blended++;
         struct look blend;
         memset(&blend, 0, sizeof blend);
-        for (int k = 0; k < 3; k++) {
-            blend.pos[k] = lerp32(a->pos[k], b->pos[k], t);
-            blend.angle[k] = lerp_angle(a->angle[k], b->angle[k], t);
+        if (brr_renderer_active) {
+            /* the curve needs three steps evenly spaced (not a start from rest) */
+            struct curve c;
+            curve_at(&c, t, s->steps >= 3 && !older_jump && t0 == s->prev_tick
+                            && s->prev_tick - s->older_tick == t1 - t0);
+            n_curved += c.on;
+            for (int k = 0; k < 3; k++) {
+                blend.pos[k] = blend32(&c, s->older.pos[k], a->pos[k], b->pos[k]);
+                blend.angle[k] = blend_angle(&c, s->older.angle[k], a->angle[k], b->angle[k]);
+            }
+            for (int w = 0; w < WHEELS; w++)
+                blend.wheel[w] = blend32(&c, s->older.wheel[w], a->wheel[w], b->wheel[w]);
+        } else {
+            for (int k = 0; k < 3; k++) {
+                blend.pos[k] = lerp32(a->pos[k], b->pos[k], t);
+                blend.angle[k] = lerp_angle(a->angle[k], b->angle[k], t);
+            }
+            for (int w = 0; w < WHEELS; w++)
+                blend.wheel[w] = lerp32(a->wheel[w], b->wheel[w], t);
         }
-        for (int w = 0; w < WHEELS; w++)
-            blend.wheel[w] = lerp32(a->wheel[w], b->wheel[w], t);
         saved[i] = now;
         saved_valid[i] = 1;
         write_look(i, &blend);
@@ -275,23 +376,43 @@ void brr_interp_before_draw(void)
         cam_saved_valid[c] = 0;
         int32_t now[3];
         camera_pos(c, now);
+        int32_t gap = s->cur_tick - s->prev_tick;
+        int even = s->valid && s->steps >= 3 && s->prev_tick - s->older_tick == gap;
+        float shown_c = shown;
+        if (brr_renderer_active) {  /* the swoop's extra delay (above) */
+            float when = (float)*GAME_TICK_COUNT + brr_clock_frame_fraction();
+            float target = camera_mode(c) == 4 && even && (gap == 3 || gap == 4) ? (float)(gap - 2) : 0.0f;
+            float step = when - cam_lag_when[c];
+            step = step >= 0.0f && step < 8.0f ? 0.25f * step : 2.0f;
+            cam_lag_when[c] = when;
+            cam_lag[c] = cam_lag[c] < target ? (cam_lag[c] + step < target ? cam_lag[c] + step : target)
+                                             : (cam_lag[c] - step > target ? cam_lag[c] - step : target);
+            shown_c = shown - cam_lag[c];
+        }
         if (!s->valid || camera_mode(c) != 4 || memcmp(now, s->cur, 12) != 0)
             continue;
         int32_t t0 = s->prev_tick, t1 = s->cur_tick;
-        if (t1 - t0 > 2)
+        if (t1 - t0 > 2 && !(brr_renderer_active && even && gap <= 4))
             t0 = t1 - 2;
-        if (t1 <= t0 || shown >= (float)t1)
+        if (t1 <= t0 || shown_c >= (float)t1)
             continue;
-        float t = shown <= (float)t0 ? 0.0f : (shown - (float)t0) / (float)(t1 - t0);
+        float t = shown_c <= (float)t0 ? 0.0f : (shown_c - (float)t0) / (float)(t1 - t0);
         int32_t blend[3];
-        int jump = 0;
+        int jump = 0, older_jump = 0;
         for (int k = 0; k < 3; k++) {
-            int32_t d = s->cur[k] - s->prev[k];
+            int32_t d = s->cur[k] - s->prev[k], e = s->prev[k] - s->older[k];
             jump |= d > TELEPORT || d < -TELEPORT;
+            older_jump |= e > TELEPORT || e < -TELEPORT;
             blend[k] = lerp32(s->prev[k], s->cur[k], t);
         }
         if (jump)
             continue;
+        if (brr_renderer_active) {
+            struct curve cv;
+            curve_at(&cv, t, even && !older_jump && t0 == s->prev_tick);
+            for (int k = 0; k < 3; k++)
+                blend[k] = blend32(&cv, s->older[k], s->prev[k], s->cur[k]);
+        }
         memcpy(cam_saved[c], now, 12);
         cam_saved_valid[c] = 1;
         set_camera_pos(c, blend);
@@ -307,14 +428,18 @@ void brr_interp_after_draw(void)
     int slot = (followed >= GAME_VEHICLES && followed < GAME_VEHICLES + GAME_VEHICLE_COUNT * GAME_VEHICLE_SIZE)
              ? (int)((followed - GAME_VEHICLES) / GAME_VEHICLE_SIZE) : -1;
     int32_t drawn_x = slot >= 0 ? *(int32_t *)vehicle(slot) : 0;
+    int32_t drawn_y = slot >= 0 ? *(int32_t *)(vehicle(slot) + 4) : 0;
     int32_t drawn_z = slot >= 0 ? *(int32_t *)(vehicle(slot) + 8) : 0;
+    int16_t drawn_angle[3] = {0, 0, 0};
+    if (slot >= 0)
+        memcpy(drawn_angle, vehicle(slot) + 0x0C, 6);
     if ((cfg.fix_interpolation || cfg.fine_angles) && frames_drawn % 1400 == 0) {
         brr_fine_angles_report();
-        brr_log("interpolation: last 1400 frames: vehicles blended %lu, current %lu, "
+        brr_log("interpolation: last 1400 frames: vehicles blended %lu (on the curve %lu), current %lu, "
                 "changed outside a tick %lu, inactive %lu, jumped %lu", (unsigned long)n_blended,
-                (unsigned long)n_current, (unsigned long)n_changed, (unsigned long)n_inactive,
-                (unsigned long)n_teleport);
-        n_blended = n_current = n_changed = n_inactive = n_teleport = 0;
+                (unsigned long)n_curved, (unsigned long)n_current, (unsigned long)n_changed,
+                (unsigned long)n_inactive, (unsigned long)n_teleport);
+        n_blended = n_current = n_changed = n_inactive = n_teleport = n_curved = 0;
     }
     for (int i = 0; i < GAME_VEHICLE_COUNT; i++)
         if (saved_valid[i]) {
@@ -330,11 +455,12 @@ void brr_interp_after_draw(void)
         int32_t *pos = (int32_t *)GAME_CAMERA_POS;
         int16_t *ang = (int16_t *)GAME_CAMERA_ANGLES;
         int64_t us = brr_qpc() * 1000000 / brr_qpc_freq();
-        fprintf(camera_csv, "%lu,%lld,%ld,%lu,%ld,%ld,%ld,%d,%d,%d,%d,%d,%ld,%ld\n", (unsigned long)frames_drawn,
-                (long long)us, (long)*GAME_TICK_COUNT,
+        fprintf(camera_csv, "%lu,%lld,%ld,%lu,%ld,%ld,%ld,%d,%d,%d,%d,%d,%ld,%ld,%ld,%d,%d,%d,%d\n",
+                (unsigned long)frames_drawn, (long long)us, (long)*GAME_TICK_COUNT,
                 (unsigned long)(brr_clock_frame_fraction() * 1000.0f), (long)pos[0], (long)pos[1],
                 (long)pos[2], ang[0], ang[1], ang[2], *(uint16_t *)camera, slot, (long)drawn_x,
-                (long)drawn_z);
+                (long)drawn_z, (long)drawn_y, drawn_angle[0], drawn_angle[1], drawn_angle[2],
+                (int)(cam_lag[0] * 1000.0f));
     }
     if (cfg.check_restore) {
         for (int i = 0; i < GAME_VEHICLE_COUNT; i++)

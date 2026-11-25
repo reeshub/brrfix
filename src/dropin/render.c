@@ -1224,6 +1224,7 @@ void brr_mouse_settle(void)
     if (now < settle_until) {
         MOUSE_LAST_X = MOUSE_X;
         MOUSE_LAST_Y = MOUSE_Y;
+        brr_mouse_gather_hold();
     }
 }
 

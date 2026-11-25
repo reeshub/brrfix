@@ -345,6 +345,7 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_SORT_FOOT:
     case IDC_CLOSE_GAPS:
     case IDC_HORIZON:
+    case IDC_INTERP_CURVE:
         return !fresh;
     }
     return 0;
@@ -496,6 +497,8 @@ static void update_enabled(HWND dialog)
     }
     /* horizon culling counts on close gaps' exact edges */
     enable(dialog, IDC_HORIZON, checked(dialog, IDC_CLOSE_GAPS));
+    /* the curve is the interpolation's */
+    enable(dialog, IDC_INTERP_CURVE, checked(dialog, IDC_INTERP));
     /* the Modern renderer's window (cnc-ddraw's) */
     enable(dialog, IDC_SCALE_LABEL, window);
     enable(dialog, IDC_SCALE, window);
@@ -572,6 +575,7 @@ static const struct { int id; const char *text; } tips[] = {
     {IDC_PRESET, "How cnc-ddraw enlarges the picture to fill the screen's (or window's) height: Sharp, Nearest "
                  "(plain pixels), Smooth, Integer (whole numbers, black borders) or Stretch (the whole screen)."},
     {IDC_INTERP, "Draws the vehicles and the camera between the game's 35 physics steps a second, for smooth motion."},
+    {IDC_INTERP_CURVE, "With interpolation: vehicles and the camera follow a smooth curve through the physics steps, so their speed changes gradually instead of 35 times a second."},
     {IDC_SMOOTHING, "Experimental: softens the camera's movement further. Not needed for the stutter fix."},
     {IDC_FRAMES, "The most pictures drawn a second. The game itself runs at the same speed whatever you choose."},
     {IDC_VSYNC, "Waits for the screen's refresh before each picture: no tearing, slightly more input lag."},
@@ -1038,6 +1042,7 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
         case IDC_PAD:
         case IDC_WIDESCREEN:
         case IDC_CLOSE_GAPS:
+        case IDC_INTERP:
         case IDC_VIBRATION:
         case IDC_NITRO_RUMBLE:
         case IDC_MENU_NAV:
