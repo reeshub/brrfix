@@ -10,10 +10,11 @@ Start the game with **Big Red Racing.exe**. To see the settings window again
 after ticking "Skip this window next time", hold **Shift** while starting it,
 or start it with **-setup**.
 
-The settings are on six tabs: General, Display, Renderer, Audio, Controller
-and Advanced; a seventh, Updates, shows the version and where new ones are.
-Click a tab, or use the arrow keys while the tabs are selected (as they are
-when the window opens). This file follows the same order.
+The settings are on seven tabs: General, Display, Renderer, Data (with the
+Modern renderer only), Audio, Controller and Advanced; the last, Updates,
+shows the version and where new ones are. Click a tab, or use the arrow keys
+while the tabs are selected (as they are when the window opens). This file
+follows the same order.
 
 ## General
 
@@ -384,6 +385,59 @@ saves about as much time as it takes to work out, because hidden far ground
 is cheap for the engine to paint; it's here to try, and a faster version
 (skipping hidden ground before the engine even prepares it) is planned.
 
+## Data (Modern renderer)
+
+Fixes to the game's level files: slips in the levels as they shipped, which
+the 1996 game kept. The tab is there only with the Modern renderer (Display
+tab); the Original renderer always plays the levels as they were. Every fix is
+on to begin with.
+
+The files in your game's folder are never changed. When the game starts, the
+launcher reads each file a fix needs from the game's own archives, checks it
+is the file the fix was made for (the v2.25 levels; any other version is left
+as it is, and the log says so), and puts a corrected copy in a folder called
+Data next to Big Red Racing.exe; the game then reads the copies instead. The
+copies are made again if your game's files change, and are only ever made
+from your own game.
+
+The computer trucks drive recorded laps, so they go exactly where they went in
+1996 with these fixes on. Your truck may meet an object a unit away from where
+it did, or hit one it would have passed through: races can differ from the
+Original renderer's, and a recording you saved with one renderer may not play
+back the same with the other.
+
+### Every level
+
+**Close map gaps**
+
+The level designers' editor placed about half the pieces meant to meet one
+world unit apart: Italy's tunnel sections, the start's billboards, fences,
+bridges and more, a slit of sky at today's resolutions. In the copies each
+piece is moved onto its neighbour where that closes a gap (1,860 places in 24
+levels), so the trucks also hit it where it's drawn. Pieces that met already
+are left as they are, and so are the few the designers put a unit apart on
+purpose. With it off, the Modern renderer still draws these pieces together
+(Close gaps between polygons, Renderer tab), but they stay where they were for
+the trucks.
+
+**Fix map collision data**
+
+The game only tests a truck against the objects in the zones around it, and
+in some levels a zone leaves out part of an object, so a truck could drive
+into its edge: WATER3's two jetties, RIG3's hedges, RUF3's chevrons, SNOW2's
+pines and signs, MOON1's markers, WATER2's buildings and the WATER levels'
+fences (by a little). In the copies those zones cover their objects, so a
+truck meets the whole of each object, as it looks. Checkpoints are left as
+they were.
+
+### One level
+
+**Japan's lost hay bales (Dirt 1)**
+
+Seven hay bales and three chevron signs on the outside of a bend on Japan
+were left out of every zone, so the game never drew them and trucks drove
+straight through where they stand. In the copy they're back: drawn, and as
+solid as the bales beside them.
 
 ## Audio
 
@@ -711,6 +765,11 @@ game's WINRACE.EXE with those headers corrected, which works on every version
 of Windows, and using our PATCH.DLL (the fixes) where the game used its own
 TIMER.DLL. It starts that copy in the Game folder. If the game's WINRACE.EXE
 changes, the copy is made again.
+
+With the Modern renderer, the Data tab's fixes are copies too: corrected
+copies of a few of the levels' files, in a folder called Data beside
+Big Red Racing.exe (Data tab). Deleting the folder does no harm: it's made
+again when the game starts.
 
 ## Starting from Steam
 
