@@ -794,10 +794,12 @@ void brr_frame_display_draw(void *out, int out_w, int out_h, int out_pitch, cons
     x0 = out_w - margin - w;
     y0 = out_h - margin - h;
     box(&c, x0, y0, w, h);
-    wsprintfA(line, "%s MS", ms);
-    text(&c, x0 + k, y0 + k, line, C_TEXT);
     wsprintfA(line, "%s FPS", fps);
     text(&c, x0 + w - (int)strlen(line) * 4 * k, y0 + k, line, C_TEXT);
+    if (strlen(ms) + 4 + strlen(line) <= HISTORY / 4) {  /* the interval too, if there's room */
+        wsprintfA(line, "%s MS", ms);
+        text(&c, x0 + k, y0 + k, line, C_TEXT);
+    }
     {
         /* each frame a column k wide, its parts stacked from the bottom, the whole column its
          * interval; the dotted line is one frame at the limit (or 60 fps), the graph's height
