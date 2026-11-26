@@ -1398,6 +1398,7 @@ void brr_display_list_report(void)
         brr_log("draw distance: %lu squares at the screen's sides nearer than 8 squares filled in (the near "
                 "area's 4:3 shape left them out)", (unsigned long)brr_edge_squares);
     brr_edge_squares = 0;
+    brr_far_report();
     if (brr_count_unlit)
         brr_log("object lighting: %lu times the game would have left far objects unlit after an effect",
                 (unsigned long)brr_count_unlit);

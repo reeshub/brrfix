@@ -204,6 +204,7 @@
   {"section": "debug", "key": "patch_dump", "type": "int", "default": 0},
   {"section": "debug", "key": "close_ups", "type": "int", "default": 0},
   {"section": "debug", "key": "count_pixels", "type": "int", "default": 0},
-  {"section": "debug", "key": "pace_ab", "type": "int", "default": 0}
+  {"section": "debug", "key": "pace_ab", "type": "int", "default": 0},
+  {"section": "debug", "key": "far_check", "type": "int", "default": 0}
  ]
 }
