@@ -57,6 +57,7 @@ struct brr_config {
     int data_collision;      /* [data] collision: copies of MAP.GRP whose zones cover their objects' footprints */
     int data_dirt1_bales;    /* [data] dirt1_bales: DIRT1's MAP.GRP with a zone for its ten lost objects */
     int data_cameras;        /* [data] cameras: level scripts with trackside cameras raised out of the ground */
+    int data_join_runs;      /* [data] join_runs: straight runs of barriers and blocks drawn joined (joins.c) */
     int horizon_culling;     /* [display] horizon_culling: skip what nearer ground will paint over (horizon.c) */
     int threads;             /* [display] threads: threads composing the Modern renderer's picture (threads.c,
                               * PATCHNT.DLL); 0 = auto (the processors, up to 9), 1 = the game's thread only */
@@ -278,6 +279,8 @@ int __cdecl brr_splash_hold(void);
 extern int brr_splash_on;                  /* the start-up splash is the game's picture (splash.c, render.c) */
 void brr_hook_persp_setup(void);           /* thunks.asm: site persp_setup_hook */
 void brr_hook_scenery_pos(void);           /* thunks.asm: site scenery_snap */
+void brr_hook_object_matrix(void);         /* thunks.asm: site join_runs */
+void __cdecl brr_join_stretch(void);      /* joins.c */
 void brr_hook_display_list(void);          /* thunks.asm: site display_list_call */
 void __cdecl brr_horizon_cull(void);       /* horizon.c */
 void brr_hook_sound_nearest(void);         /* thunks.asm: site sound_nearest_first */

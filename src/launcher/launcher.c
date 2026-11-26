@@ -398,6 +398,7 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_DATA_LEVELS:
     case IDC_DATA_BALES:
     case IDC_DATA_CAMERAS:
+    case IDC_DATA_JOIN:
     case IDC_THREADS:
     case IDC_THREADS_LABEL:
     case IDC_FRAME_GROUP:
@@ -629,6 +630,9 @@ static const struct { int id; const char *text; } tips[] = {
     {IDC_DATA_COLLISION, "Objects the level left partly out of its collision zones (WATER3's jetties, RIG3's "
                          "hedges and more) made solid all over, as they look."},
     {IDC_DATA_CAMERAS, "Trackside camera points the levels put inside hills or right on the ground, raised just clear of it, so the trackside view shows the race. The races themselves don't change."},
+    {IDC_DATA_JOIN, "Experimental: crash barriers, city blocks and the water levels' platforms, which the levels "
+                    "place a little further apart than they are long, drawn longer towards each other, so no "
+                    "sky shows between them. Only what's drawn changes: nothing is copied, and the races don't change."},
     {IDC_DATA_BALES, "Japan's seven hay bales and three chevrons, which the level left out, so they were never "
                      "drawn and trucks drove through them: put back."},
     {IDC_HUD43, "The race dashboard's pixels 1.2 times taller than wide, as the 320x200 art looked on a 1996 4:3 "

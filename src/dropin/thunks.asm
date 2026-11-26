@@ -40,6 +40,7 @@
         extrn   _brr_persp_setup_original:dword
         extrn   _brr_horizon_cull:near
         extrn   _brr_horizon_drawn:near
+        extrn   _brr_join_stretch:near
         extrn   _brr_sound_debug:near
         extrn   _brr_sound_debug_on:dword
         extrn   _brr_ds_pans:dword
@@ -122,6 +123,7 @@
         public  _brr_hook_sprite_rows, _brr_hook_sprite_columns
         public  _brr_hook_hud_draw, _brr_hook_hud_icon, _brr_hook_sprite_scaled
         public  _brr_hook_raw_name, _brr_hook_persp_setup, _brr_hook_scenery_pos, _brr_hook_display_list
+        public  _brr_hook_object_matrix
         public  _brr_hook_splash_present, _brr_hook_frame_message
         public  _brr_hook_sound_nearest, _brr_hook_ds_pan
         public  _brr_hook_proj_scale, _brr_hook_landscape_width
@@ -877,6 +879,21 @@ sp_done:
         pop     ebx
         pop     edx
         popfd
+        ret
+
+; Site join_runs (object_draw 0x4411A2: CALL matrix_multiply, camera_matrix x the object's world
+; matrix into object_view_matrix 0x542BA0) -> CALL here: the same call, entered with every
+; register as object_draw set it (the return address pushed, then a RET into it), then
+; brr_join_stretch (joins.c), which draws a level piece in a straight run longer towards its
+; neighbours. object_draw reloads what it needs and sets the flags before it tests them.
+_brr_hook_object_matrix:
+        push    offset om_joined
+        push    G_matrix_multiply
+        ret
+om_joined:
+        pushad
+        call    _brr_join_stretch
+        popad
         ret
 
 ; Site raw_name_call (raw_picture_load 0x412B2F: CALL file_open, the .RAW's name in EAX) -> here:

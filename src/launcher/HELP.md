@@ -449,6 +449,17 @@ the bottom of the view (DIRT2's road-level shots, two of WATER1's). In the
 copies they're raised just clear of the ground; the low shots stay low. Only
 what that view shows changes.
 
+**Join barrier and block runs (experimental)**
+
+The crash barriers on CITY1, CITY2 and RIG3, the city blocks and the WATER
+levels' platforms are two world units shorter than the spacing the levels
+place them at, so a slit of sky shows at every join of a straight run. With
+this on, each piece is drawn a little longer towards its neighbour, by half
+the gap, so the two meet exactly without overlapping; the ends of a run stay
+as they are. Unlike the other fixes on this tab, nothing is copied: only what
+the Modern renderer draws changes, and the trucks hit the pieces where they
+always did. Experimental, and on by default for testing.
+
 ### One level
 
 **Japan's lost hay bales (Dirt 1)**

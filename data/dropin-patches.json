@@ -2653,6 +2653,18 @@
    "patch": "object_transform (0x448CA0): MOV EAX,[ESI]; MOV EBX,[ESI+4]; MOV ECX,[ESI+8] (the object's position) -> CALL brr_hook_scenery_pos (thunks.asm) + 3 NOPs: the same loads; for the level's own objects (scenery_objects *0x498054, 39-byte records, count 0x498572) an x or z one unit past a multiple of 256 is drawn on it. Across the 23 levels' MAP.DAT, 5,257 positions sit on a multiple of 256 and 5,053 one past it, the level editor's off-by-one: Italy's tunnel sections and the start's billboards were a world unit apart, a slit of sky 2 to 4 pixels wide at 1080 rows. Drawing only, and only when the Data tab's close_gaps copies aren't in use (they move these objects themselves, leaving those 13 joints as they are) (object_transform's callers are object_draw, view_setup and light_level); 13 joints of BLOCK1 pieces made one unit apart on purpose open instead"
   },
   {
+   "name": "join_runs",
+   "fix": "join_runs",
+   "address": "0x4411A2",
+   "original": "E8 79 79 00 00",
+   "code": [
+    {
+     "call": "brr_hook_object_matrix"
+    }
+   ],
+   "patch": "Modern renderer, [data] join_runs (experimental). object_draw: CALL matrix_multiply (0x448B20; camera_matrix x the object's world matrix into object_view_matrix 0x542BA0) -> CALL brr_hook_object_matrix (thunks.asm): the same call, then brr_join_stretch (joins.c). BARRIER and LONGBAR (510 long), the city blocks BLOCK1-3 (510 deep) and the water levels' PLAT1, PLAT2 and PLATX are placed in runs 512 apart, a slit of sky at every join. A level object of such a shape (its .FT length 2 short of a multiple of 512), turned a whole quarter with no pitch or roll, whose facing end is 1 to 3 units from a parallel piece of the same shape in line with it, has that end drawn half the gap further out: the matrix column of its length axis scaled and object_view_pos (0x54B480) moved along it, which model_op_vertices reads. Drawing only: the objects and their collisions are unchanged"
+  },
+  {
    "name": "data_patch_list",
    "fix": "data",
    "address": "0x44B038",

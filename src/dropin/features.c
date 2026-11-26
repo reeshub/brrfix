@@ -48,6 +48,8 @@ static int rule(int fix, int *known)
     case FIX_close_gaps: return cfg.close_gaps && brr_renderer_active;
     /* level pieces drawn on the multiple of 256, unless the Data tab's copies have them there */
     case FIX_scenery_snap: return cfg.close_gaps && brr_renderer_active && !brr_data_gaps_everywhere;
+    /* barriers and blocks in straight runs drawn joined (joins.c; experimental, the Data tab) */
+    case FIX_join_runs: return cfg.data_join_runs && brr_renderer_active;
     case FIX_data: return brr_data_active;  /* the game reads the Data tab's copies (datafix.c) */
     case FIX_distance_volume: return cfg.distance_volume;  /* both renderers */
     case FIX_stereo_pan: return cfg.stereo_pan;

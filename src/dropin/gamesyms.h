@@ -72,6 +72,7 @@
 #define G_light_level 0x4468E0  /* Light level 0-255 for one normal (index 0x54B4A0 into 0x54A1E8): rotated by the object matrix... */
 #define G_poly_light_smooth 0x446D70  /* Descriptor lighting set-up (smooth lighting of flat-coloured polygons): per vertex, light_level... */
 #define G_poly_setup_perspective 0x446FF0  /* Per-polygon hook (0x5430D4) for perspective-correct textures (model opcode 6, polygon types 4... */
+#define G_matrix_multiply 0x448B20  /* 3x3 fixed-point matrix product (>> 15): EDX = EAX x EBX */
 #define G_section_DGROUP 0x44A000  /* Start of the DGROUP section, the initialised data; the writable sections (DGROUP, .bss,... */
 #define G_palette_current 0x44A008  /* The palette last set (768 bytes): palette_fade_in keeps it here and palette_set_black clears it;... */
 #define G_display_width 0x44A618  /* The display width: 320 or 640 (menu commands 0x64/0x65); KNOWLEDGE 'Resolution' */
@@ -120,6 +121,7 @@
 #define G_credits_last_tick 0x44BCE4  /* tick_count when the ticker last changed line; credits_tick calls credits_next 128 ticks later */
 #define G_always_sprites 0x44BD88  /* ALWAYS.SPR sprite bank from ALWAYS.WAP (game_load_sprites); sprite 0x11 is the credits ticker's box */
 #define G_menu_background 0x44BDAC  /* Pointer to the menu background copy (view-sized; menu_background_save, menu_background_restore) */
+#define G_shape_info 0x44BDB0  /* Pointer to the array of 0x76-byte .FT records, one per shape slot (shape_load); a record starts... */
 #define G_view_hires 0x44BE5C  /* High-resolution flag: -1 when the race screens run on a 640x480 display (WndProc); set_view then... */
 #define G_view_record 0x44BE60  /* The 3D view record (see the view structure): size, maximum size (640x480 in the file) and... */
 #define G_view_buffer 0x44BE68  /* The view's 8-bit picture (+8 of view_record 0x44BE60), allocated by the engine at 640x480; menus... */
@@ -202,6 +204,7 @@
 #define G_object_gouraud_count 0x542B58  /* Word: Gouraud polygons drawn for the current object (span_gouraud...) */
 #define G_poly_ring 0x542B70  /* Current polygon: pointer to its first (after culling, topmost) vertex record; the vertices form... */
 #define G_poly_colour 0x542B74  /* Current polygon colour, or the shade-table row or base its span routine looks colours up in (set... */
+#define G_object_view_matrix 0x542BA0  /* 3x3 matrix taking the current object into view space (camera x object, object_draw); translation... */
 #define G_object_current 0x5430B8  /* Object being drawn (object_draw); model_op_if_state tests its byte +0x13 */
 #define G_fill_descriptors 0x5430E0  /* Fill descriptors, 16 bytes each (mode dword, lighting set-up, edge routine, span routine) in... */
 #define G_span_pixels_left 0x54A15C  /* Pixels left in the current span (span fillers) */
