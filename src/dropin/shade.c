@@ -219,7 +219,7 @@ void brr_count_pixels_setup(void)
     if (!stubs)
         return;
     for (i = 0; i < SLOTS; i++) {
-        uint32_t *field = i < FILL_COUNT ? (uint32_t *)(FILL_DESCRIPTORS + 16 * i + 12)
+        uint32_t *field = i < FILL_COUNT ? (uint32_t *)&FILL_DESCRIPTORS[i].routines.span
                                          : (uint32_t *)inline_spans[i - FILL_COUNT];
         uint32_t v = *field, routine = v;
         const uint8_t *census = (const uint8_t *)v;
