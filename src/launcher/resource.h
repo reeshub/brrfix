@@ -122,6 +122,7 @@
 #define IDC_DATA_COLLISION 1904
 #define IDC_DATA_LEVELS  1905
 #define IDC_DATA_BALES   1906
+#define IDC_DATA_CAMERAS 1907
 
 /* the Advanced tab's Frames group (the Modern renderer's): ids 1800-1849, which launcher.c's
  * page_of puts on the Advanced page */

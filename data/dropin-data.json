@@ -2497,6 +2497,70 @@
      ]
     }
    ]
+  },
+  {
+   "name": "cameras",
+   "label": "Fix trackside cameras",
+   "about": "Trackside camera points (each level script's fixcam lines; the trackside view puts the camera exactly on the nearest one, 0x451050) under the ground or within 32 units of it, raised to 64 units above the highest ground at the point or 64 units around it, just clear of the near plane, so the designers' low shots stay low: CHOPPER1's HILLCAM 3, RUF3's 1ST WATER JUMP, SNOW1's 16, WATER1's 27 and WATER2's 7 were inside hills (by up to 2,200 units), and DIRT2's midroad and fence and WATER1's outside top and exit cameras sat 20-32 units above the ground, which cut into the view. Each y is rewritten in place, in the same number of characters. Drawing only: the races don't change.",
+   "files": [
+    {
+     "archive": "CHOPPER1.LEV",
+     "file": "CHOPPER1.TXT",
+     "size": 2100,
+     "sha256": "b27dfc486e8491b2b5ca6168a87ab3b89bf76887475157ed573ad4d192d69539",
+     "edits": [
+      "bytes 693 2D2630363035>2D2630373037"
+     ]
+    },
+    {
+     "archive": "DIRT2.LEV",
+     "file": "DIRT2.TXT",
+     "size": 1249,
+     "sha256": "b286cdb32e224c7a499979bb0ed9bfc9dfc639da44f3da89d822b788eb56c7e5",
+     "edits": [
+      "bytes 375 2D2630303738>2D2630304238",
+      "bytes 3A4 2D2630313230>2D2630313636"
+     ]
+    },
+    {
+     "archive": "RUF3.LEV",
+     "file": "RUF3.TXT",
+     "size": 1797,
+     "sha256": "bec270793722037f65eba00d96be9cfab0eb1b08482de30df95cc7bf6302f608",
+     "edits": [
+      "bytes 4A3 2D26304136>2D26313839"
+     ]
+    },
+    {
+     "archive": "SNOW1.LEV",
+     "file": "SNOW1.TXT",
+     "size": 1316,
+     "sha256": "2c8aa06a6b3e15a2c8f0da0aa490a769f05078dae3ad6ab5e53b63bc2bc411a6",
+     "edits": [
+      "bytes 432 2D26353163>2D26394331"
+     ]
+    },
+    {
+     "archive": "WATER1.LEV",
+     "file": "WATER1.TXT",
+     "size": 1909,
+     "sha256": "30bf9455bb8cd4bf8bed35f97c1ded50bfb3bca0566a2eb3f2bd71d67bb12681",
+     "edits": [
+      "bytes 360 2D26333062>2D26333439",
+      "bytes 614 2D26343231>2D26343530",
+      "bytes 761 2D26303535>2D26334631"
+     ]
+    },
+    {
+     "archive": "WATER2.LEV",
+     "file": "WATER2.TXT",
+     "size": 1728,
+     "sha256": "925847409d243752a436eee5fb4921c67e7deaf8266f9f070e59d4197c0574f6",
+     "edits": [
+      "bytes 3A2 2D26313335>2D26394435"
+     ]
+    }
+   ]
   }
  ]
 }

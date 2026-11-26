@@ -439,6 +439,16 @@ fences (by a little). In the copies those zones cover their objects, so a
 truck meets the whole of each object, as it looks. Checkpoints are left as
 they were.
 
+**Fix trackside cameras**
+
+The trackside view (F4) puts the camera on points the levels set around each
+course. A few are inside hills, so the view showed the inside of the hill
+(CHOPPER1's hill camera, RUF3's first water jump, and points on SNOW1, WATER1
+and WATER2), and a few sit a hand's width above the ground, which cut into
+the bottom of the view (DIRT2's road-level shots, two of WATER1's). In the
+copies they're raised just clear of the ground; the low shots stay low. Only
+what that view shows changes.
+
 ### One level
 
 **Japan's lost hay bales (Dirt 1)**

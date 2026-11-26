@@ -56,6 +56,7 @@ struct brr_config {
     int data_close_gaps;     /* [data] close_gaps: copies of MAP.DAT with pieces one unit apart moved together (datafix.c) */
     int data_collision;      /* [data] collision: copies of MAP.GRP whose zones cover their objects' footprints */
     int data_dirt1_bales;    /* [data] dirt1_bales: DIRT1's MAP.GRP with a zone for its ten lost objects */
+    int data_cameras;        /* [data] cameras: level scripts with trackside cameras raised out of the ground */
     int horizon_culling;     /* [display] horizon_culling: skip what nearer ground will paint over (horizon.c) */
     int threads;             /* [display] threads: threads composing the Modern renderer's picture (threads.c,
                               * PATCHNT.DLL); 0 = auto (the processors, up to 9), 1 = the game's thread only */

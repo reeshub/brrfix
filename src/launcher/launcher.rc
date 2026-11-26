@@ -161,11 +161,12 @@ BEGIN
 
     /* Data (the Modern renderer's: launcher.c, tab_pages, shows the tab only with it) */
     LTEXT           "Fixes to the game's level files. When the game starts, corrected copies are made in the Data folder next to the launcher: the files in your game's folder are never changed, and the Original renderer reads them as they are.", IDC_DATA_NOTE, 14, 26, 296, 24
-    GROUPBOX        "Every level", IDC_DATA_GROUP, 12, 54, 300, 44
+    GROUPBOX        "Every level", IDC_DATA_GROUP, 12, 54, 300, 58
     AUTOCHECKBOX    "Close &map gaps", IDC_DATA_GAPS, 18, 66, 288, 10, WS_TABSTOP
     AUTOCHECKBOX    "Fix map &collision data", IDC_DATA_COLLISION, 18, 80, 288, 10, WS_TABSTOP
-    GROUPBOX        "One level", IDC_DATA_LEVELS, 12, 102, 300, 30
-    AUTOCHECKBOX    "&Japan's lost hay bales (Dirt 1)", IDC_DATA_BALES, 18, 114, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Fix &trackside cameras", IDC_DATA_CAMERAS, 18, 94, 288, 10, WS_TABSTOP
+    GROUPBOX        "One level", IDC_DATA_LEVELS, 12, 116, 300, 30
+    AUTOCHECKBOX    "&Japan's lost hay bales (Dirt 1)", IDC_DATA_BALES, 18, 128, 288, 10, WS_TABSTOP
 
     /* under the tabs (launcher.c, fit_window, moves them up on Windows 95, 98 and ME) */
     AUTOCHECKBOX    "S&kip this window next time (to see it again, hold Shift while starting, or use -setup)", IDC_SKIP, 8, 224, 310, 10, WS_TABSTOP

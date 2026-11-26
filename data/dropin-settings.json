@@ -95,6 +95,7 @@
 
   {"section": "data", "key": "close_gaps", "type": "int", "default": 1, "field": "data_close_gaps", "launcher": {"control": "IDC_DATA_GAPS"}},
   {"section": "data", "key": "collision", "type": "int", "default": 1, "field": "data_collision", "launcher": {"control": "IDC_DATA_COLLISION"}},
+  {"section": "data", "key": "cameras", "type": "int", "default": 1, "field": "data_cameras", "launcher": {"control": "IDC_DATA_CAMERAS"}},
   {"section": "data", "key": "dirt1_bales", "type": "int", "default": 1, "field": "data_dirt1_bales", "launcher": {"control": "IDC_DATA_BALES"}},
   {"section": "clock", "key": "source", "type": "choice", "default": "qpc", "field": "clock_original",
    "choices": [{"value": "qpc", "number": 0}, {"value": "original", "number": 1}], "other": 0},
