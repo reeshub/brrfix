@@ -58,6 +58,7 @@ struct sky_view {
     double middle[BANDS];              /* angle units at the band's middle */
     /* for the present: s = the "up" coordinate, as a LUT index in 16.16 fixed point */
     int32_t ds_dx, ds_dy, s0;
+    double s_min, s_max;               /* the "up" coordinates the LUT spans */
     int ox, oy;                        /* the view's top-left in the picture being presented */
     uint32_t lut[LUT_SIZE];
 };
@@ -188,6 +189,20 @@ static uint32_t colour_at(const struct sky_view *v, double e)
     return rgb(&GAME_PALETTE[v->colour[v->bands - 1]]);
 }
 
+/* A band of every view's LUT (on any of the pool's threads: threads.c) */
+static void __cdecl lut_band(void *ctx, int band, int bands)
+{
+    int i, j, j0 = LUT_SIZE * band / bands, j1 = LUT_SIZE * (band + 1) / bands;
+    (void)ctx;
+    for (i = 0; i < view_count; i++) {
+        struct sky_view *v = &views[i];
+        if (!v->bands)
+            continue;
+        for (j = j0; j < j1; j++)
+            v->lut[j] = colour_at(v, elevation(v, v->s_min + (v->s_max - v->s_min) * j / (LUT_SIZE - 1)));
+    }
+}
+
 /* Before a present: each recorded view's colours along its "up" coordinate, and how that
  * coordinate follows the final picture's pixels. picture: the game's picture being shown
  * (rows pitch bytes apart), enlarged sx by sy and placed at (lx, ly). Returns the views. */
@@ -224,12 +239,18 @@ int brr_sky_begin(const uint8_t *picture, int pic_w, int pic_h, int pitch, int s
         }
         if (s_max - s_min < 1e-6)
             s_max = s_min + 1e-6;
-        for (j = 0; j < LUT_SIZE; j++)
-            v->lut[j] = colour_at(v, elevation(v, s_min + (s_max - s_min) * j / (LUT_SIZE - 1)));
+        v->s_min = s_min;
+        v->s_max = s_max;
         scale = (LUT_SIZE - 1) / (s_max - s_min) * 65536.0;
         v->ds_dx = (int32_t)(ax * scale);
         v->ds_dy = (int32_t)(ay * scale);
         v->s0 = (int32_t)((c - s_min) * scale);
+    }
+    for (i = 0, j = 0; i < view_count; i++)
+        j += views[i].bands > 0;
+    if (j) {  /* the LUTs, in bands (the slow part: an elevation and a colour for each entry) */
+        int bands = brr_threads_bands();
+        brr_threads_run(bands > LUT_SIZE ? LUT_SIZE : bands, lut_band, NULL);
     }
     if (view_count && frames_logged++ < 3)
         brr_log("sky: %d view(s); the first: camera height %.0f, pitch %.0f, roll %d, centre %.0f,%.0f, scale %.0f,%.0f",
@@ -248,7 +269,9 @@ int brr_sky_view_of_row(int gy)
     return -1;
 }
 
-/* count final pixels from (fx, fy) in the sky of view i */
+/* count final pixels from (fx, fy) in the sky of view i. s0, ds_dx and ds_dy are whole numbers,
+ * so the starting s is exact, and a run of pixels gets the same colours as each pixel worked
+ * out on its own. */
 void brr_sky_span(uint32_t *out, int fx, int fy, int count, int i)
 {
     const struct sky_view *v = &views[i];

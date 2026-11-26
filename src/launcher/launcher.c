@@ -214,6 +214,8 @@ static int returning;     /* the window is back after the game */
 static int page_of(int id)
 {
     int i;
+    if (id == IDC_THREADS || id == IDC_THREADS_LABEL)  /* numbered outside their page's hundred */
+        id = IDC_PAGE_ADVANCED;
     for (i = 0; i < TAB_COUNT; i++)
         if (id >= tab_pages[i] && id < tab_pages[i] + 100)
             return i;
@@ -388,6 +390,8 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_DATA_COLLISION:
     case IDC_DATA_LEVELS:
     case IDC_DATA_BALES:
+    case IDC_THREADS:
+    case IDC_THREADS_LABEL:
         return !fresh;
     }
     return 0;
@@ -559,6 +563,8 @@ static void update_enabled(HWND dialog)
     /* the gradients need full colour (Display tab) */
     enable(dialog, IDC_SMOOTH_SKY, full_colour(dialog));
     enable(dialog, IDC_SMOOTH_SHADING, full_colour(dialog));
+    enable(dialog, IDC_THREADS_LABEL, full_colour(dialog));
+    enable(dialog, IDC_THREADS, full_colour(dialog));
     layout_display(dialog);
     layout_renderer(dialog);
     if (tabs_with_data >= 0)  /* the Data tab comes and goes with the Modern renderer */
@@ -657,6 +663,8 @@ static const struct { int id; const char *text; } tips[] = {
     {IDC_RATE, "Game ticks a second: 70.0 as the DOS version (real time), or 71.43 as the 1996 Windows version ran (2% fast)."},
     {IDC_CAP, "After a pause, how much missed game time is caught up at once: 8 ticks, or 35 as the original (see Help)."},
     {IDC_LOG, "Writes BRRFIX.LOG next to the launcher: what was fixed, for bug reports."},
+    {IDC_THREADS, "Modern renderer, full colour: how many processor cores make each picture at once. Automatic uses "
+                  "them all (up to 9); 1 turns it off. The picture is the same either way (see Help)."},
     {IDC_RELEASES, "Opens github.com/reeshub/brrfix/releases in your web browser, to see if there's a newer version."},
     {IDC_DRAWDIST, "How far the ground, scenery and other vehicles are drawn: the options menu's sliders, or 25, "
                    "44 or 60 squares (the most the engine's numbers allow). Further costs frame rate."},
@@ -891,6 +899,9 @@ static void save(HWND dialog)
          * resolution, not a change of the screen's mode */
         ini_set(ddraw_ini, "ddraw", "toggle_upscaled", fresh ? "true" : "false");
         ini_set(ddraw_ini, "ddraw", "vsync", checked(dialog, IDC_VSYNC) ? "true" : "false");
+        /* cnc-ddraw's singlecpu (its default true) keeps the whole game on the first core: the
+         * Modern renderer composes its pictures on several ([display] threads) */
+        ini_set(ddraw_ini, "ddraw", "singlecpu", fresh ? "false" : "true");
         /* The Modern renderer hands cnc-ddraw its pictures at their own size (the menus' 320x200,
          * races' own), which the chosen preset enlarges, in full screen and in the window (whose
          * size, a multiple of 640x480, is width and height; 0 in full screen). The Original

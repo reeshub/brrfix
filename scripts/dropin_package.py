@@ -1,7 +1,8 @@
 """dropin-package: zip Big Red Launcher for players: our files only.
 
-Writes work/release/big-red-launcher-<version>.zip containing our PATCH.DLL, DPLAY.DLL
-(the stand-in for DirectX 3's DirectPlay), the launcher (Big Red Racing.exe) and its help
+Writes work/release/big-red-launcher-<version>.zip containing our PATCH.DLL, PATCHNT.DLL (the
+Modern renderer's companion for the Windows NT family), DPLAY.DLL (the stand-in for DirectX 3's
+DirectPlay), the launcher (Big Red Racing.exe) and its help
 file (Big Red Launcher Help.txt), all from work/build/dropin/ - run dropin-build first;
 BRRFIX.INI and ddraw.ini (defaults, with comments), "Install Game Files.bat" (the players' installer for
 the game and its music, made by setup-build), README.txt, THIRD-PARTY.txt, LICENSE.txt (the
@@ -88,6 +89,15 @@ def licence_block(text, start_marker):
     return text[i:].strip().strip("*/").strip() if i >= 0 else "(see the source file)"
 
 
+def libgcc_pieces():
+    """The libgcc routines linked into PATCHNT.DLL, from its link map (dropin-build): usually none,
+    as it's built without a C runtime."""
+    link_map = BUILD / "PATCHNT.map"
+    if not link_map.exists():
+        return []
+    return sorted(set(re.findall(r"libgcc\.a\((\w+)\.o\)", link_map.read_text(errors="replace"))))
+
+
 def third_party_text(cnc_licence, shaders):
     from dropin_build import DECODERS
     parts = ["Third-party code and sound in Big Red Launcher",
@@ -113,6 +123,13 @@ def third_party_text(cnc_licence, shaders):
                   licence_block(text, "This software is available as a choice of the following licenses")
                   if "This software is available as a choice" in text
                   else licence_block(text, "This software is available under 2 licenses"), ""]
+    pieces = libgcc_pieces()
+    if pieces:
+        parts += [f"Routines from GCC's runtime library, libgcc ({', '.join(pieces)}), linked into PATCHNT.DLL",
+                  "  by MinGW-w64 GCC (https://gcc.gnu.org, https://www.mingw-w64.org)",
+                  "  Licence: the GNU General Public License, version 3, with the GCC Runtime Library",
+                  "  Exception, version 3.1, which allows them in any program GCC compiles:",
+                  "  https://www.gnu.org/licenses/gcc-exception-3.1.html", ""]
     parts += ["The menus' joystick click (JOYCLICK.WAV, built into PATCH.DLL, which writes it into the",
               "game's SAMPLES folder): \"UI Click Deep\"",
               "  Sound Effect by SoundShelfStudio from Pixabay",
@@ -138,6 +155,9 @@ def main(args):
     if not dll.exists():
         print("dropin-package: build it first: python3 brr.py dropin-build")
         return 1
+    if not (BUILD / "PATCHNT.DLL").exists():
+        print("dropin-package: PATCHNT.DLL is missing: build it (python3 brr.py dropin-build, without --no-nt)")
+        return 1
     version = re.search(r'BRRFIX_VERSION "([^"]+)"', (SOURCE / "version.h").read_text()).group(1)
     winrace = json.loads(MANIFEST.read_text())["game"]["WINRACE.EXE"]["sha256"]
     readme = (SOURCE / "README.txt").read_text().replace("@VERSION@", version)
@@ -149,6 +169,7 @@ def main(args):
     files = {"Big Red Racing.exe": (BUILD / "Big Red Racing.exe").read_bytes(),
              "Big Red Launcher Help.txt": (BUILD / "Big Red Launcher Help.txt").read_bytes(),
              "PATCH.DLL": dll.read_bytes(),
+             "PATCHNT.DLL": (BUILD / "PATCHNT.DLL").read_bytes(),
              "DPLAY.DLL": (BUILD / "DPLAY.DLL").read_bytes(),
              "BRRFIX.INI": crlf((SOURCE / "BRRFIX.INI").read_text()),
              "ddraw.ini": crlf((SOURCE / "ddraw.ini").read_text()),

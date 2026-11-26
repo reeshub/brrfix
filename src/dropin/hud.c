@@ -498,83 +498,132 @@ static void layout(int w, int h, int kx, int ky, int *ox, int *oy)
     }
 }
 
-/* Lay the HUD over a composed race picture. origin, w x h: the game's picture (it must be the
- * one the HUD was drawn for, unless again = 1: a fade's step re-showing the last picture);
- * it was composed into out (rows out_pitch pixels apart, out_w x out_h) at px, py, each of its
- * pixels sx x sy. colours: the palette in 32 bits, or NULL for an 8-bit out. 1 if laid. */
-int brr_hud_overlay(const uint8_t *origin, int w, int h, void *out, int out_w, int out_h, int out_pitch,
+/* The lay-over worked out for the picture being composed (brr_hud_prepare), for brr_hud_rows */
+static struct {
+    int out_w, out_h, out_pitch, w, h, px, py, sx, sy, kx, ky, ox[LAYERS], oy[LAYERS];
+    const uint32_t *colours;
+} lay;
+
+/* Before laying the HUD over a composed race picture. origin, w x h: the game's picture (it must
+ * be the one the HUD was drawn for, unless again = 1: a fade's step re-showing the last picture);
+ * it is composed into a picture of out_w x out_h (rows out_pitch pixels apart) at px, py, each
+ * of its pixels sx x sy. colours: the palette in 32 bits, or NULL for an 8-bit picture. 1 if
+ * there's a HUD to lay: then brr_hud_rows lays it, a band of rows at a time (on any thread). */
+int brr_hud_prepare(const uint8_t *origin, int w, int h, int out_w, int out_h, int out_pitch,
                     int px, int py, int sx, int sy, const uint32_t *colours, int again)
 {
     static int logged_w, logged_h;
-    int kx, ky, i, ox[LAYERS], oy[LAYERS];
+    int i;
     if (!brr_hud_active || !valid)
         return 0;
     if (!again && (origin != for_picture || w != for_w || h != for_h || SCREEN != for_screen))
         return 0;
-    hud_scale(h, w, &kx, &ky);
-    layout(w, h, kx, ky, ox, oy);
-    if (prompt_drawn) {  /* the race picture and the rest of the HUD darkened behind the prompt */
-        if (!colours)
-            dim_map_update();
-        dim_picture(out, out_w, out_h, out_pitch, px, py, w * sx, h * sy, colours != NULL);
-    }
+    hud_scale(h, w, &lay.kx, &lay.ky);
+    layout(w, h, lay.kx, lay.ky, lay.ox, lay.oy);
+    if (prompt_drawn && !colours)
+        dim_map_update();
     if (w != logged_w || h != logged_h) {
         static const char *const names[LAYERS] = {"map", "place", "nitro", "laps", "message", "ticker", "icon", "other",
                                                   "prompt"};
         logged_w = w;
         logged_h = h;
-        brr_log("hud: on the %dx%d race picture: the 320x200 HUD's pixels %dx%d, laid out by element", w, h, kx, ky);
+        brr_log("hud: on the %dx%d race picture: the 320x200 HUD's pixels %dx%d, laid out by element", w, h, lay.kx,
+                lay.ky);
         for (i = 0; i < LAYERS; i++)
             if (boxes[i].x1 > boxes[i].x0)
                 brr_log("hud: %s: drawn at %d,%d-%d,%d in the game's layout; placed at %d,%d in the picture", names[i],
-                        boxes[i].x0, boxes[i].y0, boxes[i].x1, boxes[i].y1, ox[i] + boxes[i].x0 * kx,
-                        oy[i] + boxes[i].y0 * ky);
+                        boxes[i].x0, boxes[i].y0, boxes[i].x1, boxes[i].y1, lay.ox[i] + boxes[i].x0 * lay.kx,
+                        lay.oy[i] + boxes[i].y0 * lay.ky);
+    }
+    lay.out_w = out_w;
+    lay.out_h = out_h;
+    lay.out_pitch = out_pitch;
+    lay.w = w;
+    lay.h = h;
+    lay.px = px;
+    lay.py = py;
+    lay.sx = sx;
+    lay.sy = sy;
+    lay.colours = colours;
+    return 1;
+}
+
+/* The prepared HUD laid over out's rows y0 to y1 - 1, only those (so bands of rows can be done
+ * at the same time): the picture darkened behind a prompt, then each layer in turn, each HUD
+ * pixel a block of the race picture's pixels, clipped to the picture. */
+void brr_hud_rows(void *out, int y0, int y1)
+{
+    const uint32_t *colours = lay.colours;
+    int w = lay.w, h = lay.h, sx = lay.sx, sy = lay.sy, out_w = lay.out_w, out_pitch = lay.out_pitch, i;
+    if (y0 < 0)
+        y0 = 0;
+    if (y1 > lay.out_h)
+        y1 = lay.out_h;
+    if (prompt_drawn) {  /* the race picture and the rest of the HUD darkened behind the prompt */
+        int top = lay.py > y0 ? lay.py : y0, bottom = lay.py + h * sy < y1 ? lay.py + h * sy : y1;
+        if (bottom > top)
+            dim_picture(out, out_w, lay.out_h, out_pitch, lay.px, top, w * sx, bottom - top, colours != NULL);
     }
     for (i = 0; i < LAYERS; i++) {
         const uint8_t *layer = layer_of(i);
-        int x, y, bx = kx, by = ky, dim = prompt_drawn && i != PROMPT;
+        int x, y, bx = lay.kx, by = lay.ky, dim = prompt_drawn && i != PROMPT;
         if (!touched[i])
             continue;
         for (y = 0; y < HUD_H; y++) {
             const uint8_t *p = layer + (size_t)y * HUD_W;
-            int gy = oy[i] + y * by, rows, fy, r;
+            int gy = lay.oy[i] + y * by, rows, fy, top, r0, r1, r;
             if (gy >= h || gy + by <= 0)
                 continue;
+            /* the row of blocks, clipped to the picture, in out's rows; then to the band */
+            top = gy < 0 ? 0 : gy;
+            rows = (gy + by > h ? h : gy + by) - top;
+            if (rows <= 0)
+                continue;
+            fy = lay.py + top * sy;
+            rows *= sy;
+            if (fy + rows > lay.out_h)
+                rows = lay.out_h - fy;
+            r0 = fy > y0 ? fy : y0;
+            r1 = fy + rows < y1 ? fy + rows : y1;
+            if (r1 <= r0)
+                continue;
             for (x = 0; x < HUD_W; x++) {
-                int gx, cols, fx, c, top, left;
+                int gx, cols, fx, c, left;
                 uint8_t v = p[x];
                 if (!v)
                     continue;
                 if (dim && !colours)
                     v = dim_map[v];
-                gx = ox[i] + x * bx;
-                /* the block, clipped to the picture, in out's pixels */
+                gx = lay.ox[i] + x * bx;
                 left = gx < 0 ? 0 : gx;
                 cols = (gx + bx > w ? w : gx + bx) - left;
-                top = gy < 0 ? 0 : gy;
-                rows = (gy + by > h ? h : gy + by) - top;
-                if (cols <= 0 || rows <= 0)
+                if (cols <= 0)
                     continue;
-                fx = px + left * sx;
-                fy = py + top * sy;
+                fx = lay.px + left * sx;
                 cols *= sx;
-                rows *= sy;
                 if (fx + cols > out_w)
                     cols = out_w - fx;
-                if (fy + rows > out_h)
-                    rows = out_h - fy;
-                for (r = 0; r < rows; r++) {
+                for (r = r0; r < r1; r++) {
                     if (colours) {
-                        uint32_t *o = (uint32_t *)out + (size_t)(fy + r) * (size_t)out_pitch + fx;
+                        uint32_t *o = (uint32_t *)out + (size_t)r * (size_t)out_pitch + fx;
                         uint32_t value = dim ? dim32(colours[v]) : colours[v];
                         for (c = 0; c < cols; c++)
                             o[c] = value;
-                    } else {
-                        memset((uint8_t *)out + (size_t)(fy + r) * (size_t)out_pitch + fx, v, (size_t)cols);
+                    } else if (cols > 0) {
+                        memset((uint8_t *)out + (size_t)r * (size_t)out_pitch + fx, v, (size_t)cols);
                     }
                 }
             }
         }
     }
+}
+
+/* The whole HUD over a composed race picture, on this thread: brr_hud_prepare's arguments */
+int brr_hud_overlay(const uint8_t *origin, int w, int h, void *out, int out_w, int out_h, int out_pitch,
+                    int px, int py, int sx, int sy, const uint32_t *colours, int again)
+{
+    if (!brr_hud_prepare(origin, w, h, out_w, out_h, out_pitch, px, py, sx, sy, colours, again))
+        return 0;
+    brr_hud_rows(out, 0, out_h);
     return 1;
 }

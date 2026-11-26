@@ -40,8 +40,16 @@ DirectDraw in its place (winracep() below; src/launcher/winfix.c does the same).
    and PE headers marked for Windows 4.0; and the DLL has exactly the original
    TIMER.DLL's exports and ordinals. Copies BRRFIX.INI and ddraw.ini beside them.
    WINRACEP.EXE itself is game content: only the launcher makes it, from the player's file.
+6. Builds PATCHNT.DLL from src/dropin/nt/, the Modern renderer's companion for the Windows NT
+   family (Windows 2000 onwards, Wine, Proton), which PATCH.DLL loads at run time only there:
+   with MinGW-w64's i686 GCC (i686-w64-mingw32-gcc: from PATH, for example Homebrew's
+   mingw-w64 or a Linux distribution's package, or else inside the brr-dev distrobox), -O2,
+   SSE2, no C runtime, libgcc linked in statically. Checks it: PE i386, imports from Windows
+   system DLLs only, exactly its exports. It isn't meant for Windows 95 (dropin-compat skips
+   it). --no-nt leaves it out (PATCH.DLL then does that work on the game's thread).
 Example:
     python3 brr.py dropin-build
+    python3 brr.py dropin-build --no-nt
 """
 
 import contextlib
@@ -80,7 +88,7 @@ SYSTEM_DLLS = {"kernel32.dll", "user32.dll", "gdi32.dll", "winmm.dll", "advapi32
 C_FILES = ["main.c", "clock.c", "patch.c", "interp.c", "camera.c", "debug.c", "angles.c", "display.c",
            "music.c", "decoders.c", "sha256.c", "tracks.c", "controller.c", "keys.c", "render.c", "distance.c",
            "sky.c", "shade.c", "palanim.c", "hud.c", "persp.c", "horizon.c", "sound.c", "menunav.c", "navwin.c",
-           "splash.c", "pause.c", "features.c", "hooks.c", "gamesyms.c", "datafix.c"]
+           "splash.c", "pause.c", "features.c", "hooks.c", "gamesyms.c", "datafix.c", "threads.c"]
 # Third-party code compiled in: pinned, downloaded at build time, checked by SHA-256, never committed
 THIRD_PARTY = ROOT / "tools" / "third-party"
 DECODERS = [
@@ -102,6 +110,22 @@ EXPORTS = [(1, "_TIMER_Count", "_brr_timer_count"), (2, "_TIMER_Handler@20", "_b
 CFLAGS = ["-q", "-bt=nt", "-bd", "-za99", "-ecc", "-4", "-fp3", "-zp8", "-ei", "-s", "-ox",
           "-w4", "-we"]
 WATCOM = ROOT / "tools" / "open-watcom" / "2026-11-01"
+# PATCHNT.DLL (step 6): MinGW-w64 GCC for i686, with no C runtime: it imports KERNEL32.DLL only,
+# and gets any helper routines GCC calls from libgcc, linked in (the GCC Runtime Library Exception)
+NT_SOURCE = SOURCE / "nt"
+NT_DLL = "PATCHNT.DLL"
+NT_FILES = ["patchnt.c"]
+NT_COMPILER = "i686-w64-mingw32-gcc"
+NT_CFLAGS = ["-std=c11", "-O2", "-march=i686", "-mtune=generic", "-msse2", "-mfpmath=sse",
+             "-mincoming-stack-boundary=2",  # callers (Open Watcom code, Windows) keep only 4-byte alignment
+             "-ffreestanding", "-fno-stack-protector", "-fno-asynchronous-unwind-tables",
+             "-fno-tree-loop-distribute-patterns",  # no memset or memcpy calls made up by the compiler
+             "-Wall", "-Wextra", "-Werror"]
+NT_LDFLAGS = ["-shared", "-nostdlib", "-static-libgcc", "-s", "-Wl,-e,_patchnt_entry@12",
+              "-Wl,--subsystem,windows:5.0", "-Wl,--major-os-version,5", "-Wl,--minor-os-version,0",
+              "-Wl,--no-insert-timestamp", "-Wl,--dynamicbase", "-Wl,--nxcompat"]
+NT_LIBRARIES = ["-lkernel32", "-lgcc"]
+NT_EXPORTS = ["patchnt_processors", "patchnt_run", "patchnt_start", "patchnt_version"]
 WATCOM_RELEASE = "https://github.com/open-watcom/open-watcom-v2/releases/tag/2026-11-01-Build"
 
 
@@ -685,7 +709,62 @@ def check_windows95(name, pe):
     return sum(len(functions) for functions in imported.values())
 
 
-def build():
+def mingw():
+    """(the command that runs MinGW-w64's i686 GCC, its version), or None: from PATH (Homebrew's
+    mingw-w64 on a Mac, a Linux distribution's package), or else inside the brr-dev distrobox."""
+    found = shutil.which(NT_COMPILER)
+    if found:
+        result = subprocess.run([found, "-dumpfullversion"], capture_output=True, text=True)
+        return [found], result.stdout.strip()
+    try:
+        from common import box_exists, in_box
+    except ImportError:  # the public repository has no distrobox of its own
+        return None
+    if not shutil.which("distrobox") or not box_exists():
+        return None
+    result = subprocess.run(in_box(["sh", "-c", f"command -v {NT_COMPILER} >/dev/null && {NT_COMPILER} -dumpfullversion"]),
+                            capture_output=True, text=True)
+    if result.returncode != 0 or not result.stdout.strip():
+        return None
+    return in_box([NT_COMPILER]), result.stdout.strip().splitlines()[-1]
+
+
+def build_nt():
+    """PATCHNT.DLL from src/dropin/nt/ with MinGW-w64 GCC, checked."""
+    dll = OUT / NT_DLL
+    dll.unlink(missing_ok=True)
+    compiler = mingw()
+    if not compiler:
+        raise BuildError(f"{NT_DLL} needs MinGW-w64's i686 GCC ({NT_COMPILER}), which isn't on PATH or in the "
+                         "brr-dev distrobox: install it (Fedora: sudo dnf install mingw32-gcc; Debian and Ubuntu: "
+                         "gcc-mingw-w64-i686; macOS: brew install mingw-w64), or build without it: dropin-build --no-nt")
+    command, version = compiler
+    link_map = OUT / "PATCHNT.map"
+    result = subprocess.run([*command, *NT_CFLAGS, *NT_LDFLAGS, f"-Wl,-Map,{link_map}", f"-I{NT_SOURCE}", "-o", str(dll),
+                             *[str(NT_SOURCE / name) for name in NT_FILES], *NT_LIBRARIES],
+                            capture_output=True, text=True, cwd=ROOT)
+    if result.returncode != 0 or not dll.exists():
+        raise BuildError(f"building {NT_DLL} failed:\n" + (result.stdout + result.stderr).strip()[-4000:])
+    pe = PE(dll.read_bytes())
+    machine, os_version, subsystem, sub_version = pe.header()
+    if machine != 0x14C:
+        raise BuildError(f"{NT_DLL} isn't for i386 (machine 0x{machine:X})")
+    extra = [name for name in pe.imports() if name.lower() not in SYSTEM_DLLS]
+    if extra:
+        raise BuildError(f"{NT_DLL} imports DLLs that aren't Windows system DLLs: {', '.join(extra)}")
+    exports = sorted(name for _ordinal, name in pe.exports())
+    if exports != NT_EXPORTS:
+        raise BuildError(f"{NT_DLL}'s exports are {exports}, not {NT_EXPORTS}")
+    # which of libgcc's routines went in (THIRD-PARTY.txt names libgcc only if any did)
+    pieces = sorted(set(re.findall(r"libgcc\.a\((\w+)\.o\)", link_map.read_text(errors="replace"))))
+    functions = sum(len(names) for names in pe.imported_functions().values())
+    print(f"  built {rel(dll)} ({dll.stat().st_size:,} bytes) with MinGW-w64 GCC {version}: PE i386, OS version "
+          f"{os_version[0]}.{os_version[1]}, subsystem {subsystem} version {sub_version[0]}.{sub_version[1]}; imports "
+          f"{', '.join(pe.imports())} ({functions} functions); exports {', '.join(exports)}; libgcc routines "
+          f"linked in: {', '.join(pieces) if pieces else 'none'}")
+
+
+def build(nt=True):
     manifest = json.loads(MANIFEST.read_text())["game"]["WINRACE.EXE"]
     exe_path = GAME / "WINRACE.EXE"
     if not exe_path.exists():
@@ -716,6 +795,11 @@ def build():
     text = (SOURCE / "ddraw.ini").read_text().replace("\r\n", "\n")
     (OUT / "ddraw.ini").write_bytes(text.replace("\n", "\r\n").encode("ascii"))
     check_dll(dll)
+    if nt:
+        build_nt()
+    else:
+        (OUT / NT_DLL).unlink(missing_ok=True)
+        print(f"  {NT_DLL} left out (--no-nt): PATCH.DLL composes the Modern renderer's pictures on the game's thread")
     build_dplay()
     build_launcher(manifest)
     print(f"  built {rel(dll)} ({dll.stat().st_size:,} bytes) with Open Watcom, "
@@ -777,8 +861,12 @@ def main(args):
     if args and args[0] in ("-h", "--help"):
         print(__doc__)
         return 0
+    unknown = [arg for arg in args if arg != "--no-nt"]
+    if unknown:
+        print(f"dropin-build: unknown option {unknown[0]} (see --help)")
+        return 1
     try:
-        build()
+        build(nt="--no-nt" not in args)
     except (BuildError, FileNotFoundError) as error:
         print(f"dropin-build: FAILED. {error}")
         return 1

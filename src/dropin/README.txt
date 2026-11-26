@@ -64,6 +64,9 @@ What's in this zip
 - Big Red Launcher Help.txt  what every setting in the launcher does
 - PATCH.DLL           the fix itself (the game uses it instead of its own
                       TIMER.DLL)
+- PATCHNT.DLL         the Modern renderer's helper for Windows XP to 11, Wine
+                      and Proton: it shares the finishing of each picture
+                      between your processor's cores (PATCH.DLL loads it)
 - DPLAY.DLL           stands in for DirectX 3's DirectPlay, which Windows 10
                       and 11 lack (the game won't start without it); it passes
                       network play on to a real DirectPlay if there is one
@@ -92,8 +95,9 @@ called Game inside it and the CD music in a folder called Music:
 
 1. Make a folder, for example C:\Games\Big Red Racing, and copy everything
    from this zip into it.
-   On Windows 95, 98 and ME you can leave out CNCDD.DLL, ddraw.ini, Shaders and
-   DPLAY.DLL: their own DirectX draws the game properly and has DirectPlay.
+   On Windows 95, 98 and ME you can leave out CNCDD.DLL, ddraw.ini, Shaders,
+   PATCHNT.DLL and DPLAY.DLL: their own DirectX draws the game properly and has
+   DirectPlay, and they have only the original renderer.
    cnc-ddraw needs Windows XP or later, so there the launcher doesn't use it
    even if it's in the folder.
 2. The game, the easy way (Windows 10 and 11): put the game's two zips (see

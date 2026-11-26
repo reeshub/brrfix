@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 #include "version.h"
+#include "nt/patchnt.h"  /* PATCHNT.DLL's interface (threads.c) */
 #include "gamesyms.h"  /* the game's names: G_ addresses, GF_ fields, GS_ sizes (python3 brr.py game-symbols) */
 
 /* Addresses in WINRACE.EXE v2.25 (image base 0x400000, never relocated). */
@@ -56,6 +57,8 @@ struct brr_config {
     int data_collision;      /* [data] collision: copies of MAP.GRP whose zones cover their objects' footprints */
     int data_dirt1_bales;    /* [data] dirt1_bales: DIRT1's MAP.GRP with a zone for its ten lost objects */
     int horizon_culling;     /* [display] horizon_culling: skip what nearer ground will paint over (horizon.c) */
+    int threads;             /* [display] threads: threads composing the Modern renderer's picture (threads.c,
+                              * PATCHNT.DLL); 0 = auto (the processors, up to 9), 1 = the game's thread only */
     int distance_volume;     /* [sound] distance_volume: the effects' full volume range, nearest vehicles first (sound.c) */
     int stereo_pan;          /* [sound] stereo_pan: pans as a balance, not near hard left or right (sound.c) */
     int sound_channels;      /* [sound] channels: 8 (the game's), 16 or 32 (the default; sound.c) */
@@ -112,6 +115,7 @@ struct brr_config {
     int debug_sound_log;            /* tests: each vehicle's pan and distance every 2 s (sound.c) */
     int debug_horizon_log;          /* tests: N: the coverage line for N frames from tick 300; 999: no culling, timed (horizon.c) */
     int debug_shot_tick;            /* tests: save the full-colour picture at this race tick */
+    int debug_threads_check;        /* tests: each picture composed again on one thread and compared (render.c) */
     int debug_shade_no_corners;     /* tests: smooth shading without the corners' fractions */
     int debug_patch_dump;           /* tests: BRRFIX-PATCHES.TXT, every site's bytes after patching (patch-matrix) */
     int debug_close_ups;            /* tests: with object_detail, the drivers' heads' close-up versions at any distance too */
@@ -213,6 +217,9 @@ void __cdecl brr_poly_light_smooth(void);
 void brr_shade_census_report(void);
 void brr_debug_every_frame(void);
 void brr_debug_frame_shot(const uint32_t *picture, int width, int height, int pitch);
+/* threads.c: work split into bands, on PATCHNT.DLL's threads when it's there (the Modern renderer) */
+int brr_threads_bands(void);
+int brr_threads_run(int bands, patchnt_band_fn fn, void *ctx);
 /* hud.c: the race HUD on layers of its own */
 extern int brr_hud_active;
 /* pause.c: the pause's fixes and the END RACE? question, which hud.c draws */
@@ -252,6 +259,9 @@ extern uint32_t brr_persp_setup_original, brr_count_persp;
 void brr_hook_sprite_scaled(void);
 int brr_hud_overlay(const uint8_t *origin, int w, int h, void *out, int out_w, int out_h, int out_pitch,
                     int px, int py, int sx, int sy, const uint32_t *colours, int again);
+int brr_hud_prepare(const uint8_t *origin, int w, int h, int out_w, int out_h, int out_pitch,
+                    int px, int py, int sx, int sy, const uint32_t *colours, int again);
+void brr_hud_rows(void *out, int y0, int y1);  /* after brr_hud_prepare: the HUD on those rows only (any thread) */
 /* sky.c */
 #define SKY_MARKER 255       /* the colour the game's sky bands are drawn in, with smooth_sky */
 extern int brr_sky_active;
