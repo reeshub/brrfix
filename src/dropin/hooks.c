@@ -54,7 +54,7 @@ static int fine_angles_wants(void)
 }
 static int mouse_wants(void)
 {
-    return cfg.camera_mouse_per_tick && brr_renderer_active;
+    return (cfg.camera_mouse_per_tick || cfg.debug_log_mouse) && brr_renderer_active;
 }
 static int (*const RACE_USERS[])(void) = {interp_wants, camera_wants, debug_wants, fine_angles_wants, mouse_wants};
 

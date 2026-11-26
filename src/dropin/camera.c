@@ -181,6 +181,14 @@ static int gather_on(void)
     return cfg.camera_mouse_per_tick && brr_renderer_active && (SCREEN == 0x80 || SCREEN == 0x10);
 }
 
+/* tests ([debug] log_mouse): the movement each camera tick uses, gathered or the game's own */
+static void log_camera_tick_mouse(int32_t tick)
+{
+    if (cfg.debug_log_mouse && !(tick & 1) && (MOUSE_MOVE_X || MOUSE_MOVE_Y) && (SCREEN == 0x80 || SCREEN == 0x10))
+        brr_log("mouse: camera tick at race tick %ld uses %d,%d%s", (long)tick, MOUSE_MOVE_X, MOUSE_MOVE_Y,
+                gather_on() ? " (gathered)" : "");
+}
+
 /* render.c's brr_mouse_settle, while the race's first second (or a change of picture size)
  * holds the mouse still: movement up to now doesn't count */
 void brr_mouse_gather_hold(void)
@@ -193,8 +201,10 @@ void brr_mouse_gather_hold(void)
 void brr_mouse_before_tick(void)
 {
     int32_t tick = *GAME_TICK_COUNT;
-    if (!gather_on())
+    if (!gather_on()) {
+        log_camera_tick_mouse(tick);
         return;
+    }
     if (gather_last_tick < 0 || tick < gather_last_tick) {  /* a new screen: from here */
         brr_mouse_gather_hold();
         if (gather_last_tick < 0)
@@ -208,6 +218,5 @@ void brr_mouse_before_tick(void)
     MOUSE_MOVE_X = (int16_t)(MOUSE_POS_X - gathered_from[0]);
     MOUSE_MOVE_Y = (int16_t)(MOUSE_POS_Y - gathered_from[1]);
     brr_mouse_gather_hold();
-    if (cfg.debug_log_mouse && (MOUSE_MOVE_X || MOUSE_MOVE_Y))
-        brr_log("mouse: camera tick at race tick %ld: moved %d,%d", (long)tick, MOUSE_MOVE_X, MOUSE_MOVE_Y);
+    log_camera_tick_mouse(tick);
 }

@@ -60,7 +60,33 @@ static int cam_saved_valid[2];
  * gap; the delay changes by at most a quarter of a tick per tick, so there's no jump. */
 static float cam_lag[2], cam_lag_when[2];
 
+/* Modern renderer: the other views' settings. The camera ticks (35 a second) ease the orbit
+ * views' shown pitch, yaw, look offsets and distance (+0x1E-+0x26) and, in mode 0, the yaw
+ * (+0x10); the in-car view's look offsets (the mouse, the nod after a crash) and the smooth moves
+ * between views (mode 5, F3) the same. Each frame places the camera from them, so those views
+ * moved in tick steps. They are blended between the last two camera ticks like the follow
+ * camera's position, for modes 0, 1, 2 and 5, and put back after the draw (unless the draw
+ * itself wrote a field). A change of more than 45 degrees or 1,024 units in one camera tick is
+ * a cut, drawn as it is. */
+#define VIEW_FIELDS 6
+static const uint8_t view_field[VIEW_FIELDS] = {0x10, 0x1E, 0x20, 0x22, 0x24, 0x26};  /* the last a distance */
+struct view_sample {
+    int valid, mode;
+    uint32_t vehicle;  /* the truck watched (+0x40): another one is a cut */
+    int16_t prev[VIEW_FIELDS], cur[VIEW_FIELDS];
+    int32_t prev_tick, cur_tick;
+};
+static struct view_sample views[2];
+static int16_t view_saved[2][VIEW_FIELDS], view_written[2][VIEW_FIELDS];
+static int view_saved_valid[2];
+static uint32_t n_views_blended;
+
 static int camera_mode(int c) { return *(uint16_t *)camera_records[c]; }
+static void view_read(int c, int16_t out[VIEW_FIELDS])
+{
+    for (int k = 0; k < VIEW_FIELDS; k++)
+        out[k] = *(int16_t *)(camera_records[c] + view_field[k]);
+}
 static void camera_pos(int c, int32_t out[3]) { memcpy(out, (void *)(camera_records[c] + 2), 12); }
 static void set_camera_pos(int c, const int32_t in[3]) { memcpy((void *)(camera_records[c] + 2), in, 12); }
 static int saved_valid[GAME_VEHICLE_COUNT];
@@ -248,6 +274,25 @@ void brr_interp_after_tick(void)
         log_state(tick);
     if (!cfg.fix_interpolation)
         return;
+    for (int c = 0; c < 2 && brr_renderer_active; c++) {
+        struct view_sample *v = &views[c];
+        int16_t now[VIEW_FIELDS];
+        view_read(c, now);
+        uint32_t watched = *(uint32_t *)(camera_records[c] + 0x40);
+        if (!v->valid || v->mode != camera_mode(c) || v->vehicle != watched || tick < v->cur_tick) {
+            v->valid = 1;
+            v->mode = camera_mode(c);
+            v->vehicle = watched;
+            memcpy(v->prev, now, sizeof now);
+            memcpy(v->cur, now, sizeof now);
+            v->prev_tick = v->cur_tick = tick;
+        } else if (memcmp(now, v->cur, sizeof now) != 0) {
+            memcpy(v->prev, v->cur, sizeof now);
+            v->prev_tick = v->cur_tick;
+            memcpy(v->cur, now, sizeof now);
+            v->cur_tick = tick;
+        }
+    }
     for (int c = 0; c < 2; c++) {
         struct cam_sample *s = &cams[c];
         int32_t now[3];
@@ -417,6 +462,38 @@ void brr_interp_before_draw(void)
         cam_saved_valid[c] = 1;
         set_camera_pos(c, blend);
     }
+    for (int c = 0; c < 2 && brr_renderer_active; c++) {
+        struct view_sample *v = &views[c];
+        int mode = camera_mode(c);
+        int16_t now[VIEW_FIELDS], blend[VIEW_FIELDS];
+        view_saved_valid[c] = 0;
+        if (!v->valid || v->mode != mode || v->vehicle != *(uint32_t *)(camera_records[c] + 0x40)
+            || (mode != 0 && mode != 1 && mode != 2 && mode != 5))
+            continue;
+        view_read(c, now);
+        if (memcmp(now, v->cur, sizeof now) != 0)
+            continue;
+        int32_t t0 = v->prev_tick, t1 = v->cur_tick;
+        if (t1 - t0 > 2)
+            t0 = t1 - 2;
+        if (t1 <= t0 || shown >= (float)t1)
+            continue;
+        float t = shown <= (float)t0 ? 0.0f : (shown - (float)t0) / (float)(t1 - t0);
+        int cut = 0;
+        for (int k = 0; k < VIEW_FIELDS; k++) {
+            int32_t d = k == VIEW_FIELDS - 1 ? (int32_t)v->cur[k] - v->prev[k] : (int16_t)(v->cur[k] - v->prev[k]);
+            cut |= k == VIEW_FIELDS - 1 ? d > 0x1000 || d < -0x1000 : d > 0x2000 || d < -0x2000;
+            blend[k] = k == 0 && mode != 0 ? now[k] : (int16_t)(v->prev[k] + nearest((float)d * t));
+        }
+        if (cut)
+            continue;
+        for (int k = 0; k < VIEW_FIELDS; k++)
+            *(int16_t *)(camera_records[c] + view_field[k]) = blend[k];
+        memcpy(view_saved[c], now, sizeof now);
+        memcpy(view_written[c], blend, sizeof blend);
+        view_saved_valid[c] = 1;
+        n_views_blended++;
+    }
 }
 
 /* After race_draw: put the true values back, and optionally check that the draw left
@@ -436,10 +513,11 @@ void brr_interp_after_draw(void)
     if ((cfg.fix_interpolation || cfg.fine_angles) && frames_drawn % 1400 == 0) {
         brr_fine_angles_report();
         brr_log("interpolation: last 1400 frames: vehicles blended %lu (on the curve %lu), current %lu, "
-                "changed outside a tick %lu, inactive %lu, jumped %lu", (unsigned long)n_blended,
-                (unsigned long)n_curved, (unsigned long)n_current, (unsigned long)n_changed,
-                (unsigned long)n_inactive, (unsigned long)n_teleport);
-        n_blended = n_current = n_changed = n_inactive = n_teleport = n_curved = 0;
+                "changed outside a tick %lu, inactive %lu, jumped %lu; other views' settings blended %lu",
+                (unsigned long)n_blended, (unsigned long)n_curved, (unsigned long)n_current,
+                (unsigned long)n_changed, (unsigned long)n_inactive, (unsigned long)n_teleport,
+                (unsigned long)n_views_blended);
+        n_blended = n_current = n_changed = n_inactive = n_teleport = n_curved = n_views_blended = 0;
     }
     for (int i = 0; i < GAME_VEHICLE_COUNT; i++)
         if (saved_valid[i]) {
@@ -450,6 +528,15 @@ void brr_interp_after_draw(void)
         if (cam_saved_valid[c]) {
             set_camera_pos(c, cam_saved[c]);
             cam_saved_valid[c] = 0;
+        }
+    for (int c = 0; c < 2; c++)
+        if (view_saved_valid[c]) {
+            for (int k = 0; k < VIEW_FIELDS; k++) {
+                int16_t *field = (int16_t *)(camera_records[c] + view_field[k]);
+                if (*field == view_written[c][k])  /* else the draw wrote it: its own value stays */
+                    *field = view_saved[c][k];
+            }
+            view_saved_valid[c] = 0;
         }
     if (camera_csv) {
         int32_t *pos = (int32_t *)GAME_CAMERA_POS;
