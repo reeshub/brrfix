@@ -41,6 +41,10 @@
         extrn   _brr_horizon_cull:near
         extrn   _brr_horizon_drawn:near
         extrn   _brr_join_stretch:near
+        extrn   _brr_menu3d_prepare:near
+        extrn   _brr_menu3d_high_begin:near
+        extrn   _brr_menu3d_high_end:near
+        extrn   _brr_menu3d_go:dword
         extrn   _brr_sound_debug:near
         extrn   _brr_sound_debug_on:dword
         extrn   _brr_ds_pans:dword
@@ -123,7 +127,7 @@
         public  _brr_hook_sprite_rows, _brr_hook_sprite_columns
         public  _brr_hook_hud_draw, _brr_hook_hud_icon, _brr_hook_sprite_scaled
         public  _brr_hook_raw_name, _brr_hook_persp_setup, _brr_hook_scenery_pos, _brr_hook_display_list
-        public  _brr_hook_object_matrix
+        public  _brr_hook_object_matrix, _brr_hook_menu_object
         public  _brr_hook_splash_present, _brr_hook_frame_message
         public  _brr_hook_sound_nearest, _brr_hook_ds_pan
         public  _brr_hook_proj_scale, _brr_hook_landscape_width
@@ -895,6 +899,33 @@ om_joined:
         call    _brr_join_stretch
         popad
         ret
+
+; Sites menu_models_* (the CALL object_draw of menu_vehicle_draw_nodes, menu_jeep_draw_nodes and
+; character_select_draw_models; the object on the stack, which object_draw, a stack call, pops)
+; -> CALL here: brr_menu3d_prepare first (a frame's first model: the picture kept, the layer
+; cleared), then object_draw into the game's picture with every register as on entry, then, if
+; prepare said so, object_draw again with the engine on the layer (menu3d.c). The caller gets
+; the registers and result of the first draw, as from one object_draw (which keeps ESI, EDI and
+; EBP, as both calls here do).
+_brr_hook_menu_object:
+        pushad
+        call    _brr_menu3d_prepare
+        mov     _brr_menu3d_go, eax
+        popad
+        push    dword ptr [esp + 4]
+        mov     eax, G_object_draw
+        call    eax
+        cmp     dword ptr [_brr_menu3d_go], 0
+        je      mo_done
+        pushad
+        call    _brr_menu3d_high_begin
+        push    dword ptr [esp + 32 + 4]
+        mov     eax, G_object_draw
+        call    eax
+        call    _brr_menu3d_high_end
+        popad
+mo_done:
+        ret     4
 
 ; Site raw_name_call (raw_picture_load 0x412B2F: CALL file_open, the .RAW's name in EAX) -> here:
 ; brr_raw_loaded notes it (render.c, the widescreen menu backgrounds), then file_open (0x411B78),

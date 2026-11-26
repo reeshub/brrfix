@@ -10,9 +10,9 @@ Start the game with **Big Red Racing.exe**. To see the settings window again
 after ticking "Skip this window next time", hold **Shift** while starting it,
 or start it with **-setup**.
 
-The settings are on seven tabs: General, Display, Renderer, Data (with the
-Modern renderer only), Audio, Controller and Advanced; the last, Updates,
-shows the version and where new ones are. Click a tab, or use the arrow keys
+The settings are on eight tabs: General, Display, Renderer, Data (with the
+Modern renderer only), Audio, Controller, Menus and Advanced; the last,
+Updates, shows the version and where new ones are. Click a tab, or use the arrow keys
 while the tabs are selected (as they are when the window opens). This file
 follows the same order.
 
@@ -188,6 +188,15 @@ as Scaling says.
   game's own 256, which allows the smoother gradients (Renderer tab, Full
   colour).
 - **256 colours (1996):** the game's own colours, as it drew them.
+
+**Enhanced contrast** (Modern renderer, full colour; on by default)
+
+The game's colours use little of the range: its brightest shades stop well
+short of white, so races look flat on today's screens. With this on, each
+colour of a race goes through a curve that brightens the highlights and keeps
+the shadows where they were, so white stays white and nothing is lost. The
+menus and the race dashboard keep their own colours. Untick it for the game's
+own colours.
 
 ### Frame rate
 
@@ -546,6 +555,13 @@ processor, so on a 1990s PC more sounds would cost speed.
 
 ## Controller
 
+**Joystick buttons in a race** (both renderers, any joystick or pad)
+
+Button 1 (A on a pad) is nitro, as it always was, and button 2 (B) now respots
+your vehicle, as your respot key (right Ctrl, unless you changed it) does; in
+1996 button 2 did nothing in a race. It works for each player on their own
+joystick (JS1, JS2 or the pedals' JS1), and the respot key still works too.
+
 **Configure**
 
 Opens Windows' own game controller settings, where you can set up and
@@ -640,7 +656,9 @@ show.
 How strong the damage buzz is, in percent of the pad's power (80% by
 default); the nitro rumble is half as strong.
 
-### Menus
+## Menus
+
+### Navigation
 
 **Controller / keyboard navigation** (on by default; both renderers, any joystick)
 
@@ -698,6 +716,18 @@ Choose Your Vehicle, the driver, the logo and the recordings.
 
 The last name is kept in BRRNAME.TXT in the Game folder, and the click ("UI
 Click Deep" by SoundShelfStudio, from Pixabay) in Game\SAMPLES\JOYCLICK.WAV.
+
+### Graphics
+
+**High-resolution vehicles and characters** (Modern renderer, full colour; on by default)
+
+The menus are 320x200 pictures, enlarged to fill your screen, and in 1996 the
+vehicles turning on Choose Your Vehicle, the drivers, the logo screen's jeep
+and the cars on the results were drawn into those small pictures too, so they
+came out blocky on today's screens. With this on, they're drawn a second time
+at your screen's resolution (as the races are) and shown over the menu, as
+sharp as the races. Everything drawn over them (the buttons, the texts) and
+the rest of the menus stay the game's own. Untick it for the 1996 look.
 
 ## Advanced
 

@@ -10,7 +10,7 @@ IDI_APP ICON "launcher.ico"
  * 640x480 screen (director, 2026-11-10). On Windows 95, 98 and ME, with fewer settings, it's
  * shorter (launcher.c, fit_window). The settings are on eight tabs (director, 2026-11-15;
  * Video split into Display and Renderer on 2026-11-16; Data, the Modern renderer's, added
- * 2026-11-25): one dialog, its controls shown and
+ * 2026-11-25; Menus 2026-11-26): one dialog, its controls shown and
  * hidden by tab (launcher.c, show_page). The tab control comes last, at the bottom of the
  * z-order, so the clicks reach the controls drawn over it; WS_CLIPSIBLINGS stops it painting
  * over them.
@@ -58,6 +58,7 @@ BEGIN
     COMBOBOX        IDC_SCALE, 74, 134, 88, 90, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
     LTEXT           "&Colour depth:", IDC_COLOUR_LABEL, 18, 150, 54, 8
     COMBOBOX        IDC_COLOUR, 74, 148, 88, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
+    AUTOCHECKBOX    "&Enhanced contrast", IDC_CONTRAST, 18, 162, 144, 10, WS_TABSTOP
 
     GROUPBOX        "Frame rate", IDC_PAGE_DISPLAY, 174, 24, 138, 44
     LTEXT           "&Framerate cap:", IDC_PAGE_DISPLAY, 180, 38, 56, 8
@@ -110,8 +111,8 @@ BEGIN
     LTEXT           "Sound &channels:", IDC_CHANNELS_LABEL, 180, 114, 56, 8
     COMBOBOX        IDC_CHANNELS, 238, 112, 50, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
 
-    /* Controller (on Windows 95, 98 and ME a note instead of the pad's settings, and the Menus
-     * group under it: launcher.c, settings_proc) */
+    /* Controller (on Windows 95, 98 and ME a note instead of the pad's settings: launcher.c,
+     * settings_proc) */
     GROUPBOX        "Controller", IDC_PAD_GROUP, 12, 24, 300, 72
     AUTOCHECKBOX    "Modern &pad (XInput)", IDC_PAD, 18, 36, 120, 10, WS_TABSTOP
     PUSHBUTTON      "Configure...", IDC_JOYCPL, 256, 35, 50, 14, WS_TABSTOP
@@ -126,12 +127,16 @@ BEGIN
     AUTOCHECKBOX    "Enable nitro boost vibration", IDC_NITRO_RUMBLE, 18, 126, 200, 10, WS_TABSTOP
     LTEXT           "Intensity:", IDC_INTENSITY_LABEL, 18, 142, 44, 8
     COMBOBOX        IDC_INTENSITY, 64, 140, 50, 90, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
-    GROUPBOX        "Menus", IDC_MENU_GROUP, 12, 162, 300, 44
-    AUTOCHECKBOX    "Controller / keyboard &navigation", IDC_MENU_NAV, 18, 174, 200, 10, WS_TABSTOP
-    LTEXT           "Menu &animations:", IDC_MENU_ANIM_LABEL, 18, 190, 60, 8
-    COMBOBOX        IDC_MENU_ANIM, 80, 188, 70, 60, CBS_DROPDOWNLIST | WS_TABSTOP
-    AUTOCHECKBOX    "Disable animated &titles", IDC_MENU_TITLES, 162, 189, 140, 10, WS_TABSTOP
     LTEXT           "Modern pads (XInput) need a newer version of Windows. Configure opens Windows' own joystick settings; choose the joystick in the game's controls menu.", IDC_PAD_NOTE, 18, 36, 230, 24
+
+    /* Menus (the Navigation group was the Controller tab's until 2026-11-26) */
+    GROUPBOX        "Navigation", IDC_MENU_GROUP, 12, 24, 300, 44
+    AUTOCHECKBOX    "Controller / keyboard &navigation", IDC_MENU_NAV, 18, 36, 200, 10, WS_TABSTOP
+    LTEXT           "Menu &animations:", IDC_MENU_ANIM_LABEL, 18, 52, 60, 8
+    COMBOBOX        IDC_MENU_ANIM, 80, 50, 70, 60, CBS_DROPDOWNLIST | WS_TABSTOP
+    AUTOCHECKBOX    "Disable animated &titles", IDC_MENU_TITLES, 162, 51, 140, 10, WS_TABSTOP
+    GROUPBOX        "Graphics", IDC_MENU_3D_GROUP, 12, 72, 300, 30
+    AUTOCHECKBOX    "&High-resolution vehicles and characters", IDC_MENU_HIRES, 18, 84, 200, 10, WS_TABSTOP
 
     /* Advanced */
     GROUPBOX        "Game", IDC_PAGE_ADVANCED, 12, 24, 300, 30

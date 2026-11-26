@@ -39,6 +39,7 @@
 #define G_text_lookup 0x42818C  /* A named entry from the loaded language text files; fatal "Language String not found" if none has it */
 #define G_display_list_draw 0x42B8B4  /* Paints the display list far to near: flat lighting and depth off first; per node by type... */
 #define G_dd_blit_to_window 0x42CD2C  /* Windowed present: Blt (+0x14) of the back surface 0x52D714 onto the primary at the window's... */
+#define G_object_draw 0x4410C0  /* Draws an engine object (0x20-byte record, stack arg): object_transform, object_cull_sphere on... */
 #define G_engine_draw_polygon 0x441BB0  /* Draws one polygon record: +0 type (low byte 0-12) plus 0x100 world or 0x200 view coordinates... */
 #define G_span_flat 0x443590  /* Span routine: flat colour 0x542B74, no depth, two pixels at a time; counts the polygon in... */
 #define G_span_flat_z 0x443640  /* Span routine: flat colour 0x542B74 with depth test and write (nearer = larger value) */
@@ -91,6 +92,7 @@
 #define G_cd_volume 0x44AFEE  /* CD volume option 0-7 (word; config 'vols' first value, KNOWLEDGE); changed with the effects... */
 #define G_controls_player1 0x44B00A  /* Player 1's six key scancodes (accelerate, brake, left, right, nitro, respot) then the controller... */
 #define G_controls_player1_type 0x44B010  /* Player 1's controller type (byte, controls_player1 +6, player1_config +0x14): 0 keys/custom, 1... */
+#define G_controls_player2 0x44B022  /* Player 2's six key scancodes then the controller type (0x44B028): player2_config +0x0E, edited... */
 #define G_controls_player2_type 0x44B028  /* Player 2's controller type (byte, controls_player2 +6, player2_config +0x14), as... */
 #define G_detail_level 0x44B044  /* Detail level, the vision distance in squares, 10-22 (config 'scape' second value; 12 in the... */
 #define G_texture_distance 0x44B048  /* Texture distance option (config 'scape' third value): clamped to 0-14 by landscape_options_clamp... */
@@ -197,8 +199,12 @@
 #define G_view_centre_x 0x54201C  /* Screen x of the view centre (projection origin), half the rounded width (engine_set_view) */
 #define G_view_height 0x542024  /* View height in rows (bottom clip edge, row table length) */
 #define G_view_centre_y 0x542028  /* Screen y of the view centre; half the height, or 6/10 in split screen (set_view) */
+#define G_view_bytes 0x54202C  /* Size of the picture in bytes (stride x height); the clears and fills loop over it */
 #define G_view_picture 0x542030  /* Current 8-bit picture (engine_set_view, engine_set_buffer) */
+#define G_depth_buffer 0x542034  /* 16-bit depth buffer, larger = nearer (engine_set_view; depth_clear) */
+#define G_view_row_table 0x542038  /* Row-offset table (row x stride), one dword per row (engine_set_view) */
 #define G_depth_offset 0x54203C  /* depth_buffer - 2 x view_picture: a pixel depth word is at 2 x its address + this (span fillers,... */
+#define G_depth_clear_value 0x542040  /* Value written by depth_clear and engine_clear_view (0 in the file: farthest); an unused routine... */
 #define G_sine_table 0x542080  /* Sine table: 16-bit values (scaled 0x7FFF), indexed by (angle >> 5) & 0x7FE; cosine is the same... */
 #define G_model_cache 0x542A90  /* File cache record for .3DW models (0x20 bytes: array record, +0x10 post-load hook = model_link... */
 #define G_object_gouraud_count 0x542B58  /* Word: Gouraud polygons drawn for the current object (span_gouraud...) */

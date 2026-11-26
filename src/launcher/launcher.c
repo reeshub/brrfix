@@ -197,9 +197,9 @@ static void enable(HWND dialog, int id, int on) { EnableWindow(GetDlgItem(dialog
  * Data is the Modern renderer's alone, so its tab is there only while that is chosen (never on
  * Windows 95, 98 and ME); Updates is always the last tab (the director, 2026-11-25). */
 static const char *const tab_names[] = {"General", "Display", "Renderer", "Data", "Audio", "Controller",
-                                        "Advanced", "Updates"};
+                                        "Menus", "Advanced", "Updates"};
 static const int tab_pages[] = {IDC_PAGE_GENERAL, IDC_PAGE_DISPLAY, IDC_PAGE_RENDERER, IDC_PAGE_DATA,
-                                IDC_PAGE_AUDIO, IDC_PAGE_PAD, IDC_PAGE_ADVANCED, IDC_PAGE_UPDATES};
+                                IDC_PAGE_AUDIO, IDC_PAGE_PAD, IDC_PAGE_MENUS, IDC_PAGE_ADVANCED, IDC_PAGE_UPDATES};
 #define TAB_COUNT ((int)(sizeof tab_names / sizeof tab_names[0]))
 #define DATA_PAGE 3
 #define DISPLAY_PAGE 1
@@ -371,6 +371,7 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_HUD43:
     case IDC_COLOUR:
     case IDC_COLOUR_LABEL:
+    case IDC_CONTRAST:
     case IDC_DRAWDIST:
     case IDC_DRAWDIST_LABEL:
     case IDC_WORLD_GROUP:
@@ -399,6 +400,8 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_DATA_BALES:
     case IDC_DATA_CAMERAS:
     case IDC_DATA_JOIN:
+    case IDC_MENU_3D_GROUP:
+    case IDC_MENU_HIRES:
     case IDC_THREADS:
     case IDC_THREADS_LABEL:
     case IDC_FRAME_GROUP:
@@ -448,6 +451,8 @@ static void layout_display(HWND dialog)
     if (fresh) {
         ROW(IDC_SCALE_LABEL, IDC_SCALE, 90);
         ROW(IDC_COLOUR_LABEL, IDC_COLOUR, 60);
+        place(dialog, IDC_CONTRAST, 18, y, 144, 10);
+        y += 14;
     }
 #undef ROW
     /* down to the last row's 12 units and 6 below them */
@@ -579,6 +584,8 @@ static void update_enabled(HWND dialog)
     enable(dialog, IDC_ASPECT, (full || fresh) && !native_widescreen(dialog));
     /* the gradients need full colour (Display tab) */
     enable(dialog, IDC_SMOOTH_SKY, full_colour(dialog));
+    enable(dialog, IDC_CONTRAST, full_colour(dialog));
+    enable(dialog, IDC_MENU_HIRES, full_colour(dialog));
     enable(dialog, IDC_SMOOTH_SHADING, full_colour(dialog));
     enable(dialog, IDC_THREADS_LABEL, full_colour(dialog));
     enable(dialog, IDC_THREADS, full_colour(dialog));
@@ -640,6 +647,8 @@ static const struct { int id; const char *text; } tips[] = {
     {IDC_SCALE, "How big the Modern renderer's window is, in whole multiples of 640x480; the picture is "
                 "scaled into it as Scaling says."},
     {IDC_COLOUR, "256 colours, as the game drew them, or full colour, for the smoother gradients (Renderer tab)."},
+    {IDC_CONTRAST, "Races with more contrast: the game's colours stop well short of white, so the highlights are "
+                   "brightened and the shadows kept. Needs full colour. Not the menus or the race dashboard."},
     {IDC_SMOOTH_SKY, "The sky as a smooth gradient instead of the game's 16 flat bands (with full colour: Display "
                      "tab, Colour depth)."},
     {IDC_SMOOTH_SHADING, "Lit surfaces (buildings, trees, vehicles, tunnels) shaded smoothly, not a palette shade at "
@@ -679,6 +688,8 @@ static const struct { int id; const char *text; } tips[] = {
     {IDC_MENU_NAV, "Run the menus with a joystick, a pad (stick or D-pad) or the arrow keys: up and down step through the "
                    "items, left and right move sliders, button 1 (A) or Return chooses, button 2 (B) goes back. The menus start "
                    "this way; moving the mouse brings the pointer back. The joystick also sets player one to JS1."},
+    {IDC_MENU_HIRES, "The menus' vehicles and characters drawn at your screen's resolution, as sharp as the races, instead "
+                     "of the menus' own 320x200. Needs full colour."},
     {IDC_MENU_ANIM, "Inverted: only the selected item animates. Original-ish: the selected item stops animating, the rest animate."},
     {IDC_MENU_TITLES, "Hold the menus' headings still. Ticked with Inverted, unticked with Original-ish; your choice either way. "
                       "The name, globe, vehicle, driver, logo and recording screens keep theirs animated."},
@@ -1066,14 +1077,9 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
             SetDlgItemTextA(dialog, IDC_DEFAULTS_NOTE, "It sets every setting; press Save or Play to keep them.");
             place(dialog, IDC_DEFAULTS_NOTE, 18, 128, 288, 8);
             place(dialog, IDC_DEFAULTS_GROUP, 12, 94, 300, 48);
-            /* the note in a group of two rows; menu navigation works with a 1996 joystick too,
-             * so its group goes under it */
+            /* the note in a group of two rows (menu navigation, which works with a 1996
+             * joystick too, is on the Menus tab) */
             place(dialog, IDC_PAD_GROUP, 12, 24, 300, 44);
-            place(dialog, IDC_MENU_GROUP, 12, 72, 300, 44);
-            place(dialog, IDC_MENU_NAV, 18, 84, 200, 10);
-            place(dialog, IDC_MENU_ANIM_LABEL, 18, 100, 60, 8);
-            place(dialog, IDC_MENU_ANIM, 80, 98, 70, 60);
-            place(dialog, IDC_MENU_TITLES, 162, 99, 140, 10);
         } else
             hide_for_good(dialog, IDC_PAD_NOTE);
         /* under Proton, Steam Input sets up controllers */

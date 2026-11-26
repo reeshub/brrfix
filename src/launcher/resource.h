@@ -37,6 +37,7 @@
 #define IDC_ASPECT_LABEL 1231
 #define IDC_MODE_LABEL   1232
 #define IDC_RESOLUTION_LABEL 1233
+#define IDC_CONTRAST     1234
 
 /* Renderer */
 #define IDC_PAGE_RENDERER 1300
@@ -99,11 +100,6 @@
 #define IDC_VIB_GROUP    1513
 #define IDC_INTENSITY_LABEL 1514
 #define IDC_INTENSITY    1515
-#define IDC_MENU_GROUP   1516
-#define IDC_MENU_NAV     1517
-#define IDC_MENU_ANIM_LABEL 1518
-#define IDC_MENU_ANIM    1519
-#define IDC_MENU_TITLES  1520
 
 /* Advanced */
 #define IDC_PAGE_ADVANCED 1600
@@ -134,6 +130,16 @@
 #define IDC_FRAME_DISPLAY       1802
 #define IDC_PACE_LABEL          1803
 #define IDC_PACE                1804
+
+/* Menus (moved from the Controller tab, 2026-11-26; launcher.c, tab_pages) */
+#define IDC_PAGE_MENUS   2100
+#define IDC_MENU_GROUP   2101
+#define IDC_MENU_NAV     2102
+#define IDC_MENU_ANIM_LABEL 2103
+#define IDC_MENU_ANIM    2104
+#define IDC_MENU_TITLES  2105
+#define IDC_MENU_3D_GROUP 2106
+#define IDC_MENU_HIRES   2107
 
 /* Updates */
 #define IDC_PAGE_UPDATES 1700

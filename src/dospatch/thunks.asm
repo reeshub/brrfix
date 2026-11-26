@@ -9,8 +9,8 @@
         public  brr_cam4_, brr_cap_, brr_approach_
         public  brr_menu_tick_, brr_hook_menu_mouse_, brr_hook_hotspot_draw_, brr_hook_label_draw_
         public  brr_sound_sprite_down_, brr_sound_sprite_up_, brr_sound_sprite_up2_, brr_knob_sprite_
-        extrn   nav_before_tick_ : near
-        extrn   nav_after_tick_ : near
+        extrn   brr_dos_tick_before_ : near
+        extrn   brr_dos_tick_after_ : near
         extrn   nav_before_draw_ : near
         extrn   nav_after_draw_ : near
         extrn   nav_sprite_frame_ : near
@@ -129,16 +129,16 @@ brr_cap_:
         pop     eax
         ret
 
-; The joystick menu navigation (../dropin/menunav.c, navdos.c; option menu_pad).
-; run_screen's per-tick CALL menu_hotspots_tick (0x2C64C): the navigation before and after
+; run_screen's per-tick CALL menu_hotspots_tick (0x2C64C): joystick button 2's respot, and the
+; joystick menu navigation (../dropin/menunav.c, navdos.c; option menu_pad), before and after
 ; it. DL is run_screen's tick counter: every register is kept.
 brr_menu_tick_:
         pushad
-        call    nav_before_tick_
+        call    brr_dos_tick_before_
         popad
         call    game_menu_hotspots_tick_
         pushad
-        call    nav_after_tick_
+        call    brr_dos_tick_after_
         popad
         ret
 

@@ -175,7 +175,12 @@ static double elevation(const struct sky_view *v, double s)
     return brr_atan2_units(r, brr_square_root(1 - r * r)) - brr_atan2_units(s, 1) - v->pitch;
 }
 
-static uint32_t rgb(const PALETTEENTRY *p) { return (uint32_t)p->peRed << 16 | (uint32_t)p->peGreen << 8 | p->peBlue; }
+/* A palette colour as the picture shows it: through the enhanced contrast's curve in a race (render.c) */
+static uint32_t rgb(const PALETTEENTRY *p)
+{
+    uint32_t c = (uint32_t)p->peRed << 16 | (uint32_t)p->peGreen << 8 | p->peBlue;
+    return brr_contrast_now ? brr_contrast(c) : c;
+}
 
 static uint32_t blend(uint32_t a, uint32_t b, double t)
 {

@@ -37,6 +37,7 @@
  * original renderer stays. Docs: KNOWLEDGE "The renderer (Phase 3c)". */
 #include "brrfix.h"
 #include "menunav.h"
+#include <math.h>
 #include <string.h>
 
 #define VIEW_W         (*(volatile int16_t *)G_view_record)
@@ -315,13 +316,19 @@ static void compose(const uint8_t *in, int w, int h, int in_pitch, uint8_t *out,
  * drawn across the whole width instead, nearest pixel (sharp), with the menu's own pixel
  * shape: pinned to the bottom (its top cropped), the globe screen's centred (THIRD3.RAW,
  * cropped top and bottom), each level's picture (VIEW.RAW) placed to keep its title. Inside
- * the menu's 4:3 area, the pixels that differ from the background are the menu's (text,
- * sprites, 3D), drawn where they were; the rest is the widened background. */
+ * the menu's 4:3 area, the menu's own pixels (text, sprites, 3D) are drawn where they were; the
+ * rest is the widened background. A pixel is the menu's if it differs from the background or
+ * the menu's 3D wrote its depth there: the menus clear the depth buffer with the background
+ * each frame (menu_background_restore 0x412EE4), and a model's pixel the same colour as the
+ * background under it (the jeep's black seats over CARSEL.RAW's black lettering) would
+ * otherwise show the widened background through the model (the director's playtest,
+ * 2026-11-26: "vehicle seats were transparent"). */
 #define MENU_BACKGROUND (*(const uint8_t *volatile *)G_menu_background)
 #define LEVEL_NAME      ((const char *)G_level_name)
 #define MENU_SCREEN     (*(volatile uint16_t *)G_screen_current)  /* screen_current */
 static char raw_name[16], raw_level[16];       /* the last picture loaded, and the level then */
 static uint8_t bg_copy[MENU_W * MENU_H];       /* the background of the menu picture composed */
+static uint8_t menu_own[MENU_W * MENU_H];      /* 1: the menu drew this pixel (menu_pixels_take) */
 static char bg_name[16], bg_level[16];
 static int bg_valid;
 
@@ -357,6 +364,29 @@ static void menu_background_take(void)
     lstrcpyA(bg_name, raw_name);
     lstrcpyA(bg_level, raw_level);
     bg_valid = 1;
+}
+
+/* Which pixels of a fresh menu picture (the game's view picture, 320 x 200) the menu drew:
+ * those that differ from the background, and those whose depth the 3D wrote (when the engine's
+ * depth buffer is on and holds this picture's depths) */
+#define VIEW_PICTURE_NOW (*(const uint8_t *volatile *)G_view_picture)
+#define VIEW_STRIDE_NOW  (*(volatile int32_t *)G_view_stride)
+#define DEPTH_OFFSET     (*(volatile int32_t *)G_depth_offset)
+#define DEPTH_CLEAR      ((uint16_t)*(volatile int32_t *)G_depth_clear_value)
+#define RENDER_FLAGS     (*(volatile int32_t *)G_render_flags)
+#define NO_DEPTH_BUFFER  0x10
+static void menu_pixels_take(const uint8_t *pic, int pitch)
+{
+    const uint16_t *depth = NULL;
+    uint16_t clear = DEPTH_CLEAR;
+    int x, y;
+    if (pic == VIEW_PICTURE_NOW && pitch == VIEW_STRIDE_NOW && !(RENDER_FLAGS & NO_DEPTH_BUFFER))
+        depth = (const uint16_t *)((uintptr_t)pic * 2 + (uintptr_t)(intptr_t)DEPTH_OFFSET);
+    for (y = 0; y < MENU_H; y++)
+        for (x = 0; x < MENU_W; x++) {
+            int i = y * MENU_W + x;
+            menu_own[i] = (uint8_t)(pic[y * pitch + x] != bg_copy[i] || (depth && depth[y * pitch + x] != clear));
+        }
 }
 
 static int globe_screen(void)
@@ -449,12 +479,11 @@ static void widen_rows(void *out, int y0, int y1)
         int sy = (int)(widen.top + (y + 0.5) / widen.ky + 1000) - 1000;
         int my = y >= l->y && y < l->y + MENU_H * l->sy ? (y - l->y) / l->sy : -1;
         const uint8_t *menu_row = my >= 0 ? widen.pic + (size_t)my * widen.pitch : NULL;
-        const uint8_t *bg_row = my >= 0 ? bg_copy + my * MENU_W : NULL;
         const uint8_t *src = sy >= 0 && sy < MENU_H ? bg_copy + sy * MENU_W : NULL;
         for (x = 0; x < out_w; x++) {
             int mx = widen.menu_x[x];
             uint8_t v;
-            if (menu_row && mx >= 0 && menu_row[mx] != bg_row[mx])
+            if (menu_row && mx >= 0 && menu_own[my * MENU_W + mx])
                 continue;  /* the menu's own pixel */
             v = src ? src[widen.source_x[x]] : 0;
             if (colours)
@@ -463,6 +492,21 @@ static void widen_rows(void *out, int y0, int y1)
                 ((uint8_t *)out)[(size_t)y * widen.out_pitch + x] = v;
         }
     }
+}
+
+/* The menu background's palette index at a menu pixel (menu3d.c) */
+int brr_menu_background_at(int mx, int my)
+{
+    return bg_copy[my * MENU_W + mx];
+}
+
+/* The widened background's palette index at a final pixel, as widen_rows shows it, or -1 */
+static int widen_index(int x, int y)
+{
+    int sy = (int)(widen.top + (y + 0.5) / widen.ky + 1000) - 1000;
+    if (sy < 0 || sy >= MENU_H || x < 0 || x >= widen.out_w)
+        return -1;
+    return bg_copy[sy * MENU_W + widen.source_x[x]];
 }
 
 /* After a menu picture is composed: the background widened under it, on this thread */
@@ -602,8 +646,11 @@ const uint8_t *brr_render_compose(int out_w, int out_h, int out_pitch)
             brr_log("render: no memory for a %dx%d picture", out_w, out_h);
         return NULL;
     }
-    if (brr_widescreen && w == MENU_W && h == MENU_H)
+    if (brr_widescreen && w == MENU_W && h == MENU_H) {
         menu_background_take();
+        if (bg_valid)
+            menu_pixels_take(pixels, pitch);
+    }
     menu_square = brr_widescreen && globe_screen();
     fit(w, h, out_w, out_h, &l);
     if (!(wide_menus(w, h) && brr_splash_on && draw_splash_wide(out, out_w, out_h, out_pitch, &l, NULL))) {
@@ -633,6 +680,62 @@ static void palette_colours(void)
         colours[i] = (uint32_t)p[i].peRed << 16 | (uint32_t)p[i].peGreen << 8 | p[i].peBlue;
 }
 
+/* ---- enhanced contrast ([display] enhanced_contrast; the director's playtest, 2026-11-26) ----
+ * The races' pictures use little of the range: in 24 courses' fault-scan pictures the median
+ * brightness is 72 of 255, 95% of pixels are below 158 and 99.5% below 196, while shadows reach 0
+ * (the levels' shade ramps stop well short of white). With full colour, each channel of a race's
+ * picture (the 3D view and its sky; not the HUD or the menus) goes through a curve: x 1.25 with a
+ * soft shoulder from 0.8, scaled so white stays white, then gamma 1.1, which keeps the shadows
+ * where they were: 16 -> 16, 64 -> 72, 128 -> 156, 192 -> 232, 255 -> 255. The 256 colours are
+ * mapped, not the pixels, so it costs nothing per pixel. */
+#define CONTRAST_GAIN  1.25
+#define CONTRAST_KNEE  0.8
+#define CONTRAST_GAMMA 1.1
+#define SCREEN_RACE    0x80
+#define SCREEN_PREVIEW 0x10
+static uint8_t contrast_curve[256];
+static int contrast_made;
+int brr_contrast_now;  /* this picture's colours go through the curve (sky.c reads it) */
+
+static double contrast_shoulder(double t)
+{
+    double s = t * CONTRAST_GAIN;
+    return s <= CONTRAST_KNEE ? s : CONTRAST_KNEE + (1 - CONTRAST_KNEE) * (1 - exp(-(s - CONTRAST_KNEE) / (1 - CONTRAST_KNEE)));
+}
+
+static void contrast_make(void)
+{
+    double top = contrast_shoulder(1.0);
+    int i;
+    for (i = 0; i < 256; i++) {
+        double v = 255 * pow(contrast_shoulder(i / 255.0) / top, CONTRAST_GAMMA) + 0.5;
+        contrast_curve[i] = (uint8_t)(v > 255 ? 255 : v);
+    }
+    contrast_made = 1;
+    brr_log("render: enhanced contrast: 16 -> %d, 64 -> %d, 128 -> %d, 192 -> %d, 255 -> %d",
+            contrast_curve[16], contrast_curve[64], contrast_curve[128], contrast_curve[192], contrast_curve[255]);
+}
+
+/* A colour (0xRRGGBB) through the curve */
+uint32_t brr_contrast(uint32_t c)
+{
+    return (uint32_t)contrast_curve[(c >> 16) & 0xFF] << 16 | (uint32_t)contrast_curve[(c >> 8) & 0xFF] << 8
+         | contrast_curve[c & 0xFF];
+}
+
+/* Whether the picture being composed gets the curve: a race's (or the course preview's) */
+static int contrast_wanted(void)
+{
+    uint16_t screen = MENU_SCREEN;
+    if (!cfg.enhanced_contrast || (screen != SCREEN_RACE && screen != SCREEN_PREVIEW))
+        return 0;
+    if (!contrast_made)
+        contrast_make();
+    return 1;
+}
+
+static uint32_t race_colours[256];  /* colours through the curve, for a race's picture */
+
 static void fill32(uint32_t *o, uint32_t value, int count)
 {
     while (count-- > 0)
@@ -654,10 +757,12 @@ struct compose_job {
     uint32_t *out;
     int out_w, out_h, out_pitch;
     struct layout l;
+    const uint32_t *palette;  /* the picture's colours: colours, or race_colours with enhanced contrast */
     int sky;      /* the smooth sky's views are ready (sky.c) */
     int picture;  /* compose the game's picture (not when the widescreen splash was drawn instead) */
     int widen;    /* then widen the menu's background under it (prepared: widen_prepare) */
     int hud;      /* then lay the race HUD over it (prepared: hud.c) */
+    int menu3d;   /* then the menu's models at the final picture's resolution (menu3d.c) */
 };
 
 /* As compose, in 32 bits, for the final picture's rows y0 to y1 - 1: each game pixel through the
@@ -707,10 +812,10 @@ static void compose32_rows(const struct compose_job *j, int y0, int y1)
                     x += run - 1;
                     q += (run - 1) * l->sx;
                 } else {
-                    uint32_t c = colours[v];
+                    uint32_t c = j->palette[v];
                     if (side && (side[x] & 0xFF) && (side[x] >> 8) == v && v != 255
                         && (!cfg.debug_shade_split || x < cols / 2))
-                        c = blend256(c, colours[v + 1], side[x] & 0xFF);
+                        c = blend256(c, j->palette[v + 1], side[x] & 0xFF);
                     for (k = 0; k < l->sx; k++)
                         q[k] = c;
                 }
@@ -746,6 +851,9 @@ static void __cdecl compose_band(void *ctx, int band, int bands)
         compose32_rows(j, y0, y1);
     if (j->widen)
         widen_rows(j->out, y0, y1);
+    if (j->menu3d)
+        brr_menu3d_rows(j->out, j->out_pitch, y0, y1, j->l.x, j->l.y, j->l.sx, j->l.sy, j->palette,
+                        j->widen ? widen_index : NULL);
     if (j->hud)
         brr_hud_rows(j->out, y0, y1);
 }
@@ -878,8 +986,11 @@ int brr_render_compose32(uint32_t *out, int out_w, int out_h, int out_pitch)
         if (!game_picture(&origin, &w, &h, &pitch))
             return 0;
         pixels = origin;
-        if (brr_widescreen && w == MENU_W && h == MENU_H)
+        if (brr_widescreen && w == MENU_W && h == MENU_H) {
             menu_background_take();
+            if (bg_valid)
+                menu_pixels_take(origin, pitch);
+        }
         if (!shown_pixels)
             shown_pixels = (uint8_t *)HeapAlloc(GetProcessHeap(), 0, (size_t)brr_view_max_w * brr_view_max_h);
         shown_origin = NULL;
@@ -894,6 +1005,13 @@ int brr_render_compose32(uint32_t *out, int out_w, int out_h, int out_pitch)
     menu_square = brr_widescreen && globe_screen();
     fit(w, h, out_w, out_h, &l);
     palette_colours();
+    brr_contrast_now = contrast_wanted();
+    if (brr_contrast_now) {
+        int i;
+        for (i = 0; i < 256; i++)
+            race_colours[i] = brr_contrast(colours[i]);
+    }
+    job.palette = brr_contrast_now ? race_colours : colours;
     /* everything the bands read is made first: the palette, the sky's tables, the HUD's layout */
     job.in = pixels;
     job.origin = origin;
@@ -914,6 +1032,9 @@ int brr_render_compose32(uint32_t *out, int out_w, int out_h, int out_pitch)
     job.picture = !(wide_menus(w, h) && splash_shown && draw_splash_wide(out, out_w, out_h, out_pitch, &l, colours));
     job.widen = job.picture && wide_menus(w, h)
              && widen_prepare(pixels, pitch, out_w, out_h, out_pitch, &l, colours);
+    if (!replaying && w == MENU_W && h == MENU_H)
+        brr_menu3d_layout(l.sx, l.sy);
+    job.menu3d = brr_menu3d_compose_begin(origin, replaying) && job.picture && w == MENU_W && h == MENU_H;
     /* the race HUD (hud.c) on top; a fade's steps keep the HUD the picture was shown with */
     hud_began = brr_qpc();
     if (!replaying)

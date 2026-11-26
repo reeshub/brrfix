@@ -58,6 +58,7 @@
 #define JOY_CALIBRATE ((volatile uint16_t *)G_joystick_calibration)  /* axis n: [3n] max, [3n+1] centre, [3n+2] min */
 #define JOY_ANALOGUE  ((volatile uint8_t *)G_joystick_analogue)   /* per axis: use the position, not just on/off */
 #define PLAYER_TYPE(p) (*(volatile uint8_t *)((p) ? G_controls_player2_type : G_controls_player1_type))  /* 0 keys, 1 JS1, 2 JS2, 3-4 pedals */
+#define PLAYER_KEYS(p) ((volatile uint8_t *)((p) ? G_controls_player2 : G_controls_player1))  /* accelerate, brake, left, right, nitro, respot */
 #define SCREEN        ((volatile uint16_t *)G_screen_current)  /* screen_current: 0x80 a race */
 #define RACE_PAUSED   ((volatile int32_t *)G_race_paused)   /* race_paused: Break; the tick count goes on */
 #define V_MODEL       0x26   /* short: -1 an unused slot */
@@ -669,13 +670,40 @@ int brr_controller_any_button(void)
     return any;
 }
 
-void __cdecl brr_before_joystick(void)
+/* Joystick button 2 respots, in both renderers and in the DOS patch (brrdos.c) (the director's
+ * playtest, 2026-11-26). A joystick player's controls come from a fixed layout
+ * (controls_joystick_layouts 0x44B8E8: JS1 accelerate 0x79, brake 0x7A, left 0x77, right 0x78,
+ * nitro 0x73, its button 1; JS2 0x7D, 0x7E, 0x7B, 0x7C, 0x75; the pedals steer and boost with
+ * JS1), and vehicle_physics (0x4197F8) copies in only the player's own respot key, so button 2
+ * (0x74, JS2's 0x76) did nothing in a race. While it's held, the player's respot key is set in
+ * the key table, as if pressed, and cleared when it's let go, as Start and Break above. */
+static void respot_buttons(void)
+{
+    static uint8_t set_key[2];  /* the respot key each player's button 2 is holding down, or 0 */
+    uint8_t *keys = *(uint8_t **)G_imp_KEY_pressed;
+    int p;
+    for (p = 0; p < 2; p++) {
+        uint8_t type = PLAYER_TYPE(p), key = PLAYER_KEYS(p)[5];
+        int j = type == 2 ? 1 : 0;
+        if (*SCREEN == 0x80 && type >= 1 && type <= 4 && key && (JOY_BUTTONS[j] & 2)) {
+            if (!set_key[p])
+                brr_log("controller: player %d's JS%d button 2: respot (key 0x%02X, tick %ld)", p + 1, j + 1, key,
+                        (long)*GAME_TICK_COUNT);
+            keys[key] = 1;
+            set_key[p] = key;
+        } else if (set_key[p]) {
+            keys[set_key[p]] = 0;
+            set_key[p] = 0;
+        }
+    }
+}
+
+/* The pads' (or Windows' own joysticks') state into the game's joystick variables */
+static void pads_before_joystick(void)
 {
     xinput_state states[SLOTS];
     int ok[SLOTS], j;
     static const pad_state centred;
-    if (cfg.debug_log_joysticks)
-        log_joysticks();
     for (j = 0; j < 2; j++)  /* tests: the players' controls, as chosen in the game's menu */
         if (cfg.debug_player_type[j] >= 0 && *SCREEN == 0x80)
             PLAYER_TYPE(j) = (uint8_t)cfg.debug_player_type[j];
@@ -732,4 +760,13 @@ void __cdecl brr_before_joystick(void)
     }
     if (vibration_timer)
         check_vehicles();
+}
+
+/* run_screen_frame's per-tick call to joystick_to_keys (site joystick_call; thunks.asm), before it */
+void __cdecl brr_before_joystick(void)
+{
+    if (cfg.debug_log_joysticks)
+        log_joysticks();
+    pads_before_joystick();
+    respot_buttons();
 }

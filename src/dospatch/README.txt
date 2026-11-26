@@ -21,6 +21,10 @@ What it fixes
 - A shorter catch-up after a hiccup on fast machines: at most 8 ticks (about a
   tenth of a second) of game time in one frame, instead of 35.
 - Two camera calculations that depended on the frame rate.
+- Joystick button 2 respots: in a race, button 1 is nitro as it always was, and
+  button 2, which did nothing, now does what your respot key does (right Ctrl,
+  unless you changed it), for each player on their own joystick. The respot
+  key still works too.
 - Menu navigation with the joystick or the arrow keys: the menus start this
   way (the main menu after the name has its top item selected and the mouse
   pointer hidden), and in any menu pushing the stick (or an arrow key) up or

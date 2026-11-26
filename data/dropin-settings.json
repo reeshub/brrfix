@@ -73,6 +73,8 @@
   {"section": "display", "key": "full_colour", "type": "int", "default": 1,
    "launcher": {"control": "IDC_COLOUR", "list": "colour_depths", "flag": true,
                 "choices": [["256 colours (1996)", "0"], ["Full colour", "1"]]}},
+  {"section": "display", "key": "hires_menu_models", "type": "int", "default": 1, "launcher": {"control": "IDC_MENU_HIRES", "period": "0"}},
+  {"section": "display", "key": "enhanced_contrast", "type": "int", "default": 1, "launcher": {"control": "IDC_CONTRAST", "period": "0"}},
   {"section": "display", "key": "smooth_sky", "type": "int", "default": 1, "launcher": {"control": "IDC_SMOOTH_SKY"}},
   {"section": "display", "key": "smooth_shading", "type": "int", "default": 1, "launcher": {"control": "IDC_SMOOTH_SHADING"}},
   {"section": "display", "key": "threads", "type": "int", "default": "auto", "keywords": {"auto": 0}, "min": 0, "max": 16,

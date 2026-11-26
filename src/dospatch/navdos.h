@@ -17,6 +17,10 @@ extern u8 game_name_entry_text[];
 extern volatile s16 game_name_entry_length;
 extern volatile s16 game_name_entry_ask_new;
 extern volatile u8 game_controls_player1_type;
+extern volatile u8 game_controls_player1[];   /* accelerate, brake, left, right, nitro, respot, type */
+extern volatile u8 game_controls_player2[];
+void brr_dos_tick_before(void);                /* navdos.c: run_screen's tick, before menu_hotspots_tick */
+void brr_dos_tick_after(void);                 /* and after it */
 extern volatile s16 game_menu_mouse_x, game_menu_mouse_y;
 extern volatile s16 game_mouse_buttons_now;
 extern volatile s16 game_mouse_move_x, game_mouse_move_y;  /* the mouse's movement this tick */

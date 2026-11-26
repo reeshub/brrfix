@@ -19,7 +19,8 @@ static int rule(int fix, int *known)
     case FIX_camera_hook: return brr_camera_hook_wanted();
     case FIX_menu_tick_hook: return brr_menu_tick_wanted();
     case FIX_version: return cfg.show_version;
-    case FIX_controller: return cfg.controller || cfg.debug_pad_test || cfg.menu_navigation;  /* also centres absent joysticks for the menu navigation */
+    /* always: joystick button 2 respots (controller.c); also the pads, and centring absent joysticks for the menu navigation */
+    case FIX_controller: return 1;
     case FIX_cd_volume: return cfg.cd_volume;
     case FIX_display: return cfg.display_mode != DISPLAY_ASK;
     case FIX_present: return cfg.display_mode != DISPLAY_ASK || brr_renderer_active;  /* our window drawing, and the new renderer */
@@ -50,6 +51,8 @@ static int rule(int fix, int *known)
     case FIX_scenery_snap: return cfg.close_gaps && brr_renderer_active && !brr_data_gaps_everywhere;
     /* barriers and blocks in straight runs drawn joined (joins.c; experimental, the Data tab) */
     case FIX_join_runs: return cfg.data_join_runs && brr_renderer_active;
+    /* the menus' models drawn again at the final picture's resolution (menu3d.c) */
+    case FIX_menu_models: return cfg.hires_menu_models && brr_renderer_active && brr_full_colour;
     case FIX_data: return brr_data_active;  /* the game reads the Data tab's copies (datafix.c) */
     case FIX_distance_volume: return cfg.distance_volume;  /* both renderers */
     case FIX_stereo_pan: return cfg.stereo_pan;

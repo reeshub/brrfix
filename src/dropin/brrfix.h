@@ -39,6 +39,8 @@ struct brr_config {
                               * software, so rows cost frame rate */
     int render_max_rows;     /* [display] render_max_height=ROWS (before 2026-11-16): at most ROWS; 0 = no limit */
     int full_colour;         /* [display] full_colour: the new renderer presents 32-bit pictures */
+    int enhanced_contrast;   /* [display] enhanced_contrast: races' colours through a contrast curve (render.c; full colour) */
+    int hires_menu_models;   /* [display] hires_menu_models: the menus' models at the final picture's resolution (menu3d.c) */
     int smooth_sky;          /* [display] smooth_sky: the sky as a smooth gradient (sky.c; full colour) */
     int smooth_shading;      /* [display] smooth_shading: lit polygons shaded smoothly (shade.c; full colour) */
     int hud_lowres;          /* [display] hud=lowres: the race HUD from the 320x200 art on its own layers,
@@ -242,6 +244,8 @@ const uint8_t *brr_render_compose(int out_w, int out_h, int out_pitch);
 /* full colour (render.c, 2026-11-15): the final picture in 32 bits (0x00RRGGBB), from the
  * game's palette, the sky smooth (sky.c); full screen asks DirectDraw for 32 bits (site dd_mode_bpp) */
 extern int brr_full_colour;
+extern int brr_contrast_now;              /* render.c: this picture gets the enhanced contrast */
+uint32_t brr_contrast(uint32_t rgb);     /* render.c: a colour (0xRRGGBB) through its curve */
 int brr_render_compose32(uint32_t *out, int out_w, int out_h, int out_pitch);
 void brr_render_palette_check(void);
 void brr_shade_census_setup(void);
@@ -280,6 +284,17 @@ extern int brr_splash_on;                  /* the start-up splash is the game's 
 void brr_hook_persp_setup(void);           /* thunks.asm: site persp_setup_hook */
 void brr_hook_scenery_pos(void);           /* thunks.asm: site scenery_snap */
 void brr_hook_object_matrix(void);         /* thunks.asm: site join_runs */
+void brr_hook_menu_object(void);           /* thunks.asm: sites menu_models_* */
+int __cdecl brr_menu3d_prepare(void);     /* menu3d.c, from it */
+void __cdecl brr_menu3d_high_begin(void);
+void __cdecl brr_menu3d_high_end(void);
+void brr_menu3d_layout(int sx, int sy);   /* menu3d.c, from render.c's compose */
+int brr_menu3d_compose_begin(const uint8_t *pic, int replaying);
+void brr_menu3d_rows(uint32_t *out, int out_pitch, int y0, int y1, int lx, int ly, int sx, int sy,
+                     const uint32_t *colours, int (*bg)(int x, int y));
+int brr_menu_background_at(int mx, int my);  /* render.c */
+extern uint32_t brr_menu3d_frame;
+extern int brr_menu3d_go;
 void __cdecl brr_join_stretch(void);      /* joins.c */
 void brr_hook_display_list(void);          /* thunks.asm: site display_list_call */
 void __cdecl brr_horizon_cull(void);       /* horizon.c */

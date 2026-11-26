@@ -237,7 +237,7 @@
      "call": "brr_hook_joystick"
     }
    ],
-   "patch": "run_screen_frame's CALL joystick_to_keys (0x41A950) -> CALL brr_hook_joystick: with [controller] enabled and an XInput pad connected, the pad's state is written into the game's joystick variables (0x44B9CA/CC/D6, calibration 0x44B9E4), then joystick_to_keys runs unchanged"
+   "patch": "run_screen_frame's CALL joystick_to_keys (0x41A950) -> CALL brr_hook_joystick (always): with [controller] enabled and an XInput pad connected, the pad's state is written into the game's joystick variables (0x44B9CA/CC/D6, calibration 0x44B9E4); in a race, a joystick player's button 2 (0x44B9D6/D7 bit 1) holds down that player's respot key (controls_player1/2 +5) in the key table, as nothing else uses it; then joystick_to_keys runs unchanged"
   },
   {
    "name": "menu_hotspots_call",
@@ -2663,6 +2663,90 @@
     }
    ],
    "patch": "Modern renderer, [data] join_runs (experimental). object_draw: CALL matrix_multiply (0x448B20; camera_matrix x the object's world matrix into object_view_matrix 0x542BA0) -> CALL brr_hook_object_matrix (thunks.asm): the same call, then brr_join_stretch (joins.c). BARRIER and LONGBAR (510 long), the city blocks BLOCK1-3 (510 deep) and the water levels' PLAT1, PLAT2 and PLATX are placed in runs 512 apart, a slit of sky at every join. A level object of such a shape (its .FT length 2 short of a multiple of 512), turned a whole quarter with no pitch or roll, whose facing end is 1 to 3 units from a parallel piece of the same shape in line with it, has that end drawn half the gap further out: the matrix column of its length axis scaled and object_view_pos (0x54B480) moved along it, which model_op_vertices reads. Drawing only: the objects and their collisions are unchanged"
+  },
+  {
+   "name": "menu_models_jeep_body",
+   "fix": "menu_models",
+   "address": "0x4111B8",
+   "original": "E8 03 FF 02 00",
+   "code": [
+    {
+     "call": "brr_hook_menu_object"
+    }
+   ],
+   "patch": "Modern renderer, full colour, [display] hires_menu_models. menu_jeep_draw_nodes (0x41119C, the logo screen's jeep): the body: CALL object_draw (0x4410C0) -> CALL brr_hook_menu_object (thunks.asm): object_draw as ever, then again with the engine's view globals pointed at menu3d.c's layer, the menu picture's size times its enlargement into the final picture, the projection scales and centre multiplied to match; render.c lays the layer over the composed menu where nothing was drawn over the models"
+  },
+  {
+   "name": "menu_models_jeep_wheels",
+   "fix": "menu_models",
+   "address": "0x4111C7",
+   "original": "E8 F4 FE 02 00",
+   "code": [
+    {
+     "call": "brr_hook_menu_object"
+    }
+   ],
+   "patch": "Modern renderer, full colour, [display] hires_menu_models. menu_jeep_draw_nodes: each of the five wheels: CALL object_draw (0x4410C0) -> CALL brr_hook_menu_object (thunks.asm): object_draw as ever, then again with the engine's view globals pointed at menu3d.c's layer, the menu picture's size times its enlargement into the final picture, the projection scales and centre multiplied to match; render.c lays the layer over the composed menu where nothing was drawn over the models"
+  },
+  {
+   "name": "menu_models_jeep_head",
+   "fix": "menu_models",
+   "address": "0x4111E0",
+   "original": "E8 DB FE 02 00",
+   "code": [
+    {
+     "call": "brr_hook_menu_object"
+    }
+   ],
+   "patch": "Modern renderer, full colour, [display] hires_menu_models. menu_jeep_draw_nodes: the driver's head: CALL object_draw (0x4410C0) -> CALL brr_hook_menu_object (thunks.asm): object_draw as ever, then again with the engine's view globals pointed at menu3d.c's layer, the menu picture's size times its enlargement into the final picture, the projection scales and centre multiplied to match; render.c lays the layer over the composed menu where nothing was drawn over the models"
+  },
+  {
+   "name": "menu_models_vehicle_body",
+   "fix": "menu_models",
+   "address": "0x41134A",
+   "original": "E8 71 FD 02 00",
+   "code": [
+    {
+     "call": "brr_hook_menu_object"
+    }
+   ],
+   "patch": "Modern renderer, full colour, [display] hires_menu_models. menu_vehicle_draw_nodes (0x411334: car select, the results, the network line-up): the body: CALL object_draw (0x4410C0) -> CALL brr_hook_menu_object (thunks.asm): object_draw as ever, then again with the engine's view globals pointed at menu3d.c's layer, the menu picture's size times its enlargement into the final picture, the projection scales and centre multiplied to match; render.c lays the layer over the composed menu where nothing was drawn over the models"
+  },
+  {
+   "name": "menu_models_vehicle_parts",
+   "fix": "menu_models",
+   "address": "0x41137B",
+   "original": "E8 40 FD 02 00",
+   "code": [
+    {
+     "call": "brr_hook_menu_object"
+    }
+   ],
+   "patch": "Modern renderer, full colour, [display] hires_menu_models. menu_vehicle_draw_nodes: each part drawn (wheels, the head): CALL object_draw (0x4410C0) -> CALL brr_hook_menu_object (thunks.asm): object_draw as ever, then again with the engine's view globals pointed at menu3d.c's layer, the menu picture's size times its enlargement into the final picture, the projection scales and centre multiplied to match; render.c lays the layer over the composed menu where nothing was drawn over the models"
+  },
+  {
+   "name": "menu_models_character_body",
+   "fix": "menu_models",
+   "address": "0x405A8D",
+   "original": "E8 2E B6 03 00",
+   "code": [
+    {
+     "call": "brr_hook_menu_object"
+    }
+   ],
+   "patch": "Modern renderer, full colour, [display] hires_menu_models. character_select_draw_models (0x40592C): the character's body: CALL object_draw (0x4410C0) -> CALL brr_hook_menu_object (thunks.asm): object_draw as ever, then again with the engine's view globals pointed at menu3d.c's layer, the menu picture's size times its enlargement into the final picture, the projection scales and centre multiplied to match; render.c lays the layer over the composed menu where nothing was drawn over the models"
+  },
+  {
+   "name": "menu_models_character_head",
+   "fix": "menu_models",
+   "address": "0x405A97",
+   "original": "E8 24 B6 03 00",
+   "code": [
+    {
+     "call": "brr_hook_menu_object"
+    }
+   ],
+   "patch": "Modern renderer, full colour, [display] hires_menu_models. character_select_draw_models: the character's head: CALL object_draw (0x4410C0) -> CALL brr_hook_menu_object (thunks.asm): object_draw as ever, then again with the engine's view globals pointed at menu3d.c's layer, the menu picture's size times its enlargement into the final picture, the projection scales and centre multiplied to match; render.c lays the layer over the composed menu where nothing was drawn over the models"
   },
   {
    "name": "data_patch_list",
