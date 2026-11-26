@@ -225,6 +225,38 @@
 #define GF_view_buffer 0x8  /* 8-bit picture, allocated on the first call; null in the file */
 #define GS_vehicle 0x395  /* A vehicle (truck, buggy, helicopter...): 7 records at vehicles (WINRACE.EXE 0x452A90) */
 
+/* The game's records our C reads (GT_<name>): every field at its offset in the game's memory */
+#pragma pack(push, 1)
+typedef struct GT_engine_vertex {  /* The 3D engine's 64-byte vertex record: model_op_vertices and engine_draw_polygon write one per... */
+    int32_t x;  /* +0x00: View-space x in whole units (model_op_vertices: the rotated 16.16 sum >> 16;... */
+    int32_t y;  /* +0x04: View-space y in whole units (grows downward) */
+    int32_t z;  /* +0x08: View-space depth, 16.16 */
+    int32_t screen_y;  /* +0x0C: Screen row in whole pixels: y x proj_scale_y / z + view_centre_y, the division truncated toward... */
+    int32_t screen_x;  /* +0x10: Screen column in whole pixels: x x proj_scale_x / z + view_centre_x; for screen-space records... */
+    int32_t depth;  /* +0x14: Depth value (2^53 - 1) / z, about 2^37 / z for whole z: the depth buffer keeps its top 16 bits... */
+    int32_t u;  /* +0x18: First value the edges and spans interpolate, 16.16: a texture column (poly_setup_perspective... */
+    int32_t v;  /* +0x1C: Second value: a texture row (v / z after poly_setup_perspective, word +0x1E), or the light level... */
+    int32_t shade;  /* +0x20: Third value: a smoothly lit textured polygon's light level (poly_light_smooth_texture writes... */
+    int32_t value4;  /* +0x24: Fourth value: the edge routines and clippers carry it when a descriptor asks for four values;... */
+    struct GT_engine_vertex *next;  /* +0x28: Next vertex of the polygon's ring: the right side's walk (edge_link_offset 0x28) */
+    struct GT_engine_vertex *previous;  /* +0x2C: Previous vertex of the ring: the left side's walk (0x2C) */
+    int32_t index;  /* +0x30: The vertex's number in its model or polygon record: the smooth lighting set-ups pass it to... */
+    uint8_t unused_34[12];
+} GT_engine_vertex;
+typedef char GT_engine_vertex_size_check[sizeof(GT_engine_vertex) == 0x40 ? 1 : -1];
+typedef struct GT_fill_routines {  /* The three routines of a fill descriptor (fill_descriptor +4), where poly_desc (0x5430D0) points:... */
+    void *light;  /* +0x00: Lighting set-up, called once per polygon before clipping when not null (poly_output,... */
+    void *edge;  /* +0x04: Edge routine, called once per side (EAX the ring link to follow, EDI the edge list): edge_scan... */
+    void *span;  /* +0x08: Span routine, called once with both edge lists (ESI left, EBP right, EDI the first row, EAX the... */
+} GT_fill_routines;
+typedef char GT_fill_routines_size_check[sizeof(GT_fill_routines) == 0xC ? 1 : -1];
+typedef struct GT_fill_descriptor {  /* How a polygon is filled: fill_descriptors (0x5430E0) holds 42 in seven groups of six (flat... */
+    uint32_t mode;  /* +0x00: Copied to poly_mode (0x5430CC) */
+    GT_fill_routines routines;  /* +0x04: The lighting set-up, edge and span routines (poly_desc points here) */
+} GT_fill_descriptor;
+typedef char GT_fill_descriptor_size_check[sizeof(GT_fill_descriptor) == 0x10 ? 1 : -1];
+#pragma pack(pop)
+
 /* The game's functions our C calls (GC_<name>(...)), in the registers they take */
 /* font_draw_sprite_char, 0x412918: Draws character EAX in sprite font EDX (a .SPR bank in fonts 0x44B61C; character map at... */
 typedef int16_t GC_font_draw_sprite_char_t(uint8_t, int32_t, int16_t, int16_t);

@@ -31,7 +31,7 @@
 #define SHADE_TABLE    (*(const uint8_t *volatile *)G_shade_table)  /* [level x 256 + colour] */
 #define SIDE_PIXELS    ((uint32_t)brr_view_max_w * (uint32_t)brr_view_max_h)  /* the engine's buffer */
 
-#define FILL_DESCRIPTORS ((uint32_t)G_fill_descriptors)
+#define FILL_DESCRIPTORS ((GT_fill_descriptor *)G_fill_descriptors)
 #define FILL_COUNT       40
 #define SLOTS            (FILL_COUNT + 16)
 
@@ -80,7 +80,7 @@ void brr_shade_census_setup(void)
     if (!stubs)
         return;
     for (i = 0; i < SLOTS; i++) {
-        uint32_t *field = i < FILL_COUNT ? (uint32_t *)(FILL_DESCRIPTORS + 16 * i + 12)
+        uint32_t *field = i < FILL_COUNT ? (uint32_t *)&FILL_DESCRIPTORS[i].routines.span
                                          : (uint32_t *)inline_spans[i - FILL_COUNT];
         uint8_t *stub = stubs + 16 * slots;
         DWORD old;

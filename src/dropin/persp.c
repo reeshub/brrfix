@@ -14,8 +14,8 @@
  * per polygon, after near-plane clipping and before the screen-edge clippers, edge set-up and
  * span_persp (0x444870).
  *
- * The clip vertices of the polygon form a ring (0x40 bytes each, in the pool 0x543410 or the
- * vertex array *0x54A1F8):
+ * The clip vertices of the polygon form a ring (GT_engine_vertex, 0x40 bytes each, in the pool
+ * 0x543410 or the vertex array *0x54A1F8):
  *   +0x08  z, 16.16 view depth: (z << 16) + 1 from engine_draw_polygon's view-space path
  *          (0x441DD8-0x441DDC), 0x400000 (64.0) on a vertex made by clip_edge_near (0x443444);
  *          at least 0x400000 once near clipping has run
@@ -58,12 +58,7 @@
  * wasn't written for: a non-positive w, a texture coordinate of 256 or more, or no end). */
 #include "brrfix.h"
 
-#define POLY_RING   (*(uint8_t *volatile *)G_poly_ring)  /* the polygon's first clip vertex */
-
-#define V_W(v)      (*(int32_t *)((v) + 0x14))
-#define V_U(v)      (*(int32_t *)((v) + 0x18))
-#define V_V(v)      (*(int32_t *)((v) + 0x1C))
-#define V_NEXT(v)   (*(uint8_t **)((v) + 0x28))
+#define POLY_RING   (*(GT_engine_vertex *volatile *)G_poly_ring)  /* the polygon's first clip vertex */
 
 /* w's whole part at most 0x7FFE: span_persp reads the log table at (w >> 16) + 1, and its
  * 32,767 entries end at index 0x7FFF; edge and span steps can't overshoot by a whole unit */
@@ -79,7 +74,7 @@ uint32_t brr_count_persp;                      /* polygons set up here (for a lo
 
 int __cdecl brr_persp_setup(void)
 {
-    uint8_t *first = POLY_RING, *v;
+    GT_engine_vertex *first = POLY_RING, *v;
     uint32_t top = 0;
     int count = 0, shift = 0;
 
@@ -89,13 +84,13 @@ int __cdecl brr_persp_setup(void)
     /* pass 1: check the ring and find the largest w, changing nothing */
     v = first;
     do {
-        int32_t w = V_W(v), u = V_U(v), t = V_V(v);
+        int32_t w = v->depth, u = v->u, t = v->v;
         if (w <= 0 || u >= UV_LIMIT || u <= -UV_LIMIT || t >= UV_LIMIT || t <= -UV_LIMIT
             || ++count > RING_MAX)
             return 0;
         if ((uint32_t)w > top)
             top = (uint32_t)w;
-        v = V_NEXT(v);
+        v = v->next;
         if (!v)
             return 0;
     } while (v != first);
@@ -110,16 +105,16 @@ int __cdecl brr_persp_setup(void)
     /* pass 2: the same vertices, now known to be good */
     v = first;
     do {
-        int32_t w = V_W(v);
+        int32_t w = v->depth;
         int64_t scaled;
         if (w > W_LIMIT)
             w = W_LIMIT;
         scaled = (int64_t)w << shift;  /* at most W_LIMIT */
-        V_W(v) = (int32_t)scaled;
+        v->depth = (int32_t)scaled;
         /* |u| < 2^24 and w' < 2^31: the product fits 55 bits, the result 31 */
-        V_U(v) = (int32_t)(((int64_t)V_U(v) * scaled) >> 24);
-        V_V(v) = (int32_t)(((int64_t)V_V(v) * scaled) >> 24);
-        v = V_NEXT(v);
+        v->u = (int32_t)(((int64_t)v->u * scaled) >> 24);
+        v->v = (int32_t)(((int64_t)v->v * scaled) >> 24);
+        v = v->next;
     } while (v != first);
 
     brr_count_persp++;
