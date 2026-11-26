@@ -38,6 +38,10 @@
         extrn   _brr_splash_hold:near
         extrn   _brr_persp_setup:near
         extrn   _brr_persp_setup_original:dword
+        extrn   _brr_persp_setup_objects:near
+        extrn   _brr_persp_bias:dword
+        extrn   _brr_tunnel_near:near
+        extrn   _brr_tunnel_go:dword
         extrn   _brr_horizon_cull:near
         extrn   _brr_horizon_drawn:near
         extrn   _brr_join_stretch:near
@@ -128,6 +132,8 @@
         public  _brr_hook_hud_draw, _brr_hook_hud_icon, _brr_hook_sprite_scaled
         public  _brr_hook_raw_name, _brr_hook_persp_setup, _brr_hook_scenery_pos, _brr_hook_display_list
         public  _brr_hook_object_matrix, _brr_hook_menu_object
+        public  _brr_hook_persp_objects, _brr_hook_setup_read
+        public  _brr_hook_tunnel_section, _brr_hook_tunnel_mouth
         public  _brr_hook_splash_present, _brr_hook_frame_message
         public  _brr_hook_sound_nearest, _brr_hook_ds_pan
         public  _brr_hook_proj_scale, _brr_hook_landscape_width
@@ -781,6 +787,36 @@ ps_fallback:
 ps_game:
         jmp     dword ptr [_brr_persp_setup_original]   ; 0x446FF0, which returns to our caller
 
+; Site object_persp_setup (model_op_poly_textured stores this in poly_setup_hook 0x5430D4 instead
+; of poly_setup_perspective; called as _brr_hook_persp_setup is): with the depth buffer (how
+; models are drawn) brr_persp_setup_objects (persp.c) sets the polygon up with more precision and
+; sets brr_persp_bias to match; without it, or if that declines, the game's own set-up.
+_brr_hook_persp_objects:
+        test    dword ptr ds:[G_render_flags], 10h
+        jnz     short po_game                   ; no depth buffer: the game's set-up
+        pushfd
+        pushad
+        cld
+        call    _brr_persp_setup_objects        ; EAX = 1 done, 0 not
+        test    eax, eax
+        popad
+        jz      short po_fallback
+        popfd
+        ret
+po_fallback:
+        popfd
+po_game:
+        jmp     dword ptr [_brr_persp_setup_original]
+
+; Sites object_persp_reset_fill and _unlit (poly_clip_and_fill 0x442AFA, poly_output_unlit
+; 0x442C38: MOV EAX,[poly_setup_hook], once per polygon before its set-up) -> CALL here: the
+; perspective spans' bias back to the game's 0x8000, then the same load. Flags and every other
+; register as they were (a CMP EAX,0 follows).
+_brr_hook_setup_read:
+        mov     dword ptr [_brr_persp_bias], 8000h
+        mov     eax, dword ptr ds:[G_poly_setup_hook]
+        ret
+
 ; Site sound_nearest_first (sound_update_vehicles 0x416695-0x4166D3, its loop choosing the next
 ; vehicle whose sounds to gather: the lowest-numbered one not yet done, active (+0x26 >= 0) and
 ; nearer than 0x7FFF) -> CALL here + NOPs: the nearest such vehicle instead (ties: the lower
@@ -898,6 +934,43 @@ om_joined:
         pushad
         call    _brr_join_stretch
         popad
+        ret
+
+; Sites tunnel_order_section (scenery_gather_object 0x416D68, class 19: CALL
+; display_list_add_object_far 0x42C0C4) and tunnel_order_mouth (0x416E35, class 27: CALL
+; display_list_add_ground_object_far 0x42C358), EAX the object -> CALL here: brr_tunnel_near
+; (tunnels.c) says whether the camera is inside the tunnel the piece belongs to; then the near
+; adder (display_list_add_object 0x42BCF8, display_list_add_ground_object 0x42C1A0) if so, or
+; the far one as ever, entered with every register as on entry; it returns to
+; scenery_gather_object, which reads no flags. Both adders keep every register.
+_brr_hook_tunnel_section:
+        pushad
+        push    eax
+        call    _brr_tunnel_near
+        add     esp, 4
+        mov     _brr_tunnel_go, eax
+        popad
+        cmp     dword ptr [_brr_tunnel_go], 0
+        jne     short ts_near
+        push    G_display_list_add_object_far
+        ret
+ts_near:
+        push    G_display_list_add_object
+        ret
+
+_brr_hook_tunnel_mouth:
+        pushad
+        push    eax
+        call    _brr_tunnel_near
+        add     esp, 4
+        mov     _brr_tunnel_go, eax
+        popad
+        cmp     dword ptr [_brr_tunnel_go], 0
+        jne     short tm_near
+        push    G_display_list_add_ground_object_far
+        ret
+tm_near:
+        push    G_display_list_add_ground_object
         ret
 
 ; Sites menu_models_* (the CALL object_draw of menu_vehicle_draw_nodes, menu_jeep_draw_nodes and

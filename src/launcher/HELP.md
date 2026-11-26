@@ -458,17 +458,6 @@ the bottom of the view (DIRT2's road-level shots, two of WATER1's). In the
 copies they're raised just clear of the ground; the low shots stay low. Only
 what that view shows changes.
 
-**Join barrier and block runs (experimental)**
-
-The crash barriers on CITY1, CITY2 and RIG3, the city blocks and the WATER
-levels' platforms are two world units shorter than the spacing the levels
-place them at, so a slit of sky shows at every join of a straight run. With
-this on, each piece is drawn a little longer towards its neighbour, by half
-the gap, so the two meet exactly without overlapping; the ends of a run stay
-as they are. Unlike the other fixes on this tab, nothing is copied: only what
-the Modern renderer draws changes, and the trucks hit the pieces where they
-always did. Experimental, and on by default for testing.
-
 ### One level
 
 **Japan's lost hay bales (Dirt 1)**
@@ -477,6 +466,50 @@ Seven hay bales and three chevron signs on the outside of a bend on Japan
 were left out of every zone, so the game never drew them and trucks drove
 straight through where they stand. In the copy they're back: drawn, and as
 solid as the bales beside them.
+
+### Experimental (drawing only)
+
+Unlike the fixes above, nothing here is copied: only what the Modern renderer
+draws changes, and the trucks hit everything where they always did. These are
+experimental, and on by default for testing.
+
+**Join barrier and block runs**
+
+The crash barriers on CITY1, CITY2 and RIG3, the city blocks and the WATER
+levels' platforms are two world units shorter than the spacing the levels
+place them at, so a slit of sky shows at every join of a straight run. With
+this on, each piece is drawn a little longer towards its neighbour, by half
+the gap, so the two meet exactly without overlapping; the ends of a run stay
+as they are.
+
+**Steady object textures**
+
+The game works out where each pixel of a textured object's polygon falls in
+its texture from whole numbers only, so close up a building's texture could
+shift by a texel or two as the camera moved (Italy's shop fronts). With this
+on, buildings, vehicles and other objects get their textures from fuller
+numbers, as Steady ground textures (Renderer tab) does for the ground. Only
+part of the rounding can go: the rest is the depth the picture is drawn with.
+
+**Join tunnel sections**
+
+The tunnels (Italy's, and those on CHOPPER3, DIRT3 and RUF3) are built from
+pieces that meet exactly, but each piece is drawn on its own, so a slit could
+show where two meet. With this on, each piece is drawn a little longer at the
+ends that meet another, so they overlap slightly inside the tunnel, and each
+mouth a unit longer where it meets the ground.
+
+**Tunnel draw order**
+
+The game paints the ground without depth, in order from far to near with the
+objects, and it puts a tunnel in that order by its far end, so that from
+outside the hill it runs through is painted over it. From inside, ground
+beyond the tunnel's end could then be painted over its walls: the grass that
+popped up near the end of Italy's left-hand tunnel. With this on, while the
+camera is inside a tunnel, that tunnel is put in the order by its near end
+instead, so it's painted after the ground around it, as bright as before.
+With Object lighting set to Original (1996) (Renderer tab), the pieces ahead
+may be lit from their corners rather than by face while you're inside.
 
 ## Audio
 

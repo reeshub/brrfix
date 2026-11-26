@@ -38,6 +38,10 @@
 #define G_menu_hotspot_commit 0x427FAC  /* Finishes adding the hotspot just filled in at index menu_hotspot_count 0x44BF38: draw group -1... */
 #define G_text_lookup 0x42818C  /* A named entry from the loaded language text files; fatal "Language String not found" if none has it */
 #define G_display_list_draw 0x42B8B4  /* Paints the display list far to near: flat lighting and depth off first; per node by type... */
+#define G_display_list_add_object 0x42BCF8  /* Adds a scenery object as a type 0 node: depth = its view depth minus its radius (model table... */
+#define G_display_list_add_object_far 0x42C0C4  /* As display_list_add_object (type 0) but sorted by the object's far edge (depth plus radius), so... */
+#define G_display_list_add_ground_object 0x42C1A0  /* As display_list_add_object but node type 3: before drawing, its drawn versions are fitted to the... */
+#define G_display_list_add_ground_object_far 0x42C358  /* Node type 8, sorted by the far edge (depth plus radius); drawn ground-fitted... */
 #define G_dd_blit_to_window 0x42CD2C  /* Windowed present: Blt (+0x14) of the back surface 0x52D714 onto the primary at the window's... */
 #define G_object_draw 0x4410C0  /* Draws an engine object (0x20-byte record, stack arg): object_transform, object_cull_sphere on... */
 #define G_engine_draw_polygon 0x441BB0  /* Draws one polygon record: +0 type (low byte 0-12) plus 0x100 world or 0x200 view coordinates... */
@@ -122,6 +126,7 @@
 #define G_credits_line 0x44BCE0  /* Index n of the next credits line (CRED_n, 0-27; KNOWLEDGE) */
 #define G_credits_last_tick 0x44BCE4  /* tick_count when the ticker last changed line; credits_tick calls credits_next 128 ticks later */
 #define G_always_sprites 0x44BD88  /* ALWAYS.SPR sprite bank from ALWAYS.WAP (game_load_sprites); sprite 0x11 is the credits ticker's box */
+#define G_draw_fade 0x44BD9F  /* The sun's intensity, 0-255: byte +0x13 of the light record 0x44BD8C, which the engine reads... */
 #define G_menu_background 0x44BDAC  /* Pointer to the menu background copy (view-sized; menu_background_save, menu_background_restore) */
 #define G_shape_info 0x44BDB0  /* Pointer to the array of 0x76-byte .FT records, one per shape slot (shape_load); a record starts... */
 #define G_view_hires 0x44BE5C  /* High-resolution flag: -1 when the race screens run on a 640x480 display (WndProc); set_view then... */
@@ -212,6 +217,7 @@
 #define G_poly_colour 0x542B74  /* Current polygon colour, or the shade-table row or base its span routine looks colours up in (set... */
 #define G_object_view_matrix 0x542BA0  /* 3x3 matrix taking the current object into view space (camera x object, object_draw); translation... */
 #define G_object_current 0x5430B8  /* Object being drawn (object_draw); model_op_if_state tests its byte +0x13 */
+#define G_poly_setup_hook 0x5430D4  /* Per-polygon hook run before clipping: poly_setup_perspective for perspective-textured polygons,... */
 #define G_fill_descriptors 0x5430E0  /* Fill descriptors, 16 bytes each (mode dword, lighting set-up, edge routine, span routine) in... */
 #define G_span_pixels_left 0x54A15C  /* Pixels left in the current span (span fillers) */
 #define G_vertex_normals 0x54A1E4  /* Vertex normals (8 bytes each) of the current level of detail, for smooth lighting */

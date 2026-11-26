@@ -400,6 +400,10 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_DATA_BALES:
     case IDC_DATA_CAMERAS:
     case IDC_DATA_JOIN:
+    case IDC_DATA_EXPERIMENTAL:
+    case IDC_OBJECT_PERSP:
+    case IDC_DATA_TUNNEL_JOIN:
+    case IDC_DATA_TUNNEL_ORDER:
     case IDC_MENU_3D_GROUP:
     case IDC_MENU_HIRES:
     case IDC_THREADS:
@@ -640,6 +644,12 @@ static const struct { int id; const char *text; } tips[] = {
     {IDC_DATA_JOIN, "Experimental: crash barriers, city blocks and the water levels' platforms, which the levels "
                     "place a little further apart than they are long, drawn longer towards each other, so no "
                     "sky shows between them. Only what's drawn changes: nothing is copied, and the races don't change."},
+    {IDC_OBJECT_PERSP, "Experimental: the textures of buildings, vehicles and other objects worked out with more "
+                       "precision than the engine kept, so they stay put as the camera moves (Italy's shop fronts)."},
+    {IDC_DATA_TUNNEL_JOIN, "Experimental: the pieces of the levels' tunnels drawn overlapping a little where they "
+                           "meet, so no slits show between them. Only what's drawn changes."},
+    {IDC_DATA_TUNNEL_ORDER, "Experimental: while the camera is inside a tunnel, that tunnel is drawn after the "
+                            "ground around it, so grass beyond its end no longer shows through its walls (Italy)."},
     {IDC_DATA_BALES, "Japan's seven hay bales and three chevrons, which the level left out, so they were never "
                      "drawn and trucks drove through them: put back."},
     {IDC_HUD43, "The race dashboard's pixels 1.2 times taller than wide, as the 320x200 art looked on a 1996 4:3 "

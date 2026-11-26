@@ -120,3 +120,78 @@ int __cdecl brr_persp_setup(void)
     brr_count_persp++;
     return 1;
 }
+
+/* Steady object textures ([display] object_perspective, experimental; fix object_perspective;
+ * the director's Italy playtest, 2026-11-26: the shop fronts glitched). The models' textured
+ * polygons are perspective-correct already (model_op_poly_textured 0x4417E0 installs the same
+ * poly_setup_perspective, site object_persp_setup at 0x4417EB), but they're drawn with the depth
+ * buffer, so the spans (span_persp_z 0x4446C0, span_persp_lit_z 0x4449E0, span_persp_gouraud_z
+ * 0x444CE0) test and write w's whole part as the depth: w can't be scaled as above. The model's
+ * vertices are also shared between its polygons, and only +0x18 and +0x1C are written afresh
+ * for each one, so w mustn't change anyway.
+ *
+ * Each pixel those spans compute exp[log(u/z) - (log(w) - 0x8000)], whole parts only, the log
+ * table being log2(n) x 4,096 read at n + 1 (0x54B740; n = 2 gives 0x1000). So instead:
+ *   - u/z = u x (w + 0x8000) / 2^24 with its fraction, and likewise v/z: at s = 0 the game's
+ *     value, except that w + 1/2 cancels on average the span's log(w + 1) of a w rounded down;
+ *   - both scaled by 2^s, the same s for the whole polygon, the largest (up to 15) that keeps
+ *     them at most W_LIMIT;
+ *   - brr_persp_bias = 0x8000 - 4,096 s, which the three spans subtract instead of 0x8000
+ *     (sites object_persp_bias_*: SUB EBX,0x8000 -> SUB EBX,[brr_persp_bias], also 6 bytes),
+ *     so that the 2^s cancels exactly. Sites object_persp_reset_* put 0x8000 back before
+ *     every polygon's set-up (poly_clip_and_fill 0x442AFA and poly_output_unlit 0x442C38 read
+ *     poly_setup_hook there), so a polygon set up by the game always gets the game's bias.
+ * u/z's rounding (up to a texel at 8,192 units, two at 16,384) goes; w's remains, half as much
+ * on average. Without the depth buffer, or for a ring this wasn't written for, the thunk runs
+ * the game's own set-up. */
+int32_t brr_persp_bias = 0x8000;
+uint32_t brr_count_persp_objects;              /* polygons set up here (for a log line) */
+
+#define SHIFT_MAX   15
+
+int __cdecl brr_persp_setup_objects(void)
+{
+    GT_engine_vertex *first = POLY_RING, *v;
+    uint32_t top = 0;
+    int count = 0, shift = 0;
+
+    if (!first)
+        return 1;
+
+    v = first;
+    do {
+        int32_t w = v->depth, u = v->u, t = v->v;
+        int64_t big;
+        uint32_t a, b;
+        if (w <= 0 || u < 0 || u >= UV_LIMIT || t < 0 || t >= UV_LIMIT || ++count > RING_MAX)
+            return 0;
+        big = (int64_t)w + 0x8000;
+        a = (uint32_t)(((int64_t)u * big) >> 24);  /* under 2^24 x 2^31.1 / 2^24 */
+        b = (uint32_t)(((int64_t)t * big) >> 24);
+        if (a > top)
+            top = a;
+        if (b > top)
+            top = b;
+        v = v->next;
+        if (!v)
+            return 0;
+    } while (v != first);
+
+    if (top > (uint32_t)W_LIMIT)
+        return 0;  /* only right at the near plane: the game's set-up */
+    /* every value is under (top + 1) x 2^s once scaled, with its fraction */
+    while (shift < SHIFT_MAX && (((uint64_t)top + 1) << (shift + 1)) - 1 <= (uint64_t)W_LIMIT)
+        shift++;
+
+    v = first;
+    do {
+        int64_t big = (int64_t)v->depth + 0x8000;
+        v->u = (int32_t)(((int64_t)v->u * big) >> (24 - shift));
+        v->v = (int32_t)(((int64_t)v->v * big) >> (24 - shift));
+        v = v->next;
+    } while (v != first);
+
+    brr_persp_bias = 0x8000 - (shift << 12);
+    brr_count_persp_objects++;
+    return 1;
+}

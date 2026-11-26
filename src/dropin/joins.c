@@ -24,7 +24,20 @@
  * coordinate v along that axis is drawn at s v + c: its ends move out by their extensions.
  * model_op_vertices reads both (view = (matrix x vertex + position) >> 16). The table of joins
  * is made the first time a level's object is drawn, and again whenever an object drawn isn't the
- * one it was made from (another level), so it needs no hook of its own. */
+ * one it was made from (another level), so it needs no hook of its own.
+ *
+ * Tunnels ([data] tunnel_joins, experimental; the director's Italy playtest, 2026-11-26: slits
+ * in the tunnels). Their pieces (classes 19, 20, 27 and 28: Italy's ITITUNN1-3, and the other
+ * levels' tunnels) meet within a unit once Close map gaps is on, but each is drawn through its
+ * own matrix, so their shared edges round to different pixels and a crack can show. Each end
+ * that faces another tunnel piece (whole quarters, no pitch or roll, any shapes, on the same
+ * line within MAX_ACROSS, the faces -1 to 3 apart) is drawn OVERLAP world units past where the
+ * two meet, inside an opaque tunnel where the overlap can't be seen; and a mouth (class 27) with
+ * one joined end is drawn MOUTH_EXT model units longer at its open end too, over the line where
+ * it meets the ground. The same stretch as the runs above.
+ *
+ * Site join_runs also carries tunnels.c's brightness for near-sorted tunnel pieces ([data]
+ * tunnel_order): brr_tunnel_fade, first, for every level object drawn. */
 #include "brrfix.h"
 #include "fixes.h"
 #include <string.h>
@@ -35,6 +48,9 @@
 #define MAX_GAP       3                  /* world units between facing ends */
 #define MAX_ACROSS    1
 #define MAX_HEIGHT    48
+#define OVERLAP       2                  /* tunnels: world units each joint is drawn overlapped */
+#define TUNNEL_RISE   1024               /* tunnels: the most two joined pieces' heights differ */
+#define MOUTH_EXT     2                  /* model units a mouth's open end is drawn longer */
 
 /* Classes not drawn, and those fitted to the ground as they're drawn (levels.md) */
 static int skipped_class(int c) { return c == 10 || c == 11 || c == 14 || c == 15 || (c >= 21 && c <= 31) || c == 35 || c == 36; }
@@ -87,6 +103,103 @@ static void extend(struct piece *p, int model_hi_end, int gap)
         *e = (uint8_t)gap;               /* half the gap in world units: the gap in model units */
 }
 
+static int tunnel_class(int c) { return c == 19 || c == 20 || c == 27 || c == 28; }
+
+/* A tunnel piece, for the tunnel pass: its faces along both world axes */
+struct tend {
+    int index;
+    const uint8_t *box;
+    int32_t y;
+    int32_t at[2];                       /* where it's drawn along world x (0) and z (1) */
+    int32_t low[2], high[2];             /* its faces along each */
+    uint8_t axis[2];                     /* the model axis along each (0 x, 2 z) */
+    signed char sign[2];                 /* 1 when that model axis points along + the world's */
+    uint8_t mouth;
+};
+
+/* draw a tunnel piece's world-low or world-high face along w ext model units further out */
+static int tunnel_extend(struct piece *p, const struct tend *t, int w, int at_high, int ext)
+{
+    uint8_t *e;
+    if (p->axis == NO_AXIS) {
+        p->axis = t->axis[w];
+        p->lo = p->axis ? i16(t->box + 0xA) : i16(t->box + 2);
+        p->hi = p->axis ? i16(t->box + 8) : i16(t->box);
+        p->ext_lo = p->ext_hi = 0;
+    } else if (p->axis != t->axis[w]) {
+        return 0;                        /* drawn longer along one axis only */
+    }
+    e = (t->sign[w] > 0) == (at_high != 0) ? &p->ext_hi : &p->ext_lo;
+    if (ext > *e)
+        *e = (uint8_t)ext;
+    return 1;
+}
+
+static void tunnel_pass(const uint8_t *base, int count, const uint8_t *info, int snap)
+{
+    struct tend *t = (struct tend *)alloc(sizeof(struct tend) * (uint32_t)(count ? count : 1));
+    int n = 0, i, j, w, joints = 0, joined = 0;
+    if (!t)
+        return;
+    for (i = 0; i < count; i++) {
+        const uint8_t *obj = base + i * OBJECT_SIZE;
+        uint16_t yaw = (uint16_t)i16(obj + 0xE);
+        int16_t shape = i16(obj + 0x20), cls = i16(obj + 0x22);
+        struct tend *k;
+        int m, quarter;
+        if (!tunnel_class(cls) || i16(obj + 0xC) || i16(obj + 0x10) || (yaw & 0x3FFF) || shape < 0
+            || (pieces[i].axis != NO_AXIS))
+            continue;
+        quarter = yaw >> 14;
+        k = &t[n++];
+        k->index = i;
+        k->box = info + FT_SIZE * shape;
+        k->y = i32(obj + 4);
+        k->at[0] = drawn(i32(obj), snap);
+        k->at[1] = drawn(i32(obj + 8), snap);
+        k->mouth = cls == 27;
+        for (m = 0; m <= 2; m += 2) {
+            const signed char *dir = m ? PLUS_Z[quarter] : PLUS_X[quarter];
+            int world = dir[0] ? 0 : 1, sign = dir[0] ? dir[0] : dir[1];
+            int32_t lo = m ? i16(k->box + 0xA) : i16(k->box + 2), hi = m ? i16(k->box + 8) : i16(k->box);
+            k->axis[world] = (uint8_t)m;
+            k->sign[world] = (signed char)sign;
+            k->low[world] = sign > 0 ? k->at[world] + lo : k->at[world] - hi;
+            k->high[world] = sign > 0 ? k->at[world] + hi : k->at[world] - lo;
+        }
+    }
+    for (i = 0; i < n; i++)
+        for (j = 0; j < n; j++) {
+            const struct tend *a = &t[i], *b = &t[j];
+            if (i == j || b->y - a->y > TUNNEL_RISE || a->y - b->y > TUNNEL_RISE)
+                continue;
+            for (w = 0; w < 2; w++) {
+                int32_t across = b->at[1 - w] - a->at[1 - w], gap = b->low[w] - a->high[w];
+                if (across > MAX_ACROSS || across < -MAX_ACROSS || gap < -1 || gap > MAX_GAP)
+                    continue;
+                /* each end gap + OVERLAP model units: the two meet OVERLAP world units deep */
+                if (tunnel_extend(&pieces[a->index], a, w, 1, gap + OVERLAP)
+                    & tunnel_extend(&pieces[b->index], b, w, 0, gap + OVERLAP))
+                    joints++;
+            }
+        }
+    for (i = 0; i < n; i++) {
+        struct piece *p = &pieces[t[i].index];
+        if (p->axis == NO_AXIS)
+            continue;
+        if (t[i].mouth && !p->ext_lo != !p->ext_hi) {
+            if (!p->ext_lo)
+                p->ext_lo = MOUTH_EXT;
+            else
+                p->ext_hi = MOUTH_EXT;
+        }
+        joined++;
+    }
+    HeapFree(GetProcessHeap(), 0, t);
+    if (joins_logged < 8)
+        brr_log("joins: %d tunnel pieces drawn overlapped at %d joints ([data] tunnel_joins)", joined, joints);
+}
+
 static void build(const uint8_t *base, int count)
 {
     const uint8_t *info = *(const uint8_t *const *)G_shape_info;
@@ -117,7 +230,7 @@ static void build(const uint8_t *base, int count)
         p->shape = i16(obj + 0x20);
         p->axis = NO_AXIS;
         p->ext_lo = p->ext_hi = 0;
-        if (skipped_class(i16(obj + 0x22)) || pitch || roll || (yaw & 0x3FFF) || p->shape < 0)
+        if (!cfg.data_join_runs || skipped_class(i16(obj + 0x22)) || pitch || roll || (yaw & 0x3FFF) || p->shape < 0)
             continue;
         box = info + FT_SIZE * p->shape;  /* max x, min x, max y, min y, max z, min z */
         len_x = i16(box) - i16(box + 2);
@@ -181,7 +294,9 @@ static void build(const uint8_t *base, int count)
             p->axis = NO_AXIS;
     }
     HeapFree(GetProcessHeap(), 0, c);
-    if (joins_logged++ < 8)
+    if (cfg.data_tunnel_joins)
+        tunnel_pass(base, count, info, snap);
+    if (joins_logged++ < 8 && cfg.data_join_runs)
         brr_log("joins: %d level pieces drawn joined at %d joins (of %d objects; [data] join_runs)", joined, joins, count);
 }
 
@@ -206,6 +321,10 @@ void __cdecl brr_join_stretch(void)
     if (offset >= (uint32_t)count * OBJECT_SIZE || offset % OBJECT_SIZE)
         return;
     i = (int)(offset / OBJECT_SIZE);
+    if (cfg.data_tunnel_order)
+        brr_tunnel_fade(obj, i);
+    if (!cfg.data_join_runs && !cfg.data_tunnel_joins)
+        return;
     if (base != table_base || count != table_count || !pieces || !same_record(&pieces[i], obj))
         build(base, count);
     if (!pieces || i >= table_count || pieces[i].axis == NO_AXIS)

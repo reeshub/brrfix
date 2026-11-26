@@ -46,11 +46,16 @@ static int rule(int fix, int *known)
     case FIX_object_lighting: return cfg.object_lighting && brr_renderer_active;
     case FIX_sort_footprint: return cfg.sort_footprint && brr_renderer_active;
     case FIX_ground_perspective: return cfg.ground_perspective && brr_renderer_active;
+    /* objects' textures from u/z with its fraction (persp.c; experimental) */
+    case FIX_object_perspective: return cfg.object_perspective && brr_renderer_active;
     case FIX_close_gaps: return cfg.close_gaps && brr_renderer_active;
     /* level pieces drawn on the multiple of 256, unless the Data tab's copies have them there */
     case FIX_scenery_snap: return cfg.close_gaps && brr_renderer_active && !brr_data_gaps_everywhere;
-    /* barriers and blocks in straight runs drawn joined (joins.c; experimental, the Data tab) */
-    case FIX_join_runs: return cfg.data_join_runs && brr_renderer_active;
+    /* barriers and blocks in straight runs, and tunnels, drawn joined (joins.c; experimental, the
+     * Data tab); its hook also lights tunnel_order's near-sorted pieces as before (tunnels.c) */
+    case FIX_join_runs: return (cfg.data_join_runs || cfg.data_tunnel_joins || cfg.data_tunnel_order) && brr_renderer_active;
+    /* the tunnel the camera is in painted after the ground around it (tunnels.c; experimental) */
+    case FIX_tunnel_order: return cfg.data_tunnel_order && brr_renderer_active;
     /* the menus' models drawn again at the final picture's resolution (menu3d.c) */
     case FIX_menu_models: return cfg.hires_menu_models && brr_renderer_active && brr_full_colour;
     case FIX_data: return brr_data_active;  /* the game reads the Data tab's copies (datafix.c) */

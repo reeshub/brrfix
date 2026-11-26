@@ -54,12 +54,15 @@ struct brr_config {
     int object_lighting;     /* [display] object_lighting: far objects lit after effects (the game left them unlit) */
     int sort_footprint;      /* [display] sort_footprint: objects drawn in order of their footprint, not their height */
     int ground_perspective;  /* [display] ground_perspective: every textured ground square perspective-correct (persp.c) */
+    int object_perspective;  /* [display] object_perspective: objects' textures from fuller-precision u/z (persp.c; experimental) */
     int close_gaps;          /* [display] close_gaps: level pieces one unit apart drawn together; exact edge slopes */
     int data_close_gaps;     /* [data] close_gaps: copies of MAP.DAT with pieces one unit apart moved together (datafix.c) */
     int data_collision;      /* [data] collision: copies of MAP.GRP whose zones cover their objects' footprints */
     int data_dirt1_bales;    /* [data] dirt1_bales: DIRT1's MAP.GRP with a zone for its ten lost objects */
     int data_cameras;        /* [data] cameras: level scripts with trackside cameras raised out of the ground */
     int data_join_runs;      /* [data] join_runs: straight runs of barriers and blocks drawn joined (joins.c) */
+    int data_tunnel_joins;   /* [data] tunnel_joins: tunnel pieces drawn overlapping at their joints (joins.c) */
+    int data_tunnel_order;   /* [data] tunnel_order: the tunnel the camera is in drawn after the ground (tunnels.c) */
     int horizon_culling;     /* [display] horizon_culling: skip what nearer ground will paint over (horizon.c) */
     int threads;             /* [display] threads: threads composing the Modern renderer's picture (threads.c,
                               * PATCHNT.DLL); 0 = auto (the processors, up to 9), 1 = the game's thread only */
@@ -296,6 +299,11 @@ int brr_menu_background_at(int mx, int my);  /* render.c */
 extern uint32_t brr_menu3d_frame;
 extern int brr_menu3d_go;
 void __cdecl brr_join_stretch(void);      /* joins.c */
+void brr_hook_tunnel_section(void);        /* thunks.asm: sites tunnel_order_section, tunnel_order_mouth */
+void brr_hook_tunnel_mouth(void);
+int __cdecl brr_tunnel_near(const uint8_t *obj);  /* tunnels.c */
+void brr_tunnel_fade(const uint8_t *obj, int index);
+extern volatile uint32_t brr_tunnel_go;
 void brr_hook_display_list(void);          /* thunks.asm: site display_list_call */
 void __cdecl brr_horizon_cull(void);       /* horizon.c */
 void brr_hook_sound_nearest(void);         /* thunks.asm: site sound_nearest_first */
@@ -315,6 +323,11 @@ extern int64_t brr_horizon_time, brr_horizon_frames, brr_horizon_draw_time;
 void __cdecl brr_horizon_drawn(void);
 int __cdecl brr_persp_setup(void);         /* persp.c */
 extern uint32_t brr_persp_setup_original, brr_count_persp;
+void brr_hook_persp_objects(void);         /* thunks.asm: site object_persp_setup */
+void brr_hook_setup_read(void);            /* thunks.asm: sites object_persp_reset_* */
+int __cdecl brr_persp_setup_objects(void); /* persp.c */
+extern int32_t brr_persp_bias;             /* persp.c: sites object_persp_bias_* */
+extern uint32_t brr_count_persp_objects;
 void brr_hook_sprite_scaled(void);
 int brr_hud_overlay(const uint8_t *origin, int w, int h, void *out, int out_w, int out_h, int out_pitch,
                     int px, int py, int sx, int sy, const uint32_t *colours, int again);

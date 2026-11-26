@@ -1518,6 +1518,10 @@ void brr_display_list_report(void)
         brr_log("ground perspective: %lu ground polygons set up with the precise perspective",
                 (unsigned long)brr_count_persp);
     brr_count_persp = 0;
+    if (brr_count_persp_objects)
+        brr_log("object perspective: %lu object polygons set up with the precise perspective",
+                (unsigned long)brr_count_persp_objects);
+    brr_count_persp_objects = 0;
     if (brr_edge_squares)
         brr_log("draw distance: %lu squares at the screen's sides nearer than 8 squares filled in (the near "
                 "area's 4:3 shape left them out)", (unsigned long)brr_edge_squares);
