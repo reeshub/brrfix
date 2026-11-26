@@ -121,6 +121,8 @@ struct brr_config {
     int debug_horizon_log;          /* tests: N: the coverage line for N frames from tick 300; 999: no culling, timed (horizon.c) */
     int debug_shot_tick;            /* tests: save the full-colour picture at this race tick */
     int debug_threads_check;        /* tests: each picture composed again on one thread and compared (render.c) */
+    int debug_shot_every, debug_shot_count;  /* tests: a series of pictures (and sky models), every N race ticks */
+    int debug_demo_ticks;           /* tests: the attract demo's race lasts this many ticks (0: the game's 2,101) */
     int debug_shade_no_corners;     /* tests: smooth shading without the corners' fractions */
     int debug_patch_dump;           /* tests: BRRFIX-PATCHES.TXT, every site's bytes after patching (patch-matrix) */
     int debug_close_ups;            /* tests: with object_detail, the drivers' heads' close-up versions at any distance too */
@@ -303,6 +305,12 @@ void brr_hook_sky_draw(void);
 int brr_sky_begin(const uint8_t *picture, int pic_w, int pic_h, int pitch, int sx, int sy, int lx, int ly);
 int brr_sky_view_of_row(int gy);
 void brr_sky_span(uint32_t *out, int fx, int fy, int count, int i);
+struct brr_sky_info {               /* a view's sky model, for [debug] shot_every (80 bytes) */
+    int32_t ox, oy, width, height;  /* the view in the game's picture */
+    double cx, cy, psx, psy, nx, ny, height_d, pitch;
+};
+int brr_sky_views(struct brr_sky_info *out, int max, int *layout);
+int brr_render_shown(const uint8_t **pixels, int *w, int *h);
 uint32_t __cdecl brr_render_mode(uint32_t windowed);
 void brr_hook_dd_setup(void);
 /* The draw distance: site render_view_entry (thunks.asm) draws each view with the

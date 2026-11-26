@@ -843,6 +843,17 @@ static uint8_t *shown_pixels;
 static const uint8_t *shown_origin;
 static int shown_w, shown_h, replaying, shown_hud;
 
+/* The copy of the game picture last composed (for [debug] shot_every); 0 if there is none */
+int brr_render_shown(const uint8_t **pixels, int *w, int *h)
+{
+    if (!shown_pixels || !shown_origin)
+        return 0;
+    *pixels = shown_pixels;
+    *w = shown_w;
+    *h = shown_h;
+    return 1;
+}
+
 /* The final picture in 32 bits at out_w x out_h into out (rows out_pitch pixels apart);
  * 0 when there's nothing to compose. */
 int brr_render_compose32(uint32_t *out, int out_w, int out_h, int out_pitch)
