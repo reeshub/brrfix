@@ -86,6 +86,10 @@
   {"section": "display", "key": "quit_confirm", "type": "int", "default": 1},
   {"section": "display", "key": "hud_aspect43", "type": "int", "default": 0, "launcher": {"control": "IDC_HUD43"}},
   {"section": "display", "key": "colour_animation", "type": "int", "default": 1, "launcher": {"control": "IDC_COLOUR_ANIM"}},
+  {"section": "display", "key": "frame_display", "type": "choice", "default": "off",
+   "choices": [{"value": "off", "number": 0, "label": "Off"}, {"value": "fps", "number": 1, "label": "Frame rate"},
+               {"value": "graph", "number": 2, "label": "Frame rate and graph"}],
+   "other": 0, "launcher": {"control": "IDC_FRAME_DISPLAY", "list": "frame_displays"}},
   {"section": "display", "key": "aspect", "type": "choice", "default": "4:3", "field": "window_aspect43", "hidden": true,
    "choices": [{"value": "4:3", "number": 1}, {"value": "square", "number": 0}], "other": 0},
 
@@ -107,6 +111,9 @@
   {"section": "clock", "key": "vsync", "type": "int", "default": 0, "launcher": {"control": "IDC_VSYNC", "custom": true}},
   {"section": "clock", "key": "pacing", "type": "choice", "default": "dropin", "field": "pacing_dropin",
    "choices": [{"value": "dropin", "number": 1}, {"value": "cnc-ddraw", "number": 0}], "other": 1},
+  {"section": "clock", "key": "pace", "type": "choice", "default": "start", "field": "pace_present",
+   "choices": [{"value": "present", "number": 1, "label": "When shown"}, {"value": "start", "number": 0, "label": "Frame start"}],
+   "other": 0, "launcher": {"control": "IDC_PACE", "list": "paces"}},
 
   {"section": "interpolation", "key": "delay", "type": "milli", "default": "2.0", "field": "interp_delay_milli", "min": 0, "max": 8000},
 
@@ -190,6 +197,8 @@
   {"section": "debug", "key": "threads_check", "type": "int", "default": 0},
   {"section": "debug", "key": "shade_no_corners", "type": "int", "default": 0},
   {"section": "debug", "key": "patch_dump", "type": "int", "default": 0},
-  {"section": "debug", "key": "close_ups", "type": "int", "default": 0}
+  {"section": "debug", "key": "close_ups", "type": "int", "default": 0},
+  {"section": "debug", "key": "count_pixels", "type": "int", "default": 0},
+  {"section": "debug", "key": "pace_ab", "type": "int", "default": 0}
  ]
 }

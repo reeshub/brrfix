@@ -214,7 +214,8 @@ static int returning;     /* the window is back after the game */
 static int page_of(int id)
 {
     int i;
-    if (id == IDC_THREADS || id == IDC_THREADS_LABEL)  /* numbered outside their page's hundred */
+    /* numbered outside their page's hundred: the Advanced tab's later rows */
+    if (id == IDC_THREADS || id == IDC_THREADS_LABEL || (id >= IDC_ADVANCED_MORE && id <= IDC_ADVANCED_MORE_LAST))
         id = IDC_PAGE_ADVANCED;
     for (i = 0; i < TAB_COUNT; i++)
         if (id >= tab_pages[i] && id < tab_pages[i] + 100)
@@ -392,6 +393,11 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_DATA_BALES:
     case IDC_THREADS:
     case IDC_THREADS_LABEL:
+    case IDC_FRAME_GROUP:
+    case IDC_FRAME_DISPLAY:
+    case IDC_FRAME_DISPLAY_LABEL:
+    case IDC_PACE:
+    case IDC_PACE_LABEL:
         return !fresh;
     }
     return 0;
@@ -665,6 +671,10 @@ static const struct { int id; const char *text; } tips[] = {
     {IDC_LOG, "Writes BRRFIX.LOG next to the launcher: what was fixed, for bug reports."},
     {IDC_THREADS, "Modern renderer, full colour: how many processor cores make each picture at once. Automatic uses "
                   "them all (up to 9); 1 turns it off. The picture is the same either way (see Help)."},
+    {IDC_FRAME_DISPLAY, "Shows the frame rate in the picture's bottom right corner, or the frame rate and a graph of "
+                        "the last frames' times, split into what took them (see Help)."},
+    {IDC_PACE, "When shown: each picture is worked out for the moment it's handed to the screen, and handed over "
+               "then, for steadier motion. Frame start: for when the frame starts, as before (see Help)."},
     {IDC_RELEASES, "Opens github.com/reeshub/brrfix/releases in your web browser, to see if there's a newer version."},
     {IDC_DRAWDIST, "How far the ground, scenery and other vehicles are drawn: the options menu's sliders, or 25, "
                    "44 or 60 squares (the most the engine's numbers allow). Further costs frame rate."},

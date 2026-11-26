@@ -80,6 +80,7 @@
         extrn   _brr_orig_present_window:dword
         extrn   _brr_render_before_present:near
         extrn   _brr_sky_draw:near
+        extrn   _brr_mark:near
         extrn   _brr_render_after_present:near
         extrn   _brr_menu_mouse:near
         extrn   _brr_music_reassert:near
@@ -358,7 +359,13 @@ present_done:
 
 ; Site sky_draw_call (render_view, 0x4176F6): CALL sky_draw(ground, sky), stdcall, with the
 ; game's code keeping every register but EAX. brr_sky_draw (cdecl) records the view and calls it.
+; brr_mark (frametime.c) times the frame's stages: 2 the sky, 3 what follows it.
 _brr_hook_sky_draw:
+        pushad
+        push    2
+        call    _brr_mark
+        add     esp, 4
+        popad
         push    ecx
         push    edx
         push    dword ptr [esp + 16]            ; sky
@@ -367,6 +374,11 @@ _brr_hook_sky_draw:
         add     esp, 8
         pop     edx
         pop     ecx
+        pushad
+        push    3
+        call    _brr_mark
+        add     esp, 4
+        popad
         ret     8
 
 ; Site scn_commit_call: scn_load's CALL menu_hotspot_commit (0x427FAC, which keeps EBX, ECX
@@ -726,13 +738,18 @@ _brr_hook_landscape_width:
 ; own call leaves it, but EAX, which render_view doesn't read after either.
 _brr_hook_hud_draw:
         pushad
+        push    7                               ; brr_mark: the HUD
+        call    _brr_mark
         push    1
         call    _brr_hud_begin
-        add     esp, 4
+        add     esp, 8
         popad
         call    dword ptr [_brr_orig_hud_draw]
         pushad
         call    _brr_hud_end
+        push    8                               ; brr_mark: the rest of the view
+        call    _brr_mark
+        add     esp, 4
         popad
         ret
 
@@ -902,13 +919,18 @@ fm_hold:
 
 _brr_hook_hud_icon:
         pushad
+        push    7                               ; brr_mark: the HUD
+        call    _brr_mark
         push    0
         call    _brr_hud_begin
-        add     esp, 4
+        add     esp, 8
         popad
         call    dword ptr [_brr_orig_hud_icon]
         pushad
         call    _brr_hud_end
+        push    8                               ; brr_mark: the rest of the view
+        call    _brr_mark
+        add     esp, 4
         popad
         ret
 
@@ -1040,6 +1062,11 @@ cam4_done:
 ; the options, the config file and auto detail never see ours (the game's own trick for its
 ; special screens, 0x423B5C). EAX, render_view's result, is kept.
 _brr_hook_render_view:
+        pushad
+        push    1
+        call    _brr_mark
+        add     esp, 4
+        popad
         push    dword ptr ds:[G_texture_distance]
         push    dword ptr ds:[G_detail_level]
         push    eax
@@ -1054,6 +1081,11 @@ rv_texture_kept:
         call    _brr_tramp_render_view
         pop     dword ptr ds:[G_detail_level]
         pop     dword ptr ds:[G_texture_distance]
+        pushad
+        push    0
+        call    _brr_mark
+        add     esp, 4
+        popad
         ret
 
 ; Site landscape_walk_call: render_view's CALL 0x41D5E4 (the landscape walk) comes here:

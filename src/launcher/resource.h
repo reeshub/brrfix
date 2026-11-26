@@ -122,6 +122,16 @@
 #define IDC_DATA_LEVELS  1905
 #define IDC_DATA_BALES   1906
 
+/* the Advanced tab's Frames group (the Modern renderer's): ids 1800-1849, which launcher.c's
+ * page_of puts on the Advanced page */
+#define IDC_ADVANCED_MORE       1800
+#define IDC_ADVANCED_MORE_LAST  1849
+#define IDC_FRAME_GROUP         1800
+#define IDC_FRAME_DISPLAY_LABEL 1801
+#define IDC_FRAME_DISPLAY       1802
+#define IDC_PACE_LABEL          1803
+#define IDC_PACE                1804
+
 /* Updates */
 #define IDC_PAGE_UPDATES 1700
 #define IDC_VERSION      1701

@@ -744,6 +744,51 @@ It needs PATCHNT.DLL next to Big Red Racing.exe (it's in the zip), and
 Windows XP or later, Wine or Proton; without it, the game's own thread does
 the work. Try 1 if you suspect a problem with it.
 
+### Frames (Modern renderer)
+
+**Frame display**
+
+A small display in the picture's bottom right corner, in menus and races:
+
+- **Off** (the default).
+- **Frame rate:** the pictures shown each second, worked out twice a second.
+  With the Framerate cap at Display rate it should sit at your screen's
+  refresh rate; if it's lower, your PC can't draw the races that fast (a
+  lower Max limit on the Display tab helps most).
+- **Frame rate and graph:** the frame rate, the average time between
+  pictures in milliseconds, and a graph of the last 64 pictures. Each is a
+  column as tall as the time from the picture before it; the dotted line is
+  the time one picture should take at the Framerate cap (the graph's top is
+  twice that, or more when pictures take longer). Each column is split, from
+  the bottom, into what took the time:
+  - **T** (blue): the game's ticks, its physics and computer drivers (races
+    only);
+  - **G** (green): the game drawing the race;
+  - **C** (yellow): Big Red Launcher composing the picture (full colour, the
+    sky, the shading, the race dashboard);
+  - **P** (red): presenting, handing the picture to the screen;
+  - **-** (grey): everything else (the menus' own work, for one);
+  - **W** (dark grey): waiting, as the Framerate cap holds the game back.
+
+  So a column reaching the dotted line with dark grey at its top is a picture
+  that was ready in time; a column taller than the line came late.
+
+**Pacing**
+
+When the game works out where everything is for each picture:
+
+- **Frame start** (the default): when the game starts each picture. The picture is
+  then shown when it's ready, a little later each time by however long it
+  took to draw.
+- **When shown:** for the moment the picture will be handed to the screen.
+  Big Red Launcher sets those moments a steady distance apart (with Display
+  rate, the screen's own refresh, measured where Windows can measure it), the
+  game works out and draws the picture, and the launcher hands it over at its
+  moment. Motion should be steadier, as every picture shows the moment it's
+  seen.
+
+The physics, and how fast the game runs, are the same either way.
+
 ## Updates
 
 Shows this Big Red Launcher's version and the day it was built. **Open the

@@ -612,6 +612,7 @@ const uint8_t *brr_render_compose(int out_w, int out_h, int out_pitch)
             widen_background(pixels, pitch, out, out_w, out_h, out_pitch, &l, NULL);
     }
     brr_hud_overlay(pixels, w, h, out, out_w, out_h, out_pitch, l.x, l.y, l.sx, l.sy, NULL, 0);
+    brr_frame_display_draw(out, out_w, out_h, out_pitch, NULL);
     final_w = out_w;
     final_h = out_h;
     log_layout(w, h, out_w, out_h, &l);
@@ -849,8 +850,9 @@ int brr_render_compose32(uint32_t *out, int out_w, int out_h, int out_pitch)
     static struct compose_job job;
     const uint8_t *pixels, *origin;
     int w, h, pitch, bands;
-    int64_t started, in_sky, in_bands;
+    int64_t started, in_sky, in_bands, hud_began, in_hud;
     struct layout l;
+    int64_t began = brr_qpc(), sky_began, prepared, filled, laid;  /* the clock log's split of composing */
     if (!brr_full_colour || out_w <= 0 || out_h <= 0)
         return 0;
     if (replaying && shown_origin) {
@@ -889,28 +891,38 @@ int brr_render_compose32(uint32_t *out, int out_w, int out_h, int out_pitch)
     job.out_h = out_h;
     job.out_pitch = out_pitch;
     job.l = l;
-    in_sky = brr_qpc();
+    sky_began = brr_qpc();
     job.sky = brr_sky_begin(origin, w, h, pitch, l.sx, l.sy, l.x, l.y) > 0;
-    in_sky = brr_qpc() - in_sky;
+    prepared = brr_qpc();
+    in_sky = prepared - sky_began;
     if (!replaying)  /* a fade's steps keep the splash the picture was shown as */
         splash_shown = brr_splash_on;
     job.picture = !(wide_menus(w, h) && splash_shown && draw_splash_wide(out, out_w, out_h, out_pitch, &l, colours));
     job.widen = job.picture && wide_menus(w, h)
              && widen_prepare(pixels, pitch, out_w, out_h, out_pitch, &l, colours);
     /* the race HUD (hud.c) on top; a fade's steps keep the HUD the picture was shown with */
+    hud_began = brr_qpc();
     if (!replaying)
         job.hud = shown_hud = brr_hud_prepare(origin, w, h, out_w, out_h, out_pitch, l.x, l.y, l.sx, l.sy, colours, 0);
     else
         job.hud = shown_hud && brr_hud_prepare(origin, w, h, out_w, out_h, out_pitch, l.x, l.y, l.sx, l.sy, colours, 1);
+    in_hud = brr_qpc() - hud_began;
     bands = brr_threads_bands();
     if (bands > out_h)
         bands = out_h;
     in_bands = brr_qpc();
     brr_threads_run(bands, compose_band, &job);
-    in_bands = brr_qpc() - in_bands;
+    filled = brr_qpc();
+    in_bands = filled - in_bands;
     if (cfg.debug_threads_check && bands > 1 && job.picture)
         threads_check(&job, bands, in_bands);
     compose_timed(started, in_sky, in_bands, out_w, out_h, bands);
+    laid = brr_qpc();
+    brr_frame_display_draw(out, out_w, out_h, out_pitch, colours);
+    /* the clock log's split: the HUD's rows are laid in the same bands as the pixels, so its
+     * share is its preparation only */
+    if (!replaying)
+        brr_frames_compose_split(sky_began - began, in_sky, filled - prepared - in_hud, in_hud, brr_qpc() - laid);
     final_w = out_w;
     final_h = out_h;
     log_layout(w, h, out_w, out_h, &l);
@@ -962,7 +974,11 @@ static int present_full_colour(void)
     surface = *(uint8_t **)(desc + 0x24);
     bits = *(DWORD *)(desc + 0x54);  /* ddpfPixelFormat.dwRGBBitCount */
     if (bits == 32 && surface) {
-        if (brr_render_compose32((uint32_t *)surface, (int)width, (int)height, pitch / 4))
+        int64_t composing = brr_qpc();
+        int composed = brr_render_compose32((uint32_t *)surface, (int)width, (int)height, pitch / 4);
+        if (!replaying)  /* a fade's steps aren't a frame's */
+            brr_frames_add(FT_COMPOSE, brr_qpc() - composing);
+        if (composed)
             brr_debug_frame_shot((const uint32_t *)surface, (int)width, (int)height, pitch / 4);
         else
             for (; height > 0; height--)
@@ -974,6 +990,7 @@ static int present_full_colour(void)
             brr_log("render: full colour: the surface has %lu bits per pixel, not 32", (unsigned long)bits);
         return 1;
     }
+    brr_frames_handover();  /* pace=present: the wait for the deadline (frametime.c) */
     result = ((flip_fn)METHOD(primary, 0x2C))(primary, NULL, 0);
     if (result == DDERR_LOST)
         ((restore_fn)METHOD(primary, 0x6C))(primary);
@@ -1421,36 +1438,49 @@ void brr_mouse_settle(void)
 static int64_t present_mark;  /* for the clock log's presenting time */
 extern int64_t brr_prof_present;
 
+static int handed_over(int result)
+{
+    brr_frames_handover();  /* the game's own Flip (or the window's blit) follows */
+    return result;
+}
+
 int __cdecl brr_render_before_present(void)
 {
     const uint8_t *out;
+    int64_t composing;
     present_mark = brr_qpc();
+    brr_frames_present_begin();
     game_source = NULL;
     display_list_sample();
     brr_shade_census_report();
     brr_debug_every_frame();
     if (!brr_renderer_active || *GAME_WINDOWED || !mode_w || switching)
-        return 0;  /* the game's own window: display.c */
+        return handed_over(0);  /* the game's own window: display.c */
     follow_picture_size();
     if (!DD_READY || !mode_w)
-        return 0;
+        return handed_over(0);
     if (brr_full_colour)
-        return present_full_colour();
+        return handed_over(present_full_colour());
+    composing = brr_qpc();
     out = brr_render_compose(mode_w, mode_h, mode_w);
+    brr_frames_add(FT_COMPOSE, brr_qpc() - composing);
     if (!out)
-        return 0;
+        return handed_over(0);
     game_source = PRESENT_SOURCE;
     game_frame_w = FRAME_W;
     game_frame_h = FRAME_H;
     PRESENT_SOURCE = (uint8_t *)out;
     FRAME_W = mode_w;
     FRAME_H = mode_h;
-    return 0;
+    return handed_over(0);
 }
 
 void __cdecl brr_render_after_present(void)
 {
-    brr_prof_present += brr_qpc() - present_mark;
+    static int64_t waited;
+    brr_prof_present += brr_qpc() - present_mark - (brr_paced_waited - waited);  /* not pace=present's wait */
+    waited = brr_paced_waited;
+    brr_frames_present_end();
     if (game_source) {
         PRESENT_SOURCE = game_source;
         FRAME_W = game_frame_w;

@@ -143,8 +143,13 @@ BEGIN
     COMBOBOX        IDC_CAP, 64, 84, 64, 50, CBS_DROPDOWNLIST | WS_TABSTOP
     GROUPBOX        "Troubleshooting", IDC_PAGE_ADVANCED, 12, 106, 300, 46
     AUTOCHECKBOX    "Lo&g (writes BRRFIX.LOG next to the launcher)", IDC_LOG, 18, 118, 200, 10, WS_TABSTOP
-    LTEXT           "&Drawing threads:", IDC_THREADS_LABEL, 18, 134, 60, 8
+    LTEXT           "Drawing th&reads:", IDC_THREADS_LABEL, 18, 134, 60, 8
     COMBOBOX        IDC_THREADS, 80, 132, 64, 80, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
+    GROUPBOX        "Frames", IDC_FRAME_GROUP, 12, 156, 300, 44
+    LTEXT           "Frame &display:", IDC_FRAME_DISPLAY_LABEL, 18, 170, 56, 8
+    COMBOBOX        IDC_FRAME_DISPLAY, 76, 168, 100, 60, CBS_DROPDOWNLIST | WS_TABSTOP
+    LTEXT           "Pac&ing:", IDC_PACE_LABEL, 18, 184, 56, 8
+    COMBOBOX        IDC_PACE, 76, 182, 100, 60, CBS_DROPDOWNLIST | WS_TABSTOP
 
     /* Updates */
     GROUPBOX        "This version", IDC_PAGE_UPDATES, 12, 24, 300, 30

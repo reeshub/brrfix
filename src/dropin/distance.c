@@ -195,7 +195,10 @@ uint32_t __cdecl brr_landscape_walk(void)
     int ring = DETAIL_LEVEL;
     uint32_t result;
     DETAIL_LEVEL = brr_far_distance;
+    brr_mark(MARK_WALK);  /* the frame's stages, for the clock log (frametime.c) */
     result = brr_call_landscape_walk();
+    brr_mark(MARK_FAR);
     far_passes(ring);
+    brr_mark(MARK_PAINT);
     return result;
 }
