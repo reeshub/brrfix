@@ -683,8 +683,8 @@ static const struct { int id; const char *text; } tips[] = {
                   "them all (up to 9); 1 turns it off. The picture is the same either way (see Help)."},
     {IDC_FRAME_DISPLAY, "Shows the frame rate in the picture's bottom right corner, or the frame rate and a graph of "
                         "the last frames' times, split into what took them (see Help)."},
-    {IDC_PACE, "When shown: each picture is worked out for the moment it's handed to the screen, and handed over "
-               "then, for steadier motion. Frame start: for when the frame starts, as before (see Help)."},
+    {IDC_PACE, "When shown: each picture is worked out for the moment it's handed to the screen, steadier while "
+               "your PC keeps up. Frame start: as before. Automatic: whichever suits, as the game runs (see Help)."},
     {IDC_RELEASES, "Opens github.com/reeshub/brrfix/releases in your web browser, to see if there's a newer version."},
     {IDC_DRAWDIST, "How far the ground, scenery and other vehicles are drawn: the options menu's sliders, or 25, "
                    "44 or 60 squares (the most the engine's numbers allow). Further costs frame rate."},

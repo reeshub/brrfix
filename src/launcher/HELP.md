@@ -794,7 +794,10 @@ When the game works out where everything is for each picture:
   rate, the screen's own refresh, measured where Windows can measure it), the
   game works out and draws the picture, and the launcher hands it over at its
   moment. Motion should be steadier, as every picture shows the moment it's
-  seen.
+  seen, while your PC keeps up with the Framerate cap; when it can't, motion
+  is less steady than with Frame start.
+- **Automatic (testing):** When shown while your PC keeps up, Frame start
+  while it doesn't, chosen as the game runs (a switch at most once a second).
 
 The physics, and how fast the game runs, are the same either way.
 

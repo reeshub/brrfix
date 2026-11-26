@@ -93,7 +93,8 @@ struct brr_config {
     int vsync;               /* wait for the vertical blank before the windowed present */
     int pacing_dropin;       /* 1 = the drop-in paces frames (default); 0 = leave it to cnc-ddraw if present */
     int pace_present;        /* [clock] pace=present: the Modern renderer's frames worked out for the moment
-                              * they're shown, and handed over then (frametime.c); 0 = start, as before */
+                              * they're shown, and handed over then (frametime.c); 0 = start, as before;
+                              * 2 = auto: present while the frames keep up, else start */
     int frame_display;       /* [display] frame_display: 0 off, 1 the frame rate, 2 with a graph (frametime.c) */
     int interp_delay_milli;  /* display delay in thousandths of a tick (2000) */
     int camera_smoothing;    /* experimental, 0 = off; time constant in tenths of a tick */
@@ -177,6 +178,7 @@ void brr_frames_pacing(uint32_t frame_limit_hz, uint32_t vrefresh_hz, int pace_p
 int64_t brr_frames_deadline(int64_t now);
 void brr_frames_report(int final);
 void brr_frames_moment(int64_t moment, int pace_present);  /* clock.c: the moment this frame shows */
+int brr_frames_auto_present(void);  /* frametime.c: pace=auto's choice, 1 present, 0 start */
 void brr_clock_wait_until(int64_t when);  /* clock.c: until brr_qpc() reaches it */
 void brr_frame_display_draw(void *out, int out_w, int out_h, int out_pitch, const uint32_t *colours);
 void brr_count_pixels_setup(void);

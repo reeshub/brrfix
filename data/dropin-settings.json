@@ -112,7 +112,8 @@
   {"section": "clock", "key": "pacing", "type": "choice", "default": "dropin", "field": "pacing_dropin",
    "choices": [{"value": "dropin", "number": 1}, {"value": "cnc-ddraw", "number": 0}], "other": 1},
   {"section": "clock", "key": "pace", "type": "choice", "default": "start", "field": "pace_present",
-   "choices": [{"value": "present", "number": 1, "label": "When shown"}, {"value": "start", "number": 0, "label": "Frame start"}],
+   "choices": [{"value": "present", "number": 1, "label": "When shown"}, {"value": "start", "number": 0, "label": "Frame start"},
+               {"value": "auto", "number": 2, "label": "Automatic (testing)"}],
    "other": 0, "launcher": {"control": "IDC_PACE", "list": "paces"}},
 
   {"section": "interpolation", "key": "delay", "type": "milli", "default": "2.0", "field": "interp_delay_milli", "min": 0, "max": 8000},

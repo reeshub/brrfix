@@ -72,6 +72,15 @@ static int64_t frame_moment, lag_sum, lag_sq;  /* the moment the frame shows; la
 static uint32_t lag_count;
 static int moment_paced;
 
+/* [clock] pace=auto: present while the frames' own work fits the frame, start while it doesn't.
+ * Each window of AUTO_WINDOW frames counts the tight ones (work over AUTO_TIGHT_PERCENT of the
+ * period, waits excluded): present gives way after more than a tenth, start returns to present
+ * after a whole window without one, so the choice doesn't flicker. */
+#define AUTO_WINDOW 60
+#define AUTO_TIGHT_PERCENT 90
+static int pace_auto, auto_present;
+static uint32_t auto_frames, auto_tight, auto_switches, auto_present_frames, auto_all_frames;
+
 /* the refresh */
 static uint32_t limit_hz, whole_hz;
 static int pace_on, pending;
@@ -224,6 +233,46 @@ void brr_frames_handover(void)
     }
 }
 
+/* the period the frames are paced to, QPC counts (0 without a limit) */
+static int64_t pace_period(void)
+{
+    if (cfg.frame_limit == FRAME_LIMIT_AUTO && vb_valid)
+        return vb_period16 >> 16;
+    if (cfg.frame_limit == FRAME_LIMIT_AUTO && dwm_period)
+        return dwm_period;
+    return limit_hz ? freq / limit_hz : 0;
+}
+
+/* pace=auto: this frame's work against the period (see AUTO_WINDOW) */
+static void auto_frame(void)
+{
+    int64_t period = pace_period(), work = frame_interval - parts[FT_WAIT];
+    int want = auto_present;
+    if (!pace_auto || period <= 0)
+        return;
+    auto_all_frames++;
+    if (auto_present)
+        auto_present_frames++;
+    if (work * 100 > period * AUTO_TIGHT_PERCENT)
+        auto_tight++;
+    if (++auto_frames < AUTO_WINDOW)
+        return;
+    if (auto_present && auto_tight * 10 > AUTO_WINDOW)
+        want = 0;
+    else if (!auto_present && !auto_tight)
+        want = 1;
+    if (want != auto_present) {
+        auto_present = want;
+        if (auto_switches++ < 20)
+            brr_log("pace=auto: %s (%lu of the last %d frames tight)", want ? "the frames keep up: pace=present"
+                    : "the frames don't keep up: pace=start", (unsigned long)auto_tight, AUTO_WINDOW);
+    }
+    auto_frames = auto_tight = 0;
+}
+
+/* clock.c, each frame with pace=auto: 1 for present pacing, 0 for start */
+int brr_frames_auto_present(void) { return auto_present; }
+
 /* Called as the present returns: the frame is closed */
 void brr_frames_present_end(void)
 {
@@ -234,6 +283,8 @@ void brr_frames_present_end(void)
     handover = now - present_began - (parts[FT_COMPOSE] - compose_before) - present_wait;
     if (handover > 0)
         parts[FT_HANDOVER] += handover;
+    if (frame_interval > 0)
+        auto_frame();
     if (frame_interval > 0) {
         for (i = 0; i < FT_PARTS; i++) {
             int64_t v = us(parts[i]);
@@ -468,7 +519,8 @@ void brr_frames_pacing(uint32_t frame_limit_hz, uint32_t vrefresh_hz, int pace_p
     freq = brr_qpc_freq();
     limit_hz = frame_limit_hz;
     whole_hz = vrefresh_hz;
-    pace_on = pace_present && frame_limit_hz > 0;
+    pace_auto = pace_present == 2 && frame_limit_hz > 0;
+    pace_on = pace_present == 1 && frame_limit_hz > 0;
     InitializeCriticalSection(&vb_lock);
     if (!brr_renderer_active)
         return;
@@ -477,7 +529,10 @@ void brr_frames_pacing(uint32_t frame_limit_hz, uint32_t vrefresh_hz, int pace_p
     if (brr_cnc_ddraw)
         log_cnc_vsync();
     vblank_start();
-    if (pace_present)
+    if (pace_present == 2)
+        brr_log("pacing: [clock] pace=auto: frames worked out for their start, or for the moment they're handed "
+                "over while they keep up with the %s", frame_limit_hz ? "frame limit" : "(missing) frame limit: as at the start");
+    else if (pace_present)
         brr_log("pacing: [clock] pace=present: each frame is worked out for the moment it's handed over, "
                 "%s", pace_on ? (cfg.frame_limit == FRAME_LIMIT_AUTO
                                  ? "at the display's measured refresh where it can be measured, else its whole-number rate"
@@ -586,6 +641,11 @@ void brr_frames_report(int final)
                     "one a frame on)",
                     (unsigned long)pr_waits, (long)(pr_waits ? pr_wait_sum / pr_waits : 0), (unsigned long)pr_late,
                     (long)(pr_late ? pr_late_sum / pr_late : 0), (unsigned long)slots_skipped);
+    }
+    if (pace_auto && auto_all_frames) {
+        brr_log("pace=auto: pace=present for %lu of %lu frames; %lu switches so far", (unsigned long)auto_present_frames,
+                (unsigned long)auto_all_frames, (unsigned long)auto_switches);
+        auto_present_frames = auto_all_frames = 0;
     }
     if (vb_valid)
         brr_log("refresh: %ld us apart, from %lu vertical blanks (spread %ld us)", (long)us(vb_period16 >> 16),

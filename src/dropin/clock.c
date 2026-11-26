@@ -145,6 +145,7 @@ void brr_clock_wait_until(int64_t when) { wait_until(load_qpc + when); }
 int brr_cnc_ddraw, brr_vsync_active;
 static void *direct_draw;  /* our own IDirectDraw, only for WaitForVerticalBlank */
 static int pace_present;   /* [clock] pace=present: the deadline from frametime.c, waited for at the present */
+static int pace_auto;      /* [clock] pace=auto: frametime.c chooses present or start as the game runs */
 
 static void *create_direct_draw(void)
 {
@@ -192,8 +193,10 @@ static void choose_pacing(void)
             frame_limit_hz ? "" : "unlocked: ", (unsigned long)frame_limit_hz,
             brr_vsync_active ? "on (before the windowed present; then frame_limit=auto steps aside in a window)" : "off");
     /* the Modern renderer only: the original's frames stay as they were */
-    pace_present = cfg.pace_present && brr_renderer_active && frame_limit_hz && !brr_vsync_active;
-    brr_frames_pacing(frame_limit_hz, refresh_rate(), cfg.pace_present && brr_renderer_active && !brr_vsync_active);
+    pace_present = cfg.pace_present == 1 && brr_renderer_active && frame_limit_hz && !brr_vsync_active;
+    pace_auto = cfg.pace_present == 2 && brr_renderer_active && frame_limit_hz && !brr_vsync_active && !cfg.debug_pace_ab;
+    brr_frames_pacing(frame_limit_hz, refresh_rate(),
+                      brr_renderer_active && !brr_vsync_active ? (cfg.debug_pace_ab && cfg.pace_present == 2 ? 0 : cfg.pace_present) : 0);
 }
 
 /* Before the game blits its frame into its window (0x42CD2C, from the present). */
@@ -320,6 +323,10 @@ uint32_t __cdecl brr_clock_read(void)
     /* in a window with vsync on, the vertical-blank wait paces an automatic limit */
     int vsync_paces = brr_vsync_active && cfg.frame_limit == FRAME_LIMIT_AUTO && *GAME_WINDOWED;
     int64_t moment = 0;
+    if (pace_auto && brr_frames_auto_present() != pace_present) {
+        pace_present = brr_frames_auto_present();
+        pace_next = 0;
+    }
     if (pace_present) {
         /* the frame is worked out for its deadline, which its present waits for (frametime.c) */
         moment = load_qpc + brr_frames_deadline(qpc_raw() - load_qpc);
