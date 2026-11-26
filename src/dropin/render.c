@@ -827,9 +827,12 @@ static void compose_timed(int64_t started, int64_t in_sky, int64_t in_bands, int
     if (now - compose_since < freq * 10)
         return;
     brr_log("threads: composing: %ld us a picture on average (the sky's tables %ld, the bands %ld), %ld at most, over "
-            "%lu pictures (the last %dx%d, in %d band(s))", (long)(compose_time * 1000000 / freq / compose_frames),
+            "%lu pictures (the last %dx%d, in %d band(s)); the sky's colour tables: %lu made, %lu kept as they were",
+            (long)(compose_time * 1000000 / freq / compose_frames),
             (long)(compose_sky * 1000000 / freq / compose_frames), (long)(compose_bands * 1000000 / freq / compose_frames),
-            (long)(compose_worst * 1000000 / freq), (unsigned long)compose_frames, out_w, out_h, bands);
+            (long)(compose_worst * 1000000 / freq), (unsigned long)compose_frames, out_w, out_h, bands,
+            (unsigned long)sky_luts_built, (unsigned long)sky_luts_kept);
+    sky_luts_built = sky_luts_kept = 0;
     compose_since = now;
     compose_time = compose_worst = compose_bands = compose_sky = 0;
     compose_frames = 0;

@@ -48,6 +48,14 @@ double brr_sine_units(int32_t angle);
 
 int brr_sky_active;
 
+/* Everything a view's colour table is made from: the same key, the same table (so a paused
+ * race, a still camera or the menus' 3D don't make it again) */
+struct lut_key {
+    double height_d, pitch, s_min, s_max, middle[BANDS];
+    uint32_t rgb[BANDS];               /* the live palette's colour of each band */
+    int bands;
+};
+
 struct sky_view {
     const uint8_t *picture;            /* where the engine drew this view */
     int stride, width, height;
@@ -61,10 +69,13 @@ struct sky_view {
     double s_min, s_max;               /* the "up" coordinates the LUT spans */
     int ox, oy;                        /* the view's top-left in the picture being presented */
     uint32_t lut[LUT_SIZE];
+    struct lut_key key;                /* what lut was made from */
+    int lut_valid, lut_build;          /* lut_build: make it again this frame */
 };
 static struct sky_view views[VIEWS];
 static int view_count, presented;      /* presented: the next sky_draw starts a new frame */
 static uint32_t frames_logged;
+uint32_t sky_luts_built, sky_luts_kept;  /* the views' colour tables made and kept, for the log */
 static int layout_sx, layout_sy, layout_lx, layout_ly;  /* the last brr_sky_begin's enlargement */
 
 /* sky_draw (0x41A4D0, stdcall) is called as GC_sky_draw (gamesyms.c: through a variable holding
@@ -197,7 +208,7 @@ static void __cdecl lut_band(void *ctx, int band, int bands)
     (void)ctx;
     for (i = 0; i < view_count; i++) {
         struct sky_view *v = &views[i];
-        if (!v->bands)
+        if (!v->bands || !v->lut_build)
             continue;
         for (j = j0; j < j1; j++)
             v->lut[j] = colour_at(v, elevation(v, v->s_min + (v->s_max - v->s_min) * j / (LUT_SIZE - 1)));
@@ -225,6 +236,7 @@ int brr_sky_begin(const uint8_t *picture, int pic_w, int pic_h, int pitch, int s
         int corner;
         if (offset < 0 || offset >= (ptrdiff_t)pitch * pic_h || v->psx <= 0 || v->psy <= 0) {
             v->bands = 0;  /* not drawn into this picture */
+            v->lut_valid = 0;
             continue;
         }
         v->oy = (int)(offset / pitch);
@@ -250,9 +262,30 @@ int brr_sky_begin(const uint8_t *picture, int pic_w, int pic_h, int pitch, int s
         v->ds_dx = (int32_t)(ax * scale);
         v->ds_dy = (int32_t)(ay * scale);
         v->s0 = (int32_t)((c - s_min) * scale);
+        {
+            struct lut_key k;
+            int b;
+            memset(&k, 0, sizeof k);  /* padding too, for memcmp */
+            k.height_d = v->height_d;
+            k.pitch = v->pitch;
+            k.s_min = v->s_min;
+            k.s_max = v->s_max;
+            k.bands = v->bands;
+            for (b = 0; b < v->bands && b < BANDS; b++) {
+                k.middle[b] = v->middle[b];
+                k.rgb[b] = rgb(&GAME_PALETTE[v->colour[b]]);
+            }
+            v->lut_build = !v->lut_valid || memcmp(&k, &v->key, sizeof k) != 0;
+            memcpy(&v->key, &k, sizeof k);
+            v->lut_valid = 1;
+            if (v->lut_build)
+                sky_luts_built++;
+            else
+                sky_luts_kept++;
+        }
     }
     for (i = 0, j = 0; i < view_count; i++)
-        j += views[i].bands > 0;
+        j += views[i].bands > 0 && views[i].lut_build;
     if (j) {  /* the LUTs, in bands (the slow part: an elevation and a colour for each entry) */
         int bands = brr_threads_bands();
         brr_threads_run(bands > LUT_SIZE ? LUT_SIZE : bands, lut_band, NULL);

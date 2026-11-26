@@ -186,6 +186,7 @@ void brr_count_pixels_setup(void);
 void brr_count_pixels_view(int pixels);
 void brr_count_pixels_report(void);
 void brr_display_list_report(void);
+extern uint32_t sky_luts_built, sky_luts_kept;  /* sky.c: the views' colour tables made and kept */
 void brr_far_report(void);             /* distance.c: the far passes' squares and time, every report */
 void brr_mouse_settle(void);            /* render.c: no mouse-camera jump at a race's start */  /* render.c: the display list's fill, every report */
 
