@@ -129,6 +129,7 @@ struct brr_config {
     int debug_close_ups;            /* tests: with object_detail, the drivers' heads' close-up versions at any distance too */
     int debug_count_pixels;         /* tests: the pixels the engine's span routines fill, every 10 s (shade.c) */
     int debug_pace_ab;              /* tests: with the Modern renderer, pace=start and present by turns, 10 s each */
+    int debug_far_check;            /* tests: the far passes' squares chosen again by testing every one, compared (distance.c) */
 };
 
 extern struct brr_config cfg;
@@ -185,6 +186,7 @@ void brr_count_pixels_setup(void);
 void brr_count_pixels_view(int pixels);
 void brr_count_pixels_report(void);
 void brr_display_list_report(void);
+void brr_far_report(void);             /* distance.c: the far passes' squares and time, every report */
 void brr_mouse_settle(void);            /* render.c: no mouse-camera jump at a race's start */  /* render.c: the display list's fill, every report */
 
 /* patch.c */
