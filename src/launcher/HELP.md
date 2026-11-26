@@ -221,8 +221,9 @@ The physics itself is exactly the same either way.
 With interpolation, the vehicles and the follow camera move along a smooth
 curve through the last three physics steps instead of in a straight line from
 one step to the next, so their speed changes gradually rather than 35 times a
-second: most noticeable on a fast screen (120 Hz and more). The curve never
-goes beyond either step. Greyed out without interpolation.
+second. A subtle difference, if any is seen at all, on a fast screen (120 Hz
+and more). The curve never goes beyond either step. Greyed out without
+interpolation.
 
 **Camera smoothing**
 

@@ -203,8 +203,15 @@ static HFONT title_font;
 static int current_page;  /* the tab shown, kept when the window comes back after the game */
 static int returning;     /* the window is back after the game */
 
+/* controls numbered outside their tab's hundred (resource.h), and their tab's first number */
+static const int other_page[][2] = {{IDC_INTERP_CURVE, IDC_PAGE_RENDERER}};
+
 static int page_of(int id)
 {
+    size_t i;
+    for (i = 0; i < sizeof other_page / sizeof other_page[0]; i++)
+        if (other_page[i][0] == id)
+            id = other_page[i][1];
     return id >= IDC_PAGE_GENERAL && id < IDC_PAGE_GENERAL + TAB_COUNT * 100 ? (id - IDC_PAGE_GENERAL) / 100 : -1;
 }
 
