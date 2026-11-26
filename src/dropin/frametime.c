@@ -58,7 +58,7 @@ static uint32_t fps_frames, fps_shown_milli, interval_shown_us;
 static int64_t view_now[MARKS], mark_at;
 static int mark_last, views_now;
 static int64_t race_parts[FT_PARTS], race_views[MARKS], race_interval, race_after;
-static int64_t compose_now[4], race_compose[4];  /* full colour's composing: preparing, the pixels, the HUD, this display */
+static int64_t compose_now[5], race_compose[5];  /* full colour's composing: preparing, the sky, the pixels, the HUD, this display */
 static uint32_t race_frames;
 static const char *const mark_names[MARKS] = {
     "", "camera", "sky", "scenery and vehicles gathered", "ground walk", "far passes", "painting the list",
@@ -131,12 +131,13 @@ void brr_frames_moment(int64_t moment, int pace_present)
 }
 
 /* render.c: full colour's composing, split */
-void brr_frames_compose_split(int64_t preparing, int64_t pixels, int64_t hud, int64_t display)
+void brr_frames_compose_split(int64_t preparing, int64_t sky, int64_t pixels, int64_t hud, int64_t display)
 {
     compose_now[0] += preparing;
-    compose_now[1] += pixels;
-    compose_now[2] += hud;
-    compose_now[3] += display;
+    compose_now[1] += sky;
+    compose_now[2] += pixels;
+    compose_now[3] += hud;
+    compose_now[4] += display;
 }
 
 /* At each frame's start (clock.c): the time since the last present's end */
@@ -246,7 +247,7 @@ void brr_frames_present_end(void)
             race_frames++;
             race_interval += frame_interval;
             race_after += after_now;
-            for (i = 0; i < 4; i++)
+            for (i = 0; i < 5; i++)
                 race_compose[i] += compose_now[i];
             for (i = 0; i < FT_PARTS; i++)
                 race_parts[i] += parts[i];
@@ -260,7 +261,7 @@ void brr_frames_present_end(void)
         view_now[i] = 0;
     views_now = 0;
     after_now = 0;
-    for (i = 0; i < 4; i++)
+    for (i = 0; i < 5; i++)
         compose_now[i] = 0;
     present_ended = brr_qpc();
 }
@@ -615,13 +616,14 @@ void brr_frames_report(int final)
             n += wsprintfA(text + n, " (%s)", inside);
         }
         log_ms(text, &n, part_names[FT_COMPOSE], race_parts[FT_COMPOSE], race_frames);
-        if (race_compose[1]) {
+        if (race_compose[2]) {
             char inside[300];
             int m = 0;
             log_ms(inside, &m, "preparing", race_compose[0], race_frames);
-            log_ms(inside, &m, "the pixels", race_compose[1], race_frames);
-            log_ms(inside, &m, "the HUD's layers", race_compose[2], race_frames);
-            log_ms(inside, &m, "this display", race_compose[3], race_frames);
+            log_ms(inside, &m, "the sky's table", race_compose[1], race_frames);
+            log_ms(inside, &m, "the pixels", race_compose[2], race_frames);
+            log_ms(inside, &m, "the HUD's layers", race_compose[3], race_frames);
+            log_ms(inside, &m, "this display", race_compose[4], race_frames);
             n += wsprintfA(text + n, " (%s)", inside);
         }
         log_ms(text, &n, part_names[FT_HANDOVER], race_parts[FT_HANDOVER], race_frames);
@@ -632,7 +634,7 @@ void brr_frames_report(int final)
     }
     race_frames = 0;
     race_interval = race_after = 0;
-    for (i = 0; i < 4; i++)
+    for (i = 0; i < 5; i++)
         race_compose[i] = 0;
     for (i = 0; i < FT_PARTS; i++)
         race_parts[i] = 0;
@@ -798,12 +800,20 @@ void brr_frame_display_draw(void *out, int out_w, int out_h, int out_pitch, cons
     text(&c, x0 + w - (int)strlen(line) * 4 * k, y0 + k, line, C_TEXT);
     {
         /* each frame a column k wide, its parts stacked from the bottom, the whole column its
-         * interval; the graph's height is two frames at the limit (or 60 fps), the dotted
-         * line one */
-        int gx = x0 + k, gy = y0 + 7 * k, bottom = gy + graph_h;
-        uint32_t full_us = limit_hz ? 2000000 / limit_hz : 33333;
+         * interval; the dotted line is one frame at the limit (or 60 fps), the graph's height
+         * two, or as many whole frames as the slowest column needs */
+        int gx = x0 + k, gy = y0 + 7 * k, bottom = gy + graph_h, line_y;
+        uint32_t target_us = limit_hz ? 1000000 / limit_hz : 16667, full_us, slowest = 0;
         if (pace_on && vb_valid && cfg.frame_limit == FRAME_LIMIT_AUTO)
-            full_us = (uint32_t)(2 * us(vb_period16 >> 16));
+            target_us = (uint32_t)us(vb_period16 >> 16);
+        for (i = 0; i < history_count; i++)
+            if (history[i].interval > slowest)
+                slowest = history[i].interval;
+        /* two frames at the limit, or more whole frames if the slowest needs them (at most 30) */
+        full_us = 2 * target_us;
+        while (full_us < slowest && full_us < 30 * target_us)
+            full_us += target_us;
+        line_y = bottom - (int)((uint64_t)target_us * (uint32_t)graph_h / full_us);
         for (i = 0; i < history_count; i++) {
             int slot = (history_next - history_count + i + HISTORY) % HISTORY, s, y = bottom;
             uint32_t sum = 0, value;
@@ -831,7 +841,7 @@ void brr_frame_display_draw(void *out, int out_w, int out_h, int out_pitch, cons
             }
         }
         for (i = 0; i < graph_w; i += 2 * k)
-            put(&c, gx + i, gy + graph_h / 2, k, k > 1 ? k / 2 : 1, C_LINE);
+            put(&c, gx + i, line_y, k, k > 1 ? k / 2 : 1, C_LINE);
         /* the key: Ticks, Game drawing, Composing (ours), Presenting, Waiting (and grey: the rest) */
         {
             static const struct { const char *s; int colour; } key[] = {

@@ -682,7 +682,7 @@ int brr_render_compose32(uint32_t *out, int out_w, int out_h, int out_pitch)
     const uint8_t *pixels, *origin;
     int w, h, pitch, sky;
     struct layout l;
-    int64_t began = brr_qpc(), prepared, filled, laid;  /* the clock log's split of composing */
+    int64_t began = brr_qpc(), sky_began, prepared, filled, laid;  /* the clock log's split of composing */
     if (!brr_full_colour || out_w <= 0 || out_h <= 0)
         return 0;
     if (replaying && shown_origin) {
@@ -709,6 +709,7 @@ int brr_render_compose32(uint32_t *out, int out_w, int out_h, int out_pitch)
     menu_square = brr_widescreen && globe_screen();
     fit(w, h, out_w, out_h, &l);
     palette_colours();
+    sky_began = brr_qpc();
     sky = brr_sky_begin(origin, w, h, pitch, l.sx, l.sy, l.x, l.y) > 0;
     if (!replaying)  /* a fade's steps keep the splash the picture was shown as */
         splash_shown = brr_splash_on;
@@ -726,7 +727,9 @@ int brr_render_compose32(uint32_t *out, int out_w, int out_h, int out_pitch)
         brr_hud_overlay(origin, w, h, out, out_w, out_h, out_pitch, l.x, l.y, l.sx, l.sy, colours, 1);
     laid = brr_qpc();
     brr_frame_display_draw(out, out_w, out_h, out_pitch, colours);
-    brr_frames_compose_split(prepared - began, filled - prepared, laid - filled, brr_qpc() - laid);
+    if (!replaying)
+        brr_frames_compose_split(sky_began - began, prepared - sky_began, filled - prepared, laid - filled,
+                                 brr_qpc() - laid);
     final_w = out_w;
     final_h = out_h;
     log_layout(w, h, out_w, out_h, &l);
@@ -780,7 +783,8 @@ static int present_full_colour(void)
     if (bits == 32 && surface) {
         int64_t composing = brr_qpc();
         int composed = brr_render_compose32((uint32_t *)surface, (int)width, (int)height, pitch / 4);
-        brr_frames_add(FT_COMPOSE, brr_qpc() - composing);
+        if (!replaying)  /* a fade's steps aren't a frame's */
+            brr_frames_add(FT_COMPOSE, brr_qpc() - composing);
         if (composed)
             brr_debug_frame_shot((const uint32_t *)surface, (int)width, (int)height, pitch / 4);
         else

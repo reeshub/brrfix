@@ -688,8 +688,8 @@ A small display in the picture's bottom right corner, in menus and races:
   pictures in milliseconds, and a graph of the last 64 pictures. Each is a
   column as tall as the time from the picture before it; the dotted line is
   the time one picture should take at the Framerate cap (the graph's top is
-  twice that). Each column is split, from the bottom, into what took the
-  time:
+  twice that, or more when pictures take longer). Each column is split, from
+  the bottom, into what took the time:
   - **T** (blue): the game's ticks, its physics and computer drivers (races
     only);
   - **G** (green): the game drawing the race;

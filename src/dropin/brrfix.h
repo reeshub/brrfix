@@ -158,7 +158,7 @@ void brr_frames_add(int part, int64_t counts);
 void __cdecl brr_mark(int mark);
 void brr_frames_frame_start(void);
 void brr_frames_present_begin(void);
-void brr_frames_compose_split(int64_t preparing, int64_t pixels, int64_t hud, int64_t display);
+void brr_frames_compose_split(int64_t preparing, int64_t sky, int64_t pixels, int64_t hud, int64_t display);
 void brr_frames_handover(void);
 void brr_frames_present_end(void);
 void brr_frames_setup(void);
