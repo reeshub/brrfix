@@ -15,6 +15,7 @@ static int64_t prof_mark, waited_before;
 
 static void (*const BEFORE_TICK[])(void) = {
     brr_debug_before_tick,      /* debug.c: scripted inputs and the write-set */
+    brr_mouse_before_tick,      /* camera.c: the camera's mouse movement, once per camera tick */
 };
 static void (*const AFTER_TICK[])(void) = {
     brr_interp_after_tick,      /* interp.c: the trucks' and the follow camera's samples, the state log */
@@ -51,7 +52,11 @@ static int fine_angles_wants(void)
 {
     return cfg.fine_angles || cfg.debug_prove_fine_angles;
 }
-static int (*const RACE_USERS[])(void) = {interp_wants, camera_wants, debug_wants, fine_angles_wants};
+static int mouse_wants(void)
+{
+    return (cfg.camera_mouse_per_tick || cfg.debug_log_mouse) && brr_renderer_active;
+}
+static int (*const RACE_USERS[])(void) = {interp_wants, camera_wants, debug_wants, fine_angles_wants, mouse_wants};
 
 #define RUN(list) do { size_t i_; for (i_ = 0; i_ < sizeof list / sizeof list[0]; i_++) list[i_](); } while (0)
 

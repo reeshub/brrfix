@@ -167,6 +167,8 @@
 #define G_game_type 0x49C5C0  /* Kind of game (short): 0x1E single race, 0x1F tournament, 0x20 split screen (0x21 while player 2... */
 #define G_menu_hotspots 0x4B03B0  /* Menu hotspots, 0x24 bytes each: +2 type (5 mouse area, 6 key, ...), +4 key-table index (type 6),... */
 #define G_anims 0x4B11C4  /* Animation records (0x31 bytes each, room for 10) from 'anim' lines in screen and level scripts:... */
+#define G_mouse_move_y 0x4B13AE  /* Mouse y movement since the last update (menu_mouse_update, 0x414B60) */
+#define G_mouse_move_x 0x4B13B0  /* Mouse x movement since the last update (menu_mouse_update, 0x414B60) */
 #define G_mouse_buttons_now 0x4B13B2  /* Mouse buttons for this tick or frame (copy of 0x4988B0 by menu_mouse_update and the race draw... */
 #define G_menu_idle_ticks 0x4B13B4  /* Ticks without mouse movement, clicks or menu keys: counted while the screen has a 'mouse'... */
 #define G_screen_current 0x4B13C0  /* The screen being run (word): run_screen_frame sets it from 0x44AFEA when a new screen starts;... */

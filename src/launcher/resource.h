@@ -41,6 +41,7 @@
 /* Renderer */
 #define IDC_PAGE_RENDERER 1300
 #define IDC_INTERP       1301
+#define IDC_INTERP_CURVE 1850  /* outside the hundred: launcher.c's other_page puts it on this tab */
 #define IDC_SMOOTHING    1302
 #define IDC_GRADIENT_GROUP 1303
 #define IDC_SMOOTH_SKY   1304

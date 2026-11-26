@@ -210,12 +210,21 @@ How the race world and the pictures are drawn. With the Original renderer
 
 ### Smoothness
 
-**Interpolation (smooth motion)**
+**Interpolation**
 
 The game's physics moves the vehicles 35 times a second. With interpolation,
 the vehicles and the camera are drawn in between those steps, so a modern PC
 shows smooth motion at its full frame rate instead of 35 jerky steps a second.
 The physics itself is exactly the same either way.
+
+**Curved motion** (Modern renderer; on by default)
+
+With interpolation, the vehicles and the follow camera move along a smooth
+curve through the last three physics steps instead of in a straight line from
+one step to the next, so their speed changes gradually rather than 35 times a
+second. A subtle difference, if any is seen at all, on a fast screen (120 Hz
+and more). The curve never goes beyond either step. Greyed out without
+interpolation.
 
 **Camera smoothing**
 
