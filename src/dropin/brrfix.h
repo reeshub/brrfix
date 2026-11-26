@@ -116,6 +116,7 @@ struct brr_config {
     int debug_patch_dump;           /* tests: BRRFIX-PATCHES.TXT, every site's bytes after patching (patch-matrix) */
     int debug_close_ups;            /* tests: with object_detail, the drivers' heads' close-up versions at any distance too */
     int debug_count_pixels;         /* tests: the pixels the engine's span routines fill, every 10 s (shade.c) */
+    int debug_pace_ab;              /* tests: with the Modern renderer, pace=start and present by turns, 10 s each */
 };
 
 extern struct brr_config cfg;
@@ -157,12 +158,14 @@ void brr_frames_add(int part, int64_t counts);
 void __cdecl brr_mark(int mark);
 void brr_frames_frame_start(void);
 void brr_frames_present_begin(void);
+void brr_frames_compose_split(int64_t preparing, int64_t pixels, int64_t hud, int64_t display);
 void brr_frames_handover(void);
 void brr_frames_present_end(void);
 void brr_frames_setup(void);
 void brr_frames_pacing(uint32_t frame_limit_hz, uint32_t vrefresh_hz, int pace_present);
 int64_t brr_frames_deadline(int64_t now);
 void brr_frames_report(int final);
+void brr_frames_moment(int64_t moment, int pace_present);  /* clock.c: the moment this frame shows */
 void brr_clock_wait_until(int64_t when);  /* clock.c: until brr_qpc() reaches it */
 void brr_frame_display_draw(void *out, int out_w, int out_h, int out_pitch, const uint32_t *colours);
 void brr_count_pixels_setup(void);

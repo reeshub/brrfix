@@ -706,7 +706,7 @@ A small display in the picture's bottom right corner, in menus and races:
 
 When the game works out where everything is for each picture:
 
-- **Frame start:** when the game starts each picture. The picture is
+- **Frame start** (the default): when the game starts each picture. The picture is
   then shown when it's ready, a little later each time by however long it
   took to draw.
 - **When shown:** for the moment the picture will be handed to the screen.

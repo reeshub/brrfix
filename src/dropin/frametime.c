@@ -58,6 +58,7 @@ static uint32_t fps_frames, fps_shown_milli, interval_shown_us;
 static int64_t view_now[MARKS], mark_at;
 static int mark_last, views_now;
 static int64_t race_parts[FT_PARTS], race_views[MARKS], race_interval, race_after;
+static int64_t compose_now[4], race_compose[4];  /* full colour's composing: preparing, the pixels, the HUD, this display */
 static uint32_t race_frames;
 static const char *const mark_names[MARKS] = {
     "", "camera", "sky", "scenery and vehicles gathered", "ground walk", "far passes", "painting the list",
@@ -67,6 +68,9 @@ static const char *const mark_names[MARKS] = {
 static uint32_t pr_count, pr_bins[4], pr_late;
 static int64_t pr_sum, pr_sq, pr_min, pr_max, pr_late_sum, pr_wait_sum;  /* microseconds */
 static uint32_t pr_waits;
+static int64_t frame_moment, lag_sum, lag_sq;  /* the moment the frame shows; lag: from it to the handover (us) */
+static uint32_t lag_count;
+static int moment_paced;
 
 /* the refresh */
 static uint32_t limit_hz, whole_hz;
@@ -110,6 +114,29 @@ void __cdecl brr_mark(int mark)
     }
     mark_last = mark;
     mark_at = now;
+}
+
+/* clock.c: the moment the frame is worked out for (brr_qpc() units): its start, or its deadline */
+void brr_frames_moment(int64_t moment, int pace_present)
+{
+    if (pace_present != moment_paced) {  /* [debug] pace_ab switched: start the deadlines again */
+        moment_paced = pace_present;
+        pace_on = pace_present && limit_hz > 0;
+        if (!pace_present) {
+            pending = 0;
+            deadline16 = 0;
+        }
+    }
+    frame_moment = moment;
+}
+
+/* render.c: full colour's composing, split */
+void brr_frames_compose_split(int64_t preparing, int64_t pixels, int64_t hud, int64_t display)
+{
+    compose_now[0] += preparing;
+    compose_now[1] += pixels;
+    compose_now[2] += hud;
+    compose_now[3] += display;
 }
 
 /* At each frame's start (clock.c): the time since the last present's end */
@@ -162,6 +189,13 @@ void brr_frames_handover(void)
     if (pending)
         wait_deadline();
     handover_at = brr_qpc();
+    if (frame_moment) {
+        int64_t lag = us(handover_at - frame_moment);
+        lag_sum += lag;
+        lag_sq += lag * lag;
+        lag_count++;
+        frame_moment = 0;
+    }
     interval = last_handover ? handover_at - last_handover : 0;
     last_handover = handover_at;
     frame_interval = interval;
@@ -212,6 +246,8 @@ void brr_frames_present_end(void)
             race_frames++;
             race_interval += frame_interval;
             race_after += after_now;
+            for (i = 0; i < 4; i++)
+                race_compose[i] += compose_now[i];
             for (i = 0; i < FT_PARTS; i++)
                 race_parts[i] += parts[i];
             for (i = 0; i < MARKS; i++)
@@ -224,6 +260,8 @@ void brr_frames_present_end(void)
         view_now[i] = 0;
     views_now = 0;
     after_now = 0;
+    for (i = 0; i < 4; i++)
+        compose_now[i] = 0;
     present_ended = brr_qpc();
 }
 
@@ -321,38 +359,51 @@ static DWORD WINAPI vblank_thread(LPVOID unused)
     return 0;
 }
 
-/* gdi32's D3DKMT functions (Windows Vista onwards), or win32u's system calls behind them (Windows
- * 10 onwards; Wine's gdi32 has no D3DKMTWaitForVerticalBlankEvent, its win32u has the call) */
+/* gdi32's D3DKMT functions (Windows Vista onwards; Wine's gdi32 has no
+ * D3DKMTWaitForVerticalBlankEvent, so there the blanks aren't timed, as by cnc-ddraw's limiter) */
 static void vblank_start(void)
 {
-    HMODULE gdi = GetModuleHandleA("gdi32.dll"), win32u;
-    const char *from = "gdi32";
+    HMODULE gdi = GetModuleHandleA("gdi32.dll");
     DWORD id;
+    LONG status;
     if (gdi) {
         kmt_open = (kmt_fn)GetProcAddress(gdi, "D3DKMTOpenAdapterFromHdc");
         kmt_wait = (kmt_fn)GetProcAddress(gdi, "D3DKMTWaitForVerticalBlankEvent");
         kmt_close = (kmt_fn)GetProcAddress(gdi, "D3DKMTCloseAdapter");
     }
-    if ((!kmt_open || !kmt_wait) && (win32u = LoadLibraryA("win32u.dll")) != NULL) {
-        kmt_open = (kmt_fn)GetProcAddress(win32u, "NtGdiDdDDIOpenAdapterFromHdc");
-        kmt_wait = (kmt_fn)GetProcAddress(win32u, "NtGdiDdDDIWaitForVerticalBlankEvent");
-        kmt_close = (kmt_fn)GetProcAddress(win32u, "NtGdiDdDDICloseAdapter");
-        from = "win32u";
-    }
     if (!kmt_open || !kmt_wait) {
-        brr_log("refresh: no D3DKMTWaitForVerticalBlankEvent here (Windows Vista onwards); the blanks aren't measured");
+        brr_log("refresh: no D3DKMTWaitForVerticalBlankEvent here (Windows Vista onwards; not in Wine's gdi32); "
+                "the blanks aren't timed");
         return;
     }
-    brr_log("refresh: timing the vertical blanks (%s's wait for them)", from);
     memset(&kmt_adapter, 0, sizeof kmt_adapter);
     kmt_adapter.dc = GetDC(NULL);
-    if (!kmt_adapter.dc || kmt_open(&kmt_adapter) != 0) {
-        brr_log("refresh: D3DKMTOpenAdapterFromHdc failed; the blanks aren't measured");
-        if (kmt_adapter.dc)
-            ReleaseDC(NULL, kmt_adapter.dc);
-        return;
+    status = kmt_adapter.dc ? kmt_open(&kmt_adapter) : -1;
+    if (kmt_adapter.dc)
+        ReleaseDC(NULL, kmt_adapter.dc);
+    if (status != 0) {
+        /* by the display's name instead (D3DKMT_OPENADAPTERFROMGDIDISPLAYNAME; Windows 7 onwards, Wine) */
+        kmt_fn by_name = gdi ? (kmt_fn)GetProcAddress(gdi, "D3DKMTOpenAdapterFromGdiDisplayName") : NULL;
+        struct { WCHAR name[32]; UINT adapter; LUID luid; UINT source; } named;
+        LONG named_status = -1;
+        memset(&named, 0, sizeof named);
+        {
+            static const char display[] = "\\\\.\\DISPLAY1";
+            int i;
+            for (i = 0; display[i]; i++)
+                named.name[i] = (WCHAR)display[i];
+        }
+        if (by_name)
+            named_status = by_name(&named);
+        if (named_status != 0) {
+            brr_log("refresh: the display's adapter couldn't be opened (by its DC 0x%08lX, by its name 0x%08lX); the "
+                    "blanks aren't measured", (unsigned long)status, (unsigned long)named_status);
+            return;
+        }
+        kmt_adapter.adapter = named.adapter;
+        kmt_adapter.source = named.source;
     }
-    ReleaseDC(NULL, kmt_adapter.dc);
+    brr_log("refresh: timing the vertical blanks (D3DKMTWaitForVerticalBlankEvent)");
     vb_running = 1;
     vb_thread = CreateThread(NULL, 0, vblank_thread, NULL, 0, &id);
     if (vb_thread)
@@ -483,9 +534,13 @@ int64_t brr_frames_deadline(int64_t now)
         int64_t m = (target16 >= 0 ? target16 + period16 / 2 : target16 - period16 / 2) / period16;
         deadline16 -= target16 - m * period16;
     }
-    while (deadline16 <= now16) {
-        deadline16 += period16;
+    if (deadline16 <= now16) {  /* the frame starts after its deadline */
         slots_skipped++;
+        if (locked)  /* the next blank's (as vsync would show it) */
+            while (deadline16 <= now16)
+                deadline16 += period16;
+        else  /* no blanks to keep in step with: a frame from now, as pace=start does */
+            deadline16 = now16 + period16;
     }
     pending = 1;
     return deadline16 >> 16;
@@ -518,16 +573,24 @@ void brr_frames_report(int final)
                 (long)(pr_min / 1000), (long)(pr_min % 1000), (long)(pr_max / 1000), (long)(pr_max % 1000),
                 (long)period, vb_valid ? "measured" : "VREFRESH", (unsigned long)pr_bins[0], (unsigned long)pr_bins[1],
                 (unsigned long)pr_bins[2], (unsigned long)pr_bins[3]);
-        if (pace_on && cfg.pace_present)
+        if (lag_count) {
+            int64_t mean = lag_sum / lag_count, v = lag_sq / lag_count - mean * mean;
+            brr_log("presents: from the moment each frame shows to its handover (pace=%s): %ld.%03ld ms on average, "
+                    "sd %ld.%03ld ms", moment_paced ? "present" : "start", (long)(mean / 1000), (long)(mean % 1000),
+                    (long)((v > 0 ? (int64_t)sqrt((double)v) : 0) / 1000), (long)((v > 0 ? (int64_t)sqrt((double)v) : 0) % 1000));
+        }
+        if (pace_on)
             brr_log("pace=present: waited for the deadline %lu times (%ld us on average); %lu late by half a ms or "
-                    "more (%ld us on average); %lu deadlines skipped (the frame started after its deadline)",
+                    "more (%ld us on average); %lu frames started after their deadline (given the next blank's, or "
+                    "one a frame on)",
                     (unsigned long)pr_waits, (long)(pr_waits ? pr_wait_sum / pr_waits : 0), (unsigned long)pr_late,
                     (long)(pr_late ? pr_late_sum / pr_late : 0), (unsigned long)slots_skipped);
     }
     if (vb_valid)
         brr_log("refresh: %ld us apart, from %lu vertical blanks (spread %ld us)", (long)us(vb_period16 >> 16),
                 (unsigned long)vb_count, (long)vb_spread_us);
-    pr_count = pr_late = pr_waits = slots_skipped = 0;
+    pr_count = pr_late = pr_waits = slots_skipped = lag_count = 0;
+    lag_sum = lag_sq = 0;
     pr_sum = pr_sq = pr_min = pr_max = pr_late_sum = pr_wait_sum = 0;
     for (i = 0; i < 4; i++)
         pr_bins[i] = 0;
@@ -552,6 +615,15 @@ void brr_frames_report(int final)
             n += wsprintfA(text + n, " (%s)", inside);
         }
         log_ms(text, &n, part_names[FT_COMPOSE], race_parts[FT_COMPOSE], race_frames);
+        if (race_compose[1]) {
+            char inside[300];
+            int m = 0;
+            log_ms(inside, &m, "preparing", race_compose[0], race_frames);
+            log_ms(inside, &m, "the pixels", race_compose[1], race_frames);
+            log_ms(inside, &m, "the HUD's layers", race_compose[2], race_frames);
+            log_ms(inside, &m, "this display", race_compose[3], race_frames);
+            n += wsprintfA(text + n, " (%s)", inside);
+        }
         log_ms(text, &n, part_names[FT_HANDOVER], race_parts[FT_HANDOVER], race_frames);
         log_ms(text, &n, part_names[FT_WAIT], race_parts[FT_WAIT], race_frames);
         log_ms(text, &n, "after the present (the rest of the race draw, the frame loop)", race_after, race_frames);
@@ -560,6 +632,8 @@ void brr_frames_report(int final)
     }
     race_frames = 0;
     race_interval = race_after = 0;
+    for (i = 0; i < 4; i++)
+        race_compose[i] = 0;
     for (i = 0; i < FT_PARTS; i++)
         race_parts[i] = 0;
     for (i = 0; i < MARKS; i++)

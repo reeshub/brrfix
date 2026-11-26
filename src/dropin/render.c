@@ -682,6 +682,7 @@ int brr_render_compose32(uint32_t *out, int out_w, int out_h, int out_pitch)
     const uint8_t *pixels, *origin;
     int w, h, pitch, sky;
     struct layout l;
+    int64_t began = brr_qpc(), prepared, filled, laid;  /* the clock log's split of composing */
     if (!brr_full_colour || out_w <= 0 || out_h <= 0)
         return 0;
     if (replaying && shown_origin) {
@@ -711,17 +712,21 @@ int brr_render_compose32(uint32_t *out, int out_w, int out_h, int out_pitch)
     sky = brr_sky_begin(origin, w, h, pitch, l.sx, l.sy, l.x, l.y) > 0;
     if (!replaying)  /* a fade's steps keep the splash the picture was shown as */
         splash_shown = brr_splash_on;
+    prepared = brr_qpc();
     if (!(wide_menus(w, h) && splash_shown && draw_splash_wide(out, out_w, out_h, out_pitch, &l, colours))) {
         compose32(pixels, origin, w, h, pitch, out, out_w, out_h, out_pitch, &l, sky);
         if (wide_menus(w, h))
             widen_background(pixels, pitch, out, out_w, out_h, out_pitch, &l, colours);
     }
+    filled = brr_qpc();
     /* the race HUD (hud.c) on top; a fade's steps keep the HUD the picture was shown with */
     if (!replaying)
         shown_hud = brr_hud_overlay(origin, w, h, out, out_w, out_h, out_pitch, l.x, l.y, l.sx, l.sy, colours, 0);
     else if (shown_hud)
         brr_hud_overlay(origin, w, h, out, out_w, out_h, out_pitch, l.x, l.y, l.sx, l.sy, colours, 1);
+    laid = brr_qpc();
     brr_frame_display_draw(out, out_w, out_h, out_pitch, colours);
+    brr_frames_compose_split(prepared - began, filled - prepared, laid - filled, brr_qpc() - laid);
     final_w = out_w;
     final_h = out_h;
     log_layout(w, h, out_w, out_h, &l);

@@ -258,6 +258,11 @@ void brr_clock_report(int final)
     stats_draw = stats_present = 0;
     stats_draw_frames = 0;
     brr_frames_report(final);
+    if (cfg.debug_pace_ab && !final && brr_renderer_active && frame_limit_hz) {
+        pace_present = !pace_present;  /* tests: the next 10 s with the other pacing */
+        pace_next = 0;
+        brr_log("pace A/B: the next report's frames with pace=%s", pace_present ? "present" : "start");
+    }
     brr_display_list_report();
     if (cfg.clock_original && cb_count) {
         int64_t mean_us = cb_sum * 1000000 / freq / cb_count;
@@ -335,6 +340,7 @@ uint32_t __cdecl brr_clock_read(void)
         moment = now;
     else
         this_wait = 0;  /* pace=present: frametime.c counts its own waits */
+    brr_frames_moment(moment - load_qpc, pace_present);
     count = ticks_at(moment, &fraction);
     brr_frames_add(FT_WAIT, this_wait);
     frame_fraction_milli = fraction;
