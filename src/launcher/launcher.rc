@@ -8,8 +8,9 @@ IDI_APP ICON "launcher.ico"
 
 /* 324x262 dialog units: about 486x426 pixels with its 8-point font at 96 dpi, so it fits a
  * 640x480 screen (director, 2026-11-10). On Windows 95, 98 and ME, with fewer settings, it's
- * shorter (launcher.c, fit_window). The settings are on seven tabs (director, 2026-11-15;
- * Video split into Display and Renderer on 2026-11-16): one dialog, its controls shown and
+ * shorter (launcher.c, fit_window). The settings are on eight tabs (director, 2026-11-15;
+ * Video split into Display and Renderer on 2026-11-16; Data, the Modern renderer's, added
+ * 2026-11-25): one dialog, its controls shown and
  * hidden by tab (launcher.c, show_page). The tab control comes last, at the bottom of the
  * z-order, so the clicks reach the controls drawn over it; WS_CLIPSIBLINGS stops it painting
  * over them.
@@ -149,6 +150,14 @@ BEGIN
     GROUPBOX        "New versions", IDC_PAGE_UPDATES, 12, 58, 300, 44
     LTEXT           "New versions of Big Red Launcher and the DOS patch are published on GitHub.", IDC_PAGE_UPDATES, 18, 72, 288, 8
     PUSHBUTTON      "Open the &Releases page", IDC_RELEASES, 18, 83, 100, 14, WS_TABSTOP
+
+    /* Data (the Modern renderer's: launcher.c, tab_pages, shows the tab only with it) */
+    LTEXT           "Fixes to the game's level files. When the game starts, corrected copies are made in the Data folder next to the launcher: the files in your game's folder are never changed, and the Original renderer reads them as they are.", IDC_DATA_NOTE, 14, 26, 296, 24
+    GROUPBOX        "Every level", IDC_DATA_GROUP, 12, 54, 300, 44
+    AUTOCHECKBOX    "Close &map gaps", IDC_DATA_GAPS, 18, 66, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Fix map &collision data", IDC_DATA_COLLISION, 18, 80, 288, 10, WS_TABSTOP
+    GROUPBOX        "One level", IDC_DATA_LEVELS, 12, 102, 300, 30
+    AUTOCHECKBOX    "&Japan's lost hay bales (Dirt 1)", IDC_DATA_BALES, 18, 114, 288, 10, WS_TABSTOP
 
     /* under the tabs (launcher.c, fit_window, moves them up on Windows 95, 98 and ME) */
     AUTOCHECKBOX    "S&kip this window next time (to see it again, hold Shift while starting, or use -setup)", IDC_SKIP, 8, 224, 310, 10, WS_TABSTOP

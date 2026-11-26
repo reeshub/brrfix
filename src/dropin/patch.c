@@ -168,7 +168,7 @@ static void bytes_hex(const uint8_t *data, size_t size, char *out)
         out[0] = 0;
 }
 
-/* ---- content patches: the game's own files corrected as they load ([fixes] content) ----
+/* ---- content patches: slips in the game's own files that break it, corrected as they load ----
  * Called by brr_hook_model_link (thunks.asm; site model_link_hook) with a .3DW model's data as
  * the model cache loaded it, before the game links it. An entry applies only to the very file
  * it was made for: the bytes at its offset first (cheap), then the whole file's size and SHA-256. */
@@ -377,6 +377,7 @@ static void patch_all(void)
                                                    : "256 colours, as the game ([display] full_colour=0)",
                 brr_sky_active ? "; the sky as a smooth gradient" : "",
                 brr_shade_active ? "; lit polygons shaded smoothly" : "");
+    brr_data_prepare();  /* the Data tab's copies, before the sites that use them are decided */
     prepare_targets();
     int applied = 0, sound_sites = 0;
     for (size_t i = 0; i < count; i++) {

@@ -26,7 +26,6 @@
 struct brr_config {
     int fix_vga, fix_clock, fix_cap, fix_interpolation, fix_camera, fix_mode_switch;
     int fix_menu_keys;       /* one menu action per key press (keys.c) */
-    int fix_content;         /* [fixes] content: the game's own files corrected as they load (patch.c) */
     int fix_pause;           /* [fixes] pause: no pause before the start; the effects pause with the race (pause.c) */
     int quit_confirm;        /* [display] quit_confirm: Esc or Back asks END RACE? (pause.c, hud.c; Modern renderer) */
     int resolution_high;     /* [display] resolution=high: the game's 640x480 mode (keypad +) */
@@ -53,6 +52,9 @@ struct brr_config {
     int sort_footprint;      /* [display] sort_footprint: objects drawn in order of their footprint, not their height */
     int ground_perspective;  /* [display] ground_perspective: every textured ground square perspective-correct (persp.c) */
     int close_gaps;          /* [display] close_gaps: level pieces one unit apart drawn together; exact edge slopes */
+    int data_close_gaps;     /* [data] close_gaps: copies of MAP.DAT with pieces one unit apart moved together (datafix.c) */
+    int data_collision;      /* [data] collision: copies of MAP.GRP whose zones cover their objects' footprints */
+    int data_dirt1_bales;    /* [data] dirt1_bales: DIRT1's MAP.GRP with a zone for its ten lost objects */
     int horizon_culling;     /* [display] horizon_culling: skip what nearer ground will paint over (horizon.c) */
     int distance_volume;     /* [sound] distance_volume: the effects' full volume range, nearest vehicles first (sound.c) */
     int stereo_pan;          /* [sound] stereo_pan: pans as a balance, not near hard left or right (sound.c) */
@@ -95,6 +97,7 @@ struct brr_config {
     int debug_camera_mode;          /* diagnostics: request this camera mode each tick (-1 = off) */
     int debug_capture_frames, debug_capture_from_tick;  /* stutter meter frame capture */
     char debug_input[256];          /* scheduled keys, e.g. accel:300-1200 */
+    char debug_camera_at[64];       /* tests: the race drawn from X,Y,Z,PITCH,YAW (world units, 16-bit angles) */
     int debug_writeset_frames, debug_writeset_from_tick;  /* tick write-set measurement */
     int debug_dump_tick, debug_dump_count;  /* raw vehicle records after these race ticks */
     int debug_hold_pitch;           /* diagnostic: hold the drawn pitch at its first race value */
@@ -151,6 +154,14 @@ void brr_sha256(const void *data, size_t size, uint8_t out[32]);
 extern uint32_t brr_orig_credit_lookup;
 const char *__cdecl brr_credit_text(char *name);
 void brr_hook_credit_lookup(void);
+
+void brr_debug_camera_pin(void);        /* debug.c: [debug] camera_at, from camera.c's hook */
+
+/* datafix.c: the Data tab's fixes, copies of the game's level files for the Modern renderer */
+void brr_data_prepare(void);
+extern char brr_data_list[MAX_PATH];   /* the patch list the game reads (site data_patch_list) */
+extern int brr_data_active;            /* copies made: the game reads them */
+extern int brr_data_gaps_everywhere;   /* close_gaps' copy of every level's MAP.DAT is read */
 
 /* features.c: whether a patch group (FIX_<name>, fixes.h) is on: 1, 0, or -1 for no rule */
 int brr_fix_on(int fix);

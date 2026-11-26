@@ -23,6 +23,7 @@
   ],
   "KERNEL32.DLL": [
    "CloseHandle",
+   "CreateDirectoryA",
    "CreateEventA",
    "CreateFileA",
    "CreateProcessA",
@@ -43,6 +44,7 @@
    "GetCommandLineA",
    "GetCommandLineW",
    "GetConsoleMode",
+   "GetCurrentDirectoryA",
    "GetCurrentProcess",
    "GetCurrentThreadId",
    "GetEnvironmentVariableA",
@@ -59,6 +61,7 @@
    "GetPrivateProfileStringA",
    "GetProcAddress",
    "GetProcessHeap",
+   "GetShortPathNameA",
    "GetStdHandle",
    "GetSystemDirectoryA",
    "GetTickCount",

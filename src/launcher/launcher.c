@@ -22,8 +22,9 @@
  * holding Shift while starting also shows it. Anything else goes to the game. When the
  * window was shown, it comes back when the game ends (on the same tab); Quit leaves.
  *
- * The window's settings are on seven tabs (General, Display, Renderer, Audio, Controller,
- * Advanced, Updates), with the buttons below them; General has the Period and Modern defaults. Choices
+ * The window's settings are on eight tabs (General, Display, Renderer, Data, Audio, Controller,
+ * Advanced, Updates; Data only with the Modern renderer, and Updates always last), with the
+ * buttons below them; General has the Period and Modern defaults. Choices
  * that are the 1996 game's own are marked "(1996)" (the director, 2026-11-16).
  *
  * The "Patch the DOS version" button patches (or restores) the DOS version's RACING.EXE
@@ -192,20 +193,31 @@ static void enable(HWND dialog, int id, int on) { EnableWindow(GetDlgItem(dialog
 
 /* ---- the tabs ---- */
 /* All the settings are in one dialog; a tab shows its own controls and hides the rest.
- * resource.h numbers each tab's controls in its own hundred, from 1100. */
-static const char *const tab_names[] = {"General", "Display", "Renderer", "Audio", "Controller", "Advanced",
-                                        "Updates"};
+ * resource.h numbers each tab's controls in its own hundred (tab_pages, in the tabs' order).
+ * Data is the Modern renderer's alone, so its tab is there only while that is chosen (never on
+ * Windows 95, 98 and ME); Updates is always the last tab (the director, 2026-11-25). */
+static const char *const tab_names[] = {"General", "Display", "Renderer", "Data", "Audio", "Controller",
+                                        "Advanced", "Updates"};
+static const int tab_pages[] = {IDC_PAGE_GENERAL, IDC_PAGE_DISPLAY, IDC_PAGE_RENDERER, IDC_PAGE_DATA,
+                                IDC_PAGE_AUDIO, IDC_PAGE_PAD, IDC_PAGE_ADVANCED, IDC_PAGE_UPDATES};
 #define TAB_COUNT ((int)(sizeof tab_names / sizeof tab_names[0]))
+#define DATA_PAGE 3
+#define DISPLAY_PAGE 1
 
 /* controls that this PC never shows (Windows 9x, Proton), whichever tab is chosen */
 static int never_shown[32], never_shown_count;
 static HFONT title_font;
-static int current_page;  /* the tab shown, kept when the window comes back after the game */
+static int current_page;  /* the page shown (tab_pages), kept when the window comes back after the game */
+static int tabs_with_data = -1;  /* whether the tabs now include Data */
 static int returning;     /* the window is back after the game */
 
 static int page_of(int id)
 {
-    return id >= IDC_PAGE_GENERAL && id < IDC_PAGE_GENERAL + TAB_COUNT * 100 ? (id - IDC_PAGE_GENERAL) / 100 : -1;
+    int i;
+    for (i = 0; i < TAB_COUNT; i++)
+        if (id >= tab_pages[i] && id < tab_pages[i] + 100)
+            return i;
+    return -1;
 }
 
 static void hide_for_good(HWND dialog, int id)
@@ -241,19 +253,44 @@ static void show_page(HWND dialog, int page)
     }
 }
 
+static int new_renderer(HWND dialog);
+
+/* The tabs for the renderer chosen (each tab's item keeps its page), the shown page's selected */
 static void add_tabs(HWND dialog)
 {
     HWND tabs = GetDlgItem(dialog, IDC_TABS);
     TCITEMA item;
-    int i;
-    for (i = 0; i < TAB_COUNT; i++) {
-        memset(&item, 0, sizeof item);
-        item.mask = TCIF_TEXT;
-        item.pszText = (LPSTR)tab_names[i];
-        SendMessageA(tabs, TCM_INSERTITEMA, (WPARAM)i, (LPARAM)&item);
+    int i, n = 0, with_data = new_renderer(dialog);
+    if (with_data != tabs_with_data || !SendMessageA(tabs, TCM_GETITEMCOUNT, 0, 0)) {
+        SendMessageA(tabs, TCM_DELETEALLITEMS, 0, 0);
+        for (i = 0; i < TAB_COUNT; i++) {
+            if (i == DATA_PAGE && !with_data)
+                continue;
+            memset(&item, 0, sizeof item);
+            item.mask = TCIF_TEXT | TCIF_PARAM;
+            item.pszText = (LPSTR)tab_names[i];
+            item.lParam = i;
+            SendMessageA(tabs, TCM_INSERTITEMA, (WPARAM)n++, (LPARAM)&item);
+        }
+        tabs_with_data = with_data;
     }
-    SendMessageA(tabs, TCM_SETCURSEL, (WPARAM)current_page, 0);
+    if (current_page == DATA_PAGE && !with_data)
+        current_page = DISPLAY_PAGE;  /* where the renderer is chosen */
+    SendMessageA(tabs, TCM_SETCURSEL, (WPARAM)(current_page > DATA_PAGE && !with_data ? current_page - 1
+                                                                                       : current_page), 0);
     show_page(dialog, current_page);
+}
+
+/* the page of the tab chosen */
+static int chosen_page(HWND dialog)
+{
+    TCITEMA item;
+    int tab = (int)SendDlgItemMessageA(dialog, IDC_TABS, TCM_GETCURSEL, 0, 0);
+    memset(&item, 0, sizeof item);
+    item.mask = TCIF_PARAM;
+    if (tab < 0 || !SendDlgItemMessageA(dialog, IDC_TABS, TCM_GETITEMA, (WPARAM)tab, (LPARAM)&item))
+        return current_page;
+    return (int)item.lParam;
 }
 
 /* the title on the General tab, in bold */
@@ -345,6 +382,12 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_SORT_FOOT:
     case IDC_CLOSE_GAPS:
     case IDC_HORIZON:
+    case IDC_DATA_NOTE:
+    case IDC_DATA_GROUP:
+    case IDC_DATA_GAPS:
+    case IDC_DATA_COLLISION:
+    case IDC_DATA_LEVELS:
+    case IDC_DATA_BALES:
         return !fresh;
     }
     return 0;
@@ -518,7 +561,10 @@ static void update_enabled(HWND dialog)
     enable(dialog, IDC_SMOOTH_SHADING, full_colour(dialog));
     layout_display(dialog);
     layout_renderer(dialog);
-    show_page(dialog, current_page);
+    if (tabs_with_data >= 0)  /* the Data tab comes and goes with the Modern renderer */
+        add_tabs(dialog);
+    else
+        show_page(dialog, current_page);
     for (i = 0; i < sizeof music_controls / sizeof music_controls[0]; i++)
         enable(dialog, music_controls[i], checked(dialog, IDC_MUSIC));
     for (i = 0; i < sizeof pad_controls / sizeof pad_controls[0]; i++)
@@ -556,6 +602,12 @@ static const struct { int id; const char *text; } tips[] = {
                      "together, and polygon edges worked out exactly: fewer slits of sky."},
     {IDC_HORIZON, "Experimental: skips drawing ground and objects that nearer hills will cover anyway. The same "
                   "picture; so far it saves about as much time as it takes. Needs Close gaps."},
+    {IDC_DATA_GAPS, "Level pieces the level editor placed one unit apart (tunnels, billboards, fences, bridges) "
+                    "moved together in the copies: no slits of sky, and trucks hit them where they're drawn."},
+    {IDC_DATA_COLLISION, "Objects the level left partly out of its collision zones (WATER3's jetties, RIG3's "
+                         "hedges and more) made solid all over, as they look."},
+    {IDC_DATA_BALES, "Japan's seven hay bales and three chevrons, which the level left out, so they were never "
+                     "drawn and trucks drove through them: put back."},
     {IDC_HUD43, "The race dashboard's pixels 1.2 times taller than wide, as the 320x200 art looked on a 1996 4:3 "
                 "monitor; off: square."},
     {IDC_SCALE, "How big the Modern renderer's window is, in whole multiples of 640x480; the picture is "
@@ -1001,7 +1053,7 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
     if (message == WM_NOTIFY) {
         const NMHDR *header = (const NMHDR *)lparam;
         if (header->idFrom == IDC_TABS && header->code == TCN_SELCHANGE) {
-            current_page = (int)SendDlgItemMessageA(dialog, IDC_TABS, TCM_GETCURSEL, 0, 0);
+            current_page = chosen_page(dialog);
             show_page(dialog, current_page);
             return TRUE;
         }

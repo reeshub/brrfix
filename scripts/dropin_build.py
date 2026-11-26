@@ -14,7 +14,9 @@ DirectDraw in its place (winracep() below; src/launcher/winfix.c does the same).
    checksums of WINRACEP.EXE (with and without cnc-ddraw), and of WINRACE.EXE as
    installed and header-corrected in place (as launchers before 2026-11-15 did): the DLL
    accepts all four; and the sites made into code (dropin_sites.py: fixes.h, sites.h,
-   trampolines.asm, patch-listing.txt).
+   trampolines.asm, patch-listing.txt). The Data tab's fixes to the game's level files,
+   data/dropin-data.json, checked against the player's archives the same way, made into
+   datafix.h (dropin_data.py).
    Makes the settings' reader and the launcher's lists and rows from
    data/dropin-settings.json (dropin_settings.py: settings.h, settings_ui.h), checking
    src/dropin/BRRFIX.INI lists every setting with its default.
@@ -56,6 +58,7 @@ import textwrap
 import urllib.request
 import zlib
 
+import dropin_data
 import dropin_settings
 import dropin_sites
 from common import DATA, ROOT, WORK
@@ -66,6 +69,7 @@ HELP = "build Big Red Launcher (PATCH.DLL and the launcher) into work/build/drop
 SOURCE = ROOT / "src" / "dropin"
 OUT = WORK / "build" / "dropin"
 PATCHES = DATA / "dropin-patches.json"
+DATA_FIXES = DATA / "dropin-data.json"
 SETTINGS = DATA / "dropin-settings.json"
 WIN95_API = DATA / "win95-api.json"
 MANIFEST = DATA / "game-manifest.json"
@@ -76,7 +80,7 @@ SYSTEM_DLLS = {"kernel32.dll", "user32.dll", "gdi32.dll", "winmm.dll", "advapi32
 C_FILES = ["main.c", "clock.c", "patch.c", "interp.c", "camera.c", "debug.c", "angles.c", "display.c",
            "music.c", "decoders.c", "sha256.c", "tracks.c", "controller.c", "keys.c", "render.c", "distance.c",
            "sky.c", "shade.c", "palanim.c", "hud.c", "persp.c", "horizon.c", "sound.c", "menunav.c", "navwin.c",
-           "splash.c", "pause.c", "features.c", "hooks.c", "gamesyms.c"]
+           "splash.c", "pause.c", "features.c", "hooks.c", "gamesyms.c", "datafix.c"]
 # Third-party code compiled in: pinned, downloaded at build time, checked by SHA-256, never committed
 THIRD_PARTY = ROOT / "tools" / "third-party"
 DECODERS = [
@@ -308,9 +312,23 @@ def write_header(doc, exe_sha, exe_size):
     if groups - rules or rules - groups:
         raise BuildError("src/dropin/features.c's rules and data/dropin-patches.json's groups differ: "
                          + ", ".join(sorted(groups ^ rules)))
+    write_data_fixes()
     print(f"  {count} patch sites made into code ({parts} pieces of assembly assembled); "
           + (f"{checked} trampolines checked with objdump; listing in {rel(OUT / 'patch-listing.txt')}"
              if checked is not None else "no objdump here: trampolines unchecked, no listing"))
+
+
+def write_data_fixes():
+    """datafix.h from data/dropin-data.json (the launcher's Data tab), each file checked against
+    the player's archives where they're here."""
+    doc = json.loads(DATA_FIXES.read_text())
+    try:
+        checked = dropin_data.check(doc, game_file())
+        fixes, files, edits = dropin_data.write(doc, OUT)
+    except dropin_data.DataError as error:
+        raise BuildError(str(error))
+    print(f"  {fixes} data fixes ({files} files, {edits} edits) from {rel(DATA_FIXES)}"
+          + (f"; {checked} files checked against the game's archives" if checked else ""))
 
 
 def write_settings():

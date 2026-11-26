@@ -11,7 +11,6 @@
   {"section": "fixes", "key": "camera", "type": "int", "default": 1, "field": "fix_camera"},
   {"section": "fixes", "key": "menu_keys", "type": "int", "default": 1, "field": "fix_menu_keys"},
   {"section": "fixes", "key": "pause", "type": "int", "default": 1, "field": "fix_pause"},
-  {"section": "fixes", "key": "content", "type": "int", "default": 1, "field": "fix_content"},
   {"section": "fixes", "key": "mode_switch", "type": "int", "default": 1, "field": "fix_mode_switch"},
 
   {"section": "display", "key": "mode", "type": "choice", "default": "fullscreen", "field": "display_mode",
@@ -87,6 +86,9 @@
   {"section": "display", "key": "aspect", "type": "choice", "default": "4:3", "field": "window_aspect43", "hidden": true,
    "choices": [{"value": "4:3", "number": 1}, {"value": "square", "number": 0}], "other": 0},
 
+  {"section": "data", "key": "close_gaps", "type": "int", "default": 1, "field": "data_close_gaps", "launcher": {"control": "IDC_DATA_GAPS"}},
+  {"section": "data", "key": "collision", "type": "int", "default": 1, "field": "data_collision", "launcher": {"control": "IDC_DATA_COLLISION"}},
+  {"section": "data", "key": "dirt1_bales", "type": "int", "default": 1, "field": "data_dirt1_bales", "launcher": {"control": "IDC_DATA_BALES"}},
   {"section": "clock", "key": "source", "type": "choice", "default": "qpc", "field": "clock_original",
    "choices": [{"value": "qpc", "number": 0}, {"value": "original", "number": 1}], "other": 0},
   {"section": "clock", "key": "tick_rate", "type": "milli", "default": "70.0", "field": "rate_milli", "min": 1000, "max": 1000000,
@@ -166,6 +168,7 @@
   {"section": "debug", "key": "capture_frames", "type": "int", "default": 0},
   {"section": "debug", "key": "capture_from_tick", "type": "int", "default": 0},
   {"section": "debug", "key": "input", "type": "text", "default": ""},
+  {"section": "debug", "key": "camera_at", "type": "text", "default": ""},
   {"section": "debug", "key": "writeset_frames", "type": "int", "default": 0},
   {"section": "debug", "key": "writeset_from_tick", "type": "int", "default": 0},
   {"section": "debug", "key": "dump_records_tick", "type": "int", "default": 0, "field": "debug_dump_tick"},

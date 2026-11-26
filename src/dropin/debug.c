@@ -20,6 +20,9 @@
  *  - shot_tick=N: the first full-colour picture presented at or after race tick N, as it
  *    went to the screen, to BRRFIX-SHOT.BMP ("dropin-run" makes it a PNG). With
  *    [fixes] interpolation=0 and a pause (input=k72:T-T), the same frame in every run.
+ *  - camera_at=X,Y,Z,PITCH,YAW: every race picture drawn from there (world units, y down;
+ *    16-bit angles), for pictures of a place no lap passes close to (drawing only; camera.c's
+ *    hook calls brr_debug_camera_pin).
  *  - span_census=1, shade_split=1, shade_no_corners=1: the 3D engine's fills and smooth
  *    shading (shade.c, render.c).
  * None of this changes how the game runs: input is what a player would press. */
@@ -167,6 +170,23 @@ static void ws_write(void)
     }
     brr_log("debug writeset: %lu frames (%lu with ticks) written to %s", (unsigned long)ws_frames,
             (unsigned long)ws_tick_frames, path);
+}
+
+/* [debug] camera_at: the drawn camera put there (camera.c's hook, after the game's camera_update;
+ * camera.c puts the game's own values back after the draw) */
+void brr_debug_camera_pin(void)
+{
+    long x, y, z, pitch, yaw;
+    int32_t *pos = (int32_t *)GAME_CAMERA_POS;
+    int16_t *angles = (int16_t *)GAME_CAMERA_ANGLES;
+    if (!cfg.debug_camera_at[0] || sscanf(cfg.debug_camera_at, "%ld,%ld,%ld,%ld,%ld", &x, &y, &z, &pitch, &yaw) != 5)
+        return;
+    pos[0] = (int32_t)x;
+    pos[1] = (int32_t)y;
+    pos[2] = (int32_t)z;
+    angles[0] = (int16_t)pitch;
+    angles[1] = (int16_t)yaw;
+    angles[2] = 0;
 }
 
 void brr_debug_before_draw(void)
