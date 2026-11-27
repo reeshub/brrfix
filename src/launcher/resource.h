@@ -27,8 +27,6 @@
 #define IDC_FRAMES       1212
 #define IDC_VSYNC        1213
 #define IDC_RENDERER_LABEL 1214
-#define IDC_COLOUR_LABEL 1219
-#define IDC_COLOUR       1220
 #define IDC_DISPLAY_GROUP 1224
 #define IDC_MAXLIMIT     1226
 #define IDC_MAXLIMIT_LABEL 1227
@@ -44,9 +42,6 @@
 #define IDC_INTERP       1301
 #define IDC_INTERP_CURVE 1850  /* outside the hundred: launcher.c's other_page puts it on this tab */
 #define IDC_SMOOTHING    1302
-#define IDC_GRADIENT_GROUP 1303
-#define IDC_SMOOTH_SKY   1304
-#define IDC_SMOOTH_SHADING 1305
 #define IDC_WORLD_GROUP  1306
 #define IDC_DRAWDIST     1307
 #define IDC_DRAWDIST_LABEL 1308
@@ -58,15 +53,19 @@
 #define IDC_DETAIL_LABEL 1314
 #define IDC_MISC_GROUP   1315
 #define IDC_COLOUR_ANIM  1316
-#define IDC_HUD43        1317
 #define IDC_HUDSIZE      1318
 #define IDC_HUDSIZE_LABEL 1319
-#define IDC_WIDEMENUS    1320
 #define IDC_FIXES_GROUP  1321
 #define IDC_GROUND_PERSP 1322
 #define IDC_SORT_FOOT    1323
 #define IDC_CLOSE_GAPS   1324
 #define IDC_HORIZON      1325
+/* Engine fixes' experimental ones (drawing only; on the Data tab until 2026-11-27) */
+#define IDC_EXPERIMENTAL_LABEL 1326
+#define IDC_DATA_JOIN    1327
+#define IDC_OBJECT_PERSP 1328
+#define IDC_DATA_TUNNEL_JOIN 1329
+#define IDC_DATA_TUNNEL_ORDER 1330
 
 /* Audio */
 #define IDC_PAGE_AUDIO   1400
@@ -100,6 +99,8 @@
 #define IDC_VIB_GROUP    1513
 #define IDC_INTENSITY_LABEL 1514
 #define IDC_INTENSITY    1515
+#define IDC_PADDB_NOTE   1516
+#define IDC_PADDB        1517
 
 /* Advanced */
 #define IDC_PAGE_ADVANCED 1600
@@ -119,11 +120,6 @@
 #define IDC_DATA_LEVELS  1905
 #define IDC_DATA_BALES   1906
 #define IDC_DATA_CAMERAS 1907
-#define IDC_DATA_JOIN    1908
-#define IDC_DATA_EXPERIMENTAL 1909
-#define IDC_OBJECT_PERSP 1910
-#define IDC_DATA_TUNNEL_JOIN 1911
-#define IDC_DATA_TUNNEL_ORDER 1912
 
 /* the Advanced tab's Frames group (the Modern renderer's): ids 1800-1849, which launcher.c's
  * page_of puts on the Advanced page */
@@ -144,6 +140,8 @@
 #define IDC_MENU_TITLES  2105
 #define IDC_MENU_3D_GROUP 2106
 #define IDC_MENU_HIRES   2107
+#define IDC_WIDEMENUS    2108  /* the Renderer tab's until 2026-11-27 */
+#define IDC_RESULTS_SCALE 2109
 
 /* Updates */
 #define IDC_PAGE_UPDATES 1700

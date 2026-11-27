@@ -202,14 +202,14 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved)
         brr_log("Big Red Launcher %s (PATCH.DLL)", BRRFIX_VERSION);
         brr_log("config: vga=%d clock=%d cap=%d interpolation=%d camera=%d menu_keys=%d source=%s "
                 "tick_rate=%u.%03u catch_up_cap=%d frame_limit=%d vsync=%d pacing=%s delay=%d.%03u camera_smoothing=%d fine_angles=%d roll_fix=%d "
-                "resolution=%s renderer=%s render_resolution=%s render_max_height=1/%d,%d widescreen=%d hud=%s hud_aspect43=%d aspect=%s max_draw_distance=%d",
+                "resolution=%s renderer=%s render_resolution=%s render_max_height=1/%d,%d widescreen=%d hud=%s aspect=%s max_draw_distance=%d",
                 cfg.fix_vga, cfg.fix_clock, cfg.fix_cap, cfg.fix_interpolation, cfg.fix_camera, cfg.fix_menu_keys,
                 cfg.clock_original ? "original" : "qpc", cfg.rate_milli / 1000,
                 cfg.rate_milli % 1000, cfg.cap, cfg.frame_limit, cfg.vsync, cfg.pacing_dropin ? "dropin" : "cnc-ddraw",
                 cfg.interp_delay_milli / 1000, cfg.interp_delay_milli % 1000, cfg.camera_smoothing, cfg.fine_angles, cfg.camera_roll_fix,
                 cfg.resolution_high ? "high" : "low", cfg.renderer_new ? "new" : "original",
                 cfg.render_max ? "max" : "original", cfg.render_max_part, cfg.render_max_rows, cfg.widescreen,
-                cfg.hud_lowres ? "lowres" : "game", cfg.hud_aspect43,
+                cfg.hud_lowres ? "lowres" : "game",
                 cfg.window_aspect43 ? "4:3" : "square", cfg.max_draw_distance);
         brr_sound_setup();
         brr_patch_all();

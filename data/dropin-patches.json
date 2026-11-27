@@ -2773,6 +2773,30 @@
    "patch": "Modern renderer, full colour, [display] hires_menu_models. character_select_draw_models: the character's head: CALL object_draw (0x4410C0) -> CALL brr_hook_menu_object (thunks.asm): object_draw as ever, then again with the engine's view globals pointed at menu3d.c's layer, the menu picture's size times its enlargement into the final picture, the projection scales and centre multiplied to match; render.c lays the layer over the composed menu where nothing was drawn over the models"
   },
   {
+   "name": "results_vehicle_call",
+   "fix": "results_scale",
+   "address": "0x40A389",
+   "original": "E8 86 73 00 00",
+   "code": [
+    {
+     "call": "brr_hook_results_vehicle"
+    }
+   ],
+   "patch": "Modern renderer, [display] results_same_scale (the director, 2026-11-27). results_draw_column: CALL menu_draw_vehicle_model (0x411714; every place at zoom 0x36) -> CALL brr_hook_results_vehicle (thunks.asm): notes that the next vehicle drawn is a results column's, then jumps to menu_draw_vehicle_model, which returns to the caller"
+  },
+  {
+   "name": "results_radius",
+   "fix": "results_scale",
+   "address": "0x411792",
+   "original": "8B 5C 02 0C C1 FB 10",
+   "code": [
+    {
+     "call": "brr_hook_results_radius"
+    }
+   ],
+   "patch": "Modern renderer, [display] results_same_scale. menu_draw_vehicle_model: MOV EBX,[EDX+EAX+0xC]; SAR EBX,16 (the vehicle's bounding-sphere radius, .FT +0x0E, which puts the camera at radius x 512 / zoom, so each vehicle fills its frame) -> CALL brr_hook_results_radius (thunks.asm) and 2 NOPs: the same radius, or for a results column the largest of the vehicles placed (menu3d.c brr_results_radius), so all six are drawn to one scale"
+  },
+  {
    "name": "data_patch_list",
    "fix": "data",
    "address": "0x44B038",

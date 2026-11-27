@@ -57,7 +57,9 @@ static int rule(int fix, int *known)
     /* the tunnel the camera is in painted after the ground around it (tunnels.c; experimental) */
     case FIX_tunnel_order: return cfg.data_tunnel_order && brr_renderer_active;
     /* the menus' models drawn again at the final picture's resolution (menu3d.c) */
-    case FIX_menu_models: return cfg.hires_menu_models && brr_renderer_active && brr_full_colour;
+    case FIX_menu_models: return cfg.hires_menu_models && brr_renderer_active;
+    /* the results screen's vehicles to one scale (menu3d.c) */
+    case FIX_results_scale: return cfg.results_same_scale && brr_renderer_active;
     case FIX_data: return brr_data_active;  /* the game reads the Data tab's copies (datafix.c) */
     case FIX_distance_volume: return cfg.distance_volume;  /* both renderers */
     case FIX_stereo_pan: return cfg.stereo_pan;

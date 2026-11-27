@@ -6,9 +6,14 @@
 
 IDI_APP ICON "launcher.ico"
 
-/* 324x262 dialog units: about 486x426 pixels with its 8-point font at 96 dpi, so it fits a
- * 640x480 screen (director, 2026-11-10). On Windows 95, 98 and ME, with fewer settings, it's
- * shorter (launcher.c, fit_window). The settings are on eight tabs (director, 2026-11-15;
+/* the application manifest (RT_MANIFEST 24, CREATEPROCESS_MANIFEST_RESOURCE_ID 1): DPI-aware */
+1 24 "launcher.manifest"
+
+/* 324x270 dialog units: about 486x439 pixels with its 8-point font at 96 dpi. On Windows 95, 98
+ * and ME, with fewer settings, it's shorter (launcher.c, fit_window) and must fit a 640x480
+ * screen (director, 2026-11-10); on Windows 2000 onwards it may be bigger, as the Modern
+ * renderer's settings need (director, 2026-11-27), and it follows the display's scaling (the
+ * manifest below declares it DPI-aware, so Windows doesn't stretch a blurred bitmap of it). The settings are on eight tabs (director, 2026-11-15;
  * Video split into Display and Renderer on 2026-11-16; Data, the Modern renderer's, added
  * 2026-11-25; Menus 2026-11-26): one dialog, its controls shown and
  * hidden by tab (launcher.c, show_page). The tab control comes last, at the bottom of the
@@ -21,7 +26,7 @@ IDI_APP ICON "launcher.ico"
  * a group is 30 units tall for one row, 14 more for each row after; a group's second column
  * starts at x 180, under the right-hand group's. Each tab shows its groups as the layout
  * functions in launcher.c place them for the renderer and the Windows version. */
-IDD_SETTINGS DIALOG 0, 0, 324, 262
+IDD_SETTINGS DIALOG 0, 0, 324, 270
 STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
 CAPTION "Big Red Launcher"
 FONT 8, "MS Sans Serif"
@@ -56,25 +61,24 @@ BEGIN
     COMBOBOX        IDC_PRESET, 74, 120, 88, 80, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
     LTEXT           "&Window size:", IDC_SCALE_LABEL, 18, 136, 54, 8
     COMBOBOX        IDC_SCALE, 74, 134, 88, 90, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
-    LTEXT           "&Colour depth:", IDC_COLOUR_LABEL, 18, 150, 54, 8
-    COMBOBOX        IDC_COLOUR, 74, 148, 88, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
-    AUTOCHECKBOX    "&Enhanced contrast", IDC_CONTRAST, 18, 162, 144, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Enhanced contrast", IDC_CONTRAST, 18, 148, 144, 10, WS_TABSTOP
 
     GROUPBOX        "Frame rate", IDC_PAGE_DISPLAY, 174, 24, 138, 44
     LTEXT           "&Framerate cap:", IDC_PAGE_DISPLAY, 180, 38, 56, 8
     COMBOBOX        IDC_FRAMES, 238, 36, 68, 90, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
     AUTOCHECKBOX    "&Vsync", IDC_VSYNC, 180, 50, 126, 10, WS_TABSTOP
 
-    /* Renderer (launcher.c, layout_renderer: the Modern renderer's groups, or with the Original
-     * just Smoothness and Miscellaneous) */
-    GROUPBOX        "Smoothness", IDC_PAGE_RENDERER, 12, 24, 156, 44
+    /* Renderer (the Original renderer shows Camera Smoothness and Miscellaneous's colour animation:
+     * launcher.c, hidden_by_choice) */
+    GROUPBOX        "Camera Smoothness", IDC_PAGE_RENDERER, 12, 24, 156, 44
     AUTOCHECKBOX    "&Interpolation", IDC_INTERP, 18, 36, 64, 10, WS_TABSTOP
     AUTOCHECKBOX    "Cur&ved motion", IDC_INTERP_CURVE, 86, 36, 76, 10, WS_TABSTOP
-    LTEXT           "Camera smoot&hing:", IDC_PAGE_RENDERER, 18, 52, 60, 8
+    LTEXT           "Extra smoot&hing:", IDC_PAGE_RENDERER, 18, 52, 60, 8
     COMBOBOX        IDC_SMOOTHING, 80, 50, 82, 70, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
-    GROUPBOX        "Full colour", IDC_GRADIENT_GROUP, 174, 24, 138, 44
-    AUTOCHECKBOX    "Smoother sk&y gradients", IDC_SMOOTH_SKY, 180, 36, 126, 10, WS_TABSTOP
-    AUTOCHECKBOX    "Smoother game &object gradients", IDC_SMOOTH_SHADING, 180, 50, 126, 10, WS_TABSTOP
+    GROUPBOX        "Miscellaneous", IDC_MISC_GROUP, 174, 24, 138, 44
+    AUTOCHECKBOX    "Colour &animation (bugfix)", IDC_COLOUR_ANIM, 180, 36, 126, 10, WS_TABSTOP
+    LTEXT           "HUD si&ze:", IDC_HUDSIZE_LABEL, 180, 52, 40, 8
+    COMBOBOX        IDC_HUDSIZE, 222, 50, 84, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
     GROUPBOX        "Race world", IDC_WORLD_GROUP, 12, 72, 300, 44
     LTEXT           "&Draw distance:", IDC_DRAWDIST_LABEL, 18, 86, 48, 8
     COMBOBOX        IDC_DRAWDIST, 68, 84, 94, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
@@ -84,17 +88,19 @@ BEGIN
     COMBOBOX        IDC_LIGHTING, 232, 84, 74, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
     LTEXT           "Ob&ject detail:", IDC_DETAIL_LABEL, 180, 100, 50, 8
     COMBOBOX        IDC_DETAIL, 232, 98, 74, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
-    GROUPBOX        "Miscellaneous", IDC_MISC_GROUP, 12, 120, 300, 44
-    AUTOCHECKBOX    "Colour &animation (bugfix)", IDC_COLOUR_ANIM, 18, 132, 144, 10, WS_TABSTOP
-    AUTOCHECKBOX    "4:3 H&UD correction", IDC_HUD43, 180, 132, 126, 10, WS_TABSTOP
-    LTEXT           "HUD si&ze:", IDC_HUDSIZE_LABEL, 18, 148, 40, 8
-    COMBOBOX        IDC_HUDSIZE, 62, 146, 100, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
-    AUTOCHECKBOX    "Widescreen &menu backgrounds", IDC_WIDEMENUS, 180, 146, 126, 10, WS_TABSTOP
-    GROUPBOX        "Engine fixes", IDC_FIXES_GROUP, 12, 168, 300, 44
-    AUTOCHECKBOX    "Steady &ground textures", IDC_GROUND_PERSP, 18, 180, 144, 10, WS_TABSTOP
-    AUTOCHECKBOX    "Better draw ord&er", IDC_SORT_FOOT, 180, 180, 126, 10, WS_TABSTOP
-    AUTOCHECKBOX    "&Close gaps between polygons", IDC_CLOSE_GAPS, 18, 194, 144, 10, WS_TABSTOP
-    AUTOCHECKBOX    "Horizo&n culling (experimental)", IDC_HORIZON, 180, 194, 126, 10, WS_TABSTOP
+    /* the experimental ones under their heading, being tested (the director, 2026-11-27; the
+     * Data tab's until then): drawing only, nothing is copied (joins.c, tunnels.c, persp.c,
+     * horizon.c) */
+    GROUPBOX        "Engine fixes", IDC_FIXES_GROUP, 12, 120, 300, 100
+    AUTOCHECKBOX    "Steady &ground textures", IDC_GROUND_PERSP, 18, 132, 144, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Better draw ord&er", IDC_SORT_FOOT, 180, 132, 126, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Close gaps between polygons", IDC_CLOSE_GAPS, 18, 146, 144, 10, WS_TABSTOP
+    LTEXT           "Experimental (drawing only, being tested):", IDC_EXPERIMENTAL_LABEL, 18, 162, 288, 8
+    AUTOCHECKBOX    "Join barrier and b&lock runs", IDC_DATA_JOIN, 18, 174, 144, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Steady object te&xtures", IDC_OBJECT_PERSP, 180, 174, 126, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Join t&unnel sections", IDC_DATA_TUNNEL_JOIN, 18, 188, 144, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Tunnel draw o&rder", IDC_DATA_TUNNEL_ORDER, 180, 188, 126, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Horizo&n culling", IDC_HORIZON, 18, 202, 144, 10, WS_TABSTOP
 
     /* Audio */
     GROUPBOX        "Music", IDC_PAGE_AUDIO, 12, 24, 300, 72
@@ -127,6 +133,8 @@ BEGIN
     AUTOCHECKBOX    "Enable nitro boost vibration", IDC_NITRO_RUMBLE, 18, 126, 200, 10, WS_TABSTOP
     LTEXT           "Intensity:", IDC_INTENSITY_LABEL, 18, 142, 44, 8
     COMBOBOX        IDC_INTENSITY, 64, 140, 50, 90, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
+    LTEXT           "Pads without XInput: which button is which, from SDL's controller database:", IDC_PADDB_NOTE, 18, 166, 200, 16
+    PUSHBUTTON      "SDL_GameControllerDB", IDC_PADDB, 222, 164, 84, 14, WS_TABSTOP
     LTEXT           "Modern pads (XInput) need a newer version of Windows. Configure opens Windows' own joystick settings; choose the joystick in the game's controls menu.", IDC_PAD_NOTE, 18, 36, 230, 24
 
     /* Menus (the Navigation group was the Controller tab's until 2026-11-26) */
@@ -135,8 +143,10 @@ BEGIN
     LTEXT           "Menu &animations:", IDC_MENU_ANIM_LABEL, 18, 52, 60, 8
     COMBOBOX        IDC_MENU_ANIM, 80, 50, 70, 60, CBS_DROPDOWNLIST | WS_TABSTOP
     AUTOCHECKBOX    "Disable animated &titles", IDC_MENU_TITLES, 162, 51, 140, 10, WS_TABSTOP
-    GROUPBOX        "Graphics", IDC_MENU_3D_GROUP, 12, 72, 300, 30
+    GROUPBOX        "Graphics", IDC_MENU_3D_GROUP, 12, 72, 300, 58
     AUTOCHECKBOX    "&High-resolution vehicles and characters", IDC_MENU_HIRES, 18, 84, 200, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Widescreen &menu backgrounds", IDC_WIDEMENUS, 18, 98, 200, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Results: &vehicles to one scale", IDC_RESULTS_SCALE, 18, 112, 200, 10, WS_TABSTOP
 
     /* Advanced */
     GROUPBOX        "Game", IDC_PAGE_ADVANCED, 12, 24, 300, 30
@@ -172,23 +182,18 @@ BEGIN
     AUTOCHECKBOX    "Fix &trackside cameras", IDC_DATA_CAMERAS, 18, 94, 288, 10, WS_TABSTOP
     GROUPBOX        "One level", IDC_DATA_LEVELS, 12, 116, 300, 30
     AUTOCHECKBOX    "&Japan's lost hay bales (Dirt 1)", IDC_DATA_BALES, 18, 128, 288, 10, WS_TABSTOP
-    /* drawing only: nothing is copied (joins.c, tunnels.c, persp.c) */
-    GROUPBOX        "Experimental (drawing only)", IDC_DATA_EXPERIMENTAL, 12, 150, 300, 44
-    AUTOCHECKBOX    "Join &barrier and block runs", IDC_DATA_JOIN, 18, 162, 144, 10, WS_TABSTOP
-    AUTOCHECKBOX    "Steady object te&xtures", IDC_OBJECT_PERSP, 180, 162, 126, 10, WS_TABSTOP
-    AUTOCHECKBOX    "Join t&unnel sections", IDC_DATA_TUNNEL_JOIN, 18, 176, 144, 10, WS_TABSTOP
-    AUTOCHECKBOX    "Tunnel &draw order", IDC_DATA_TUNNEL_ORDER, 180, 176, 126, 10, WS_TABSTOP
 
     /* under the tabs (launcher.c, fit_window, moves them up on Windows 95, 98 and ME) */
-    AUTOCHECKBOX    "S&kip this window next time (to see it again, hold Shift while starting, or use -setup)", IDC_SKIP, 8, 224, 310, 10, WS_TABSTOP
-    PUSHBUTTON      "Patch the DOS ve&rsion...", IDC_DOSPATCH, 8, 242, 96, 14, WS_TABSTOP
-    PUSHBUTTON      "Help", IDC_HELPFILE, 108, 242, 40, 14, WS_TABSTOP
-    DEFPUSHBUTTON   "&Play", IDOK, 214, 240, 34, 16, WS_TABSTOP
-    PUSHBUTTON      "&Save", IDC_SAVE, 250, 240, 34, 16, WS_TABSTOP
-    PUSHBUTTON      "&Quit", IDCANCEL, 286, 240, 32, 16, WS_TABSTOP
+    AUTOCHECKBOX    "S&kip this window next time (to see it again, hold Shift while starting, or use -setup)", IDC_SKIP, 8, 232, 310, 10, WS_TABSTOP
+    PUSHBUTTON      "Patch the DOS ve&rsion...", IDC_DOSPATCH, 8, 250, 96, 14, WS_TABSTOP
+    PUSHBUTTON      "Help", IDC_HELPFILE, 108, 250, 40, 14, WS_TABSTOP
+    DEFPUSHBUTTON   "&Play", IDOK, 214, 248, 34, 16, WS_TABSTOP
+    PUSHBUTTON      "&Save", IDC_SAVE, 250, 248, 34, 16, WS_TABSTOP
+    PUSHBUTTON      "&Quit", IDCANCEL, 286, 248, 32, 16, WS_TABSTOP
 
-    /* at launcher.c's TABS_X and TABS_Y */
-    CONTROL         "", IDC_TABS, "SysTabControl32", WS_TABSTOP | WS_CLIPSIBLINGS, 6, 4, 312, 214
+    /* at launcher.c's TABS_X and TABS_Y; as tall as the tallest page (Renderer, the Modern
+     * renderer's), fit_window shrinking it to the tallest this PC shows */
+    CONTROL         "", IDC_TABS, "SysTabControl32", WS_TABSTOP | WS_CLIPSIBLINGS, 6, 4, 312, 222
 END
 
 1 VERSIONINFO

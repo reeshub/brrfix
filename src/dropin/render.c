@@ -113,8 +113,8 @@ static int find_screen_size(void)
 
 /* Whether cnc-ddraw shows the picture at its own shape, as native widescreen needs: not with
  * a fixed aspect_ratio (the 4:3 presets but Stretch), which would squeeze it; the launcher
- * writes it empty with Scaling aspect Square, and with 4:3 the game's pictures stay 4:3
- * (the director, 2026-11-27: 4:3 offered beside widescreen again). Logs why not. */
+ * writes it empty for widescreen, so only a hand-edited ddraw.ini keeps 4:3 pictures. Logs why
+ * not. */
 static int keeps_shape(void)
 {
     char path[MAX_PATH], aspect[32], maintas[16], boxing[16];
@@ -123,8 +123,8 @@ static int keeps_shape(void)
     GetPrivateProfileStringA("ddraw", "maintas", "false", maintas, sizeof maintas, path);
     GetPrivateProfileStringA("ddraw", "boxing", "false", boxing, sizeof boxing, path);
     if (aspect[0] && !lstrcmpiA(maintas, "true") && lstrcmpiA(boxing, "true")) {
-        brr_log("render: native widescreen: off, as ddraw.ini keeps the picture at %s (aspect_ratio): "
-                "4:3 pictures, as a 1996 monitor showed them (Big Red Launcher's Scaling aspect 4:3)", aspect);
+        brr_log("render: native widescreen: off, as ddraw.ini keeps the picture at %s (aspect_ratio); "
+                "Big Red Launcher writes it empty for widescreen", aspect);
         return 0;
     }
     return 1;
@@ -549,31 +549,40 @@ static int splash_palette_ok(void)
 }
 
 /* The splash in widescreen into out (32-bit with colours, else 8-bit); 0 when the 1996 picture,
- * as laid out (l), is as wide or wider, so it's kept */
+ * as laid out (l), is as wide or wider, so it's kept. A 320x180 version is drawn at square
+ * pixels, filling the picture; a version 200 rows tall (the director's, 2026-11-27) at the
+ * menus' own pixel shape (l: their whole-number enlargement, so 1.2 times taller than wide
+ * where the menus are), centred and cropped at the sides as the screen's shape needs */
 static int draw_splash_wide(void *out, int out_w, int out_h, int out_pitch, const struct layout *l,
                             const uint32_t *colours)
 {
     static int16_t source_x[RENDER_LIMIT_W];
     static int logged;
-    int dw, dh, x0, y0, x, y, last = -1;
+    int dw, dh, x0, y0, x, y, last = -1, menu_shape = SPLASH_WIDE_H == MENU_H;
     if (out_w > RENDER_LIMIT_W)
         return 0;
-    if ((long)out_w * SPLASH_WIDE_H <= (long)out_h * SPLASH_WIDE_W) {
+    if (menu_shape) {
+        dw = SPLASH_WIDE_W * l->sx;
+        dh = MENU_H * l->sy;
+    } else if ((long)out_w * SPLASH_WIDE_H <= (long)out_h * SPLASH_WIDE_W) {
         dw = out_w;
         dh = out_w * SPLASH_WIDE_H / SPLASH_WIDE_W;
     } else {
         dh = out_h;
         dw = out_h * SPLASH_WIDE_W / SPLASH_WIDE_H;
     }
-    if (dw <= MENU_W * l->sx || dh < SPLASH_WIDE_H || !splash_palette_ok())
+    if (dw <= MENU_W * l->sx || out_w <= MENU_W * l->sx || dh < SPLASH_WIDE_H || !splash_palette_ok())
         return 0;
-    x0 = (out_w - dw) / 2;
-    y0 = (out_h - dh) / 2;
+    x0 = (out_w - dw) / 2;  /* below 0: cropped at both sides */
+    y0 = menu_shape ? l->y : (out_h - dh) / 2;
     if (!logged++)
-        brr_log("splash: the widescreen version, %dx%d drawn %dx%d at %d,%d in %dx%d (the 1996 one %dx%d)",
-                SPLASH_WIDE_W, SPLASH_WIDE_H, dw, dh, x0, y0, out_w, out_h, MENU_W * l->sx, MENU_H * l->sy);
-    for (x = 0; x < dw; x++)
-        source_x[x] = (int16_t)((2 * x + 1) * SPLASH_WIDE_W / (2 * dw));
+        brr_log("splash: the widescreen version, %dx%d drawn %dx%d at %d,%d in %dx%d (the 1996 one %dx%d)%s",
+                SPLASH_WIDE_W, SPLASH_WIDE_H, dw, dh, x0, y0, out_w, out_h, MENU_W * l->sx, MENU_H * l->sy,
+                menu_shape ? ", at the menus' pixel shape" : ", at square pixels");
+    for (x = 0; x < out_w; x++) {  /* -1: outside it */
+        int at = x - x0;
+        source_x[x] = (int16_t)(at < 0 || at >= dw ? -1 : menu_shape ? at / l->sx : (2 * at + 1) * SPLASH_WIDE_W / (2 * dw));
+    }
     for (y = 0; y < out_h; y++) {
         int row = y - y0, sy;
         const uint8_t *p;
@@ -585,7 +594,7 @@ static int draw_splash_wide(void *out, int out_w, int out_h, int out_pitch, cons
             last = -1;
             continue;
         }
-        sy = (2 * row + 1) * SPLASH_WIDE_H / (2 * dh);
+        sy = menu_shape ? row / l->sy : (2 * row + 1) * SPLASH_WIDE_H / (2 * dh);
         p = splash_wide + sy * SPLASH_WIDE_W;
         if (colours) {
             uint32_t *o = (uint32_t *)out + (size_t)y * (size_t)out_pitch;
@@ -593,20 +602,16 @@ static int draw_splash_wide(void *out, int out_w, int out_h, int out_pitch, cons
                 memcpy(o, o - out_pitch, (size_t)out_w * 4);
                 continue;
             }
-            memset(o, 0, (size_t)x0 * 4);
-            for (x = 0; x < dw; x++)
-                o[x0 + x] = colours[p[source_x[x]]];
-            memset(o + x0 + dw, 0, (size_t)(out_w - x0 - dw) * 4);
+            for (x = 0; x < out_w; x++)
+                o[x] = source_x[x] < 0 ? 0 : colours[p[source_x[x]]];
         } else {
             uint8_t *o = (uint8_t *)out + (size_t)y * (size_t)out_pitch;
             if (sy == last) {
                 memcpy(o, o - out_pitch, (size_t)out_w);
                 continue;
             }
-            memset(o, 0, (size_t)x0);
-            for (x = 0; x < dw; x++)
-                o[x0 + x] = p[source_x[x]];
-            memset(o + x0 + dw, 0, (size_t)(out_w - x0 - dw));
+            for (x = 0; x < out_w; x++)
+                o[x] = source_x[x] < 0 ? 0 : p[source_x[x]];
         }
         last = sy;
     }
@@ -1360,9 +1365,6 @@ static void follow_picture_size(void)
     switching = 0;
 }
 
-static uint8_t *game_source;
-static int32_t game_frame_w, game_frame_h;
-
 /* Called on entry to the present (0x42CE78), before the game copies its frame. Returns 1
  * when it has presented the frame itself (full colour, full screen). */
 /* ---- the display list's fill, for the clock log (KNOWLEDGE: the display list) ----
@@ -1627,11 +1629,8 @@ static int handed_over(int result)
 
 int __cdecl brr_render_before_present(void)
 {
-    const uint8_t *out;
-    int64_t composing;
     present_mark = brr_qpc();
     brr_frames_present_begin();
-    game_source = NULL;
     display_list_sample();
     brr_shade_census_report();
     brr_debug_every_frame();
@@ -1640,20 +1639,8 @@ int __cdecl brr_render_before_present(void)
     follow_picture_size();
     if (!DD_READY || !mode_w)
         return handed_over(0);
-    if (brr_full_colour)
-        return handed_over(present_full_colour());
-    composing = brr_qpc();
-    out = brr_render_compose(mode_w, mode_h, mode_w);
-    brr_frames_add(FT_COMPOSE, brr_qpc() - composing);
-    if (!out)
-        return handed_over(0);
-    game_source = PRESENT_SOURCE;
-    game_frame_w = FRAME_W;
-    game_frame_h = FRAME_H;
-    PRESENT_SOURCE = (uint8_t *)out;
-    FRAME_W = mode_w;
-    FRAME_H = mode_h;
-    return handed_over(0);
+    /* always full colour since 2026-11-27 (the director: no 256 colours in the Modern renderer) */
+    return handed_over(present_full_colour());
 }
 
 void __cdecl brr_render_after_present(void)
@@ -1662,12 +1649,6 @@ void __cdecl brr_render_after_present(void)
     brr_prof_present += brr_qpc() - present_mark - (brr_paced_waited - waited);  /* not pace=present's wait */
     waited = brr_paced_waited;
     brr_frames_present_end();
-    if (game_source) {
-        PRESENT_SOURCE = game_source;
-        FRAME_W = game_frame_w;
-        FRAME_H = game_frame_h;
-        game_source = NULL;
-    }
 }
 
 /* The menu pointer's pixels around the mouse (menu_hotspot_draw 0x427C7C draws ALWAYS.SPR's

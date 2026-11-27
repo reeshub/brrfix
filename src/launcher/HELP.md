@@ -14,7 +14,9 @@ The settings are on eight tabs: General, Display, Renderer, Data (with the
 Modern renderer only), Audio, Controller, Menus and Advanced; the last,
 Updates, shows the version and where new ones are. Click a tab, or use the arrow keys
 while the tabs are selected (as they are when the window opens). This file
-follows the same order.
+follows the same order. The window follows Windows' display scaling, so it
+stays sharp at 125% and more; on Windows 95, 98 and ME it fits a 640x480
+screen.
 
 ## General
 
@@ -25,9 +27,9 @@ from:
   game's 640x480 3D is heavy work: full screen at the game's low resolution
   (320x200), drawn by the original renderer, with interpolation on and the
   framerate cap at the display rate.
-- **Modern defaults:** for today's Windows, Linux and Steam Deck: full screen
-  at high resolution (640x480), drawn sharp in full colour by the Modern
-  renderer, with modern pads on. Not on Windows 95, 98 or ME, which can't
+- **Modern defaults:** for today's Windows, Linux and Steam Deck: full screen,
+  races at your screen's own resolution (Max, Screen height), drawn sharp in
+  full colour by the Modern renderer, with modern pads on. Not on Windows 95, 98 or ME, which can't
   run the Modern renderer or modern pads.
 
 Each button sets every setting on every tab. Press Save or Play to keep them.
@@ -41,8 +43,10 @@ Each renderer has its own:
 - **Original** is the 1996 game's own drawing, as close to what players saw
   then as possible, with only the smooth-motion fixes and cnc-ddraw's
   full-screen scaling added. It stays as it is from now on.
-- **Modern** is where the improvements go: sharp at any size, full colour
-  with smoother gradients, further draw distances, more pixels in races.
+- **Modern** is where the improvements go: sharp at any size, always in full
+  colour (made from the game's own 256, with a smooth sky and smoothly shaded
+  surfaces instead of the game's bands and steps), further draw distances,
+  more pixels in races.
 
 Choices marked **(1996)** are the game's own, as it was in 1996.
 
@@ -100,16 +104,18 @@ full screen, as it always did).
 
 **Max limit** (Modern renderer, with Max)
 
-How many rows Max draws races with: a part of your screen's (or window's)
-height, which cnc-ddraw then enlarges to fill it.
+How many rows Max draws races with: all of your screen's (or window's)
+height, or a part of it, which cnc-ddraw then enlarges to fill it.
 
-- **1/2 screen height** (the default): 960x540 on a 1080p screen, 640x400 on
-  the Steam Deck, 1280x720 on a 1440p screen, 1920x1080 on 4K.
-- **1/3, 1/4 and 1/5 screen height:** chunkier and faster: a fifth of 1080
-  rows is 216, about the game's own low resolution (200). Never fewer than
-  200 rows (and 320 columns), so on the Steam Deck 1/5 is the same as 1/4
-  (320x200).
-- **Screen height:** your screen's (or window's) own height, the sharpest.
+- **Screen height** (the default): your screen's (or window's) own height,
+  the sharpest: 1920x1080 on a 1080p screen, 1280x800 on the Steam Deck.
+- **1/2 screen height:** 960x540 on a 1080p screen, 640x400 on the Steam
+  Deck, 1280x720 on a 1440p screen, 1920x1080 on 4K: quicker, a little
+  retro.
+- **1/3, 1/4 and 1/5 screen height:** chunkier and faster still: a fifth of
+  1080 rows is 216, about the game's own low resolution (200). Never fewer
+  than 200 rows (and 320 columns), so on the Steam Deck 1/5 is the same as
+  1/4 (320x200).
 
 On common screens these parts are enlarged by whole numbers (960x540 exactly
 twice on 1080p), so they stay sharp. The game draws in software, on the
@@ -119,17 +125,20 @@ widescreen (below) the race's width follows the screen's shape; otherwise
 it's 4:3. The dashboard is enlarged by whole numbers of the race's own
 pixels, so with fewer rows it's a little bigger on the screen.
 
-**Native widescreen** (Modern renderer, with Max and Scaling aspect Square; on by default)
+**Native widescreen** (Modern renderer, with Max; on by default)
 
 In full screen on a screen wider than 4:3 (16:10 like the Steam Deck, 16:9,
-or wider), races are drawn at your screen's own shape: 640x400 on the Steam
-Deck, 960x540 on a 1080p screen (with the default Max limit, half the
-screen's height, enlarged exactly). The game sees as much from top to bottom as in
+or wider), races are drawn at your screen's own shape: 1280x800 on the Steam
+Deck, 1920x1080 on a 1080p screen (with the default Max limit, the screen's
+height; half of it gives 640x400 and 960x540, enlarged exactly). The game sees as much from top to bottom as in
 4:3 and more at the sides; nothing is stretched, and the dashboard stays in
 the corners. The menus stay 4:3, enlarged by whole numbers in the middle of a
 picture of your screen's shape, which cnc-ddraw enlarges to fill the screen's
 height, with their backgrounds across the whole screen (Widescreen menu
-backgrounds, below) or black bars at the sides. Unless the screen's height is a
+backgrounds, Menus tab) or black bars at the sides. What was 4:3 in 1996 is
+drawn at a 1996 monitor's shape inside the wide picture: the menus' pixels a
+little taller than wide, the races with the game's own 20% vertical stretch
+(it drew its 3D that way for 4:3 monitors), and the dashboard likewise. Unless the screen's height is a
 multiple of 200 (800 on the Steam Deck), the picture changes size between the
 menus and a race, which cnc-ddraw may show as a brief flicker.
 
@@ -154,14 +163,12 @@ Scaling aspect is the shape the picture is shown at:
 
 - **Square** (the default): the picture's own shape, with square pixels. The
   menus' 320x200 pictures are wider than 4:3 (they fill a 16:10 screen such
-  as the Steam Deck's); 4:3 race pictures have black bars at the sides. With
-  native widescreen the pictures already have the screen's shape, the menus
-  4:3 inside them.
+  as the Steam Deck's); 4:3 race pictures have black bars at the sides.
 - **4:3:** the 1996 monitor's shape: the menus' 320x200 pictures a little
-  taller, as 1996 monitors showed them. With the Modern renderer this turns
-  native widescreen off (its box is greyed out, keeping its tick for Square):
-  races and menus are 4:3, with black bars at the sides, as on a 1996 monitor
-  in the middle of a wide screen.
+  taller, as 1996 monitors showed them.
+
+With native widescreen the pictures already have the screen's shape, with the
+1996 4:3 shapes drawn inside them (above), so the aspect is greyed out.
 
 Scaling then offers that aspect's ways of enlarging, with the same names in
 each:
@@ -184,14 +191,7 @@ How big the window is, in whole multiples of 640x480. "Largest that fits"
 picks the biggest that fits on your screen. The picture is enlarged into it
 as Scaling says.
 
-**Colour depth** (Modern renderer)
-
-- **Full colour** (the default): the picture is made in full colour from the
-  game's own 256, which allows the smoother gradients (Renderer tab, Full
-  colour).
-- **256 colours (1996):** the game's own colours, as it drew them.
-
-**Enhanced contrast** (Modern renderer, full colour; on by default)
+**Enhanced contrast** (Modern renderer; on by default)
 
 The game's colours use little of the range: its brightest shades stop well
 short of white, so races look flat on today's screens. With this on, each
@@ -217,9 +217,11 @@ input lag.
 ## Renderer
 
 How the race world and the pictures are drawn. With the Original renderer
-(and on Windows 95, 98 and ME) only Smoothness and Colour animation are here.
+(and on Windows 95, 98 and ME) only Camera Smoothness and Colour animation are
+here. The Modern renderer's settings make this the tallest tab, so on today's
+Windows the window is as tall as it needs.
 
-### Smoothness
+### Camera Smoothness
 
 **Interpolation**
 
@@ -237,26 +239,10 @@ second. A subtle difference, if any is seen at all, on a fast screen (120 Hz
 and more). The curve never goes beyond either step. Greyed out without
 interpolation.
 
-**Camera smoothing**
+**Extra smoothing**
 
-Experimental: softens the camera's movement further. The camera stutter is
+Experimental: softens the camera's movement further, on top of interpolation. The camera stutter is
 already fixed without it, so leave it Off unless you want to experiment.
-
-### Full colour (Modern renderer)
-
-Both need Colour depth: Full colour (Display tab); with 256 colours they're
-greyed out.
-
-**Smoother sky gradients** (full colour; on by default)
-
-The sky as a smooth gradient, worked out for every pixel, instead of the
-game's 16 flat bands of colour.
-
-**Smoother game object gradients** (full colour; on by default)
-
-Lit surfaces (buildings, trees, vehicles, tunnel walls) shaded smoothly. The
-game shades them a whole palette colour at a time, which shows as stripes;
-the shade in between is worked out for every pixel instead.
 
 ### Race world (Modern renderer)
 
@@ -287,9 +273,8 @@ Beyond it the ground is plain shaded colour, which is quicker to draw.
 
 How trees, buildings and vehicles are lit by the level's sun:
 
-- **Flat** (the default): by face, everywhere, so an object looks the same
-  near and far.
-- **Smooth:** from their corners, everywhere.
+- **Smooth** (the default): from their corners, everywhere.
+- **Flat:** by face, everywhere, so an object looks the same near and far.
 - **Original (1996):** smooth close up and flat (by face) beyond 8 squares,
   as in 1996. Objects change as they cross that distance, and the smooth look is
   darker on boxy shapes, so they seem to go dark as they come near.
@@ -323,23 +308,20 @@ RIG4. The DOS version does it; the Windows version lost it, as the code that
 did it was left uncalled. Ticked, those colours move again, at the DOS
 version's speed, while the race runs (they stop when you pause, as in DOS).
 
-**4:3 HUD correction** (Modern renderer; off by default)
-
-The race dashboard (map, place, nitro, laps, damage and messages) is the
-game's 320x200 art, enlarged by whole numbers. Ticked, each of its pixels is
-a little taller than wide when the enlargement allows it (from 4 of the race's
-pixels tall: 3x4, then 4x5; Large on a 1440-row screen is the first), as the 320x200 art
-looked on a 1996 4:3 monitor. Unticked, square: a little wider, as the art is
-in the files. At smaller sizes there's no whole-number 4:3 shape, so
-it's square either way.
-
 **HUD size** (Modern renderer)
 
-- **Small** (the default): smaller than in 1996: with the default Max limit,
-  2 screen pixels for each of the art's on 800 and 900 rows, 4 at 1080 and
-  1440.
+The race dashboard (map, place, nitro, laps, damage and messages) is the
+game's 320x200 art, enlarged by whole numbers, each of its pixels a little
+taller than wide when the enlargement allows it (from 4 of the race's pixels
+tall: 3x4, then 4x5), as the art looked on a 1996 4:3 monitor, like the menus
+and the races. At smaller sizes there's no whole-number 4:3 shape, so it's
+square.
+
+- **Small** (the default): smaller than in 1996: about a 400th of the race
+  picture's height for each of the art's pixels (2 on the Steam Deck, 3 at
+  1080 rows).
 - **Large (1996):** about as big as the game's low resolution showed it (4 on the
-  Steam Deck, 6 at 1080, with the default Max limit).
+  Steam Deck, 5 tall at 1080 rows).
 
 Either way the dashboard is laid out afresh: the map at the top left and the
 place at the top right sit the same distance from their edges, the nitro and
@@ -349,28 +331,11 @@ shows in the middle of the screen, in the menus' own shimmering letters, at
 the dashboard's size, with the race darkened behind it (and the same for END
 RACE?: see Pausing and ending a race, under Controller).
 
-**Widescreen menu backgrounds** (Modern renderer, with Max, Native widescreen
-and full screen; on by default)
+### Engine fixes (Modern renderer)
 
-With native widescreen the menus stay 4:3 in the middle of the screen.
-Ticked, each menu's background picture is enlarged to the screen's whole
-width instead of leaving black bars, sharply (each of its pixels repeated),
-with the menu's text, buttons and 3D drawn over it where they always were.
-As the picture is wider than it was, some of it is cropped: the top for
-most menus; the top and bottom on the globe where you choose a race (whose
-globe and lettering are drawn round, with square pixels); and on each
-level's picture whichever part keeps the level's title in view. The mouse
-pointer stays inside the menu, so it's never cut off at its sides. On the
-car screen the car is drawn a little smaller, as its left side used to be cut
-off where the 1996 screen ended. The title picture at the start is a
-widescreen version made for Big Red Launcher, across the whole width (with
-thin bars above and below on a 16:10 screen). Unticked: black bars at the
-sides, and the 1996 title picture.
-
-### Engine fixes (Modern renderer; all on by default)
-
-Three of the 1996 3D engine's own faults, which show more at today's
-resolutions and draw distances. Untick one to see the game as it was.
+The 1996 3D engine's own faults, which show more at today's resolutions and
+draw distances. Untick one to see the game as it was. The first three are on
+by default; the experimental ones below them are still being tested.
 
 **Steady ground textures**
 
@@ -396,14 +361,58 @@ slit of sky at today's resolutions; they're now drawn together. Polygon edges
 are also worked out exactly, where the engine lost a little along long
 edges. Some slits remain where separate pieces meet at an angle.
 
-**Horizon culling (experimental)** (off by default; needs Close gaps)
+**Experimental (drawing only, being tested)**
+
+Nothing here changes the level files or the races: only what the Modern
+renderer draws changes, and the trucks hit everything where they always did.
+All but Horizon culling are on by default for testing.
+
+**Join barrier and block runs**
+
+The crash barriers on CITY1, CITY2 and RIG3, the city blocks and the WATER
+levels' platforms are two world units shorter than the spacing the levels
+place them at, so a slit of sky shows at every join of a straight run. With
+this on, each piece is drawn a little longer towards its neighbour, by half
+the gap, so the two meet exactly without overlapping; the ends of a run stay
+as they are.
+
+**Steady object textures**
+
+The game works out where each pixel of a textured object's polygon falls in
+its texture from whole numbers only, so close up a building's texture could
+shift by a texel or two as the camera moved (Italy's shop fronts). With this
+on, buildings, vehicles and other objects get their textures from fuller
+numbers, as Steady ground textures does for the ground. Only part of the
+rounding can go: the rest is the depth the picture is drawn with.
+
+**Join tunnel sections**
+
+The tunnels (Italy's, and those on CHOPPER3, DIRT3 and RUF3) are built from
+pieces that meet exactly, but each piece is drawn on its own, so a slit could
+show where two meet. With this on, each piece is drawn a little longer at the
+ends that meet another, so they overlap slightly inside the tunnel, and each
+mouth a unit longer where it meets the ground.
+
+**Tunnel draw order**
+
+The game paints the ground without depth, in order from far to near with the
+objects, and it puts a tunnel in that order by its far end, so that from
+outside the hill it runs through is painted over it. From inside, ground
+beyond the tunnel's end could then be painted over its walls: the grass that
+popped up near the end of Italy's left-hand tunnel. With this on, while the
+camera is inside a tunnel, that tunnel is put in the order by its near end
+instead, so it's painted after the ground around it, as bright as before.
+With Object lighting set to Original (1996), the pieces ahead may be lit from
+their corners rather than by face while you're inside.
+
+**Horizon culling** (off by default; needs Close gaps)
 
 The engine paints the scene from far to near, so the ground and objects
 behind a hill are painted and then covered. Ticked, anything nearer ground
-will surely cover is left out: the picture is exactly the same. So far it
-saves about as much time as it takes to work out, because hidden far ground
-is cheap for the engine to paint; it's here to try, and a faster version
-(skipping hidden ground before the engine even prepares it) is planned.
+will surely cover is left out: the picture is exactly the same. On a fast PC
+it saves about as much time as it takes to work out (on Italy it leaves out
+half to three quarters of the ground squares); on a slower PC at a high
+resolution, where painting takes longer, it may save more.
 
 ## Data (Modern renderer)
 
@@ -468,50 +477,6 @@ Seven hay bales and three chevron signs on the outside of a bend on Japan
 were left out of every zone, so the game never drew them and trucks drove
 straight through where they stand. In the copy they're back: drawn, and as
 solid as the bales beside them.
-
-### Experimental (drawing only)
-
-Unlike the fixes above, nothing here is copied: only what the Modern renderer
-draws changes, and the trucks hit everything where they always did. These are
-experimental, and on by default for testing.
-
-**Join barrier and block runs**
-
-The crash barriers on CITY1, CITY2 and RIG3, the city blocks and the WATER
-levels' platforms are two world units shorter than the spacing the levels
-place them at, so a slit of sky shows at every join of a straight run. With
-this on, each piece is drawn a little longer towards its neighbour, by half
-the gap, so the two meet exactly without overlapping; the ends of a run stay
-as they are.
-
-**Steady object textures**
-
-The game works out where each pixel of a textured object's polygon falls in
-its texture from whole numbers only, so close up a building's texture could
-shift by a texel or two as the camera moved (Italy's shop fronts). With this
-on, buildings, vehicles and other objects get their textures from fuller
-numbers, as Steady ground textures (Renderer tab) does for the ground. Only
-part of the rounding can go: the rest is the depth the picture is drawn with.
-
-**Join tunnel sections**
-
-The tunnels (Italy's, and those on CHOPPER3, DIRT3 and RUF3) are built from
-pieces that meet exactly, but each piece is drawn on its own, so a slit could
-show where two meet. With this on, each piece is drawn a little longer at the
-ends that meet another, so they overlap slightly inside the tunnel, and each
-mouth a unit longer where it meets the ground.
-
-**Tunnel draw order**
-
-The game paints the ground without depth, in order from far to near with the
-objects, and it puts a tunnel in that order by its far end, so that from
-outside the hill it runs through is painted over it. From inside, ground
-beyond the tunnel's end could then be painted over its walls: the grass that
-popped up near the end of Italy's left-hand tunnel. With this on, while the
-camera is inside a tunnel, that tunnel is put in the order by its near end
-instead, so it's painted after the ground around it, as bright as before.
-With Object lighting set to Original (1996) (Renderer tab), the pieces ahead
-may be lit from their corners rather than by face while you're inside.
 
 ## Audio
 
@@ -615,10 +580,14 @@ joystick 2 (JS2), for two players. The left stick steers (the D-pad too, as the
 keyboard does), and A and B are the joystick's buttons. In the game's controls
 menu, each player chooses JS1 or JS2. While a pad is connected, other joysticks
 (ones without XInput) are left out. Without one, a pad Windows reads itself is
-used the same way: its stick, its D-pad and its first two buttons; an 8BitDo pad
-in its D-input mode (such as the 8BitDo Micro on Windows) also has its L2 and R2
-as the triggers and its Select and Start as Back and Start. Untick this for the
-1996 joystick handling.
+used the same way, its buttons found in SDL's controller database
+(SDL_GameControllerDB, the community's list of hundreds of pads, by Sam
+Lantinga and its contributors; the button at the bottom of the tab opens it):
+its stick and D-pad, A and B (by position, as an Xbox pad's: the bottom face
+button is A) as the joystick's buttons, its triggers or shoulder buttons as
+the pedals, and its Back (Select) and Start. A pad the list doesn't know uses
+its stick, its D-pad and its first two buttons (an 8BitDo also its L2 and R2
+as the triggers). Untick this for the 1996 joystick handling.
 
 Steering and the pedals are proportional once a pad has shown it has an
 analogue stick or trigger (moved part of the way); a pad with only a D-pad and
@@ -754,7 +723,7 @@ Click Deep" by SoundShelfStudio, from Pixabay) in Game\SAMPLES\JOYCLICK.WAV.
 
 ### Graphics
 
-**High-resolution vehicles and characters** (Modern renderer, full colour; on by default)
+**High-resolution vehicles and characters** (Modern renderer; on by default)
 
 The menus are 320x200 pictures, enlarged to fill your screen, and in 1996 the
 vehicles turning on Choose Your Vehicle, the drivers, the logo screen's jeep
@@ -763,6 +732,31 @@ came out blocky on today's screens. With this on, they're drawn a second time
 at your screen's resolution (as the races are) and shown over the menu, as
 sharp as the races. Everything drawn over them (the buttons, the texts) and
 the rest of the menus stay the game's own. Untick it for the 1996 look.
+
+**Widescreen menu backgrounds** (Modern renderer, with Max, Native widescreen
+and full screen; on by default)
+
+With native widescreen the menus stay 4:3 in the middle of the screen.
+Ticked, each menu's background picture is enlarged to the screen's whole
+width instead of leaving black bars, sharply (each of its pixels repeated),
+with the menu's text, buttons and 3D drawn over it where they always were.
+As the picture is wider than it was, some of it is cropped: the top for
+most menus; the top and bottom on the globe where you choose a race (whose
+globe and lettering are drawn round, with square pixels); and on each
+level's picture whichever part keeps the level's title in view. The mouse
+pointer stays inside the menu, so it's never cut off at its sides. On the
+car screen the car is drawn a little smaller, as its left side used to be cut
+off where the 1996 screen ended. The title picture at the start is a
+widescreen version made for Big Red Launcher, across the whole width (with
+thin bars above and below on a 16:10 screen). Unticked: black bars at the
+sides, and the 1996 title picture.
+
+**Results: vehicles to one scale** (Modern renderer; on by default)
+
+The results screen shows each place's vehicle. In 1996 each was framed by its
+own size, so they all looked about as big: a Beetle as small as a Mini. With
+this on, all six are drawn to one scale, the biggest as before, so they're as
+big as each other as they are in a race. Untick it for the 1996 look.
 
 ## Advanced
 
@@ -822,7 +816,7 @@ Writes BRRFIX.LOG next to Big Red Racing.exe: what was fixed and how the clock
 ran. It's off by default; turn it on if you're reporting a problem, and send
 the file with your report.
 
-**Drawing threads** (Modern renderer, full colour)
+**Drawing threads** (Modern renderer)
 
 Each picture the game draws is finished by Big Red Launcher before it goes to
 the screen: turned into full colour, with the smooth sky, the smoother

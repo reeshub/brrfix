@@ -367,14 +367,13 @@ static void patch_all(void)
     }
     brr_modern_window = brr_renderer_active && cfg.display_mode == DISPLAY_WINDOWED;
     cfg.window_aspect43 = 0;  /* the 4:3 shape is cnc-ddraw's scaling preset's now (Modern), or square (Original) */
-    brr_full_colour = brr_renderer_active && cfg.full_colour;
+    brr_full_colour = brr_renderer_active;  /* the Modern renderer is always full colour (the director, 2026-11-27) */
     brr_sky_active = brr_full_colour && cfg.smooth_sky;
     brr_shade_active = brr_full_colour && cfg.smooth_shading;
     brr_shade_setup();  /* may turn it off (memory) */
     brr_hud_setup();
     if (brr_renderer_active)
-        brr_log("render: %s%s%s", brr_full_colour ? "full colour (32-bit pictures from the game's palette)"
-                                                   : "256 colours, as the game ([display] full_colour=0)",
+        brr_log("render: full colour (32-bit pictures from the game's palette)%s%s",
                 brr_sky_active ? "; the sky as a smooth gradient" : "",
                 brr_shade_active ? "; lit polygons shaded smoothly" : "");
     brr_data_prepare();  /* the Data tab's copies, before the sites that use them are decided */

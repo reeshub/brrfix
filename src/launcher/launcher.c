@@ -304,6 +304,7 @@ static int chosen_page(HWND dialog)
 
 /* the title on the General tab, in bold */
 #define RELEASES_URL "https://github.com/reeshub/brrfix/releases"
+#define PADDB_URL "https://github.com/mdqinc/SDL_GameControllerDB"
 
 /* The Updates tab's version line: the version and the day this launcher was built (the
  * compiler's __DATE__, "Nov 17 2026") */
@@ -347,16 +348,11 @@ static int new_renderer(HWND dialog)
     return !windows_9x && !lstrcmpiA(chosen(dialog, IDC_RENDERER, renderers), "new");
 }
 
-static int full_colour(HWND dialog)
-{
-    return new_renderer(dialog) && !lstrcmpiA(chosen(dialog, IDC_COLOUR, colour_depths), "1");
-}
-
 /* The director's renderer split (2026-11-15): the Original renderer offers only what the 1996
  * game and cnc-ddraw did (mode, resolution, the full-screen scaling, smoothness, the game's 8
- * sound channels); the Modern one its own window size and shape, colour depth (and with full
- * colour the smoother gradients), draw distance and more sound channels. The colour animation
- * is for both. */
+ * sound channels); the Modern one (always full colour since 2026-11-27) its own window size
+ * and shape, draw distance, more sound channels and its engine fixes. The colour animation is
+ * for both. */
 static int hidden_by_choice(HWND dialog, int id)
 {
     int fresh = new_renderer(dialog);
@@ -368,9 +364,6 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_MAXLIMIT:
     case IDC_MAXLIMIT_LABEL:
     case IDC_WIDESCREEN:
-    case IDC_HUD43:
-    case IDC_COLOUR:
-    case IDC_COLOUR_LABEL:
     case IDC_CONTRAST:
     case IDC_DRAWDIST:
     case IDC_DRAWDIST_LABEL:
@@ -384,9 +377,6 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_HUDSIZE:
     case IDC_HUDSIZE_LABEL:
     case IDC_WIDEMENUS:
-    case IDC_GRADIENT_GROUP:
-    case IDC_SMOOTH_SKY:
-    case IDC_SMOOTH_SHADING:
     case IDC_FIXES_GROUP:
     case IDC_GROUND_PERSP:
     case IDC_SORT_FOOT:
@@ -400,7 +390,8 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_DATA_BALES:
     case IDC_DATA_CAMERAS:
     case IDC_DATA_JOIN:
-    case IDC_DATA_EXPERIMENTAL:
+    case IDC_EXPERIMENTAL_LABEL:
+    case IDC_RESULTS_SCALE:
     case IDC_OBJECT_PERSP:
     case IDC_DATA_TUNNEL_JOIN:
     case IDC_DATA_TUNNEL_ORDER:
@@ -454,7 +445,6 @@ static void layout_display(HWND dialog)
     }
     if (fresh) {
         ROW(IDC_SCALE_LABEL, IDC_SCALE, 90);
-        ROW(IDC_COLOUR_LABEL, IDC_COLOUR, 60);
         place(dialog, IDC_CONTRAST, 18, y, 144, 10);
         y += 14;
     }
@@ -463,23 +453,11 @@ static void layout_display(HWND dialog)
     place(dialog, IDC_DISPLAY_GROUP, 12, 24, 156, y - 14 + 12 + 6 - 24);
 }
 
-/* The Renderer tab: Smoothness and Full colour side by side, then Race world, Miscellaneous
- * and Engine fixes across (launcher.rc); with the Original renderer just Smoothness, and
- * Miscellaneous under it as wide */
-static void layout_renderer(HWND dialog)
-{
-    if (new_renderer(dialog)) {
-        place(dialog, IDC_MISC_GROUP, 12, 120, 300, 44);
-        place(dialog, IDC_COLOUR_ANIM, 18, 132, 144, 10);
-    } else {
-        place(dialog, IDC_MISC_GROUP, 12, 72, 156, 30);
-        place(dialog, IDC_COLOUR_ANIM, 18, 84, 144, 10);
-    }
-}
-
 /* The tabs as tall as the tallest page this PC can show (its lowest control, 6 units above the
  * tabs' bottom, as at their sides), the controls under them and the window moved up to match:
- * on Windows 95, 98 and ME, whose pages are shorter, the window is too. With either renderer
+ * on Windows 95, 98 and ME, whose pages are shorter, the window is too, and fits a 640x480
+ * screen; on Windows 2000 onwards it's as tall as the Modern renderer's pages need (the
+ * director, 2026-11-27: bigger than 640x480 allows, if need be). With either renderer
  * possible, all of both renderers' controls count, so changing it never resizes the window.
  * Measured with GetWindowRect only (the game imports it, so Windows 95 has it): the window's
  * inside starts where the tabs' screen position less their place in launcher.rc says. */
@@ -528,27 +506,15 @@ static void fill_resolutions(HWND dialog, const char *value)
     fill_first(dialog, IDC_RESOLUTION, resolutions, value, fresh ? -1 : ORIGINAL_RESOLUTIONS);
 }
 
-/* Whether a preset lets cnc-ddraw show the picture at its own shape, as native widescreen
- * needs: not a fixed aspect_ratio kept with borders (the 4:3 presets but Stretch). The DLL
- * decides the same from ddraw.ini (render.c keeps_shape), so with 4:3 it draws 4:3 races and
- * menus and cnc-ddraw shows them as a 1996 monitor did, with bars at the sides. */
-static int preset_keeps_shape(int preset)
-{
-    if (preset < 0 || preset >= PRESET_COUNT)
-        return 1;
-    return !(presets[preset].keys[2][0] && !lstrcmpiA(presets[preset].keys[1], "true")
-             && lstrcmpiA(presets[preset].keys[0], "true"));
-}
-
 /* Native widescreen in effect: Max in full screen with Native widescreen ticked, on a screen
- * wider than 4:3, with a preset that keeps the picture's shape. The pictures then have the
- * screen's shape, so cnc-ddraw keeps it (save). */
+ * wider than 4:3. The pictures then have the screen's shape, so cnc-ddraw keeps it (save); the
+ * 4:3 content in them (the menus, the races' 1996 vertical stretch, the HUD) is drawn at the
+ * 1996 monitor's shape already, so Scaling aspect has nothing to do (the director, 2026-11-27). */
 static int native_widescreen(HWND dialog)
 {
     return new_renderer(dialog) && !lstrcmpiA(chosen(dialog, IDC_MODE, modes), "fullscreen")
         && checked(dialog, IDC_WIDESCREEN) && !lstrcmpiA(chosen(dialog, IDC_RESOLUTION, resolutions), "max")
-        && GetSystemMetrics(SM_CXSCREEN) * 3 > GetSystemMetrics(SM_CYSCREEN) * 4
-        && preset_keeps_shape(shown_preset(dialog));
+        && GetSystemMetrics(SM_CXSCREEN) * 3 > GetSystemMetrics(SM_CYSCREEN) * 4;
 }
 
 /* Grey out what the other choices make irrelevant */
@@ -575,6 +541,9 @@ static void update_enabled(HWND dialog)
         int max = !lstrcmpiA(chosen(dialog, IDC_RESOLUTION, resolutions), "max");
         enable(dialog, IDC_MAXLIMIT_LABEL, max);
         enable(dialog, IDC_MAXLIMIT, max);
+        enable(dialog, IDC_WIDESCREEN, max);
+        /* the menus' backgrounds across the screen: for native widescreen only (Menus tab) */
+        enable(dialog, IDC_WIDEMENUS, max && full && checked(dialog, IDC_WIDESCREEN));
     }
     /* horizon culling counts on close gaps' exact edges */
     enable(dialog, IDC_HORIZON, checked(dialog, IDC_CLOSE_GAPS));
@@ -594,28 +563,10 @@ static void update_enabled(HWND dialog)
     }
     enable(dialog, IDC_PRESET_LABEL, full || fresh);
     enable(dialog, IDC_PRESET, full || fresh);
-    /* 4:3 or square, in full screen and in the Modern renderer's window (the director,
-     * 2026-11-27: 4:3 back beside native widescreen, to compare) */
-    enable(dialog, IDC_ASPECT_LABEL, full || fresh);
-    enable(dialog, IDC_ASPECT, full || fresh);
-    /* widescreen, with Max, while cnc-ddraw keeps the picture's shape (Square, or 4:3 Stretch):
-     * with 4:3 the game draws 4:3 pictures for a 1996 monitor's shape instead */
-    {
-        int max = !lstrcmpiA(chosen(dialog, IDC_RESOLUTION, resolutions), "max");
-        int keeps = !fresh || preset_keeps_shape(shown_preset(dialog));
-        enable(dialog, IDC_WIDESCREEN, max && keeps);
-        /* the menus' backgrounds across the screen: for native widescreen only */
-        enable(dialog, IDC_WIDEMENUS, max && full && keeps && checked(dialog, IDC_WIDESCREEN));
-    }
-    /* the gradients need full colour (Display tab) */
-    enable(dialog, IDC_SMOOTH_SKY, full_colour(dialog));
-    enable(dialog, IDC_CONTRAST, full_colour(dialog));
-    enable(dialog, IDC_MENU_HIRES, full_colour(dialog));
-    enable(dialog, IDC_SMOOTH_SHADING, full_colour(dialog));
-    enable(dialog, IDC_THREADS_LABEL, full_colour(dialog));
-    enable(dialog, IDC_THREADS, full_colour(dialog));
+    /* native widescreen's pictures have the screen's shape already (the menus 4:3 inside) */
+    enable(dialog, IDC_ASPECT_LABEL, (full || fresh) && !native_widescreen(dialog));
+    enable(dialog, IDC_ASPECT, (full || fresh) && !native_widescreen(dialog));
     layout_display(dialog);
-    layout_renderer(dialog);
     if (tabs_with_data >= 0)  /* the Data tab comes and goes with the Modern renderer */
         add_tabs(dialog);
     else
@@ -646,7 +597,7 @@ static const struct { int id; const char *text; } tips[] = {
     {IDC_MAXLIMIT, "How many rows Max draws races with: a part of your screen's (or window's) height, enlarged "
                    "to fill it, or all of it. The game draws in software, so more rows cost frame rate."},
     {IDC_WIDESCREEN, "With Max, in full screen on a wide screen: races at the screen's own shape, seeing more at the "
-                     "sides; the menus 4:3 in the middle. Needs Scaling aspect Square (or 4:3 Stretch)."},
+                     "sides; the menus 4:3 in the middle (their backgrounds across the screen: Menus tab)."},
     {IDC_WIDEMENUS, "With native widescreen: each menu's background picture across the whole screen, sharp, "
                     "its top (or top and bottom) cropped; off: the menus 4:3 with black bars."},
     {IDC_GROUND_PERSP, "Ground textures drawn the same way at every distance: the game switched method 4 squares away, "
@@ -656,7 +607,8 @@ static const struct { int id; const char *text; } tips[] = {
     {IDC_CLOSE_GAPS, "Pieces the level designers placed a hair apart (Italy's tunnels, the start's billboards) drawn "
                      "together, and polygon edges worked out exactly: fewer slits of sky."},
     {IDC_HORIZON, "Experimental: skips drawing ground and objects that nearer hills will cover anyway. The same "
-                  "picture; so far it saves about as much time as it takes. Needs Close gaps."},
+                  "picture; it saves about as much time as it takes on a fast PC, perhaps more on a slower one at a "
+                  "high resolution. Needs Close gaps."},
     {IDC_DATA_GAPS, "Level pieces the level editor placed one unit apart (tunnels, billboards, fences, bridges) "
                     "moved together in the copies: no slits of sky, and trucks hit them where they're drawn."},
     {IDC_DATA_COLLISION, "Objects the level left partly out of its collision zones (WATER3's jetties, RIG3's "
@@ -673,26 +625,20 @@ static const struct { int id; const char *text; } tips[] = {
                             "ground around it, so grass beyond its end no longer shows through its walls (Italy)."},
     {IDC_DATA_BALES, "Japan's seven hay bales and three chevrons, which the level left out, so they were never "
                      "drawn and trucks drove through them: put back."},
-    {IDC_HUD43, "The race dashboard's pixels 1.2 times taller than wide, as the 320x200 art looked on a 1996 4:3 "
-                "monitor; off: square."},
     {IDC_SCALE, "How big the Modern renderer's window is, in whole multiples of 640x480; the picture is "
                 "scaled into it as Scaling says."},
-    {IDC_COLOUR, "256 colours, as the game drew them, or full colour, for the smoother gradients (Renderer tab)."},
     {IDC_CONTRAST, "Races with more contrast: the game's colours stop well short of white, so the highlights are "
-                   "brightened and the shadows kept. Needs full colour. Not the menus or the race dashboard."},
-    {IDC_SMOOTH_SKY, "The sky as a smooth gradient instead of the game's 16 flat bands (with full colour: Display "
-                     "tab, Colour depth)."},
-    {IDC_SMOOTH_SHADING, "Lit surfaces (buildings, trees, vehicles, tunnels) shaded smoothly, not a palette shade at "
-                         "a time (with full colour: Display tab, Colour depth)."},
+                   "brightened and the shadows kept. Not the menus or the race dashboard."},
     {IDC_COLOUR_ANIM, "The colour cycling of four levels (CHOPPER3, CITY4 Italy, MOON2, RIG4) that the DOS version "
                       "had and the Windows version lost."},
-    {IDC_ASPECT, "The shape cnc-ddraw shows the picture at: 4:3, as a 1996 monitor showed the game (Modern: 4:3 "
-                 "races and menus, bars at the sides, Widescreen off), or Square, the picture's own shape."},
+    {IDC_ASPECT, "The shape cnc-ddraw shows the picture at: 4:3, as a 1996 monitor showed the game's 320x200, "
+                 "or square pixels. Native widescreen draws the 4:3 shape itself, so it's greyed out then."},
     {IDC_PRESET, "How cnc-ddraw enlarges the picture to fill the screen's (or window's) height: Sharp, Nearest "
                  "(plain pixels), Smooth, Integer (whole numbers, black borders) or Stretch (the whole screen)."},
     {IDC_INTERP, "Draws the vehicles and the camera between the game's 35 physics steps a second, for smooth motion."},
     {IDC_INTERP_CURVE, "With interpolation: vehicles and the camera follow a smooth curve through the physics steps, so their speed changes gradually instead of 35 times a second."},
-    {IDC_SMOOTHING, "Experimental: softens the camera's movement further. Not needed for the stutter fix."},
+    {IDC_SMOOTHING, "Experimental: softens the camera's movement further, on top of interpolation. Not needed for "
+                    "the stutter fix."},
     {IDC_FRAMES, "The most pictures drawn a second. The game itself runs at the same speed whatever you choose."},
     {IDC_VSYNC, "Waits for the screen's refresh before each picture: no tearing, slightly more input lag."},
     {IDC_DISTANCE_VOL, "Other vehicles' sounds fade with distance, as the game meant (on Windows every sound "
@@ -709,6 +655,8 @@ static const struct { int id; const char *text; } tips[] = {
     {IDC_PAD, "Use an Xbox-style pad, or another pad Windows reads, as the game's joystick (choose the joystick in the "
               "game's controls menu). The D-pad steers too."},
     {IDC_JOYCPL, "Opens Windows' game controller settings, to set up and calibrate a joystick or pad."},
+    {IDC_PADDB, "Opens github.com/mdqinc/SDL_GameControllerDB, the community's list of which button is which on "
+                "hundreds of pads, which the launcher uses for pads without XInput."},
     {IDC_LANGUAGE, "The game's language, as in its window's Language menu."},
     {IDC_DEADZONE, "How far the stick moves before steering starts."},
     {IDC_SENSITIVITY, "How much stick gives full lock: above 100% reaches it sooner."},
@@ -720,14 +668,16 @@ static const struct { int id; const char *text; } tips[] = {
                    "items, left and right move sliders, button 1 (A) or Return chooses, button 2 (B) goes back. The menus start "
                    "this way; moving the mouse brings the pointer back. The joystick also sets player one to JS1."},
     {IDC_MENU_HIRES, "The menus' vehicles and characters drawn at your screen's resolution, as sharp as the races, instead "
-                     "of the menus' own 320x200. Needs full colour."},
+                     "of the menus' own 320x200."},
+    {IDC_RESULTS_SCALE, "The results screen's six vehicles drawn to one scale, so a Beetle is bigger than a Mini, as in "
+                        "a race; off: each fills its place, as in 1996."},
     {IDC_MENU_ANIM, "Inverted: only the selected item animates. Original-ish: the selected item stops animating, the rest animate."},
     {IDC_MENU_TITLES, "Hold the menus' headings still. Ticked with Inverted, unticked with Original-ish; your choice either way. "
                       "The name, globe, vehicle, driver, logo and recording screens keep theirs animated."},
     {IDC_RATE, "Game ticks a second: 70.0 as the DOS version (real time), or 71.43 as the 1996 Windows version ran (2% fast)."},
     {IDC_CAP, "After a pause, how much missed game time is caught up at once: 8 ticks, or 35 as the original (see Help)."},
     {IDC_LOG, "Writes BRRFIX.LOG next to the launcher: what was fixed, for bug reports."},
-    {IDC_THREADS, "Modern renderer, full colour: how many processor cores make each picture at once. Automatic uses "
+    {IDC_THREADS, "Modern renderer: how many processor cores make each picture at once. Automatic uses "
                   "them all (up to 9); 1 turns it off. The picture is the same either way (see Help)."},
     {IDC_FRAME_DISPLAY, "Shows the frame rate in the picture's bottom right corner, or the frame rate and a graph of "
                         "the last frames' times, split into what took them (see Help)."},
@@ -1082,7 +1032,8 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
     if (message == WM_INITDIALOG) {
         static const int pad_controls[] = {IDC_PAD, IDC_DEADZONE, IDC_SENSITIVITY, IDC_LAYOUT,
                                            IDC_PAD_L1, IDC_PAD_L2, IDC_PAD_L3, IDC_VIBRATION, IDC_NITRO_RUMBLE,
-                                           IDC_VIB_GROUP, IDC_INTENSITY_LABEL, IDC_INTENSITY};
+                                           IDC_VIB_GROUP, IDC_INTENSITY_LABEL, IDC_INTENSITY, IDC_PADDB,
+                                           IDC_PADDB_NOTE};
         char title[96], steam[8];
         size_t i;
         never_shown_count = 0;  /* a new window each time (it comes back after the game) */
@@ -1148,7 +1099,6 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
         case IDC_MODE:
         case IDC_RENDERER:
         case IDC_RESOLUTION:
-        case IDC_COLOUR:
         case IDC_DRAWDIST:
             if (HIWORD(wparam) == CBN_SELCHANGE)
                 update_enabled(dialog);
@@ -1158,12 +1108,7 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
                 int shown = shown_preset(dialog);
                 fill_presets(dialog, !lstrcmpiA(chosen(dialog, IDC_ASPECT, aspects), "square"),
                              shown >= 0 ? shown : 0);
-                update_enabled(dialog);
             }
-            return TRUE;
-        case IDC_PRESET:  /* 4:3 Stretch keeps the picture's shape, the other 4:3 presets don't */
-            if (HIWORD(wparam) == CBN_SELCHANGE)
-                update_enabled(dialog);
             return TRUE;
         case IDC_MUSIC:
         case IDC_PAD:
@@ -1203,6 +1148,11 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
             return TRUE;
         case IDC_DOSPATCH:
             patch_dos(dialog);
+            return TRUE;
+        case IDC_PADDB:
+            if ((DWORD)ShellExecuteA(dialog, "open", PADDB_URL, NULL, NULL, SW_SHOWNORMAL) <= 32)
+                MessageBoxA(dialog, "No web browser could be opened. SDL_GameControllerDB is at:\n" PADDB_URL,
+                            "Big Red Launcher", MB_OK | MB_ICONINFORMATION);
             return TRUE;
         case IDC_RELEASES:
             if ((DWORD)ShellExecuteA(dialog, "open", RELEASES_URL, NULL, NULL, SW_SHOWNORMAL) <= 32)

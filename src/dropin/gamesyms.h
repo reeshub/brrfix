@@ -9,6 +9,7 @@
 #define G_WndProc 0x401670  /* Window procedure (exported as _WndProc@16) */
 #define G_camera_update 0x404908  /* Same instructions as RACING.EXE 00015978 */
 #define G_cd_audio_detect 0x409F00  /* Start-up CD music check (WinMain 0x4011D3): tries to play track 2 up to ten times, 100 ms apart... */
+#define G_menu_draw_vehicle_model 0x411714  /* Draws a 3D vehicle on a menu picture: centre x, y (EAX, EDX), distance (EBX), view pitch (ECX),... */
 #define G_file_open 0x411B78  /* Opens a game file for reading after file_patch_lookup: a plain file (handle 0x452638, size to... */
 #define G_text_draw 0x4124A0  /* Draws a text entry: @X position, @C colour ramp, @F font, @M another entry's text; stops at NUL... */
 #define G_menu_background_save 0x412EAC  /* Copies the view buffer (0x44BE68, width x height) to the menu background (0x44BDAC) once a... */
@@ -91,6 +92,7 @@
 #define G_cd_audio_level 0x44AE84  /* Current music level: set to cd_audio_volume when a track starts, lowered by 2 per tick during a... */
 #define G_cd_audio_volume 0x44AE88  /* Music level from the config's first 'vols' value: vol x 255 / 7 (byte; config_load); each track... */
 #define G_sound_options_anim 0x44AEC0  /* Sound screen: animation frame 0-4 of its buttons, advanced every 7 ticks (sound_options_tick),... */
+#define G_race_order 0x44AEF8  /* Race order: 6 dwords, the vehicle index of each place (bit 0x80 = finished, frozen); sorted by... */
 #define G_game_mode 0x44AF58  /* Game mode (short): 0 normal, 1 split screen, 2 attract demo (also -DEMO), 4 black-box recording... */
 #define G_level_name 0x44AF5A  /* The level's name (e.g. DIRT2), from -LEV or the menus; level_load and race_load_assets append... */
 #define G_cd_volume 0x44AFEE  /* CD volume option 0-7 (word; config 'vols' first value, KNOWLEDGE); changed with the effects... */
@@ -142,6 +144,7 @@
 #define G_pointer_anim 0x44BF40  /* The mouse pointer's animation record (same layout as 0x4B11C4; current frame byte 0x44BF47),... */
 #define G_frame_ticks 0x44BF80  /* Ticks since the last frame (byte; capped at 35): how many times the tick callback runs this frame */
 #define G_tick_count 0x44BF84  /* Ticks since the screen started; parity selects 35 Hz work */
+#define G_racer_count 0x44BFA9  /* Number of trucks in the race (byte): vehicle_init_slot counts the filled slots (not in network... */
 #define G_frame_width 0x44BFB8  /* Width in pixels (and bytes per row) of the frame the present copies: 320 by default, 640 after... */
 #define G_frame_height 0x44BFBC  /* Rows of the frame the present copies: 200 by default, 480 after menu command 0x65 */
 #define G_dd_palette_pending 0x44BFC4  /* 1 after dd_setup: the next palette update creates the DirectDraw palette and attaches it to the... */
@@ -150,6 +153,7 @@
 #define G_camera_pos 0x451310  /* Camera position (3 dwords) written by camera_update */
 #define G_camera_angles 0x45131C  /* Camera angles (3 shorts: pitch, yaw, roll) written by camera_update: the record's angles minus... */
 #define G_series_races 0x4524CC  /* Number of races chosen for a two-player or network series ('Race n/m' second number);... */
+#define G_player_vehicle_model 0x4524FA  /* Each player's vehicle model (7 shorts) -> vehicle +0x26 (0x4143F4) */
 #define G_text_y 0x452650  /* (short) text cursor y */
 #define G_text_x 0x452652  /* (short) text cursor x: font_draw_string and text_draw draw here and advance it */
 #define G_screen_palette 0x452660  /* The current screen's palette (768 bytes, 6-bit RGB), loaded with each .RAW or .COL (colour 0... */
@@ -170,6 +174,7 @@
 #define G_landscape_map_x_last 0x46BBD8  /* landscape_setup: the map column of the visible area's last grid column */
 #define G_landscape_walk_grid_x 0x46BBDA  /* landscape_walk: the grid column being walked, from landscape_grid_x_min to landscape_grid_x_max */
 #define G_landscape_map_x_first 0x46BBDC  /* landscape_setup: the map column of the visible area's first grid column (landscape_grid_x_min) */
+#define G_vehicle_model_first_shape 0x46D6D0  /* First shape slot (short) of each vehicle model, from its 'vehicle' line */
 #define G_land_heights 0x487D50  /* Height map, 256 x 256 bytes (index z cell x 256 + x cell), loaded from the level's MAP.MPH by... */
 #define G_scenery_objects 0x498054  /* Pointer to the level's objects from MAP.DAT (level_load_objects): 39 bytes each, position +0,... */
 #define G_scenery_object_count 0x498572  /* Number (short) of level objects in scenery_objects */

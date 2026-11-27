@@ -284,3 +284,44 @@ void brr_menu3d_rows(uint32_t *out, int out_pitch, int y0, int y1, int lx, int l
         }
     }
 }
+
+/* ---- the results screen's vehicles to one scale ([display] results_same_scale; the director,
+ * 2026-11-27: the Beetles looked smaller than the Minis) ----
+ * menu_draw_vehicle_model (0x411714) puts the camera at (radius x 512) / zoom, the radius the
+ * vehicle's bounding sphere (its first shape's .FT record, shape_info +0x0E), and the results
+ * (results_draw_column 0x40A314) pass the same zoom for every place, so each vehicle filled its
+ * frame. Sites results_vehicle_call and results_radius (thunks.asm) give a results column the
+ * largest radius of the vehicles placed instead: the biggest is drawn as before, the others to
+ * its scale. */
+#define RACE_ORDER      ((volatile int32_t *)G_race_order)              /* 6: each place's vehicle, bit 0x80 finished */
+#define RACER_COUNT     (*(volatile uint8_t *)G_racer_count)
+#define VEHICLE_MODEL   ((volatile int16_t *)G_player_vehicle_model)    /* each vehicle's model */
+#define FIRST_SHAPE     ((volatile int16_t *)G_vehicle_model_first_shape)
+#define SHAPE_INFO      (*(const uint8_t *volatile *)G_shape_info)      /* 0x76-byte .FT records */
+int brr_results_column;  /* thunks.asm: the radius about to be read is a results column's */
+
+int __cdecl brr_results_radius(int own)
+{
+    static int logged;
+    const uint8_t *shapes = SHAPE_INFO;
+    int places = RACER_COUNT, place, largest = own;
+    if (!shapes || places < 1 || places > 6)
+        return own;
+    for (place = 0; place < places; place++) {
+        int vehicle = RACE_ORDER[place] & 0x7F, model, shape, radius;
+        if (vehicle > 6)
+            continue;
+        model = VEHICLE_MODEL[vehicle];
+        if (model < 0 || model > 63)
+            continue;
+        shape = FIRST_SHAPE[model];
+        if (shape < 0 || shape > 255)
+            continue;
+        radius = *(const int16_t *)(shapes + shape * 0x76 + 0x0E);
+        if (radius > largest)
+            largest = radius;
+    }
+    if (!logged++)
+        brr_log("results: the vehicles drawn to one scale, the largest radius %d (the first drawn's own %d)", largest, own);
+    return largest;
+}

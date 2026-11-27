@@ -49,6 +49,8 @@
         extrn   _brr_menu3d_high_begin:near
         extrn   _brr_menu3d_high_end:near
         extrn   _brr_menu3d_go:dword
+        extrn   _brr_results_radius:near
+        extrn   _brr_results_column:dword
         extrn   _brr_sound_debug:near
         extrn   _brr_sound_debug_on:dword
         extrn   _brr_ds_pans:dword
@@ -132,6 +134,7 @@
         public  _brr_hook_hud_draw, _brr_hook_hud_icon, _brr_hook_sprite_scaled
         public  _brr_hook_raw_name, _brr_hook_persp_setup, _brr_hook_scenery_pos, _brr_hook_display_list
         public  _brr_hook_object_matrix, _brr_hook_menu_object
+        public  _brr_hook_results_vehicle, _brr_hook_results_radius
         public  _brr_hook_persp_objects, _brr_hook_setup_read
         public  _brr_hook_tunnel_section, _brr_hook_tunnel_mouth
         public  _brr_hook_splash_present, _brr_hook_frame_message
@@ -999,6 +1002,36 @@ _brr_hook_menu_object:
         popad
 mo_done:
         ret     4
+
+; Site results_vehicle_call (results_draw_column 0x40A389: CALL menu_draw_vehicle_model) -> CALL
+; here: the next radius read is a results column's (brr_results_column), then on to
+; menu_draw_vehicle_model with our caller's return address and arguments, as the CALL left them.
+_brr_hook_results_vehicle:
+        mov     dword ptr [_brr_results_column], 1
+        push    G_menu_draw_vehicle_model
+        ret
+
+; Site results_radius (menu_draw_vehicle_model 0x411792: MOV EBX,[EDX+EAX+0xC]; SAR EBX,16, the
+; vehicle's bounding-sphere radius; EAX shape_info, EDX the shape's offset) -> CALL here: the same
+; radius in EBX; for a results column (brr_results_column, cleared here) the one all six are drawn
+; at (menu3d.c brr_results_radius). Every other register as it was.
+_brr_hook_results_radius:
+        mov     ebx, dword ptr [edx + eax + 0Ch]
+        sar     ebx, 10h
+        cmp     dword ptr [_brr_results_column], 0
+        je      short rr_done
+        mov     dword ptr [_brr_results_column], 0
+        pushfd
+        pushad
+        cld
+        push    ebx
+        call    _brr_results_radius
+        add     esp, 4
+        mov     dword ptr [esp + 16], eax       ; popad's EBX
+        popad
+        popfd
+rr_done:
+        ret
 
 ; Site raw_name_call (raw_picture_load 0x412B2F: CALL file_open, the .RAW's name in EAX) -> here:
 ; brr_raw_loaded notes it (render.c, the widescreen menu backgrounds), then file_open (0x411B78),

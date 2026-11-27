@@ -38,14 +38,13 @@ struct brr_config {
                               * window's) height / N (2 by default; 1 = all of it): the game draws in
                               * software, so rows cost frame rate */
     int render_max_rows;     /* [display] render_max_height=ROWS (before 2026-11-16): at most ROWS; 0 = no limit */
-    int full_colour;         /* [display] full_colour: the new renderer presents 32-bit pictures */
     int enhanced_contrast;   /* [display] enhanced_contrast: races' colours through a contrast curve (render.c; full colour) */
     int hires_menu_models;   /* [display] hires_menu_models: the menus' models at the final picture's resolution (menu3d.c) */
-    int smooth_sky;          /* [display] smooth_sky: the sky as a smooth gradient (sky.c; full colour) */
-    int smooth_shading;      /* [display] smooth_shading: lit polygons shaded smoothly (shade.c; full colour) */
+    int results_same_scale;  /* [display] results_same_scale: the results screen's vehicles to one scale (results.c) */
+    int smooth_sky;          /* [display] smooth_sky (hidden, for tests): the sky as a smooth gradient (sky.c) */
+    int smooth_shading;      /* [display] smooth_shading (hidden, for tests): lit polygons shaded smoothly (shade.c) */
     int hud_lowres;          /* [display] hud=lowres: the race HUD from the 320x200 art on its own layers,
                               * enlarged by whole numbers (hud.c; the new renderer only); game = the game's own */
-    int hud_aspect43;        /* [display] hud_aspect43: the HUD's blocks the 4:3 monitor's shape (1) or square */
     int hud_large;           /* [display] hud_size=large: the 1996 low resolution's size; small (half) the default */
     int widescreen;          /* [display] widescreen: Max races at the screen's shape (render.c) */
     int widescreen_menus;    /* [display] widescreen_menus: menu backgrounds across the whole width (render.c) */
@@ -123,6 +122,7 @@ struct brr_config {
     int debug_log_keys;             /* log keyboard events, the key table and menu key hotspots */
     int debug_span_census;          /* log which span routines (polygon fills) are called */
     char debug_level[16];           /* tests: race this level (e.g. CITY1) whatever the menus chose */
+    char debug_padmap[16];          /* tests: JS1, a joystick Windows reads itself, taken as this USB VVVV:PPPP */
     int debug_shade_split;          /* tests: smooth shading on the picture's left half only */
     int debug_lod_log;              /* tests: each model's level-of-detail distances, once (render.c) */
     int debug_sound_log;            /* tests: each vehicle's pan and distance every 2 s (sound.c) */
@@ -196,7 +196,10 @@ void brr_display_list_report(void);
 extern uint32_t sky_luts_built, sky_luts_kept;  /* sky.c: the views' colour tables made and kept */
 void brr_far_report(void);             /* distance.c: the far passes' squares and time, every report */
 void brr_mouse_settle(void);            /* render.c: no mouse-camera jump at a race's start */  /* render.c: the display list's fill, every report */
-int brr_mouse_held(void);               /* render.c: the mouse camera held still now (and its positions synced) */
+int brr_mouse_held(void);
+int __cdecl brr_results_radius(int own);  /* menu3d.c: sites results_* */
+void brr_hook_results_vehicle(void);       /* thunks.asm: site results_vehicle_call */
+void brr_hook_results_radius(void);        /* thunks.asm: site results_radius */               /* render.c: the mouse camera held still now (and its positions synced) */
 
 /* patch.c */
 void brr_patch_all(void);

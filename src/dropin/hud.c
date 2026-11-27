@@ -111,7 +111,7 @@ void brr_hud_setup(void)
     }
     brr_log("hud: the race HUD drawn from the game's 320x200 art on layers of its own, enlarged by "
             "whole numbers (%s, %s) and laid out by element ([display] hud=lowres)",
-            cfg.hud_large ? "large" : "small", cfg.hud_aspect43 ? "the 4:3 monitor's shape" : "square pixels");
+            cfg.hud_large ? "large" : "small", "the 4:3 monitor's shape from 4 race pixels tall");
 }
 
 static uint8_t *layer_of(int element)
@@ -444,7 +444,7 @@ static void hud_scale(int h, int w, int *kx, int *ky)
     if (y < 1)
         y = 1;
     *ky = y;
-    *kx = cfg.hud_aspect43 ? (y * 5 + 3) / 6 : y;
+    *kx = (y * 5 + 3) / 6;  /* a 1996 4:3 monitor's pixel shape (1.2 times taller), 3x4 and up; smaller square */
     if (*kx * HUD_W > w)
         *kx = w / HUD_W;
     if (*kx < 1)
