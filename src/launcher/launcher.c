@@ -374,6 +374,9 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_LIGHTING_LABEL:
     case IDC_DETAIL:
     case IDC_DETAIL_LABEL:
+    case IDC_FOG:
+    case IDC_FOG_COLOUR_LABEL:
+    case IDC_FOG_COLOUR:
     case IDC_HUDSIZE:
     case IDC_HUDSIZE_LABEL:
     case IDC_WIDEMENUS:
@@ -393,6 +396,7 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_DATA_CUT_NOTE:
     case IDC_DATA_TEST1:
     case IDC_DATA_CITY3:
+    case IDC_DATA_RACEABLE:
     case IDC_DATA_JOIN:
     case IDC_EXPERIMENTAL_LABEL:
     case IDC_RESULTS_SCALE:
@@ -549,8 +553,13 @@ static void update_enabled(HWND dialog)
         /* the menus' backgrounds across the screen: for native widescreen only (Menus tab) */
         enable(dialog, IDC_WIDEMENUS, max && full && checked(dialog, IDC_WIDESCREEN));
     }
+    /* the cut courses' raceable versions, with either course */
+    enable(dialog, IDC_DATA_RACEABLE, checked(dialog, IDC_DATA_TEST1) || checked(dialog, IDC_DATA_CITY3));
     /* horizon culling counts on close gaps' exact edges */
     enable(dialog, IDC_HORIZON, checked(dialog, IDC_CLOSE_GAPS));
+    /* the fog's colour is the fog's */
+    enable(dialog, IDC_FOG_COLOUR_LABEL, checked(dialog, IDC_FOG));
+    enable(dialog, IDC_FOG_COLOUR, checked(dialog, IDC_FOG));
     /* the curve is the interpolation's */
     enable(dialog, IDC_INTERP_CURVE, checked(dialog, IDC_INTERP));
     /* the Modern renderer's window (cnc-ddraw's) */
@@ -630,11 +639,14 @@ static const struct { int id; const char *text; } tips[] = {
     {IDC_DATA_BALES, "Japan's seven hay bales and three chevrons, which the level left out, so they were never "
                      "drawn and trucks drove through them: put back."},
     {IDC_DATA_TEST1, "TEST1, \"Developer's square\": the developers' test track of ramps, decks and tunnels, "
-                     "with its own recorded opponents. The game has it all but checkpoints and a place on the globe; "
-                     "those are added (England, single races). 3 laps, with CD music no course played."},
-    {IDC_DATA_CITY3, "CITY3: a city course that was never finished, raced alone (its recorded opponents drove "
-                     "another course). Checkpoints and a place on the globe added (the USA, single races), and its "
-                     "START banner lifted off the road; its course picture is the 1996 placeholder."},
+                     "with its own recorded opponents, on the single race's globe (England) as it was left: no "
+                     "checkpoints, so drive around and leave with Esc. CD music no course played."},
+    {IDC_DATA_CITY3, "CITY3: a city course that was never finished, on the single race's globe (the USA) as it was "
+                     "left: its recorded opponents drive another course's laps across it, and there are no "
+                     "checkpoints. Its course picture is the 1996 placeholder."},
+    {IDC_DATA_RACEABLE, "The cut courses made raceable: a start line and two checkpoints added, placed as the other "
+                        "courses' are; Test 1 over 3 laps, City 3 alone (its opponents' laps were another course's), "
+                        "its START banner lifted off the road."},
     {IDC_SCALE, "How big the Modern renderer's window is, in whole multiples of 640x480; the picture is "
                 "scaled into it as Scaling says."},
     {IDC_CONTRAST, "Races with more contrast: the game's colours stop well short of white, so the highlights are "
@@ -703,6 +715,12 @@ static const struct { int id; const char *text; } tips[] = {
     {IDC_DETAIL, "Which of a model's versions is drawn. Highest: always the most detailed. Matched: picked by its size "
                  "on screen, so fences and barriers don't change shape close up. Original: by distance, for the 1996 "
                  "picture."},
+    {IDC_FOG, "Distance fog: the ground and everything on it fade, over the second half of the draw distance, "
+              "into what lies behind them, so nothing pops into view at the edge. Instead of the game's own "
+              "darkening with distance. Not in split screen."},
+    {IDC_FOG_COLOUR, "What the far ground fades into. Track haze: the level's own haze, below the horizon. Horizon "
+                     "colour: the sky's colour at the horizon, which then fills the haze below it too. Above the "
+                     "horizon things fade into the sky with either."},
     {IDC_HUDSIZE, "The race dashboard's size: Small (the default, about half) or Large, as big as the 1996 "
                   "low-resolution picture showed it."},
     {IDC_PERIOD, "Every setting for a 1990s PC: full screen at 320x200, the original renderer (press Save or Play "
@@ -1128,6 +1146,9 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
         case IDC_VIBRATION:
         case IDC_NITRO_RUMBLE:
         case IDC_MENU_NAV:
+        case IDC_FOG:
+        case IDC_DATA_TEST1:
+        case IDC_DATA_CITY3:
             update_enabled(dialog);
             return TRUE;
         case IDC_MENU_ANIM:  /* still titles go with Inverted, animated with Original-ish (then the player's) */

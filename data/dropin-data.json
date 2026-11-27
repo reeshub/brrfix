@@ -2565,7 +2565,8 @@
   {
    "name": "cut_test1",
    "label": "Developer's square (Test 1)",
-   "about": "Cut content: TEST1, the developers' test track (a course of ramps, decks and tunnels; its own description, VIE_DT 'Dirt: Developer's square.', survives in every language), which the game ships complete but no menu reaches, made raceable in single races. From the player's own files (scripts/cut_content.py, 'python3 brr.py level-check --data --write'): a start line and two checkpoints (CHECKP boxes copied from DIRT2.LEV, with zones), which it never had; its six recorded laps given the header the reader expects (slot 5's, which never leaves the start, emptied), and 3 laps instead of 8 (four of the six laps cover 3); a place in the course list, on the globe in England (DIRT2's label and name marker); CD track 6, music the game never plays; the vehicle screen's picture for TEST.ENV from DIRT.ENV; and the commentary from DIRT2's folder (the game looks for TEST1\\, which no copy of the game has). The globe place, music and laps are our choices.",
+   "group": "cut_test1",
+   "about": "Cut content: TEST1, the developers' test track (a course of ramps, decks and tunnels; its own description, VIE_DT 'Dirt: Developer's square.', survives in every language), which the game ships complete but no menu reaches, on the single race's globe, as close to how it was left as the game allows (scripts/cut_content.py, made by 'python3 brr.py level-check --data --write'). From the player's own files: a place in the course list and on the globe in England (DIRT2's label and name marker); CD track 6, music the game never plays; the vehicle screen's picture for TEST.ENV from DIRT.ENV; the commentary from DIRT2's folder (the game looks for TEST1\\, which no copy of the game has, and stops without it); and its recorded laps given the header the reader expects. With cut_raceable off, cut_test1_drive heads its last lap too; on, cut_test1_race makes it raceable. The globe place and the music are our choices.",
    "files": [
     {
      "archive": "TEST1.LEV",
@@ -2627,6 +2628,76 @@
       }
      ]
     },
+    {
+     "archive": "TOURN.WAP",
+     "file": "TOURN.TXT",
+     "size": 3412,
+     "sha256": "4a8253b297faa212a7aa204857ab1f16503021b83d3e2b1b739acb1770de1b40",
+     "edits": [
+      {
+       "at": "6C2",
+       "lines": [
+        "track    TEST1      GLB_PLC11 VIE_DT     1,   6,  6, &DB00,&2100,0"
+       ]
+      },
+      {
+       "at": "A30",
+       "lines": [
+        " use    TEST1"
+       ]
+      }
+     ]
+    },
+    {
+     "archive": "TEST.ENV",
+     "file": "CARSEL.RAW",
+     "from": "DIRT.ENV CARSEL.RAW",
+     "size": 64768,
+     "sha256": "48c54a3746a96d549fc6bf5fa5a4cd9b8cd8675cb4827f0d6fe96a242e360e7c",
+     "edits": []
+    }
+   ],
+   "folders": {
+    "TEST1": "DIRT2"
+   },
+   "courses": 1
+  },
+  {
+   "name": "cut_test1_drive",
+   "label": "Developer's square, as it was",
+   "group": "cut_test1",
+   "when": [
+    "cut_test1",
+    "!cut_raceable"
+   ],
+   "about": "TEST1 to drive around as it was left (cut_test1 on, cut_raceable off): slot 5's recorded lap, which circles the start, given its header as the others are. No checkpoints, so no lap is counted and the race goes on until Esc.",
+   "files": [
+    {
+     "archive": "TEST1.LEV",
+     "file": "5.REC",
+     "size": 32748,
+     "sha256": "ae58836275d75fc9eb3fd8b24e3d6616961c33c54248fe75a2cbe31cef8d825a",
+     "edits": [
+      {
+       "at": "0",
+       "insert": "0280000054455354310000000000000000000000000000000000000005020505A90A000080010000"
+      }
+     ]
+    }
+   ],
+   "folders": {},
+   "courses": 0
+  },
+  {
+   "name": "cut_test1_race",
+   "label": "Developer's square, raceable",
+   "group": "cut_test1",
+   "when": [
+    "cut_test1",
+    "cut_raceable"
+   ],
+   "about": "TEST1 raceable (cut_test1 and cut_raceable on): a start line and two checkpoints (CHECKP boxes copied from DIRT2.LEV, with zones), which it never had, placed as the shipped courses' are; slot 5's lap, which never leaves the start, emptied; and 3 laps instead of 8 (four of the six recordings cover 3). The laps are our choice.",
+   "files": [
     {
      "archive": "TEST1.LEV",
      "file": "5.REC",
@@ -2699,7 +2770,17 @@
      "edits": [
       "bytes 111 38>33"
      ]
-    },
+    }
+   ],
+   "folders": {},
+   "courses": 0
+  },
+  {
+   "name": "cut_city3",
+   "label": "Unfinished city (City 3)",
+   "group": "cut_city3",
+   "about": "Cut content: CITY3, an unfinished city course (885 objects, its own buildings and textures) that the game ships but no menu reaches, on the single race's globe, as close to how it was left as the game allows (scripts/cut_content.py). From the player's own files: a place in the course list and on the globe in the USA (CITY2's label and name marker: CITY3 shares its textures) and a description (VIE_C3, the label its own VIEW.TXT names, which no language file had); CD track 8, music the game never plays; the commentary from CITY1's folder. Its course picture is the 1996 placeholder. With cut_raceable off, cut_city3_drive heads its recorded laps; on, cut_city3_race makes it raceable. The globe place, description and music are our choices.",
+   "files": [
     {
      "archive": "TOURN.WAP",
      "file": "TOURN.TXT",
@@ -2709,35 +2790,237 @@
       {
        "at": "6C2",
        "lines": [
-        "track    TEST1      GLB_PLC11 VIE_DT     1,   6,  6, &DB00,&2100,0"
+        "track    CITY3      GLB_PLC24 VIE_C3     3,   8,  8, &12F0,&2900,0"
        ]
       },
       {
        "at": "A30",
        "lines": [
-        " use    TEST1"
+        " use    CITY3"
        ]
       }
      ]
     },
     {
-     "archive": "TEST.ENV",
-     "file": "CARSEL.RAW",
-     "from": "DIRT.ENV CARSEL.RAW",
-     "size": 64768,
-     "sha256": "48c54a3746a96d549fc6bf5fa5a4cd9b8cd8675cb4827f0d6fe96a242e360e7c",
-     "edits": []
+     "archive": "TOURN.WAP",
+     "file": "TOURN.ENG",
+     "size": 17963,
+     "sha256": "7997e94b9d997581f0bd9b9020f25b5f81eb0103275e21bd7a46b084b3198df5",
+     "edits": [
+      {
+       "at": "2580",
+       "lines": [
+        "",
+        "VIE_C3",
+        "Unfinished - A city course that never\\",
+        "made it into the game."
+       ]
+      }
+     ]
+    },
+    {
+     "archive": "TOURN.WAP",
+     "file": "TOURN.FRE",
+     "size": 19507,
+     "sha256": "a75f401038eb72b06357243742a85b7ceff64b9ae6422a1d29d54e4230273e51",
+     "edits": [
+      {
+       "at": "2A7D",
+       "lines": [
+        "",
+        "VIE_C3",
+        "Unfinished - A city course that never\\",
+        "made it into the game."
+       ]
+      }
+     ]
+    },
+    {
+     "archive": "TOURN.WAP",
+     "file": "TOURN.GER",
+     "size": 18863,
+     "sha256": "39f398634945950dc60e0754826b70f7225f4b45b3430be07c3aee1db56149b9",
+     "edits": [
+      {
+       "at": "27D8",
+       "lines": [
+        "",
+        "VIE_C3",
+        "Unfinished - A city course that never\\",
+        "made it into the game."
+       ]
+      }
+     ]
+    },
+    {
+     "archive": "TOURN.WAP",
+     "file": "TOURN.ITA",
+     "size": 19177,
+     "sha256": "d0e6f26629889db235fb642063187c1bf1cf74021e8b91a289cae9668ede02db",
+     "edits": [
+      {
+       "at": "29A3",
+       "lines": [
+        "",
+        "VIE_C3",
+        "Unfinished - A city course that never\\",
+        "made it into the game."
+       ]
+      }
+     ]
+    },
+    {
+     "archive": "TOURN.WAP",
+     "file": "TOURN.USA",
+     "size": 18517,
+     "sha256": "462420b3813b0f949cc11fe043789b28cceea2509d77e04dd1b44bb89158dc22",
+     "edits": [
+      {
+       "at": "27A2",
+       "lines": [
+        "",
+        "VIE_C3",
+        "Unfinished - A city course that never\\",
+        "made it into the game."
+       ]
+      }
+     ]
+    },
+    {
+     "archive": "TOURN.WAP",
+     "file": "TOURN.SPA",
+     "size": 19268,
+     "sha256": "79bfba3bb272962b9bacfcef503f9ccf6880a56c55000fb3bcc621c0a9f80315",
+     "edits": [
+      {
+       "at": "29F1",
+       "lines": [
+        "",
+        "VIE_C3",
+        "Unfinished - A city course that never\\",
+        "made it into the game."
+       ]
+      }
+     ]
+    },
+    {
+     "archive": "TOURN.WAP",
+     "file": "TOURN.JAP",
+     "size": 19104,
+     "sha256": "6cdc9933dae2f8fe18573ae657c602bc81700ffc0ef56cc5f354fdeeea0de9c4",
+     "edits": [
+      {
+       "at": "29E1",
+       "lines": [
+        "",
+        "VIE_C3",
+        "Unfinished - A city course that never\\",
+        "made it into the game."
+       ]
+      }
+     ]
     }
    ],
    "folders": {
-    "TEST1": "DIRT2"
+    "CITY3": "CITY1"
    },
    "courses": 1
   },
   {
-   "name": "cut_city3",
-   "label": "Unfinished city (City 3)",
-   "about": "Cut content: CITY3, an unfinished city course (885 objects, its own buildings and textures) that the game ships but no menu reaches, made raceable in single races, alone: its recorded laps are an old recording of WATER1's river course, so they're emptied, leaving the grid places empty (vehicle model -1), and the player starts at the front (spos 0,0). From the player's own files (scripts/cut_content.py): a start line and two checkpoints (CHECKP boxes copied from DIRT2.LEV, with zones), which it never had; its START banner, which sat on the road as a solid object, raised and made scenery as every shipped city course has it; a place in the course list, on the globe in the USA (CITY2's label and name marker: CITY3 shares its textures) and a description (VIE_C3, the label its own VIEW.TXT names, which no language file had); CD track 8, music the game never plays; the commentary from CITY1's folder. Its course picture is the 1996 placeholder. The globe place, description and music are our choices.",
+   "name": "cut_city3_drive",
+   "label": "Unfinished city, as it was",
+   "group": "cut_city3",
+   "when": [
+    "cut_city3",
+    "!cut_raceable"
+   ],
+   "about": "CITY3 to drive around as it was left (cut_city3 on, cut_raceable off): its six recorded laps, an old recording of WATER1's river course, given the header the reader expects, so the opponents drive the river's path from the city's grid. No checkpoints, so no lap is counted and the race goes on until Esc; the START banner stands on the road as it was left.",
+   "files": [
+    {
+     "archive": "CITY3.LEV",
+     "file": "0.REC",
+     "size": 27060,
+     "sha256": "5dba331702d84e3d9a7404652e3e421e620bb70771c937b29a53671ba0871158",
+     "edits": [
+      {
+       "at": "0",
+       "insert": "0280000043495459330000000000000000000000000000000000000000000000CF08000080010000"
+      }
+     ]
+    },
+    {
+     "archive": "CITY3.LEV",
+     "file": "1.REC",
+     "size": 27720,
+     "sha256": "dbdf2aa157444351852063893ba6a74eb42f3787558cf7770ca573c5736e8220",
+     "edits": [
+      {
+       "at": "0",
+       "insert": "02800000434954593300000000000000000000000000000000000000010201010609000080010000"
+      }
+     ]
+    },
+    {
+     "archive": "CITY3.LEV",
+     "file": "2.REC",
+     "size": 26532,
+     "sha256": "da43af70f72e09676b3dfeba812a23c72d69c9efff9281f556939bc3ee732e0b",
+     "edits": [
+      {
+       "at": "0",
+       "insert": "0280000043495459330000000000000000000000000000000000000002000202A308000080010000"
+      }
+     ]
+    },
+    {
+     "archive": "CITY3.LEV",
+     "file": "3.REC",
+     "size": 27504,
+     "sha256": "d3f5ba64dfb7e28fab508c922a5cb45a431477ff9b4cc4d046b60b2db5d37bad",
+     "edits": [
+      {
+       "at": "0",
+       "insert": "0280000043495459330000000000000000000000000000000000000003020303F408000080010000"
+      }
+     ]
+    },
+    {
+     "archive": "CITY3.LEV",
+     "file": "4.REC",
+     "size": 30108,
+     "sha256": "89df367877475b985ea13815a3fd75228307f6e0c885c3ef103971bd830323e1",
+     "edits": [
+      {
+       "at": "0",
+       "insert": "0280000043495459330000000000000000000000000000000000000004000404CD09000080010000"
+      }
+     ]
+    },
+    {
+     "archive": "CITY3.LEV",
+     "file": "5.REC",
+     "size": 28596,
+     "sha256": "56582e9fc1beb4bf4790174ba19a4f226a86e1c86344c733fdba01a470ceff2e",
+     "edits": [
+      {
+       "at": "0",
+       "insert": "02800000434954593300000000000000000000000000000000000000050205054F09000080010000"
+      }
+     ]
+    }
+   ],
+   "folders": {},
+   "courses": 0
+  },
+  {
+   "name": "cut_city3_race",
+   "label": "Unfinished city, raceable",
+   "group": "cut_city3",
+   "when": [
+    "cut_city3",
+    "cut_raceable"
+   ],
+   "about": "CITY3 raceable (cut_city3 and cut_raceable on): a start line and two checkpoints (CHECKP boxes copied from DIRT2.LEV, with zones), which it never had; its recorded laps emptied (vehicle model -1: no trucks), so it's raced alone, from the front of the grid (spos 0,0); its START banner, which sat on the road as a solid object, raised and made scenery as every shipped city course has it.",
    "files": [
     {
      "archive": "CITY3.LEV",
@@ -2883,151 +3166,10 @@
        ]
       }
      ]
-    },
-    {
-     "archive": "TOURN.WAP",
-     "file": "TOURN.TXT",
-     "size": 3412,
-     "sha256": "4a8253b297faa212a7aa204857ab1f16503021b83d3e2b1b739acb1770de1b40",
-     "edits": [
-      {
-       "at": "6C2",
-       "lines": [
-        "track    CITY3      GLB_PLC24 VIE_C3     3,   8,  8, &12F0,&2900,0"
-       ]
-      },
-      {
-       "at": "A30",
-       "lines": [
-        " use    CITY3"
-       ]
-      }
-     ]
-    },
-    {
-     "archive": "TOURN.WAP",
-     "file": "TOURN.ENG",
-     "size": 17963,
-     "sha256": "7997e94b9d997581f0bd9b9020f25b5f81eb0103275e21bd7a46b084b3198df5",
-     "edits": [
-      {
-       "at": "2580",
-       "lines": [
-        "",
-        "VIE_C3",
-        "Unfinished - A city course that never\\",
-        "made it into the game: no opponents."
-       ]
-      }
-     ]
-    },
-    {
-     "archive": "TOURN.WAP",
-     "file": "TOURN.FRE",
-     "size": 19507,
-     "sha256": "a75f401038eb72b06357243742a85b7ceff64b9ae6422a1d29d54e4230273e51",
-     "edits": [
-      {
-       "at": "2A7D",
-       "lines": [
-        "",
-        "VIE_C3",
-        "Unfinished - A city course that never\\",
-        "made it into the game: no opponents."
-       ]
-      }
-     ]
-    },
-    {
-     "archive": "TOURN.WAP",
-     "file": "TOURN.GER",
-     "size": 18863,
-     "sha256": "39f398634945950dc60e0754826b70f7225f4b45b3430be07c3aee1db56149b9",
-     "edits": [
-      {
-       "at": "27D8",
-       "lines": [
-        "",
-        "VIE_C3",
-        "Unfinished - A city course that never\\",
-        "made it into the game: no opponents."
-       ]
-      }
-     ]
-    },
-    {
-     "archive": "TOURN.WAP",
-     "file": "TOURN.ITA",
-     "size": 19177,
-     "sha256": "d0e6f26629889db235fb642063187c1bf1cf74021e8b91a289cae9668ede02db",
-     "edits": [
-      {
-       "at": "29A3",
-       "lines": [
-        "",
-        "VIE_C3",
-        "Unfinished - A city course that never\\",
-        "made it into the game: no opponents."
-       ]
-      }
-     ]
-    },
-    {
-     "archive": "TOURN.WAP",
-     "file": "TOURN.USA",
-     "size": 18517,
-     "sha256": "462420b3813b0f949cc11fe043789b28cceea2509d77e04dd1b44bb89158dc22",
-     "edits": [
-      {
-       "at": "27A2",
-       "lines": [
-        "",
-        "VIE_C3",
-        "Unfinished - A city course that never\\",
-        "made it into the game: no opponents."
-       ]
-      }
-     ]
-    },
-    {
-     "archive": "TOURN.WAP",
-     "file": "TOURN.SPA",
-     "size": 19268,
-     "sha256": "79bfba3bb272962b9bacfcef503f9ccf6880a56c55000fb3bcc621c0a9f80315",
-     "edits": [
-      {
-       "at": "29F1",
-       "lines": [
-        "",
-        "VIE_C3",
-        "Unfinished - A city course that never\\",
-        "made it into the game: no opponents."
-       ]
-      }
-     ]
-    },
-    {
-     "archive": "TOURN.WAP",
-     "file": "TOURN.JAP",
-     "size": 19104,
-     "sha256": "6cdc9933dae2f8fe18573ae657c602bc81700ffc0ef56cc5f354fdeeea0de9c4",
-     "edits": [
-      {
-       "at": "29E1",
-       "lines": [
-        "",
-        "VIE_C3",
-        "Unfinished - A city course that never\\",
-        "made it into the game: no opponents."
-       ]
-      }
-     ]
     }
    ],
-   "folders": {
-    "CITY3": "CITY1"
-   },
-   "courses": 1
+   "folders": {},
+   "courses": 0
   }
  ]
 }

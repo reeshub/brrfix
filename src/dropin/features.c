@@ -66,7 +66,9 @@ static int rule(int fix, int *known)
     case FIX_sound_channels: return cfg.sound_channels > 8;
     case FIX_distance_volume_order: return cfg.distance_volume || cfg.debug_sound_log;  /* the hook carries the sound log too */
     /* its cover assumes close_gaps' exact edges: the game's could fall short by pixels */
-    case FIX_horizon_culling: return cfg.horizon_culling && brr_fix_on(FIX_close_gaps) == 1;
+    case FIX_display_list: return brr_horizon_wanted() || brr_fix_on(FIX_fog) == 1;  /* horizon culling, the fog */
+    /* distance fog (fog.c): full colour's */
+    case FIX_fog: return cfg.fog && brr_full_colour;
     case FIX_object_shading: return cfg.object_shading && brr_renderer_active;
     case FIX_object_detail: return (cfg.object_detail != 0 || cfg.debug_lod_log) && brr_renderer_active;
     case FIX_widescreen: return brr_widescreen && brr_fix_on(FIX_render_max) == 1;

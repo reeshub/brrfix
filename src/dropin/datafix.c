@@ -243,12 +243,33 @@ static int same_file(const struct data_file *a, const struct data_file *b)
     return !strcmp(a->archive, b->archive) && !strcmp(a->file, b->file);
 }
 
+/* Fixes of one group are used together or not at all: each that's on leaves with any that failed */
+static void fail_groups(int *failed)
+{
+    int i, j;
+    for (i = 0; i < DATA_FIX_COUNT; i++)
+        if (failed[i] && data_fix_on(i))
+            for (j = 0; j < DATA_FIX_COUNT; j++)
+                if (data_fix_group[j] == data_fix_group[i] && data_fix_on(j) && !failed[j]) {
+                    failed[j] = 1;
+                    brr_log("data: %s left out with %s (they're used together)", data_fix_names[j], data_fix_names[i]);
+                }
+}
+
+static int count_failed(const int *failed)
+{
+    int i, n = 0;
+    for (i = 0; i < DATA_FIX_COUNT; i++)
+        n += failed[i] != 0;
+    return n;
+}
+
 void brr_data_prepare(void)
 {
     char data_folder[MAX_PATH], prefix[MAX_PATH], path[MAX_PATH], name[16], hex[65], fixes[96];
     char *list = NULL;
-    uint32_t list_used = 0, i, j, k, sizes[FILE_COUNT];
-    int any = 0, made = 0, kept = 0, failed[DATA_FIX_COUNT], used_files[DATA_FIX_COUNT];
+    uint32_t list_used = 0, header_used, i, j, k, sizes[FILE_COUNT];
+    int any = 0, made = 0, kept = 0, failed[DATA_FIX_COUNT], used_files[DATA_FIX_COUNT], attempt, before;
     uint8_t done[FILE_COUNT], *originals[FILE_COUNT];
     memset(failed, 0, sizeof failed);
     memset(used_files, 0, sizeof used_files);
@@ -319,8 +340,17 @@ void brr_data_prepare(void)
         if (!originals[i])
             for (j = i; j < FILE_COUNT; j++)
                 if (same_file(&DATA_FILES[j], d) && data_fix_on(DATA_FILES[j].fix))
-                    failed[DATA_FILES[j].fix]++;
+                    failed[DATA_FILES[j].fix] = 1;
     }
+    /* then the copies; a fix that fails here takes its group with it, and the copies are made
+     * again without them (a file two groups share, such as TOURN.TXT, mustn't keep its edits) */
+    header_used = list_used;
+    for (attempt = 0; attempt < DATA_FIX_COUNT + 1; attempt++) {
+    fail_groups(failed);
+    before = count_failed(failed);
+    list_used = header_used;
+    made = kept = 0;
+    memset(used_files, 0, sizeof used_files);
     for (i = 0; i < FILE_COUNT; i++) {
         const struct data_file *d = &DATA_FILES[i];
         const uint8_t *original = originals[i];
@@ -412,9 +442,13 @@ void brr_data_prepare(void)
                 used_files[DATA_FILES[j].fix] += !bad;
         for (j = i; j < FILE_COUNT && bad; j++)
             if (same_file(&DATA_FILES[j], d) && data_fix_on(DATA_FILES[j].fix))
-                failed[DATA_FILES[j].fix]++;
+                failed[DATA_FILES[j].fix] = 1;
         release(order);
         release(copy);
+    }
+    fail_groups(failed);
+    if (count_failed(failed) == before)
+        break;
     }
     for (i = 0; i < FILE_COUNT; i++)
         release(originals[i]);

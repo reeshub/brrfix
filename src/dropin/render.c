@@ -769,7 +769,17 @@ struct compose_job {
     int widen;    /* then widen the menu's background under it (prepared: widen_prepare) */
     int hud;      /* then lay the race HUD over it (prepared: hud.c) */
     int menu3d;   /* then the menu's models at the final picture's resolution (menu3d.c) */
+    int fog;      /* the distance fog (fog.c): its buffers for this picture */
+    struct brr_fog_view fog_view;
+    uint32_t fog_colour;  /* what it fades into where the sky's colours aren't known */
 };
+
+/* The fog's distance of a pixel (fog.c): the nearer of the ground's and the objects', as 2^24 / z */
+static uint32_t fog_w(const struct brr_fog_view *f, size_t at)
+{
+    uint32_t g = f->ground[at], d = (uint32_t)f->depth[at] << 3;
+    return g > d ? g : d;
+}
 
 /* As compose, in 32 bits, for the final picture's rows y0 to y1 - 1: each game pixel through the
  * palette, a smoothly shaded one (shade.c) blended between its shade and the next, and the sky's
@@ -792,6 +802,7 @@ static void compose32_rows(const struct compose_job *j, int y0, int y1)
     for (y = y0; y < y1; y++) {
         uint32_t *o = out + (size_t)y * (size_t)j->out_pitch;
         int row = (y - l->y) / l->sy, first = (y - l->y) % l->sy == 0 || y == y0;
+        int32_t fog_s = 0, fog_ds = 0;
         if (!(y >= l->y && row < rows)) {
             fill32(o, 0, out_w);
             continue;
@@ -806,7 +817,12 @@ static void compose32_rows(const struct compose_job *j, int y0, int y1)
             const uint8_t *p = in + (size_t)row * (size_t)in_pitch;
             const uint16_t *side = brr_shade_row(j->origin + (size_t)row * (size_t)in_pitch, cols);
             uint32_t *q = o + left;
-            int x, k;
+            size_t at = (size_t)row * (size_t)in_pitch;  /* the fog's buffers are laid out as the picture */
+            int x, k, fog_row = j->fog && row < j->fog_view.rows;
+            if (j->fog && view >= 0) {  /* the sky behind each pixel: its first final pixel's */
+                fog_s = brr_sky_s(view, left, y);
+                fog_ds = brr_sky_ds(view) * l->sx;
+            }
             fill32(o, 0, left);
             for (x = 0; x < cols; x++, q += l->sx) {
                 uint8_t v = p[x];
@@ -822,6 +838,23 @@ static void compose32_rows(const struct compose_job *j, int y0, int y1)
                     if (side && (side[x] & 0xFF) && (side[x] >> 8) == v && v != 255
                         && (!cfg.debug_shade_split || x < cols / 2))
                         c = blend256(c, j->palette[v + 1], side[x] & 0xFF);
+                    /* the fog: by the nearer of the ground's distance and the objects', for pixels
+                     * the list painted (not the cockpit or icons drawn after it), into the sky's
+                     * colour behind them */
+                    if (fog_row && j->fog_view.snap[at + x] == v) {
+                        uint32_t w = fog_w(&j->fog_view, at + x), t;
+                        if (!w) {  /* no distance (a model's line, an edge pixel): a neighbour's */
+                            uint32_t n;
+                            if (row + 1 < j->fog_view.rows && (n = fog_w(&j->fog_view, at + in_pitch + x)) > w) w = n;
+                            if (x > 0 && (n = fog_w(&j->fog_view, at + x - 1)) > w) w = n;
+                            if (x + 1 < cols && (n = fog_w(&j->fog_view, at + x + 1)) > w) w = n;
+                            if (row > 0 && (n = fog_w(&j->fog_view, at - in_pitch + x)) > w) w = n;
+                        }
+                        t = w < 65536 ? j->fog_view.table[w] : 0;
+                        if (t)
+                            c = blend256(c, view >= 0 ? brr_sky_lut(view, fog_s + fog_ds * x) : j->fog_colour,
+                                         t + (t >> 7));
+                    }
                     for (k = 0; k < l->sx; k++)
                         q[k] = c;
                 }
@@ -959,6 +992,7 @@ static void compose_timed(int64_t started, int64_t in_sky, int64_t in_bands, int
 static uint8_t *shown_pixels;
 static const uint8_t *shown_origin;
 static int shown_w, shown_h, replaying, shown_hud;
+static uint32_t shown_fog;  /* the fog's frame the picture shown had (fog.c), 0 for none */
 
 /* The copy of the game picture last composed (for [debug] shot_every); 0 if there is none */
 int brr_render_shown(const uint8_t **pixels, int *w, int *h)
@@ -1018,6 +1052,17 @@ int brr_render_compose32(uint32_t *out, int out_w, int out_h, int out_pitch)
             race_colours[i] = brr_contrast(colours[i]);
     }
     job.palette = brr_contrast_now ? race_colours : colours;
+    /* the fog, for a race's picture whose distances fog.c has: a fade's steps only if it's
+     * still the frame they were taken for */
+    {
+        uint16_t screen = MENU_SCREEN;
+        int race = brr_fog_active && (screen == SCREEN_RACE || screen == SCREEN_PREVIEW);
+        if (!replaying)
+            shown_fog = race ? brr_fog_serial() : 0;
+        job.fog = race && shown_fog && shown_fog == brr_fog_serial()
+               && brr_fog_frame(origin, w, h, pitch, &job.fog_view);
+        job.fog_colour = job.palette[brr_fog_horizon ? 224 : 223];
+    }
     /* everything the bands read is made first: the palette, the sky's tables, the HUD's layout */
     job.in = pixels;
     job.origin = origin;
@@ -1532,6 +1577,7 @@ void brr_display_list_report(void)
                 "area's 4:3 shape left them out)", (unsigned long)brr_edge_squares);
     brr_edge_squares = 0;
     brr_far_report();
+    brr_fog_report();
     if (brr_count_unlit)
         brr_log("object lighting: %lu times the game would have left far objects unlit after an effect",
                 (unsigned long)brr_count_unlit);

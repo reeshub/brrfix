@@ -66,6 +66,9 @@
 #define IDC_OBJECT_PERSP 1328
 #define IDC_DATA_TUNNEL_JOIN 1329
 #define IDC_DATA_TUNNEL_ORDER 1330
+#define IDC_FOG          1331
+#define IDC_FOG_COLOUR_LABEL 1332
+#define IDC_FOG_COLOUR   1333
 
 /* Audio */
 #define IDC_PAGE_AUDIO   1400
@@ -124,6 +127,7 @@
 #define IDC_DATA_CUT_NOTE  1909
 #define IDC_DATA_TEST1   1910
 #define IDC_DATA_CITY3   1911
+#define IDC_DATA_RACEABLE 1912
 
 /* the Advanced tab's Frames group (the Modern renderer's): ids 1800-1849, which launcher.c's
  * page_of puts on the Advanced page */

@@ -40,6 +40,7 @@
 #define G_menu_hotspot_commit 0x427FAC  /* Finishes adding the hotspot just filled in at index menu_hotspot_count 0x44BF38: draw group -1... */
 #define G_text_lookup 0x42818C  /* A named entry from the loaded language text files; fatal "Language String not found" if none has it */
 #define G_display_list_draw 0x42B8B4  /* Paints the display list far to near: flat lighting and depth off first; per node by type... */
+#define G_display_list_add_cell 0x42BC54  /* Links the landscape record just written at the record pointer 0x52D6F4 into the depth-sorted... */
 #define G_display_list_add_object 0x42BCF8  /* Adds a scenery object as a type 0 node: depth = its view depth minus its radius (model table... */
 #define G_display_list_add_object_far 0x42C0C4  /* As display_list_add_object (type 0) but sorted by the object's far edge (depth plus radius), so... */
 #define G_display_list_add_ground_object 0x42C1A0  /* As display_list_add_object but node type 3: before drawing, its drawn versions are fitted to the... */
@@ -136,6 +137,7 @@
 #define G_view_record 0x44BE60  /* The 3D view record (see the view structure): size, maximum size (640x480 in the file) and... */
 #define G_view_buffer 0x44BE68  /* The view's 8-bit picture (+8 of view_record 0x44BE60), allocated by the engine at 640x480; menus... */
 #define G_view_split 0x44BE74  /* Split-screen flag: -1 from view_split_on, 0 from view_split_off; set_view then puts the... */
+#define G_view_target 0x44BE94  /* Which part of the view buffer the 3D engine draws into: 0 whole (single view), 1 top, 2 bottom... */
 #define G_hotspot_action 0x44BF2C  /* Menu action fired this tick (-1 none): set by menu_hotspots_tick, read by the screen's tick */
 #define G_hotspot_key_latch 0x44BF30  /* The one key menu_hotspots_tick remembers as already fired (-1 none): cleared when that key is... */
 #define G_menu_sprites 0x44BF34  /* The current screen's sprite bank (the script's 'spr' file); sprite and anisprite hotspots draw... */
@@ -164,7 +166,10 @@
 #define G_vehicles 0x452A90  /* Vehicle records, 0x395 bytes each, 7 slots; state at +0x30 */
 #define G_sound_channels 0x4544C8  /* 8 slots of 0x1B bytes, one per sound channel: +0 owner (vehicle index, 8 = one-shot, 0xFF =... */
 #define G_controls_current 0x4546BC  /* Pointer to the 7-byte control set used for the vehicle in this physics step: controls_player1 or... */
+#define G_landscape_corner_screen 0x456B60  /* Cache of projected grid corners, 8 bytes (x, y) per point, exactly 64 x 64 points (row stride... */
+#define G_landscape_corner_cam 0x45EB60  /* Cache of camera-space grid corners, 12 bytes (x, y, z) per grid point, filled by the ring... */
 #define G_landscape_texture_range 0x46BB9C  /* Texture distance x 512 (0x44B048 << 9; -2000 when 0 = off; with auto detail at least the near... */
+#define G_landscape_cell 0x46BBA0  /* Grid index (x + y x 64) of the cell being drawn, set by landscape_walk for the ring routines;... */
 #define G_landscape_walk_grid 0x46BBAC  /* Copy of the grid buffer pointer (0x44BA14) used by landscape_walk and the ring routines to read... */
 #define G_landscape_grid_y_min 0x46BBBC  /* Smallest grid row of the visible area (landscape_setup); landscape_walk's rows run from it to... */
 #define G_landscape_grid_x_min 0x46BBC0  /* Smallest grid column of the visible area (landscape_setup); landscape_walk's columns run from it... */

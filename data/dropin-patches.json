@@ -2630,7 +2630,7 @@
   },
   {
    "name": "display_list_call",
-   "fix": "horizon_culling",
+   "fix": "display_list",
    "address": "0x417808",
    "original": "E8 A7 40 01 00",
    "code": [
@@ -2638,7 +2638,103 @@
      "call": "brr_hook_display_list"
     }
    ],
-   "patch": "render_view: CALL display_list_draw (0x42B8B4, after every node is in the list, the far passes' too) -> CALL brr_hook_display_list (thunks.asm): brr_horizon_cull (horizon.c) walks the list near to far (from 0x5268C8 by +8, the reverse of the painting order), keeps per screen column the row from which nearer, opaque, front-facing ground surely covers down to the bottom, and unlinks every ground record and object whose possible pixels lie wholly there: they would be painted over anyway, so the picture is the same. Needs close_gaps (its exact edges); effects and decals are never culled; then display_list_draw"
+   "patch": "render_view: CALL display_list_draw (0x42B8B4, after every node is in the list, the far passes' too) -> CALL brr_hook_display_list (thunks.asm): with horizon culling on, brr_horizon_cull (horizon.c) walks the list near to far (from 0x5268C8 by +8, the reverse of the painting order), keeps per screen column the row from which nearer, opaque, front-facing ground surely covers down to the bottom, and unlinks every ground record and object whose possible pixels lie wholly there: they would be painted over anyway, so the picture is the same. Needs close_gaps (its exact edges); effects and decals are never culled; then display_list_draw; with the fog (fog.c), brr_fog_pass draws the ground's distances into a buffer of its own before the list is painted, and brr_fog_drawn keeps a copy of the picture after it"
+  },
+  {
+   "name": "fog_cell",
+   "fix": "fog",
+   "address": "0x42BC54",
+   "original": "53 52 8B 15 F4 D6 52 00",
+   "code": [
+    {
+     "jmp": "brr_hook_add_cell"
+    }
+   ],
+   "patch": "display_list_add_cell's start (PUSH EBX; PUSH EDX; MOV EDX,[display_list_next]: every ring routine's way of putting a ground square's record into the list) -> JMP brr_hook_add_cell (thunks.asm) and 3 NOPs: brr_fog_cell (fog.c) writes each screen-space corner's camera-space z (the grid's cache 0x45EB60, at the corner whose projection in 0x456B60 it is) into the corner's depth field, which the engine doesn't read with the depth buffer off; then the three instructions and back to 0x42BC5C"
+  },
+  {
+   "name": "fade_plain",
+   "fix": "fog",
+   "address": "0x42B92D",
+   "original": "A1 44 B0 44 00",
+   "code": [
+    {
+     "call": "brr_hook_fade_detail"
+    }
+   ],
+   "patch": "display_list_draw, node types 0 (plain objects): the sun's intensity draw_fade from (detail - 2) x 512 - key: MOV EAX,[detail_level] -> CALL brr_hook_fade_detail (thunks.asm): the vision distance plus brr_fog_fade_add (fog.c: 1,000 squares in a view the fog applies to, else 0), so with the fog the game's own darkening with distance never starts; the next instruction sets the flags itself"
+  },
+  {
+   "name": "fade_fitted",
+   "fix": "fog",
+   "address": "0x42B969",
+   "original": "A1 44 B0 44 00",
+   "code": [
+    {
+     "call": "brr_hook_fade_detail"
+    }
+   ],
+   "patch": "display_list_draw, type 3 (ground-fitted objects): draw_fade from detail x 512 - key: MOV EAX,[detail_level] -> CALL brr_hook_fade_detail (thunks.asm): the vision distance plus brr_fog_fade_add (fog.c: 1,000 squares in a view the fog applies to, else 0), so with the fog the game's own darkening with distance never starts; the next instruction sets the flags itself"
+  },
+  {
+   "name": "fade_flat_4",
+   "fix": "fog",
+   "address": "0x42B9C2",
+   "original": "A1 44 B0 44 00",
+   "code": [
+    {
+     "call": "brr_hook_fade_detail"
+    }
+   ],
+   "patch": "display_list_draw, type 4: draw_fade from (detail - 2) x 512 - key: MOV EAX,[detail_level] -> CALL brr_hook_fade_detail (thunks.asm): the vision distance plus brr_fog_fade_add (fog.c: 1,000 squares in a view the fog applies to, else 0), so with the fog the game's own darkening with distance never starts; the next instruction sets the flags itself"
+  },
+  {
+   "name": "fade_flat_5",
+   "fix": "fog",
+   "address": "0x42BA3D",
+   "original": "A1 44 B0 44 00",
+   "code": [
+    {
+     "call": "brr_hook_fade_detail"
+    }
+   ],
+   "patch": "display_list_draw, type 5: draw_fade from (detail - 2) x 512 - key: MOV EAX,[detail_level] -> CALL brr_hook_fade_detail (thunks.asm): the vision distance plus brr_fog_fade_add (fog.c: 1,000 squares in a view the fog applies to, else 0), so with the fog the game's own darkening with distance never starts; the next instruction sets the flags itself"
+  },
+  {
+   "name": "fade_fitted_8",
+   "fix": "fog",
+   "address": "0x42BA9D",
+   "original": "A1 44 B0 44 00",
+   "code": [
+    {
+     "call": "brr_hook_fade_detail"
+    }
+   ],
+   "patch": "display_list_draw, type 8 (ground-fitted): draw_fade from detail x 512 - key: MOV EAX,[detail_level] -> CALL brr_hook_fade_detail (thunks.asm): the vision distance plus brr_fog_fade_add (fog.c: 1,000 squares in a view the fog applies to, else 0), so with the fog the game's own darkening with distance never starts; the next instruction sets the flags itself"
+  },
+  {
+   "name": "fade_ground_far",
+   "fix": "fog",
+   "address": "0x41B63D",
+   "original": "A1 44 B0 44 00",
+   "code": [
+    {
+     "call": "brr_hook_fade_detail"
+    }
+   ],
+   "patch": "landscape_draw_cell_far: the far squares' COLTAB.DAT level from the deepest corner - (detail - 8) x 512: MOV EAX,[detail_level] -> CALL brr_hook_fade_detail (thunks.asm): the vision distance plus brr_fog_fade_add (fog.c: 1,000 squares in a view the fog applies to, else 0), so with the fog the game's own darkening with distance never starts; the next instruction sets the flags itself"
+  },
+  {
+   "name": "fade_ground_haze",
+   "fix": "fog",
+   "address": "0x41C4C9",
+   "original": "A1 44 B0 44 00",
+   "code": [
+    {
+     "call": "brr_hook_fade_detail"
+    }
+   ],
+   "patch": "landscape_draw_cell_haze: the same level for the flat and fallback squares: MOV EAX,[detail_level] -> CALL brr_hook_fade_detail (thunks.asm): the vision distance plus brr_fog_fade_add (fog.c: 1,000 squares in a view the fog applies to, else 0), so with the fog the game's own darkening with distance never starts; the next instruction sets the flags itself"
   },
   {
    "name": "scenery_snap",

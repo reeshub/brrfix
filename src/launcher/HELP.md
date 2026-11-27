@@ -299,6 +299,26 @@ it at all beyond the last, usually 39 squares.
 - **Original (1996):** by distance, as in 1996: at today's sizes fences and
   barriers visibly change shape close up, and objects stop at 39 squares.
 
+**Distance fog** (on by default)
+
+The far ground, scenery and vehicles fade into the background as they near
+the end of the draw distance, so whatever comes into view at the edge fades in
+instead of popping up, and the edge of the drawn ground melts away. The fog
+starts halfway to the edge and thickens as it goes. The game's own darkening
+with distance (objects going dark before they vanish, the ground's colours
+dimming) is moved out of the way, as the fog takes its place. It isn't used in
+split-screen races, and the cockpit and on-screen icons are never fogged.
+
+**Fog colour** (with Distance fog)
+
+What the far things fade into above the horizon is always the sky. Below it:
+
+- **Track haze** (the default): the level's own haze, the band of colour the
+  game draws below the horizon, so each course keeps its own look (dark on
+  most).
+- **Horizon colour:** the sky's colour at the horizon, carried on down, for a
+  misty look where the ground fades into the sky.
+
 ### Miscellaneous
 
 **Colour animation (bugfix)** (on by default; both renderers)
@@ -482,37 +502,46 @@ solid as the bales beside them.
 
 Two courses are in every copy of the game, complete, but no menu reaches
 them. Ticked, each is added to the globe for single races (after the Moon),
-made from your own game's files like the fixes above. Both are off to begin
-with. They never had checkpoints, so the launcher adds a start line and two
-checkpoints, placed as the other courses' are. Their places on the globe
-reuse other courses' names, as the game has no others; those places, City
-3's description, their music and Test 1's laps are the launcher's choices,
-and everything else is the game's own. Neither has spoken commentary of its
-own: with commentary on you hear another course's (England's dirt track's and
-Australia's). Neither has a map in the corner, or a helicopter flight for the
-course screen's View: on Test 1 it follows one of the recorded jeeps instead,
-and on City 3 it goes straight back.
-The demo the main menu plays when left alone never picks them.
+made from your own game's files like the fixes above, as close to how it was
+left as the game allows. Both are off to begin with. Their places on the globe
+reuse other courses' names, as the game has no others; those places, City 3's
+description and their music are the launcher's choices, and everything else is
+the game's own. Neither has spoken commentary of its own: with commentary on
+you hear another course's (England's dirt track's and Australia's). Neither has
+a map in the corner, or a helicopter flight for the course screen's View: on
+Test 1 it follows one of the recorded jeeps instead, and on City 3 it follows
+one of its opponents. The demo the main menu plays when left alone never picks
+them.
+
+As they were left, neither has checkpoints, so no lap is ever counted: drive
+around, and leave with Esc (End Race?, then Yes).
 
 **Developer's square (Test 1)**
 
 The developers' test track: a loop of ramps, decks, tunnels and test pieces,
-"Dirt: Developer's square." in the game's own description. It has its own
-recorded opponents, which drive it as they did in 1996 (five of them: the
-sixth recording never leaves the start). The course was set to 8 laps, more
-than most of its recordings last, so it's 3. You can race the jeep, the quad
-bike or the helicopter there. On the globe it's in England, and its music is
-CD track 6, which no course played.
+"Dirt: Developer's square." in the game's own description. Its own recorded
+opponents drive it as they did in 1996 (one of them circles the start). You can
+race the jeep, the quad bike or the helicopter there. On the globe it's in
+England, and its music is CD track 6, which no course played.
 
 **Unfinished city (City 3)**
 
 A city course that was never finished, with its own buildings and textures.
-Its opponents' recordings were of the river course, so you race it alone,
-from the front of the grid. Its START banner sat on the road like a wall; it's
-raised over the road as on the other city courses. Its picture on the course
-screen is the 1996 placeholder. On the globe it's in the USA (it shares the
-American city course's textures), and its music is CD track 8, which no course
-played.
+Its opponents' recordings were made on the river course in the USA, so they
+drive that course's path straight across the city. Its START banner stands on
+the road, as it was left. Its picture on the course screen is the 1996
+placeholder. On the globe it's in the USA (it shares the American city
+course's textures), and its music is CD track 8, which no course played.
+
+**Make cut courses raceable**
+
+Off to begin with. Ticked, the launcher adds what the courses never had: a
+start line and two checkpoints, placed as the other courses' are, so laps
+count and races finish. Test 1 is then 3 laps (it was set to 8, more than most
+of its recordings last; the one that never leaves the start is taken out). City
+3 is raced alone, from the front of the grid, as its recorded opponents drove
+another course, and its START banner is lifted over the road as on the other
+city courses.
 
 ## Audio
 

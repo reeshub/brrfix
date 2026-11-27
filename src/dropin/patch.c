@@ -372,6 +372,7 @@ static void patch_all(void)
     brr_shade_active = brr_full_colour && cfg.smooth_shading;
     brr_shade_setup();  /* may turn it off (memory) */
     brr_hud_setup();
+    brr_fog_setup();
     if (brr_renderer_active)
         brr_log("render: full colour (32-bit pictures from the game's palette)%s%s",
                 brr_sky_active ? "; the sky as a smooth gradient" : "",

@@ -59,8 +59,9 @@ struct brr_config {
     int data_collision;      /* [data] collision: copies of MAP.GRP whose zones cover their objects' footprints */
     int data_dirt1_bales;    /* [data] dirt1_bales: DIRT1's MAP.GRP with a zone for its ten lost objects */
     int data_cameras;        /* [data] cameras: level scripts with trackside cameras raised out of the ground */
-    int data_cut_test1;      /* [data] cut_test1: the cut course TEST1 ("Developer's square") raceable */
-    int data_cut_city3;      /* [data] cut_city3: the cut course CITY3 (an unfinished city) raceable */
+    int data_cut_test1;      /* [data] cut_test1: the cut course TEST1 ("Developer's square") on the globe */
+    int data_cut_city3;      /* [data] cut_city3: the cut course CITY3 (an unfinished city) on the globe */
+    int data_cut_raceable;   /* [data] cut_raceable: the cut courses raceable (checkpoints, laps) */
     int data_join_runs;      /* [data] join_runs: straight runs of barriers and blocks drawn joined (joins.c) */
     int data_tunnel_joins;   /* [data] tunnel_joins: tunnel pieces drawn overlapping at their joints (joins.c) */
     int data_tunnel_order;   /* [data] tunnel_order: the tunnel the camera is in drawn after the ground (tunnels.c) */
@@ -73,6 +74,8 @@ struct brr_config {
     int object_shading;      /* [display] object_shading: 0 game (smooth near, flat beyond 8 squares), 1 smooth, 2 flat */
     int texture_distance;    /* [display] texture_distance with max_draw_distance: 0 the slider's, else squares */
     int object_detail;       /* [display] object_detail: 0 original, 1 matched to the resolution, 2 highest */
+    int fog;                 /* [display] fog: distance fog (fog.c) */
+    int fog_colour;          /* [display] fog_colour: 0 the level's haze, 1 the horizon's colour */
     int colour_animation;    /* [display] colour_animation: the levels' palette cycling, as in DOS (palanim.c) */
     int menu_navigation;     /* [controller] menu_navigation: the joystick and arrow keys in menus (menunav.c) */
     int menu_animations;     /* [controller] menu_animations: 0 original (the selection still), 1 inverted */
@@ -129,6 +132,7 @@ struct brr_config {
     int debug_lod_log;              /* tests: each model's level-of-detail distances, once (render.c) */
     int debug_sound_log;            /* tests: each vehicle's pan and distance every 2 s (sound.c) */
     int debug_horizon_log;          /* tests: N: the coverage line for N frames from tick 300; 999: no culling, timed (horizon.c) */
+    int debug_fog_log;              /* tests: N: the fog's distances at five pixels for N frames (fog.c) */
     int debug_shot_tick;            /* tests: save the full-colour picture at this race tick */
     int debug_threads_check;        /* tests: each picture composed again on one thread and compared (render.c) */
     int debug_shot_every, debug_shot_count;  /* tests: a series of pictures (and sky models), every N race ticks */
@@ -221,6 +225,23 @@ void brr_data_prepare(void);
 extern char brr_data_list[MAX_PATH];   /* the patch list the game reads (site data_patch_list) */
 extern int brr_data_active;            /* copies made: the game reads them */
 extern int brr_data_gaps_everywhere;   /* close_gaps' copy of every level's MAP.DAT is read */
+/* fog.c: distance fog (the Modern renderer) */
+struct brr_fog_view { const uint16_t *ground, *depth; const uint8_t *snap, *table; int rows; };  /* rows: the fog's, from the top */
+extern int brr_fog_active, brr_fog_horizon, brr_fog_fade_add;
+void brr_fog_setup(void);
+int brr_horizon_wanted(void);              /* horizon.c: horizon culling is on */
+int32_t brr_sky_s(int i, int fx, int fy);  /* sky.c: the sky behind final pixels, for the fog */
+int32_t brr_sky_ds(int i);
+uint32_t brr_sky_lut(int i, int32_t s);
+void brr_fog_view_begin(void);
+void __cdecl brr_fog_cell(void);
+void __cdecl brr_fog_pass(void);
+void __cdecl brr_fog_drawn(void);
+uint32_t brr_fog_serial(void);
+void brr_fog_report(void);
+int brr_fog_frame(const uint8_t *origin, int w, int h, int pitch, struct brr_fog_view *out);
+void brr_hook_add_cell(void);              /* thunks.asm: site fog_cell */
+void brr_hook_fade_detail(void);           /* thunks.asm: sites fade_* */
 const char *brr_data_sample_path(const char *path);  /* a sample's path, its level folder sent elsewhere (site sample_folder) */
 extern int brr_data_courses_added;     /* courses the Data tab's cut content adds (site demo_courses) */
 

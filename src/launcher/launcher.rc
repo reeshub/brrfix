@@ -26,7 +26,7 @@ IDI_APP ICON "launcher.ico"
  * a group is 30 units tall for one row, 14 more for each row after; a group's second column
  * starts at x 180, under the right-hand group's. Each tab shows its groups as the layout
  * functions in launcher.c place them for the renderer and the Windows version. */
-IDD_SETTINGS DIALOG 0, 0, 324, 270
+IDD_SETTINGS DIALOG 0, 0, 324, 284
 STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
 CAPTION "Big Red Launcher"
 FONT 8, "MS Sans Serif"
@@ -79,7 +79,7 @@ BEGIN
     AUTOCHECKBOX    "Colour &animation (bugfix)", IDC_COLOUR_ANIM, 180, 36, 126, 10, WS_TABSTOP
     LTEXT           "HUD si&ze:", IDC_HUDSIZE_LABEL, 180, 52, 40, 8
     COMBOBOX        IDC_HUDSIZE, 222, 50, 84, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
-    GROUPBOX        "Race world", IDC_WORLD_GROUP, 12, 72, 300, 44
+    GROUPBOX        "Race world", IDC_WORLD_GROUP, 12, 72, 300, 58
     LTEXT           "&Draw distance:", IDC_DRAWDIST_LABEL, 18, 86, 48, 8
     COMBOBOX        IDC_DRAWDIST, 68, 84, 94, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
     LTEXT           "&Textures:", IDC_TEXTURES_LABEL, 18, 100, 48, 8
@@ -88,19 +88,22 @@ BEGIN
     COMBOBOX        IDC_LIGHTING, 232, 84, 74, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
     LTEXT           "Ob&ject detail:", IDC_DETAIL_LABEL, 180, 100, 50, 8
     COMBOBOX        IDC_DETAIL, 232, 98, 74, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
+    AUTOCHECKBOX    "Distance f&og", IDC_FOG, 18, 114, 144, 10, WS_TABSTOP
+    LTEXT           "&Fog colour:", IDC_FOG_COLOUR_LABEL, 180, 114, 50, 8
+    COMBOBOX        IDC_FOG_COLOUR, 232, 112, 74, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
     /* the experimental ones under their heading, being tested (the director, 2026-11-27; the
      * Data tab's until then): drawing only, nothing is copied (joins.c, tunnels.c, persp.c,
      * horizon.c) */
-    GROUPBOX        "Engine fixes", IDC_FIXES_GROUP, 12, 120, 300, 100
-    AUTOCHECKBOX    "Steady &ground textures", IDC_GROUND_PERSP, 18, 132, 144, 10, WS_TABSTOP
-    AUTOCHECKBOX    "Better draw ord&er", IDC_SORT_FOOT, 180, 132, 126, 10, WS_TABSTOP
-    AUTOCHECKBOX    "&Close gaps between polygons", IDC_CLOSE_GAPS, 18, 146, 144, 10, WS_TABSTOP
-    LTEXT           "Experimental (drawing only, being tested):", IDC_EXPERIMENTAL_LABEL, 18, 162, 288, 8
-    AUTOCHECKBOX    "Join barrier and b&lock runs", IDC_DATA_JOIN, 18, 174, 144, 10, WS_TABSTOP
-    AUTOCHECKBOX    "Steady object te&xtures", IDC_OBJECT_PERSP, 180, 174, 126, 10, WS_TABSTOP
-    AUTOCHECKBOX    "Join t&unnel sections", IDC_DATA_TUNNEL_JOIN, 18, 188, 144, 10, WS_TABSTOP
-    AUTOCHECKBOX    "Tunnel draw o&rder", IDC_DATA_TUNNEL_ORDER, 180, 188, 126, 10, WS_TABSTOP
-    AUTOCHECKBOX    "Horizo&n culling", IDC_HORIZON, 18, 202, 144, 10, WS_TABSTOP
+    GROUPBOX        "Engine fixes", IDC_FIXES_GROUP, 12, 134, 300, 100
+    AUTOCHECKBOX    "Steady &ground textures", IDC_GROUND_PERSP, 18, 146, 144, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Better draw ord&er", IDC_SORT_FOOT, 180, 146, 126, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Close gaps between polygons", IDC_CLOSE_GAPS, 18, 160, 144, 10, WS_TABSTOP
+    LTEXT           "Experimental (drawing only, being tested):", IDC_EXPERIMENTAL_LABEL, 18, 176, 288, 8
+    AUTOCHECKBOX    "Join barrier and b&lock runs", IDC_DATA_JOIN, 18, 188, 144, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Steady object te&xtures", IDC_OBJECT_PERSP, 180, 188, 126, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Join t&unnel sections", IDC_DATA_TUNNEL_JOIN, 18, 202, 144, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Tunnel draw o&rder", IDC_DATA_TUNNEL_ORDER, 180, 202, 126, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Horizo&n culling", IDC_HORIZON, 18, 216, 144, 10, WS_TABSTOP
 
     /* Audio */
     GROUPBOX        "Music", IDC_PAGE_AUDIO, 12, 24, 300, 72
@@ -182,22 +185,23 @@ BEGIN
     AUTOCHECKBOX    "Fix &trackside cameras", IDC_DATA_CAMERAS, 18, 94, 288, 10, WS_TABSTOP
     GROUPBOX        "One level", IDC_DATA_LEVELS, 12, 116, 300, 30
     AUTOCHECKBOX    "&Japan's lost hay bales (Dirt 1)", IDC_DATA_BALES, 18, 128, 288, 10, WS_TABSTOP
-    GROUPBOX        "Cut content", IDC_DATA_CUT_GROUP, 12, 150, 300, 56
+    GROUPBOX        "Cut content", IDC_DATA_CUT_GROUP, 12, 150, 300, 70
     LTEXT           "Courses the game has but no menu reached, added to the single race's globe:", IDC_DATA_CUT_NOTE, 18, 162, 288, 8
     AUTOCHECKBOX    "&Developer's square (Test 1): the developers' test track", IDC_DATA_TEST1, 18, 174, 288, 10, WS_TABSTOP
-    AUTOCHECKBOX    "&Unfinished city (City 3), with no opponents", IDC_DATA_CITY3, 18, 188, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Unfinished city (City 3)", IDC_DATA_CITY3, 18, 188, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Make cut courses r&aceable (checkpoints and laps added)", IDC_DATA_RACEABLE, 18, 202, 288, 10, WS_TABSTOP
 
     /* under the tabs (launcher.c, fit_window, moves them up on Windows 95, 98 and ME) */
-    AUTOCHECKBOX    "S&kip this window next time (to see it again, hold Shift while starting, or use -setup)", IDC_SKIP, 8, 232, 310, 10, WS_TABSTOP
-    PUSHBUTTON      "Patch the DOS ve&rsion...", IDC_DOSPATCH, 8, 250, 96, 14, WS_TABSTOP
-    PUSHBUTTON      "Help", IDC_HELPFILE, 108, 250, 40, 14, WS_TABSTOP
-    DEFPUSHBUTTON   "&Play", IDOK, 214, 248, 34, 16, WS_TABSTOP
-    PUSHBUTTON      "&Save", IDC_SAVE, 250, 248, 34, 16, WS_TABSTOP
-    PUSHBUTTON      "&Quit", IDCANCEL, 286, 248, 32, 16, WS_TABSTOP
+    AUTOCHECKBOX    "S&kip this window next time (to see it again, hold Shift while starting, or use -setup)", IDC_SKIP, 8, 246, 310, 10, WS_TABSTOP
+    PUSHBUTTON      "Patch the DOS ve&rsion...", IDC_DOSPATCH, 8, 264, 96, 14, WS_TABSTOP
+    PUSHBUTTON      "Help", IDC_HELPFILE, 108, 264, 40, 14, WS_TABSTOP
+    DEFPUSHBUTTON   "&Play", IDOK, 214, 262, 34, 16, WS_TABSTOP
+    PUSHBUTTON      "&Save", IDC_SAVE, 250, 262, 34, 16, WS_TABSTOP
+    PUSHBUTTON      "&Quit", IDCANCEL, 286, 262, 32, 16, WS_TABSTOP
 
     /* at launcher.c's TABS_X and TABS_Y; as tall as the tallest page (Renderer, the Modern
      * renderer's), fit_window shrinking it to the tallest this PC shows */
-    CONTROL         "", IDC_TABS, "SysTabControl32", WS_TABSTOP | WS_CLIPSIBLINGS, 6, 4, 312, 222
+    CONTROL         "", IDC_TABS, "SysTabControl32", WS_TABSTOP | WS_CLIPSIBLINGS, 6, 4, 312, 236
 END
 
 1 VERSIONINFO

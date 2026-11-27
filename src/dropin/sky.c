@@ -53,7 +53,7 @@ int brr_sky_active;
 struct lut_key {
     double height_d, pitch, s_min, s_max, middle[BANDS];
     uint32_t rgb[BANDS];               /* the live palette's colour of each band */
-    int bands;
+    int bands, horizon;                /* horizon: the fog's horizon colour below it (fog.c) */
 };
 
 struct sky_view {
@@ -61,7 +61,7 @@ struct sky_view {
     int stride, width, height;
     double cx, cy, psx, psy, nx, ny;   /* projection; the rolled "up" direction */
     double height_d, pitch;
-    int bands;
+    int bands, ground_bands;           /* ground_bands: the haze's, below the horizon */
     uint8_t colour[BANDS];             /* palette index, by angle from the lowest */
     double middle[BANDS];              /* angle units at the band's middle */
     /* for the present: s = the "up" coordinate, as a LUT index in 16.16 fixed point */
@@ -133,6 +133,7 @@ static void record(int16_t *ground, int16_t *sky)
         top = edge;
     }
     v->bands = n_ground + n_sky;
+    v->ground_bands = n_ground;
 }
 
 /* Site sky_draw_call (through brr_hook_sky_draw, thunks.asm): render_view's call of sky_draw */
@@ -142,6 +143,7 @@ void __cdecl brr_sky_draw(int16_t *ground, int16_t *sky)
     int16_t saved[2 * BANDS];
     int n_sky, n_ground, i;
     brr_shade_view_begin();  /* smooth shading (shade.c): this view's part of the side buffer */
+    brr_fog_view_begin();    /* the fog (fog.c): whether it applies to this view */
     if (!brr_sky_active) {
         GC_sky_draw(ground, sky);
         return;
@@ -197,6 +199,9 @@ static uint32_t blend(uint32_t a, uint32_t b, double t)
 static uint32_t colour_at(const struct sky_view *v, double e)
 {
     int k;
+    /* the fog's horizon colour (fog.c): the lowest sky band's, from its middle down */
+    if (brr_fog_horizon && v->ground_bands < v->bands && e < v->middle[v->ground_bands])
+        return rgb(&GAME_PALETTE[v->colour[v->ground_bands]]);
     if (e <= v->middle[0])
         return rgb(&GAME_PALETTE[v->colour[0]]);
     for (k = 1; k < v->bands; k++)
@@ -276,6 +281,7 @@ int brr_sky_begin(const uint8_t *picture, int pic_w, int pic_h, int pitch, int s
             k.s_min = v->s_min;
             k.s_max = v->s_max;
             k.bands = v->bands;
+            k.horizon = brr_fog_horizon;
             for (b = 0; b < v->bands && b < BANDS; b++) {
                 k.middle[b] = v->middle[b];
                 k.rgb[b] = rgb(&GAME_PALETTE[v->colour[b]]);
@@ -363,4 +369,23 @@ void brr_sky_span(uint32_t *out, int fx, int fy, int count, int i)
         *out++ = v->lut[k < 0 ? 0 : k >= LUT_SIZE ? LUT_SIZE - 1 : k];
         s += v->ds_dx;
     }
+}
+
+/* For the fog (render.c): the sky's colour behind a final pixel, as brr_sky_span gives it, a row
+ * at a time: s at (fx, fy), its step per final pixel, and the colour at an s */
+int32_t brr_sky_s(int i, int fx, int fy)
+{
+    const struct sky_view *v = &views[i];
+    return (int32_t)((double)v->s0 + (double)v->ds_dx * fx + (double)v->ds_dy * fy);
+}
+
+int32_t brr_sky_ds(int i)
+{
+    return views[i].ds_dx;
+}
+
+uint32_t brr_sky_lut(int i, int32_t s)
+{
+    int32_t k = s >> 16;
+    return views[i].lut[k < 0 ? 0 : k >= LUT_SIZE ? LUT_SIZE - 1 : k];
 }

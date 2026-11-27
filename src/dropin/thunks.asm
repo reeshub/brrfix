@@ -135,7 +135,7 @@
         public  _brr_hook_raw_name, _brr_hook_persp_setup, _brr_hook_scenery_pos, _brr_hook_display_list
         public  _brr_hook_object_matrix, _brr_hook_menu_object
         public  _brr_hook_results_vehicle, _brr_hook_results_radius, _brr_hook_sample_path
-        public  _brr_hook_demo_courses
+        public  _brr_hook_demo_courses, _brr_hook_add_cell, _brr_hook_fade_detail
         public  _brr_hook_persp_objects, _brr_hook_setup_read
         public  _brr_hook_tunnel_section, _brr_hook_tunnel_mouth
         public  _brr_hook_splash_present, _brr_hook_frame_message
@@ -147,6 +147,8 @@
         extrn   _brr_content_model:near
         extrn   _brr_data_sample_path:near
         extrn   _brr_data_courses_added:dword
+        extrn   _brr_fog_cell:near, _brr_fog_pass:near, _brr_fog_drawn:near
+        extrn   _brr_fog_fade_add:dword
 
         .code
 
@@ -879,13 +881,39 @@ dp_high:
 ; which returns to render_view.
 _brr_hook_display_list:
         pushad
+        cld
         call    _brr_horizon_cull
+        call    _brr_fog_pass
         popad
         mov     eax, G_display_list_draw
         call    eax
         pushad
+        cld
         call    _brr_horizon_drawn
+        call    _brr_fog_drawn
         popad
+        ret
+
+; Site fog_cell (display_list_add_cell 0x42BC54: PUSH EBX; PUSH EDX; MOV EDX,[0x52D6F4]) -> JMP
+; here: brr_fog_cell (fog.c) on the record about to be linked, every register kept; then those
+; three instructions and on at 0x42BC5C. The flags don't matter there (a CMP follows).
+_brr_hook_add_cell:
+        pushad
+        cld
+        call    _brr_fog_cell
+        popad
+        push    ebx
+        push    edx
+        mov     edx, dword ptr ds:[G_display_list_next]
+        push    G_display_list_add_cell + 8
+        ret
+
+; Sites fade_* (MOV EAX,[detail_level] where the game works out its darkening with distance) ->
+; CALL here: the vision distance plus brr_fog_fade_add (fog.c). Each site's next instruction
+; sets the flags itself.
+_brr_hook_fade_detail:
+        mov     eax, dword ptr ds:[G_detail_level]
+        add     eax, dword ptr [_brr_fog_fade_add]
         ret
 
 ; Site scenery_snap (object_transform 0x448D06: MOV EAX,[ESI]; MOV EBX,[ESI+4]; MOV ECX,[ESI+8],
@@ -1035,7 +1063,7 @@ _brr_hook_sample_path:
 ; track_names) -> CALL here: the count less the courses the Data tab's cut content added at the
 ; list's end (datafix.c), so the demo picks only the courses with laps for every truck.
 _brr_hook_demo_courses:
-        mov     ecx, dword ptr [G_tourn_races_in_round]
+        mov     ecx, dword ptr ds:[G_tourn_races_in_round]
         sub     ecx, dword ptr [_brr_data_courses_added]
         ret
 

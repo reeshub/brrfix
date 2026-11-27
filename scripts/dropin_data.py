@@ -1,8 +1,11 @@
 """Big Red Launcher's data fixes, from data/dropin-data.json to PATCH.DLL's tables.
 
 Not a command: dropin-build calls check() and write(); level-check --data (data_fixes.py) uses
-parse() and apply() to try them. Each fix (the launcher's Data tab, a [data] setting of the same
-name) lists the game files it changes: a file in an archive (a level's MAP.DAT, say), its size
+parse() and apply() to try them. Each fix (the launcher's Data tab) is on with the [data] setting
+of the same name, or as its "when" says: the [data] settings that must all be on, "!NAME" for
+one that must be off (so two fixes can be each other's alternatives). Fixes with the same "group"
+are used all together or not at all (a cut course without its tapes would stop the game). A fix
+lists the game files it changes: a file in an archive (a level's MAP.DAT, say), its size
 and SHA-256, and its edits. An edit is a line of text:
   object N x|y|z OLD>NEW            a placed object's position (MAP.DAT: 22-byte records,
                                     x, y, z at +1, +5, +9)
@@ -115,6 +118,42 @@ def source(archive, entry):
     return (words[0], words[1]) if len(words) == 2 else (archive.upper(), words[0])
 
 
+def when(fix):
+    """The [data] settings a fix needs: [(name, wanted on)]."""
+    return [(w.lstrip("!"), not w.startswith("!")) for w in fix.get("when", [fix["name"]])]
+
+
+def settings(doc):
+    """Every [data] setting the fixes read, in order."""
+    out = []
+    for fix in doc["fixes"]:
+        for name, _ in when(fix):
+            if name not in out:
+                out.append(name)
+    return out
+
+
+def on(fix, chosen):
+    """Whether a fix is on with the settings chosen ({name: on})."""
+    return all(chosen.get(name, False) == wanted for name, wanted in when(fix))
+
+
+def combinations(fixes):
+    """Every set of these fixes that the settings can turn on together (non-empty)."""
+    names = []
+    for fix in fixes:
+        for name, _ in when(fix):
+            if name not in names:
+                names.append(name)
+    out = []
+    for bits in range(1 << len(names)):
+        chosen = {name: bool(bits >> i & 1) for i, name in enumerate(names)}
+        group = [fix for fix in fixes if on(fix, chosen)]
+        if group and group not in out:
+            out.append(group)
+    return out
+
+
 def files(doc):
     """{(archive, file): [(fix, entry)]}, in the fixes' order."""
     out = {}
@@ -132,22 +171,30 @@ def check(doc, game_file=None):
     names = [fix["name"] for fix in doc["fixes"]]
     if len(set(names)) != len(names):
         raise DataError("data/dropin-data.json: two fixes with one name")
+    by_name = {fix["name"]: fix for fix in doc["fixes"]}
     for fix in doc["fixes"]:
         for level, folder in fix.get("folders", {}).items():
             if not (level.isalnum() and folder.isalnum() and len(level) <= 8 and len(folder) <= 8):
                 raise DataError(f"{fix['name']}: a folder the game can't use: {level!r} -> {folder!r}")
+        for setting, _ in when(fix):
+            if not setting.replace("_", "").isalnum():
+                raise DataError(f"{fix['name']}: a setting name the build can't use: {setting!r}")
     checked = 0
     for (archive, name), entries in files(doc).items():
         if len({(e["size"], e["sha256"], e.get("from", "").upper()) for _, e in entries}) != 1:
             raise DataError(f"data/dropin-data.json: the fixes describe {archive}'s {name} differently")
-        changed = {}
-        for fix, entry in entries:
-            for edit in entry["edits"]:
-                offset, _, _, removed = parse(edit)
-                for at in range(removed) if offset is not None else ():
-                    if changed.setdefault(offset + at, fix) != fix:
-                        raise DataError(f"{fix} and {changed[offset + at]} both change {archive}'s {name} "
-                                        f"at 0x{offset + at:X}")
+        together = combinations([by_name[fix] for fix in dict.fromkeys(f for f, _ in entries)])
+        for group in together:  # no two fixes that can be on together change one byte
+            changed, chosen = {}, {f["name"] for f in group}
+            for fix, entry in entries:
+                if fix not in chosen:
+                    continue
+                for edit in entry["edits"]:
+                    offset, _, _, removed = parse(edit)
+                    for at in range(removed) if offset is not None else ():
+                        if changed.setdefault(offset + at, fix) != fix:
+                            raise DataError(f"{fix} and {changed[offset + at]} both change {archive}'s {name} "
+                                            f"at 0x{offset + at:X}")
         from_archive, from_name = source(archive, entries[0][1])
         data = game_file(from_archive, from_name) if game_file else None
         if data is None:
@@ -155,15 +202,12 @@ def check(doc, game_file=None):
         size, sha = entries[0][1]["size"], entries[0][1]["sha256"]
         if len(data) != size or hashlib.sha256(data).hexdigest() != sha:
             raise DataError(f"{from_archive}'s {from_name} isn't as data/dropin-data.json describes it")
-        for fix, entry in entries:
+        for group in together:
+            chosen = {f["name"] for f in group}
             try:
-                apply(data, entry["edits"])
+                apply(data, *[entry["edits"] for fix, entry in entries if fix in chosen])
             except DataError as error:
-                raise DataError(f"{fix}, {archive}'s {name}: {error}")
-        try:
-            apply(data, *[entry["edits"] for _, entry in entries])
-        except DataError as error:
-            raise DataError(f"{archive}'s {name}, with every fix: {error}")
+                raise DataError(f"{archive}'s {name}, with {', '.join(sorted(chosen))}: {error}")
         checked += 1
     return checked
 
@@ -188,10 +232,19 @@ def render(doc):
              f"#define DATA_FIX_COUNT {len(fixes)}",
              "static const char *const data_fix_names[DATA_FIX_COUNT] = {",
              *[f'    "{name}",' for name in fixes], "};",
-             "/* each fix's setting ([data] in BRRFIX.INI) */",
+             "/* whether each fix is on: its [data] settings in BRRFIX.INI */",
              "static int data_fix_on(int fix)", "{", "    switch (fix) {"]
-    lines += [f"    case {i}: return cfg.data_{name};" for i, name in enumerate(fixes)]
+    lines += [f"    case {i}: return " + " && ".join(("" if wanted else "!") + f"cfg.data_{setting}"
+                                              for setting, wanted in when(fix)) + ";"
+              for i, fix in enumerate(doc["fixes"])]
+    groups = []
+    for fix in doc["fixes"]:
+        if fix.get("group", fix["name"]) not in groups:
+            groups.append(fix.get("group", fix["name"]))
     lines += ["    }", "    return 0;", "}",
+              "/* each fix's group: used all together or not at all */",
+              "static const int data_fix_group[DATA_FIX_COUNT] = {"
+              + ", ".join(str(groups.index(fix.get("group", fix["name"]))) for fix in doc["fixes"]) + "};",
               "/* the courses each fix adds to the single race's list (the attract demo leaves them out) */",
               "static const int data_fix_courses[DATA_FIX_COUNT] = {"
               + ", ".join(str(int(fix.get("courses", 0))) for fix in doc["fixes"]) + "};", "",

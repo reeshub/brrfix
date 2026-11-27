@@ -25,6 +25,7 @@
  * when drawn. Type 2: a shadow, a polygon copy with three world corners at +0xC. Type 6
  * (effects) and 10 (a car's decal, which writes a shared texture) are never culled. */
 #include "brrfix.h"
+#include "fixes.h"
 #include <math.h>
 #include <string.h>
 
@@ -518,10 +519,17 @@ static void cull(void);
 static int64_t draw_start;
 int64_t brr_horizon_draw_time;  /* display_list_draw's own time, for the log */
 
+/* its cover assumes close_gaps' exact edges: the game's could fall short by pixels */
+int brr_horizon_wanted(void)
+{
+    return cfg.horizon_culling && brr_fix_on(FIX_close_gaps) == 1;
+}
+
 void __cdecl brr_horizon_cull(void)
 {
     int64_t start = brr_qpc();
-    cull();
+    if (brr_horizon_wanted())
+        cull();
     draw_start = brr_qpc();
     brr_horizon_time += draw_start - start;
     brr_horizon_frames++;
