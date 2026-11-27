@@ -134,7 +134,8 @@
         public  _brr_hook_hud_draw, _brr_hook_hud_icon, _brr_hook_sprite_scaled
         public  _brr_hook_raw_name, _brr_hook_persp_setup, _brr_hook_scenery_pos, _brr_hook_display_list
         public  _brr_hook_object_matrix, _brr_hook_menu_object
-        public  _brr_hook_results_vehicle, _brr_hook_results_radius
+        public  _brr_hook_results_vehicle, _brr_hook_results_radius, _brr_hook_sample_path
+        public  _brr_hook_demo_courses
         public  _brr_hook_persp_objects, _brr_hook_setup_read
         public  _brr_hook_tunnel_section, _brr_hook_tunnel_mouth
         public  _brr_hook_splash_present, _brr_hook_frame_message
@@ -144,6 +145,8 @@
         public  _brr_project_x, _brr_project_y, _brr_hook_shading_threshold, _brr_hook_lod
         public  _brr_hook_fit_depth, _brr_hook_model_link
         extrn   _brr_content_model:near
+        extrn   _brr_data_sample_path:near
+        extrn   _brr_data_courses_added:dword
 
         .code
 
@@ -1009,6 +1012,31 @@ mo_done:
 _brr_hook_results_vehicle:
         mov     dword ptr [_brr_results_column], 1
         push    G_menu_draw_vehicle_model
+        ret
+
+; Site sample_folder (sound_sample_load 0x4157E2: CALL file_load_direct, EAX the sample's path)
+; -> CALL here: the path through datafix.c's brr_data_sample_path (a level folder a Data tab fix
+; sends elsewhere), then on to file_load_direct, which returns to sound_sample_load. It keeps
+; EBX, ECX and EDX (__watkeep_bcd); the C function may change ECX and EDX.
+_brr_hook_sample_path:
+        push    ecx
+        push    edx
+        cld
+        push    eax
+        call    _brr_data_sample_path
+        add     esp, 4
+        pop     edx
+        pop     ecx
+        push    G_file_load_direct
+        ret
+
+; Site demo_courses (main_menu_tick 0x406417: MOV ECX,[tourn_races_in_round], the count of the
+; single race's courses, which the attract demo divides a random number by to pick one from
+; track_names) -> CALL here: the count less the courses the Data tab's cut content added at the
+; list's end (datafix.c), so the demo picks only the courses with laps for every truck.
+_brr_hook_demo_courses:
+        mov     ecx, dword ptr [G_tourn_races_in_round]
+        sub     ecx, dword ptr [_brr_data_courses_added]
         ret
 
 ; Site results_radius (menu_draw_vehicle_model 0x411792: MOV EBX,[EDX+EAX+0xC]; SAR EBX,16, the

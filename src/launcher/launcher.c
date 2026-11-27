@@ -389,6 +389,10 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_DATA_LEVELS:
     case IDC_DATA_BALES:
     case IDC_DATA_CAMERAS:
+    case IDC_DATA_CUT_GROUP:
+    case IDC_DATA_CUT_NOTE:
+    case IDC_DATA_TEST1:
+    case IDC_DATA_CITY3:
     case IDC_DATA_JOIN:
     case IDC_EXPERIMENTAL_LABEL:
     case IDC_RESULTS_SCALE:
@@ -625,6 +629,12 @@ static const struct { int id; const char *text; } tips[] = {
                             "ground around it, so grass beyond its end no longer shows through its walls (Italy)."},
     {IDC_DATA_BALES, "Japan's seven hay bales and three chevrons, which the level left out, so they were never "
                      "drawn and trucks drove through them: put back."},
+    {IDC_DATA_TEST1, "TEST1, \"Developer's square\": the developers' test track of ramps, decks and tunnels, "
+                     "with its own recorded opponents. The game has it all but checkpoints and a place on the globe; "
+                     "those are added (England, single races). 3 laps, with CD music no course played."},
+    {IDC_DATA_CITY3, "CITY3: a city course that was never finished, raced alone (its recorded opponents drove "
+                     "another course). Checkpoints and a place on the globe added (the USA, single races), and its "
+                     "START banner lifted off the road; its course picture is the 1996 placeholder."},
     {IDC_SCALE, "How big the Modern renderer's window is, in whole multiples of 640x480; the picture is "
                 "scaled into it as Scaling says."},
     {IDC_CONTRAST, "Races with more contrast: the game's colours stop well short of white, so the highlights are "

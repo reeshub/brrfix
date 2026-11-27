@@ -120,6 +120,10 @@
 #define IDC_DATA_LEVELS  1905
 #define IDC_DATA_BALES   1906
 #define IDC_DATA_CAMERAS 1907
+#define IDC_DATA_CUT_GROUP 1908
+#define IDC_DATA_CUT_NOTE  1909
+#define IDC_DATA_TEST1   1910
+#define IDC_DATA_CITY3   1911
 
 /* the Advanced tab's Frames group (the Modern renderer's): ids 1800-1849, which launcher.c's
  * page_of puts on the Advanced page */

@@ -419,7 +419,7 @@ resolution, where painting takes longer, it may save more.
 Fixes to the game's level files: slips in the levels as they shipped, which
 the 1996 game kept. The tab is there only with the Modern renderer (Display
 tab); the Original renderer always plays the levels as they were. Every fix is
-on to begin with.
+on to begin with; the cut content is off.
 
 The files in your game's folder are never changed. When the game starts, the
 launcher reads each file a fix needs from the game's own archives, checks it
@@ -477,6 +477,42 @@ Seven hay bales and three chevron signs on the outside of a bend on Japan
 were left out of every zone, so the game never drew them and trucks drove
 straight through where they stand. In the copy they're back: drawn, and as
 solid as the bales beside them.
+
+### Cut content
+
+Two courses are in every copy of the game, complete, but no menu reaches
+them. Ticked, each is added to the globe for single races (after the Moon),
+made from your own game's files like the fixes above. Both are off to begin
+with. They never had checkpoints, so the launcher adds a start line and two
+checkpoints, placed as the other courses' are. Their places on the globe
+reuse other courses' names, as the game has no others; those places, City
+3's description, their music and Test 1's laps are the launcher's choices,
+and everything else is the game's own. Neither has spoken commentary of its
+own: with commentary on you hear another course's (England's dirt track's and
+Australia's). Neither has a map in the corner, or a helicopter flight for the
+course screen's View: on Test 1 it follows one of the recorded jeeps instead,
+and on City 3 it goes straight back.
+The demo the main menu plays when left alone never picks them.
+
+**Developer's square (Test 1)**
+
+The developers' test track: a loop of ramps, decks, tunnels and test pieces,
+"Dirt: Developer's square." in the game's own description. It has its own
+recorded opponents, which drive it as they did in 1996 (five of them: the
+sixth recording never leaves the start). The course was set to 8 laps, more
+than most of its recordings last, so it's 3. You can race the jeep, the quad
+bike or the helicopter there. On the globe it's in England, and its music is
+CD track 6, which no course played.
+
+**Unfinished city (City 3)**
+
+A city course that was never finished, with its own buildings and textures.
+Its opponents' recordings were of the river course, so you race it alone,
+from the front of the grid. Its START banner sat on the road like a wall; it's
+raised over the road as on the other city courses. Its picture on the course
+screen is the 1996 placeholder. On the globe it's in the USA (it shares the
+American city course's textures), and its music is CD track 8, which no course
+played.
 
 ## Audio
 

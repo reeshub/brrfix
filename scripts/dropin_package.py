@@ -98,8 +98,30 @@ def libgcc_pieces():
     return sorted(set(re.findall(r"libgcc\.a\((\w+)\.o\)", link_map.read_text(errors="replace"))))
 
 
+# SDL_GameControllerDB's licence (its repository's LICENSE, zlib), as THIRD-PARTY.txt gives it
+SDL_DB_LICENCE = """------------------------------------------------------------------------------
+Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
+  
+This software is provided 'as-is', without any express or implied
+warranty.  In no event will the authors be held liable for any damages
+arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it
+freely, subject to the following restrictions:
+  
+1. The origin of this software must not be misrepresented; you must not
+   claim that you wrote the original software. If you use this software
+   in a product, an acknowledgment in the product documentation would be
+   appreciated but is not required. 
+2. Altered source versions must be plainly marked as such, and must not be
+   misrepresented as being the original software.
+3. This notice may not be removed or altered from any source distribution.
+------------------------------------------------------------------------------"""
+
+
 def third_party_text(cnc_licence, shaders):
-    from dropin_build import DECODERS
+    from dropin_build import CONTROLLER_DB, DECODERS
     parts = ["Third-party code and sound in Big Red Launcher",
              "==============================================",
              "Everything else in this package is the project's own code: free software under the",
@@ -123,6 +145,14 @@ def third_party_text(cnc_licence, shaders):
                   licence_block(text, "This software is available as a choice of the following licenses")
                   if "This software is available as a choice" in text
                   else licence_block(text, "This software is available under 2 licenses"), ""]
+    db_folder, db_file, db_url, db_digest = CONTROLLER_DB
+    db_commit = db_url.split("/")[-2]
+    parts += [f"SDL_GameControllerDB ({db_file} at commit {db_commit})",
+              "  Its Windows entries, read by Big Red Launcher's build into a table of its own (padmaps.h,",
+              "  compiled into PATCH.DLL; an altered form, not the original file): which button, hat or axis",
+              "  is which on pads without XInput.",
+              "  Source: https://github.com/mdqinc/SDL_GameControllerDB (SHA-256",
+              f"  {db_digest})", "  Licence (zlib):", SDL_DB_LICENCE, ""]
     pieces = libgcc_pieces()
     if pieces:
         parts += [f"Routines from GCC's runtime library, libgcc ({', '.join(pieces)}), linked into PATCHNT.DLL",

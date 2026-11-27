@@ -100,6 +100,8 @@
   {"section": "data", "key": "tunnel_joins", "type": "int", "default": 1, "field": "data_tunnel_joins", "launcher": {"control": "IDC_DATA_TUNNEL_JOIN"}},
   {"section": "data", "key": "tunnel_order", "type": "int", "default": 1, "field": "data_tunnel_order", "launcher": {"control": "IDC_DATA_TUNNEL_ORDER"}},
   {"section": "data", "key": "dirt1_bales", "type": "int", "default": 1, "field": "data_dirt1_bales", "launcher": {"control": "IDC_DATA_BALES"}},
+  {"section": "data", "key": "cut_test1", "type": "int", "default": 0, "field": "data_cut_test1", "launcher": {"control": "IDC_DATA_TEST1"}},
+  {"section": "data", "key": "cut_city3", "type": "int", "default": 0, "field": "data_cut_city3", "launcher": {"control": "IDC_DATA_CITY3"}},
   {"section": "clock", "key": "source", "type": "choice", "default": "qpc", "field": "clock_original",
    "choices": [{"value": "qpc", "number": 0}, {"value": "original", "number": 1}], "other": 0},
   {"section": "clock", "key": "tick_rate", "type": "milli", "default": "70.0", "field": "rate_milli", "min": 1000, "max": 1000000,

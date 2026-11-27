@@ -11,6 +11,7 @@
 #define G_cd_audio_detect 0x409F00  /* Start-up CD music check (WinMain 0x4011D3): tries to play track 2 up to ten times, 100 ms apart... */
 #define G_menu_draw_vehicle_model 0x411714  /* Draws a 3D vehicle on a menu picture: centre x, y (EAX, EDX), distance (EBX), view pitch (ECX),... */
 #define G_file_open 0x411B78  /* Opens a game file for reading after file_patch_lookup: a plain file (handle 0x452638, size to... */
+#define G_file_load_direct 0x4120B8  /* Loads a whole file straight from disk into new memory, bypassing PATCHES.TXT and any open... */
 #define G_text_draw 0x4124A0  /* Draws a text entry: @X position, @C colour ramp, @F font, @M another entry's text; stops at NUL... */
 #define G_menu_background_save 0x412EAC  /* Copies the view buffer (0x44BE68, width x height) to the menu background (0x44BDAC) once a... */
 #define G_replay_draw 0x4131DC  /* Screen 0x83 (RECOSCN.SCN, the developers' Black Box Recorder; -REC) draw callback: run once per... */
@@ -152,6 +153,7 @@
 #define G_vehicle_model_internal 0x451230  /* Per vehicle model, 4 shorts from the .VHC 'internal X,Y,Z,PITCH' line: the eye point and its pitch */
 #define G_camera_pos 0x451310  /* Camera position (3 dwords) written by camera_update */
 #define G_camera_angles 0x45131C  /* Camera angles (3 shorts: pitch, yaw, roll) written by camera_update: the record's angles minus... */
+#define G_tourn_races_in_round 0x4524C8  /* The 'use' lines of the current game type's TOURN.TXT section (track_list_load): a tournament's... */
 #define G_series_races 0x4524CC  /* Number of races chosen for a two-player or network series ('Race n/m' second number);... */
 #define G_player_vehicle_model 0x4524FA  /* Each player's vehicle model (7 shorts) -> vehicle +0x26 (0x4143F4) */
 #define G_text_y 0x452650  /* (short) text cursor y */

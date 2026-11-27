@@ -59,6 +59,8 @@ struct brr_config {
     int data_collision;      /* [data] collision: copies of MAP.GRP whose zones cover their objects' footprints */
     int data_dirt1_bales;    /* [data] dirt1_bales: DIRT1's MAP.GRP with a zone for its ten lost objects */
     int data_cameras;        /* [data] cameras: level scripts with trackside cameras raised out of the ground */
+    int data_cut_test1;      /* [data] cut_test1: the cut course TEST1 ("Developer's square") raceable */
+    int data_cut_city3;      /* [data] cut_city3: the cut course CITY3 (an unfinished city) raceable */
     int data_join_runs;      /* [data] join_runs: straight runs of barriers and blocks drawn joined (joins.c) */
     int data_tunnel_joins;   /* [data] tunnel_joins: tunnel pieces drawn overlapping at their joints (joins.c) */
     int data_tunnel_order;   /* [data] tunnel_order: the tunnel the camera is in drawn after the ground (tunnels.c) */
@@ -199,7 +201,9 @@ void brr_mouse_settle(void);            /* render.c: no mouse-camera jump at a r
 int brr_mouse_held(void);
 int __cdecl brr_results_radius(int own);  /* menu3d.c: sites results_* */
 void brr_hook_results_vehicle(void);       /* thunks.asm: site results_vehicle_call */
-void brr_hook_results_radius(void);        /* thunks.asm: site results_radius */               /* render.c: the mouse camera held still now (and its positions synced) */
+void brr_hook_results_radius(void);        /* thunks.asm: site results_radius */
+void brr_hook_sample_path(void);           /* thunks.asm: site sample_folder */
+void brr_hook_demo_courses(void);          /* thunks.asm: site demo_courses */               /* render.c: the mouse camera held still now (and its positions synced) */
 
 /* patch.c */
 void brr_patch_all(void);
@@ -217,6 +221,8 @@ void brr_data_prepare(void);
 extern char brr_data_list[MAX_PATH];   /* the patch list the game reads (site data_patch_list) */
 extern int brr_data_active;            /* copies made: the game reads them */
 extern int brr_data_gaps_everywhere;   /* close_gaps' copy of every level's MAP.DAT is read */
+const char *brr_data_sample_path(const char *path);  /* a sample's path, its level folder sent elsewhere (site sample_folder) */
+extern int brr_data_courses_added;     /* courses the Data tab's cut content adds (site demo_courses) */
 
 /* features.c: whether a patch group (FIX_<name>, fixes.h) is on: 1, 0, or -1 for no rule */
 int brr_fix_on(int fix);

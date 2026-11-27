@@ -22,10 +22,17 @@
 #include "sha256.h"
 
 #define DATA_ADD 0xFFFFFFFFu  /* an edit that adds its bytes at the file's end */
-struct data_edit { uint32_t offset, length; const uint8_t *original, *replacement; };
+/* An edit at an offset of the file as the game shipped it: `removed` bytes there (checked
+ * against `original` unless it's NULL: an insertion, whose bytes the file's SHA-256 checked)
+ * replaced by `length` new ones. */
+struct data_edit { uint32_t offset, length, removed; const uint8_t *original, *replacement; };
+/* A file a fix changes, made from an entry of its own archive or (from_archive, from_file) */
 struct data_file {
-    int fix; const char *archive, *file; uint32_t size; const char *sha256; uint32_t first, count;
+    int fix; const char *archive, *file, *from_archive, *from_file; uint32_t size; const char *sha256;
+    uint32_t first, count;
 };
+/* Samples the game looks for in `level`'s folder, which the game's folder doesn't have, taken from `folder` */
+struct data_folder { int fix; const char *level, *folder; };
 #include "datafix.h"
 
 #define FILE_COUNT (sizeof DATA_FILES / sizeof DATA_FILES[0])
@@ -34,6 +41,8 @@ struct data_file {
 char brr_data_list[MAX_PATH];
 int brr_data_active;
 int brr_data_gaps_everywhere;
+static int fix_ready[DATA_FIX_COUNT];  /* on, and every file it changes in use */
+int brr_data_courses_added;            /* courses the fixes in use add to the single race's list */
 
 static void *alloc(uint32_t size) { return HeapAlloc(GetProcessHeap(), 0, size ? size : 1); }
 static void release(void *p) { if (p) HeapFree(GetProcessHeap(), 0, p); }
@@ -229,16 +238,22 @@ static int folder_for_game(const char *data_folder, char *out, int size)
     return n > 0 && n < size && !strchr(out, ' ');
 }
 
+static int same_file(const struct data_file *a, const struct data_file *b)
+{
+    return !strcmp(a->archive, b->archive) && !strcmp(a->file, b->file);
+}
+
 void brr_data_prepare(void)
 {
     char data_folder[MAX_PATH], prefix[MAX_PATH], path[MAX_PATH], name[16], hex[65], fixes[96];
     char *list = NULL;
-    uint32_t list_used = 0, i, j, k;
+    uint32_t list_used = 0, i, j, k, sizes[FILE_COUNT];
     int any = 0, made = 0, kept = 0, failed[DATA_FIX_COUNT], used_files[DATA_FIX_COUNT];
-    uint8_t done[FILE_COUNT];
+    uint8_t done[FILE_COUNT], *originals[FILE_COUNT];
     memset(failed, 0, sizeof failed);
     memset(used_files, 0, sizeof used_files);
     memset(done, 0, sizeof done);
+    memset(originals, 0, sizeof originals);
     for (i = 0; i < DATA_FIX_COUNT; i++)
         any |= data_fix_on((int)i) != 0;
     if (!any)
@@ -271,73 +286,113 @@ void brr_data_prepare(void)
             CloseHandle(f);
         }
     }
+    /* first every file each fix that's on needs, read and checked: a fix with any file missing
+     * or not the one it was made for is left out whole (a course in the list without its laps
+     * would stop the game) */
     for (i = 0; i < FILE_COUNT; i++) {
         const struct data_file *d = &DATA_FILES[i];
-        uint8_t *original, *copy = NULL;
-        uint32_t size = 0, added = 0, edits = 0;
-        int wanted = 0, bad = 0, result;
+        const char *from_archive = d->from_archive ? d->from_archive : d->archive;
+        const char *from_file = d->from_file ? d->from_file : d->file;
+        int wanted = 0;
         if (done[i])
             continue;
-        fixes[0] = 0;
-        for (j = i; j < FILE_COUNT; j++)  /* every fix's entry for this file */
-            if (!strcmp(DATA_FILES[j].archive, d->archive) && !strcmp(DATA_FILES[j].file, d->file)) {
+        for (j = i; j < FILE_COUNT; j++)
+            if (same_file(&DATA_FILES[j], d)) {
                 done[j] = 1;
-                if (data_fix_on(DATA_FILES[j].fix)) {
-                    wanted = 1;
-                    for (k = DATA_FILES[j].first; k < DATA_FILES[j].first + DATA_FILES[j].count; k++)
-                        if (DATA_EDITS[k].offset == DATA_ADD)
-                            added += DATA_EDITS[k].length;
-                    if (lstrlenA(fixes) + 24 < (int)sizeof fixes)
-                        wsprintfA(fixes + lstrlenA(fixes), "%s%s", fixes[0] ? ", " : "", data_fix_names[DATA_FILES[j].fix]);
-                }
+                wanted |= data_fix_on(DATA_FILES[j].fix) != 0;
             }
         if (!wanted)
             continue;
-        original = archive_file(d->archive, d->file, &size);
-        if (!original) {
-            brr_log("data: %s's %s can't be read from the game's folder: %s skipped", d->archive, d->file, fixes);
-            bad = 1;
+        originals[i] = archive_file(from_archive, from_file, &sizes[i]);
+        if (!originals[i]) {
+            brr_log("data: %s's %s can't be read from the game's folder", from_archive, from_file);
         } else {
-            hash_hex(original, size, hex);
-            if (size != d->size || strcmp(hex, d->sha256)) {
+            hash_hex(originals[i], sizes[i], hex);
+            if (sizes[i] != d->size || strcmp(hex, d->sha256)) {
                 brr_log("data: %s's %s isn't the file the fixes were made for (%lu bytes, SHA-256 %s; v2.25's is "
-                        "%lu bytes, %s): left as it is, %s skipped", d->archive, d->file, (unsigned long)size, hex,
-                        (unsigned long)d->size, d->sha256, fixes);
-                bad = 1;
+                        "%lu bytes, %s): left as it is", from_archive, from_file, (unsigned long)sizes[i], hex,
+                        (unsigned long)d->size, d->sha256);
+                release(originals[i]);
+                originals[i] = NULL;
             }
         }
-        if (!bad) {
-            copy = alloc(size + added);
-            bad = !copy;
-            if (copy)
-                memcpy(copy, original, size);
-        }
-        for (j = i; j < FILE_COUNT && !bad; j++) {
-            const struct data_file *e = &DATA_FILES[j];
-            if (strcmp(e->archive, d->archive) || strcmp(e->file, d->file) || !data_fix_on(e->fix))
-                continue;
-            for (k = e->first; k < e->first + e->count && !bad; k++) {
-                const struct data_edit *x = &DATA_EDITS[k];
-                if (x->offset == DATA_ADD) {
-                    memcpy(copy + size, x->replacement, x->length);
-                    size += x->length;
-                } else if (x->offset + x->length > size || memcmp(copy + x->offset, x->original, x->length)) {
-                    brr_log("data: %s's %s: %s's edit at +0x%lX doesn't find its old value: %s skipped", d->archive,
-                            d->file, data_fix_names[e->fix], (unsigned long)x->offset, fixes);
-                    bad = 1;
-                } else {
-                    memcpy(copy + x->offset, x->replacement, x->length);
+        if (!originals[i])
+            for (j = i; j < FILE_COUNT; j++)
+                if (same_file(&DATA_FILES[j], d) && data_fix_on(DATA_FILES[j].fix))
+                    failed[DATA_FILES[j].fix]++;
+    }
+    for (i = 0; i < FILE_COUNT; i++) {
+        const struct data_file *d = &DATA_FILES[i];
+        const uint8_t *original = originals[i];
+        uint8_t *copy = NULL;
+        uint32_t size = sizes[i], grow = 0, count = 0, n = 0, e, pos = 0, used = 0;
+        struct { uint32_t edit; int fix; } *order = NULL;
+        int bad = 0, result;
+        if (!original)
+            continue;
+        fixes[0] = 0;
+        for (j = i; j < FILE_COUNT; j++)  /* every fix's entry for this file */
+            if (same_file(&DATA_FILES[j], d) && data_fix_on(DATA_FILES[j].fix) && !failed[DATA_FILES[j].fix]) {
+                for (k = DATA_FILES[j].first; k < DATA_FILES[j].first + DATA_FILES[j].count; k++)
+                    grow += DATA_EDITS[k].length;
+                count += DATA_FILES[j].count;
+                if (lstrlenA(fixes) + 24 < (int)sizeof fixes)
+                    wsprintfA(fixes + lstrlenA(fixes), "%s%s", fixes[0] ? ", " : "", data_fix_names[DATA_FILES[j].fix]);
+            }
+        if (!fixes[0])
+            continue;  /* only fixes left out (above) */
+        copy = alloc(size + grow);
+        order = alloc(count * sizeof *order);
+        bad = !copy || !order;
+        /* the edits in the order they're made: by offset (the additions at the end last),
+         * insertions before a replacement at the same place, otherwise the fixes' order */
+        for (j = i; j < FILE_COUNT && !bad; j++)
+            if (same_file(&DATA_FILES[j], d) && data_fix_on(DATA_FILES[j].fix) && !failed[DATA_FILES[j].fix])
+                for (k = DATA_FILES[j].first; k < DATA_FILES[j].first + DATA_FILES[j].count; k++) {
+                    const struct data_edit *x = &DATA_EDITS[k];
+                    for (e = n; e > 0; e--) {
+                        const struct data_edit *y = &DATA_EDITS[order[e - 1].edit];
+                        if (y->offset < x->offset || (y->offset == x->offset && (!y->original || x->original)))
+                            break;
+                        order[e] = order[e - 1];
+                    }
+                    order[e].edit = k;
+                    order[e].fix = DATA_FILES[j].fix;
+                    n++;
                 }
-                edits++;
+        for (e = 0; e < n && !bad; e++) {
+            const struct data_edit *x = &DATA_EDITS[order[e].edit];
+            if (x->offset == DATA_ADD)
+                break;
+            if (x->offset < pos || x->offset + x->removed > size) {
+                brr_log("data: %s's %s: %s's edit at +0x%lX overlaps another or is past the file's end: %s skipped",
+                        d->archive, d->file, data_fix_names[order[e].fix], (unsigned long)x->offset, fixes);
+                bad = 1;
+            } else if (x->original && memcmp(original + x->offset, x->original, x->length)) {
+                brr_log("data: %s's %s: %s's edit at +0x%lX doesn't find its old value: %s skipped", d->archive,
+                        d->file, data_fix_names[order[e].fix], (unsigned long)x->offset, fixes);
+                bad = 1;
+            } else {
+                memcpy(copy + used, original + pos, x->offset - pos);
+                used += x->offset - pos;
+                memcpy(copy + used, x->replacement, x->length);
+                used += x->length;
+                pos = x->offset + x->removed;
             }
         }
         if (!bad) {
+            memcpy(copy + used, original + pos, size - pos);
+            used += size - pos;
+            for (; e < n; e++) {
+                memcpy(copy + used, DATA_EDITS[order[e].edit].replacement, DATA_EDITS[order[e].edit].length);
+                used += DATA_EDITS[order[e].edit].length;
+            }
             stem(d->archive, name, sizeof name);
             wsprintfA(path, "%s%s", data_folder, name);
             CreateDirectoryA(path, NULL);
             wsprintfA(path, "%s%s\\%s", data_folder, name, d->file);
-            hash_hex(copy, size, hex);
-            result = write_copy(path, copy, size, hex);
+            hash_hex(copy, used, hex);
+            result = write_copy(path, copy, used, hex);
             if (!result) {
                 brr_log("data: %s couldn't be written: %s skipped", path, fixes);
                 bad = 1;
@@ -348,19 +403,21 @@ void brr_data_prepare(void)
                     list_used += (uint32_t)wsprintfA(list + list_used, "%s %s %s%s\\%s\r\n", d->archive, d->file,
                                                      prefix, name, d->file);
                 brr_log("data: %s's %s %s (%s: %lu edits; %lu bytes, SHA-256 %s)", d->archive, d->file,
-                        result == 2 ? "copied and corrected" : "copy kept, already corrected", fixes,
-                        (unsigned long)edits, (unsigned long)size, hex);
+                        result == 2 ? (n ? "copied and corrected" : "copied") : "copy kept, already made", fixes,
+                        (unsigned long)n, (unsigned long)used, hex);
             }
         }
         for (j = i; j < FILE_COUNT; j++)
-            if (!strcmp(DATA_FILES[j].archive, d->archive) && !strcmp(DATA_FILES[j].file, d->file)
-                && data_fix_on(DATA_FILES[j].fix)) {
-                failed[DATA_FILES[j].fix] += bad;
+            if (same_file(&DATA_FILES[j], d) && data_fix_on(DATA_FILES[j].fix) && !failed[DATA_FILES[j].fix])
                 used_files[DATA_FILES[j].fix] += !bad;
-            }
-        release(original);
+        for (j = i; j < FILE_COUNT && bad; j++)
+            if (same_file(&DATA_FILES[j], d) && data_fix_on(DATA_FILES[j].fix))
+                failed[DATA_FILES[j].fix]++;
+        release(order);
         release(copy);
     }
+    for (i = 0; i < FILE_COUNT; i++)
+        release(originals[i]);
     if (made + kept) {
         wsprintfA(brr_data_list, "%sPATCHES.TXT", data_folder);
         hash_hex(list, list_used, hex);
@@ -374,13 +431,53 @@ void brr_data_prepare(void)
         }
     }
     for (i = 0; i < DATA_FIX_COUNT; i++)
-        if (data_fix_on((int)i))
-            brr_log("data: %s: %d file(s) in use%s", data_fix_names[i], brr_data_active ? used_files[i] : 0,
-                    failed[i] ? ", some skipped (above)" : "");
+        if (data_fix_on((int)i)) {
+            fix_ready[i] = brr_data_active && !failed[i];
+            brr_log("data: %s: %s", data_fix_names[i], fix_ready[i] ? "in use" : "off: a file it needs is missing, "
+                    "isn't the one it was made for, or couldn't be written (above)");
+            if (fix_ready[i] && used_files[i] == 0)
+                fix_ready[i] = 0;
+            if (fix_ready[i])
+                brr_data_courses_added += data_fix_courses[i];
+        }
+    if (brr_data_courses_added)
+        brr_log("data: %d course(s) added to the single race's list; the attract demo picks from the others "
+                "(site demo_courses)", brr_data_courses_added);
     if (brr_data_active)
         brr_log("data: %d copies made, %d kept; the game reads them through %s (paths from the game's folder: %s)%s",
                 made, kept, brr_data_list, prefix,
                 brr_data_gaps_everywhere ? "; close_gaps' copies place the level pieces, so the renderer "
                                            "doesn't move them for drawing (site scenery_snap)" : "");
     release(list);
+}
+
+/* sound_sample_load's path for file_load_direct (site sample_folder; the samples are loose files
+ * the game's own patch list can't redirect): "LEVEL\NAME.WAV" for a level folder a fix sends
+ * elsewhere becomes "FOLDER\NAME.WAV". */
+const char *brr_data_sample_path(const char *path)
+{
+    static char moved[MAX_PATH];
+    static uint8_t said[DATA_FOLDER_COUNT + 1];
+    char start[16];
+    int i, n;
+    if (!path)
+        return path;
+    for (i = 0; i < DATA_FOLDER_COUNT; i++) {
+        const struct data_folder *f = &DATA_FOLDERS[i];
+        n = lstrlenA(f->level);
+        if (!fix_ready[f->fix] || n >= (int)sizeof start || lstrlenA(path) <= n || path[n] != '\\'
+            || lstrlenA(path) + lstrlenA(f->folder) >= (int)sizeof moved)
+            continue;
+        lstrcpynA(start, path, n + 1);
+        if (lstrcmpiA(start, f->level))
+            continue;
+        wsprintfA(moved, "%s%s", f->folder, path + n);
+        if (!said[i]) {
+            said[i] = 1;
+            brr_log("data: %s: the samples the game looks for in %s\\ come from %s\\ (%s)", data_fix_names[f->fix],
+                    f->level, f->folder, moved);
+        }
+        return moved;
+    }
+    return path;
 }

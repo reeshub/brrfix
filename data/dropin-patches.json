@@ -2809,6 +2809,30 @@
    "patch": "patch_file_name (0x44B038): the pointer to the name of the game's own patch list, 'PATCHES.TXT' (0x44B02C), which file_patches_load (0x41191C, from game_init) reads: each line 'ARCHIVE FILE PATH' makes the game read PATH instead of FILE whenever ARCHIVE is open (file_patch_lookup 0x4119C0, called by file_open, file_load, file_load_alloc, file_load_aligned and file_get_size) -> brr_data_list, the Data folder's list of the copies datafix.c made (the Data tab, Modern renderer only). -PATCH <file> on the command line still has the last word (parse_args runs after the patching)"
   },
   {
+   "name": "sample_folder",
+   "fix": "data",
+   "address": "0x4157E2",
+   "original": "E8 D1 C8 FF FF",
+   "code": [
+    {
+     "call": "brr_hook_sample_path"
+    }
+   ],
+   "patch": "sound_sample_load: CALL file_load_direct (0x4120B8, its only caller; the .WAV samples are loose files, which the game's patch list can't redirect) -> CALL brr_hook_sample_path (thunks.asm): the path through datafix.c's brr_data_sample_path, which sends a level folder the game's folder doesn't have (TEST1\\, CITY3\\: the Data tab's cut courses) to another course's, then on to file_load_direct"
+  },
+  {
+   "name": "demo_courses",
+   "fix": "data",
+   "address": "0x406417",
+   "original": "8B 0D C8 24 45 00",
+   "code": [
+    {
+     "call": "brr_hook_demo_courses"
+    }
+   ],
+   "patch": "main_menu_tick, the attract demo's course: MOV ECX,[tourn_races_in_round] (0x4524C8: the single race's 'use' lines, which it divides rand() by to index track_names) -> CALL brr_hook_demo_courses (thunks.asm) and a NOP: the count less brr_data_courses_added, the courses the Data tab's cut content adds at the list's end (datafix.c), so the demo never picks a course without laps for every truck"
+  },
+  {
    "name": "edge_slope_1",
    "fix": "close_gaps",
    "address": "0x442D64",
