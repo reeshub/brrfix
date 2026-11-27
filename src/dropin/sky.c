@@ -295,10 +295,17 @@ int brr_sky_begin(const uint8_t *picture, int pic_w, int pic_h, int pitch, int s
         int bands = brr_threads_bands();
         brr_threads_run(bands > LUT_SIZE ? LUT_SIZE : bands, lut_band, NULL);
     }
-    if (view_count && frames_logged++ < 3)
-        brr_log("sky: %d view(s); the first: camera height %.0f, pitch %.0f, roll %d, centre %.0f,%.0f, scale %.0f,%.0f",
-                view_count, views[0].height_d, views[0].pitch, (int)CAMERA_ROLL, views[0].cx, views[0].cy,
-                views[0].psx, views[0].psy);
+    if (view_count) {  /* the first frames, and whenever the projection's scales change (a few times) */
+        static double last_psx, last_psy;
+        static int changes_logged;
+        int changed = views[0].psx != last_psx || views[0].psy != last_psy;
+        if (frames_logged++ < 3 || (changed && changes_logged++ < 8))
+            brr_log("sky: %d view(s); the first: camera height %.0f, pitch %.0f, roll %d, centre %.0f,%.0f, scale %.0f,%.0f",
+                    view_count, views[0].height_d, views[0].pitch, (int)CAMERA_ROLL, views[0].cx, views[0].cy,
+                    views[0].psx, views[0].psy);
+        last_psx = views[0].psx;
+        last_psy = views[0].psy;
+    }
     return view_count;
 }
 

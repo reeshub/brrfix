@@ -119,7 +119,7 @@ widescreen (below) the race's width follows the screen's shape; otherwise
 it's 4:3. The dashboard is enlarged by whole numbers of the race's own
 pixels, so with fewer rows it's a little bigger on the screen.
 
-**Native widescreen** (Modern renderer, with Max; on by default)
+**Native widescreen** (Modern renderer, with Max and Scaling aspect Square; on by default)
 
 In full screen on a screen wider than 4:3 (16:10 like the Steam Deck, 16:9,
 or wider), races are drawn at your screen's own shape: 640x400 on the Steam
@@ -154,12 +154,14 @@ Scaling aspect is the shape the picture is shown at:
 
 - **Square** (the default): the picture's own shape, with square pixels. The
   menus' 320x200 pictures are wider than 4:3 (they fill a 16:10 screen such
-  as the Steam Deck's); 4:3 race pictures have black bars at the sides.
+  as the Steam Deck's); 4:3 race pictures have black bars at the sides. With
+  native widescreen the pictures already have the screen's shape, the menus
+  4:3 inside them.
 - **4:3:** the 1996 monitor's shape: the menus' 320x200 pictures a little
-  taller, as 1996 monitors showed them.
-
-With native widescreen the pictures already have the screen's shape (the
-menus 4:3 inside them), so the aspect is greyed out: they keep their shape.
+  taller, as 1996 monitors showed them. With the Modern renderer this turns
+  native widescreen off (its box is greyed out, keeping its tick for Square):
+  races and menus are 4:3, with black bars at the sides, as on a 1996 monitor
+  in the middle of a wide screen.
 
 Scaling then offers that aspect's ways of enlarging, with the same names in
 each:

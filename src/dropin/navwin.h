@@ -31,5 +31,6 @@
 #define NAV_ENABLED      (cfg.menu_navigation)
 #define NAV_INVERTED     (cfg.menu_animations == 1)                /* [controller] menu_animations=inverted */
 #define NAV_STILL_TITLES (cfg.menu_still_titles)                   /* [controller] still_titles */
+#define NAV_RESULTS_OK   1  /* the results screen starts on OK (the director, 2026-11-27; not in the DOS patch) */
 
 #endif

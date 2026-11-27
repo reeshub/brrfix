@@ -135,7 +135,13 @@ int __cdecl brr_persp_setup(void)
  *   - u/z = u x (w + 0x8000) / 2^24 with its fraction, and likewise v/z: at s = 0 the game's
  *     value, except that w + 1/2 cancels on average the span's log(w + 1) of a w rounded down;
  *   - both scaled by 2^s, the same s for the whole polygon, the largest (up to 15) that keeps
- *     them at most W_LIMIT;
+ *     them at most W_LIMIT and keeps (w's whole part + 1) x 2^s under 0x10000. The span's
+ *     index, log(u/z) - log(w) + bias, is taken to 16 bits: the game's own never falls below
+ *     -0x7000, but with 4,096 s less a u/z near 0 would fall past -0x8000 and wrap round to a
+ *     large texel (the director's Italy playtest, 2026-11-27: RUBBERFX's small texture read
+ *     at row 235, past its end, an access violation in span_persp_z at 0x444780). Simulated
+ *     with the game's tables: no texel past the texture, the same precision as without the
+ *     cap (work/logs/italy-crash/sim2.py);
  *   - brr_persp_bias = 0x8000 - 4,096 s, which the three spans subtract instead of 0x8000
  *     (sites object_persp_bias_*: SUB EBX,0x8000 -> SUB EBX,[brr_persp_bias], also 6 bytes),
  *     so that the 2^s cancels exactly. Sites object_persp_reset_* put 0x8000 back before
@@ -146,14 +152,35 @@ int __cdecl brr_persp_setup(void)
  * the game's own set-up. */
 int32_t brr_persp_bias = 0x8000;
 uint32_t brr_count_persp_objects;              /* polygons set up here (for a log line) */
+uint32_t brr_count_persp_held;                 /* of them, s held down by w (the log line) */
+uint32_t brr_count_persp_wrapped;              /* of those, a corner's index would have wrapped */
 
 #define SHIFT_MAX   15
+
+/* For the log line: whether, at the scale chosen without w's limit (as built on 2026-11-26), a
+ * corner's u/z or v/z would have sent the span's index past -0x8000, so that it wrapped:
+ * log2(m + 1) - log2(W + 1) + 8 - s < -8, m and W the whole parts at that scale. */
+static int persp_would_wrap(GT_engine_vertex *first, int old_shift)
+{
+    GT_engine_vertex *v = first;
+    do {
+        int64_t big = (int64_t)v->depth + 0x8000;
+        uint64_t m = (uint64_t)(((int64_t)v->u * big) >> 24), n = (uint64_t)(((int64_t)v->v * big) >> 24);
+        if (n < m)
+            m = n;
+        m = (m << old_shift) >> 16;
+        if (((m + 1) << 16) < ((uint64_t)((v->depth >> 16) + 1) << old_shift))
+            return 1;
+        v = v->next;
+    } while (v != first);
+    return 0;
+}
 
 int __cdecl brr_persp_setup_objects(void)
 {
     GT_engine_vertex *first = POLY_RING, *v;
-    uint32_t top = 0;
-    int count = 0, shift = 0;
+    uint32_t top = 0, w_top = 0;
+    int count = 0, shift = 0, old_shift;
 
     if (!first)
         return 1;
@@ -172,6 +199,8 @@ int __cdecl brr_persp_setup_objects(void)
             top = a;
         if (b > top)
             top = b;
+        if ((uint32_t)w > w_top)
+            w_top = (uint32_t)w;
         v = v->next;
         if (!v)
             return 0;
@@ -179,9 +208,20 @@ int __cdecl brr_persp_setup_objects(void)
 
     if (top > (uint32_t)W_LIMIT)
         return 0;  /* only right at the near plane: the game's set-up */
-    /* every value is under (top + 1) x 2^s once scaled, with its fraction */
-    while (shift < SHIFT_MAX && (((uint64_t)top + 1) << (shift + 1)) - 1 <= (uint64_t)W_LIMIT)
+    /* every value is under (top + 1) x 2^s once scaled, with its fraction; and the span's
+     * 16-bit index mustn't wrap where u/z or v/z is near 0 (above) */
+    w_top = (w_top >> 16) + 1;
+    while (shift < SHIFT_MAX && (((uint64_t)top + 1) << (shift + 1)) - 1 <= (uint64_t)W_LIMIT
+           && ((uint64_t)w_top << (shift + 1)) < 0x10000)
         shift++;
+    old_shift = shift;
+    while (old_shift < SHIFT_MAX && (((uint64_t)top + 1) << (old_shift + 1)) - 1 <= (uint64_t)W_LIMIT)
+        old_shift++;
+    if (old_shift > shift) {
+        brr_count_persp_held++;
+        if (persp_would_wrap(first, old_shift))
+            brr_count_persp_wrapped++;
+    }
 
     v = first;
     do {

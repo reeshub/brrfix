@@ -212,6 +212,10 @@ void brr_mouse_before_tick(void)
             brr_log("mouse: the race camera's mouse movement gathered and used once per camera tick");
     }
     gather_last_tick = tick;
+    if (brr_mouse_held()) {  /* render.c: a race's first second, or cnc-ddraw's new coordinates */
+        MOUSE_MOVE_X = MOUSE_MOVE_Y = 0;
+        return;
+    }
     if (tick & 1) {  /* no camera tick: nothing reads it */
         MOUSE_MOVE_X = MOUSE_MOVE_Y = 0;
         return;

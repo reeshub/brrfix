@@ -16,7 +16,10 @@
  *
  * Which pixels the layer may show (worked out as the picture is composed, render.c): those the
  * menu didn't draw over after its 3D (the picture still as it was after the frame's last
- * model: s1). There, the layer's pixel wherever it drew one; where it didn't but the game's 3D
+ * model: s1), nor between one model and the next unless a later model drew there (covered: the
+ * results screen draws each vehicle, then its place's text, so the first five places' text was
+ * drawn before the last vehicle; the director's playtest, 2026-11-27, saw the vehicles over it).
+ * There, the layer's pixel wherever it drew one; where it didn't but the game's 3D
  * did (the model's edge, now finer), what was there before the frame's first model (s0: the
  * background, widened if render.c widens it, or 2D drawn first). Elsewhere the picture as
  * composed. */
@@ -52,6 +55,7 @@ static int layer_w, layer_h, layer_capacity, rows_capacity;
 static int want_sx, want_sy;           /* the menus' enlargement, from the last menu picture composed */
 static int layer_sx, layer_sy;         /* the layer's, this frame */
 static uint8_t s0[MENU_W * MENU_H], s1[MENU_W * MENU_H];
+static uint8_t covered[MENU_W * MENU_H];  /* 2D drawn between two models and no model over it since */
 static uint32_t frame_started = 0xFFFFFFFFu;  /* brr_menu3d_frame when this frame's first model was drawn */
 static int drawn;                      /* the layer has models this frame */
 static int box_x0, box_y0, box_x1, box_y1;  /* the layer's part to clear for the next frame (layer pixels) */
@@ -133,9 +137,19 @@ int __cdecl brr_menu3d_prepare(void)
                     layer_depth[y * layer_w + x] = DEPTH_CLEAR;
             }
         memcpy(s0, VIEW_BUFFER, sizeof s0);
+        memcpy(s1, VIEW_BUFFER, sizeof s1);
+        memset(covered, 0, sizeof covered);
         layer_sx = sx;
         layer_sy = sy;
         drawn = 0;
+    } else {  /* what the menu drew since the last model is over it */
+        const uint8_t *pic = VIEW_BUFFER;
+        int i;
+        for (i = 0; i < MENU_W * MENU_H; i++)
+            if (pic[i] != s1[i]) {
+                covered[i] = 1;
+                s1[i] = pic[i];
+            }
     }
     if (sx != layer_sx || sy != layer_sy)
         return 0;
@@ -164,13 +178,19 @@ void __cdecl brr_menu3d_high_begin(void)
     *view_globals[DEPTH_OFFSET] = (int32_t)layer_depth - 2 * (int32_t)layer;
 }
 
-/* After it: the engine back on the game's picture, and the picture as the model left it */
+/* After it: the engine back on the game's picture, and the picture as the model left it (where
+ * the model drew, it's in front of anything covering it) */
 void __cdecl brr_menu3d_high_end(void)
 {
+    const uint8_t *pic = VIEW_BUFFER;
     int i;
     for (i = 0; i < GLOBALS; i++)
         *view_globals[i] = saved[i];
-    memcpy(s1, VIEW_BUFFER, sizeof s1);
+    for (i = 0; i < MENU_W * MENU_H; i++)
+        if (pic[i] != s1[i]) {
+            covered[i] = 0;
+            s1[i] = pic[i];
+        }
     drawn = 1;
 }
 
@@ -201,7 +221,7 @@ int brr_menu3d_compose_begin(const uint8_t *pic, int replaying)
         for (x = 0; x < MENU_W; x++) {
             int i = y * MENU_W + x;
             int model = depth[i] != clear;
-            kind[i] = (uint8_t)(pic[i] != s1[i] ? 0 : model ? 2 : 1);
+            kind[i] = (uint8_t)(pic[i] != s1[i] || covered[i] ? 0 : model ? 2 : 1);
             if (model) {
                 if (x < over_x0) over_x0 = x;
                 if (x > over_x1) over_x1 = x;

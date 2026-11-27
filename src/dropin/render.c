@@ -112,8 +112,9 @@ static int find_screen_size(void)
 }
 
 /* Whether cnc-ddraw shows the picture at its own shape, as native widescreen needs: not with
- * a fixed aspect_ratio (the 4:3 presets), which would squeeze it; the launcher writes it
- * empty for widescreen. Logs why not. */
+ * a fixed aspect_ratio (the 4:3 presets but Stretch), which would squeeze it; the launcher
+ * writes it empty with Scaling aspect Square, and with 4:3 the game's pictures stay 4:3
+ * (the director, 2026-11-27: 4:3 offered beside widescreen again). Logs why not. */
 static int keeps_shape(void)
 {
     char path[MAX_PATH], aspect[32], maintas[16], boxing[16];
@@ -122,8 +123,8 @@ static int keeps_shape(void)
     GetPrivateProfileStringA("ddraw", "maintas", "false", maintas, sizeof maintas, path);
     GetPrivateProfileStringA("ddraw", "boxing", "false", boxing, sizeof boxing, path);
     if (aspect[0] && !lstrcmpiA(maintas, "true") && lstrcmpiA(boxing, "true")) {
-        brr_log("render: native widescreen: off, as ddraw.ini keeps the picture at %s (aspect_ratio); "
-                "Big Red Launcher writes it empty for widescreen", aspect);
+        brr_log("render: native widescreen: off, as ddraw.ini keeps the picture at %s (aspect_ratio): "
+                "4:3 pictures, as a 1996 monitor showed them (Big Red Launcher's Scaling aspect 4:3)", aspect);
         return 0;
     }
     return 1;
@@ -1519,9 +1520,11 @@ void brr_display_list_report(void)
                 (unsigned long)brr_count_persp);
     brr_count_persp = 0;
     if (brr_count_persp_objects)
-        brr_log("object perspective: %lu object polygons set up with the precise perspective",
-                (unsigned long)brr_count_persp_objects);
-    brr_count_persp_objects = 0;
+        brr_log("object perspective: %lu object polygons set up with the precise perspective; %lu with the "
+                "scale held down so the spans' texture index can't wrap (%lu of them would have wrapped)",
+                (unsigned long)brr_count_persp_objects, (unsigned long)brr_count_persp_held,
+                (unsigned long)brr_count_persp_wrapped);
+    brr_count_persp_objects = brr_count_persp_held = brr_count_persp_wrapped = 0;
     if (brr_edge_squares)
         brr_log("draw distance: %lu squares at the screen's sides nearer than 8 squares filled in (the near "
                 "area's 4:3 shape left them out)", (unsigned long)brr_edge_squares);
@@ -1552,28 +1555,65 @@ void brr_display_list_report(void)
  * frame: the display position (0x44BBEC/EE) less the last one (0x44BF3A/3C). On a race's first
  * frame the last one is the menus' mapped position, and when DirectDraw changes size (the menus'
  * picture to the race's) cnc-ddraw rescales the pointer, so the first differences can be
- * hundreds of pixels: a violent twitch (the director, 2026-11-16, a laptop's touchpad). For a
- * second from a race's first frame and from each change of size, the last position is kept
- * equal to the current one. Called before each race (and playback) draw (interp.c). */
+ * hundreds of pixels: a violent twitch (the director, 2026-11-16, a laptop's touchpad). So for
+ * a second from a race's first frame and from each change of size, the last position is kept
+ * equal to the current one. cnc-ddraw gives the new size's coordinates only from the pointer's
+ * next movement, which can come long after that second: so from each change of size, the
+ * pointer's first change of position is taken as the new coordinates, not as a movement (the
+ * director's playtest, 2026-11-27: the twitch back; under Wine, -788,-405 two seconds into a
+ * race, the pointer's first movement since the menus' 1778x1000 became the race's 960x540).
+ * Called before each race (and playback) draw (interp.c), and before each tick by the movement
+ * gathered per camera tick (camera.c, [camera] mouse_per_tick), which since 2026-11-26 is what
+ * the camera ticks read. */
 #define MOUSE_LAST_X (*(volatile int16_t *)G_menu_mouse_x)
 #define MOUSE_LAST_Y (*(volatile int16_t *)G_menu_mouse_y)
-void brr_mouse_settle(void)
+static int64_t settle_last_draw, settle_until;
+static int settle_switches = -1, resync_pending, settle_logged, resync_logged;
+static int16_t resync_x, resync_y;
+
+static int mouse_hold(int64_t now)
 {
-    static int64_t last_call, settle_until;
-    static int last_switches = -1, logged;
-    int64_t now = brr_qpc(), freq = brr_qpc_freq();
-    if (now - last_call > freq / 4 || mode_switches != last_switches) {
+    int64_t freq = brr_qpc_freq();
+    int held;
+    if (mode_switches != settle_switches) {
+        settle_switches = mode_switches;
         settle_until = now + freq;
-        if (logged++ < 4)
-            brr_log("mouse: the race's first second (or a picture size change): the mouse camera's movement held at 0");
+        resync_pending = 1;
+        resync_x = MOUSE_X;
+        resync_y = MOUSE_Y;
     }
-    last_call = now;
-    last_switches = mode_switches;
-    if (now < settle_until) {
+    held = now < settle_until || now - settle_last_draw > freq / 4;  /* or before a race's first draw */
+    if (resync_pending && (MOUSE_X != resync_x || MOUSE_Y != resync_y)) {
+        if (resync_logged++ < 4)
+            brr_log("mouse: the pointer's first change since the picture's size changed (%d,%d to %d,%d) taken as "
+                    "cnc-ddraw's new coordinates, not a movement", resync_x, resync_y, MOUSE_X, MOUSE_Y);
+        resync_pending = 0;
+        held = 1;
+    }
+    if (held) {
         MOUSE_LAST_X = MOUSE_X;
         MOUSE_LAST_Y = MOUSE_Y;
         brr_mouse_gather_hold();
     }
+    return held;
+}
+
+/* before each tick that gathers the camera's mouse movement: 1 if it's held at 0 now */
+int brr_mouse_held(void)
+{
+    return mouse_hold(brr_qpc());
+}
+
+void brr_mouse_settle(void)
+{
+    int64_t now = brr_qpc();
+    if (now - settle_last_draw > brr_qpc_freq() / 4) {
+        settle_until = now + brr_qpc_freq();
+        if (settle_logged++ < 4)
+            brr_log("mouse: the race's first second (or a picture size change): the mouse camera's movement held at 0");
+    }
+    settle_last_draw = now;
+    mouse_hold(now);
 }
 
 static int64_t present_mark;  /* for the clock log's presenting time */

@@ -528,13 +528,27 @@ static void fill_resolutions(HWND dialog, const char *value)
     fill_first(dialog, IDC_RESOLUTION, resolutions, value, fresh ? -1 : ORIGINAL_RESOLUTIONS);
 }
 
+/* Whether a preset lets cnc-ddraw show the picture at its own shape, as native widescreen
+ * needs: not a fixed aspect_ratio kept with borders (the 4:3 presets but Stretch). The DLL
+ * decides the same from ddraw.ini (render.c keeps_shape), so with 4:3 it draws 4:3 races and
+ * menus and cnc-ddraw shows them as a 1996 monitor did, with bars at the sides. */
+static int preset_keeps_shape(int preset)
+{
+    if (preset < 0 || preset >= PRESET_COUNT)
+        return 1;
+    return !(presets[preset].keys[2][0] && !lstrcmpiA(presets[preset].keys[1], "true")
+             && lstrcmpiA(presets[preset].keys[0], "true"));
+}
+
 /* Native widescreen in effect: Max in full screen with Native widescreen ticked, on a screen
- * wider than 4:3. The pictures then have the screen's shape, so cnc-ddraw keeps it (save). */
+ * wider than 4:3, with a preset that keeps the picture's shape. The pictures then have the
+ * screen's shape, so cnc-ddraw keeps it (save). */
 static int native_widescreen(HWND dialog)
 {
     return new_renderer(dialog) && !lstrcmpiA(chosen(dialog, IDC_MODE, modes), "fullscreen")
         && checked(dialog, IDC_WIDESCREEN) && !lstrcmpiA(chosen(dialog, IDC_RESOLUTION, resolutions), "max")
-        && GetSystemMetrics(SM_CXSCREEN) * 3 > GetSystemMetrics(SM_CYSCREEN) * 4;
+        && GetSystemMetrics(SM_CXSCREEN) * 3 > GetSystemMetrics(SM_CYSCREEN) * 4
+        && preset_keeps_shape(shown_preset(dialog));
 }
 
 /* Grey out what the other choices make irrelevant */
@@ -561,9 +575,6 @@ static void update_enabled(HWND dialog)
         int max = !lstrcmpiA(chosen(dialog, IDC_RESOLUTION, resolutions), "max");
         enable(dialog, IDC_MAXLIMIT_LABEL, max);
         enable(dialog, IDC_MAXLIMIT, max);
-        enable(dialog, IDC_WIDESCREEN, max);
-        /* the menus' backgrounds across the screen: for native widescreen only */
-        enable(dialog, IDC_WIDEMENUS, max && full && checked(dialog, IDC_WIDESCREEN));
     }
     /* horizon culling counts on close gaps' exact edges */
     enable(dialog, IDC_HORIZON, checked(dialog, IDC_CLOSE_GAPS));
@@ -583,9 +594,19 @@ static void update_enabled(HWND dialog)
     }
     enable(dialog, IDC_PRESET_LABEL, full || fresh);
     enable(dialog, IDC_PRESET, full || fresh);
-    /* native widescreen's pictures have the screen's shape already (the menus 4:3 inside) */
-    enable(dialog, IDC_ASPECT_LABEL, (full || fresh) && !native_widescreen(dialog));
-    enable(dialog, IDC_ASPECT, (full || fresh) && !native_widescreen(dialog));
+    /* 4:3 or square, in full screen and in the Modern renderer's window (the director,
+     * 2026-11-27: 4:3 back beside native widescreen, to compare) */
+    enable(dialog, IDC_ASPECT_LABEL, full || fresh);
+    enable(dialog, IDC_ASPECT, full || fresh);
+    /* widescreen, with Max, while cnc-ddraw keeps the picture's shape (Square, or 4:3 Stretch):
+     * with 4:3 the game draws 4:3 pictures for a 1996 monitor's shape instead */
+    {
+        int max = !lstrcmpiA(chosen(dialog, IDC_RESOLUTION, resolutions), "max");
+        int keeps = !fresh || preset_keeps_shape(shown_preset(dialog));
+        enable(dialog, IDC_WIDESCREEN, max && keeps);
+        /* the menus' backgrounds across the screen: for native widescreen only */
+        enable(dialog, IDC_WIDEMENUS, max && full && keeps && checked(dialog, IDC_WIDESCREEN));
+    }
     /* the gradients need full colour (Display tab) */
     enable(dialog, IDC_SMOOTH_SKY, full_colour(dialog));
     enable(dialog, IDC_CONTRAST, full_colour(dialog));
@@ -625,7 +646,7 @@ static const struct { int id; const char *text; } tips[] = {
     {IDC_MAXLIMIT, "How many rows Max draws races with: a part of your screen's (or window's) height, enlarged "
                    "to fill it, or all of it. The game draws in software, so more rows cost frame rate."},
     {IDC_WIDESCREEN, "With Max, in full screen on a wide screen: races at the screen's own shape, seeing more at the "
-                     "sides; the menus 4:3 in the middle (their backgrounds across the screen, as below)."},
+                     "sides; the menus 4:3 in the middle. Needs Scaling aspect Square (or 4:3 Stretch)."},
     {IDC_WIDEMENUS, "With native widescreen: each menu's background picture across the whole screen, sharp, "
                     "its top (or top and bottom) cropped; off: the menus 4:3 with black bars."},
     {IDC_GROUND_PERSP, "Ground textures drawn the same way at every distance: the game switched method 4 squares away, "
@@ -665,8 +686,8 @@ static const struct { int id; const char *text; } tips[] = {
                          "a time (with full colour: Display tab, Colour depth)."},
     {IDC_COLOUR_ANIM, "The colour cycling of four levels (CHOPPER3, CITY4 Italy, MOON2, RIG4) that the DOS version "
                       "had and the Windows version lost."},
-    {IDC_ASPECT, "The shape cnc-ddraw shows the picture at: 4:3, as a 1996 monitor showed the game's 320x200, "
-                 "or square pixels. Native widescreen pictures keep the screen's shape either way."},
+    {IDC_ASPECT, "The shape cnc-ddraw shows the picture at: 4:3, as a 1996 monitor showed the game (Modern: 4:3 "
+                 "races and menus, bars at the sides, Widescreen off), or Square, the picture's own shape."},
     {IDC_PRESET, "How cnc-ddraw enlarges the picture to fill the screen's (or window's) height: Sharp, Nearest "
                  "(plain pixels), Smooth, Integer (whole numbers, black borders) or Stretch (the whole screen)."},
     {IDC_INTERP, "Draws the vehicles and the camera between the game's 35 physics steps a second, for smooth motion."},
@@ -1137,7 +1158,12 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
                 int shown = shown_preset(dialog);
                 fill_presets(dialog, !lstrcmpiA(chosen(dialog, IDC_ASPECT, aspects), "square"),
                              shown >= 0 ? shown : 0);
+                update_enabled(dialog);
             }
+            return TRUE;
+        case IDC_PRESET:  /* 4:3 Stretch keeps the picture's shape, the other 4:3 presets don't */
+            if (HIWORD(wparam) == CBN_SELCHANGE)
+                update_enabled(dialog);
             return TRUE;
         case IDC_MUSIC:
         case IDC_PAD:

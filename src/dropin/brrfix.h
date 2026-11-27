@@ -196,6 +196,7 @@ void brr_display_list_report(void);
 extern uint32_t sky_luts_built, sky_luts_kept;  /* sky.c: the views' colour tables made and kept */
 void brr_far_report(void);             /* distance.c: the far passes' squares and time, every report */
 void brr_mouse_settle(void);            /* render.c: no mouse-camera jump at a race's start */  /* render.c: the display list's fill, every report */
+int brr_mouse_held(void);               /* render.c: the mouse camera held still now (and its positions synced) */
 
 /* patch.c */
 void brr_patch_all(void);
@@ -327,7 +328,7 @@ void brr_hook_persp_objects(void);         /* thunks.asm: site object_persp_setu
 void brr_hook_setup_read(void);            /* thunks.asm: sites object_persp_reset_* */
 int __cdecl brr_persp_setup_objects(void); /* persp.c */
 extern int32_t brr_persp_bias;             /* persp.c: sites object_persp_bias_* */
-extern uint32_t brr_count_persp_objects;
+extern uint32_t brr_count_persp_objects, brr_count_persp_held, brr_count_persp_wrapped;
 void brr_hook_sprite_scaled(void);
 int brr_hud_overlay(const uint8_t *origin, int w, int h, void *out, int out_w, int out_h, int out_pitch,
                     int px, int py, int sx, int sy, const uint32_t *colours, int again);

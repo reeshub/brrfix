@@ -57,7 +57,8 @@
  *   aren't drawn: the globe's Select and car select's Next (the director, 2026-11-23).
  * - The menus start with it (the director, 2026-11-24): the main menu after the name screen has
  *   its top item selected and no pointer from its first picture. It carries on through every
- *   screen (the top item of each new one is selected), through races (the results come back to
+ *   screen (the top item of each new one is selected; the track screen's Race, and on Windows
+ *   the results screen's OK), through races (the results come back to
  *   it), until the mouse is moved: then the menus are the mouse's again, with the pointer, and
  *   all animating, until the stick, a button or a navigation key is used again. Other keys are
  *   the scripts' own and leave it as it is.
@@ -102,6 +103,8 @@
 #define SCREEN_KEYS   0x0E
 #define SCREEN_NAME   0x0F
 #define SCREEN_VIEW   0x10    /* track select's View: the flyover */
+#define SCREEN_RESULTS 0x11   /* the results */
+#define ACTION_RESULTS_OK 1   /* its OK (RESULSCN: mbox 1; 2 is SAVE Recording) */
 #define SCREEN_RNAME  0x14    /* the recording's name */
 #define SCREEN_LAND   0x16    /* display: vision and texture distances */
 #define SCREEN_STICKS 0x17
@@ -432,7 +435,8 @@ static int next_in_order(int from, int forward)
 }
 
 /* The item a screen starts with: the top one, or on the track screen Race, which Return
- * chooses there (the director: as Enter, unless the player moves left) */
+ * chooses there (the director: as Enter, unless the player moves left); on Windows the results
+ * screen's OK, not SAVE Recording above it (the director, 2026-11-27) */
 static int first_item(void)
 {
     int n = count(), m;
@@ -440,6 +444,12 @@ static int first_item(void)
         for (m = 0; m < n; m++)
             if (HS(m)[MB_ACTION] == ACTION_RACE && navigable(m))
                 return m;
+#ifdef NAV_RESULTS_OK
+    if (screen == SCREEN_RESULTS)
+        for (m = 0; m < n; m++)
+            if (HS(m)[MB_ACTION] == ACTION_RESULTS_OK && navigable(m))
+                return m;
+#endif
     return next_in_order(-1, 1);
 }
 
