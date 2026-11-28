@@ -58,7 +58,9 @@ static uint8_t s0[MENU_W * MENU_H], s1[MENU_W * MENU_H];
 static uint8_t covered[MENU_W * MENU_H];  /* 2D drawn between two models and no model over it since */
 static uint32_t frame_started = 0xFFFFFFFFu;  /* brr_menu3d_frame when this frame's first model was drawn */
 static int drawn;                      /* the layer has models this frame */
-static int box_x0, box_y0, box_x1, box_y1;  /* the layer's part to clear for the next frame (layer pixels) */
+static int box_x0, box_y0, box_x1, box_y1;  /* the layer's part to clear for the next frame (layer pixels):
+                                             * everything drawn into it since it was last cleared */
+static int foot_x0, foot_y0, foot_x1 = -1, foot_y1;  /* menu pixels holding the game's 3D after the last model */
 static int logged;
 uint32_t brr_menu3d_frame;             /* render.c: counts the pictures composed (not a fade's repeats) */
 int brr_menu3d_go;                     /* thunks.asm: draw this object into the layer too */
@@ -108,6 +110,25 @@ static int layer_ready(int sx, int sy)
     return 1;
 }
 
+/* The game's depth buffer for its 320x200 picture (with the game's globals in place) */
+static const uint16_t *game_depth(void)
+{
+    return (const uint16_t *)((uintptr_t)VIEW_BUFFER * 2 + (uintptr_t)(intptr_t)*view_globals[DEPTH_OFFSET]);
+}
+
+/* Whether the game's 3D since the frame's first model (foot_*) is still in its depth buffer */
+static int depth_left(void)
+{
+    const uint16_t *depth = game_depth();
+    uint16_t clear = DEPTH_CLEAR;
+    int x, y;
+    for (y = foot_y0; y <= foot_y1; y++)
+        for (x = foot_x0; x <= foot_x1; x++)
+            if (depth[y * MENU_W + x] != clear)
+                return 1;
+    return 0;
+}
+
 /* brr_hook_menu_object, before each model a menu draws: 1 to draw it into the layer too */
 int __cdecl brr_menu3d_prepare(void)
 {
@@ -126,6 +147,17 @@ int __cdecl brr_menu3d_prepare(void)
         sy--;
     if (sx < 2 || sy < 2 || !layer_ready(sx, sy))
         return 0;
+    if (frame_started == brr_menu3d_frame && foot_x1 >= 0 && !depth_left()) {
+        /* the game's 3D was wiped since the last model, with no picture shown in between: a
+         * new frame (results_enter draws the leader's big car, saves it as the background,
+         * clears the depth and draws the columns before its first picture; the director's
+         * playtest, 2026-11-28, saw the big car's pixels at the vehicles' bottoms) */
+        static int wiped_logged;
+        frame_started = brr_menu3d_frame - 1;
+        if (wiped_logged++ < 3)
+            brr_log("menus: the game's 3D wiped between two models with no picture shown (screen 0x%02X): the layer "
+                    "starts again", SCREEN);
+    }
     if (frame_started != brr_menu3d_frame) {  /* this frame's first model */
         frame_started = brr_menu3d_frame;
         for (y = box_y0; y <= box_y1; y++)
@@ -136,6 +168,9 @@ int __cdecl brr_menu3d_prepare(void)
                 for (x = box_x0; x <= box_x1; x++)
                     layer_depth[y * layer_w + x] = DEPTH_CLEAR;
             }
+        box_x0 = box_y0 = 0;
+        box_x1 = box_y1 = -1;
+        foot_x1 = -1;
         memcpy(s0, VIEW_BUFFER, sizeof s0);
         memcpy(s1, VIEW_BUFFER, sizeof s1);
         memset(covered, 0, sizeof covered);
@@ -192,6 +227,40 @@ void __cdecl brr_menu3d_high_end(void)
             s1[i] = pic[i];
         }
     drawn = 1;
+    {  /* where the game's 3D is now, and so (with a margin) what the layer may hold to clear */
+        const uint16_t *depth = game_depth();
+        uint16_t clear = DEPTH_CLEAR;
+        int x, y, x0 = MENU_W, y0 = MENU_H, x1 = -1, y1 = -1;
+        for (y = 0; y < MENU_H; y++)
+            for (x = 0; x < MENU_W; x++)
+                if (depth[y * MENU_W + x] != clear) {
+                    if (x < x0) x0 = x;
+                    if (x > x1) x1 = x;
+                    if (y < y0) y0 = y;
+                    if (y > y1) y1 = y;
+                }
+        if (x1 >= 0) {
+            foot_x0 = x0;
+            foot_y0 = y0;
+            foot_x1 = x1;
+            foot_y1 = y1;
+            x0 = x0 > MARGIN ? x0 - MARGIN : 0;
+            y0 = y0 > MARGIN ? y0 - MARGIN : 0;
+            x1 = x1 + MARGIN < MENU_W ? x1 + MARGIN : MENU_W - 1;
+            y1 = y1 + MARGIN < MENU_H ? y1 + MARGIN : MENU_H - 1;
+            if (box_x1 < 0) {
+                box_x0 = x0 * layer_sx;
+                box_y0 = y0 * layer_sy;
+                box_x1 = (x1 + 1) * layer_sx - 1;
+                box_y1 = (y1 + 1) * layer_sy - 1;
+            } else {
+                if (x0 * layer_sx < box_x0) box_x0 = x0 * layer_sx;
+                if (y0 * layer_sy < box_y0) box_y0 = y0 * layer_sy;
+                if ((x1 + 1) * layer_sx - 1 > box_x1) box_x1 = (x1 + 1) * layer_sx - 1;
+                if ((y1 + 1) * layer_sy - 1 > box_y1) box_y1 = (y1 + 1) * layer_sy - 1;
+            }
+        }
+    }
 }
 
 /* ---- composing (render.c) ---- */
@@ -237,11 +306,6 @@ int brr_menu3d_compose_begin(const uint8_t *pic, int replaying)
     over_y0 = over_y0 > MARGIN ? over_y0 - MARGIN : 0;
     over_x1 = over_x1 + MARGIN < MENU_W ? over_x1 + MARGIN : MENU_W - 1;
     over_y1 = over_y1 + MARGIN < MENU_H ? over_y1 + MARGIN : MENU_H - 1;
-    /* the next frame clears what this one could have drawn */
-    box_x0 = over_x0 * layer_sx;
-    box_y0 = over_y0 * layer_sy;
-    box_x1 = (over_x1 + 1) * layer_sx - 1;
-    box_y1 = (over_y1 + 1) * layer_sy - 1;
     return 1;
 }
 

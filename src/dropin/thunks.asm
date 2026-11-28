@@ -75,6 +75,7 @@
         extrn   _brr_orig_menu_hotspots:dword
         extrn   _brr_orig_hotspot_draw:dword
         extrn   _brr_orig_text_draw:dword
+        extrn   _brr_orig_font_char:dword, _nav_font_at:near
         extrn   _nav_label_font:near
         extrn   _brr_orig_sprite_draw:dword
         extrn   _nav_sprite_frame:near
@@ -83,7 +84,7 @@
         public  _brr_hook_sound_draw
         extrn   _nav_before_draw:near
         extrn   _nav_after_draw:near
-        public  _brr_hook_hotspot_draw, _brr_hook_label_draw
+        public  _brr_hook_hotspot_draw, _brr_hook_label_draw, _brr_hook_face_draw
         extrn   _brr_present_gdi:near
         extrn   _brr_gdi_present:dword
         extrn   _brr_display_windowed:dword
@@ -471,6 +472,22 @@ _brr_hook_label_draw:
         call    _nav_label_font
         popad
         jmp     dword ptr [_brr_orig_text_draw]
+
+; Site faces_draw_call: network_draw's CALL font_draw_sprite_char (0x412918) of a player-count
+; face (EAX the character, EDX the font: text_font, as the last script text left it; EBX x, ECX
+; y): nav_font_at gives it the font of the row it's in (menunav.c), then font_draw_sprite_char,
+; returning to the game's caller. Every register but EDX as the game's call had them.
+_brr_hook_face_draw:
+        pushad
+        cld
+        push    edx
+        push    ecx
+        push    ebx
+        call    _nav_font_at
+        add     esp, 12
+        mov     dword ptr [esp + 20], eax       ; pushad's EDX
+        popad
+        jmp     dword ptr [_brr_orig_font_char]
 
 ; sound_options_draw's CALL sprite_draw (0x426D48) of a button (EDX its frame, EBX x, ECX y;
 ; sites sound_button_*): the frame nav_sprite_frame gives (its step of the screen's animation

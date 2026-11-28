@@ -29,8 +29,24 @@
  * the ground is nearer than it, the ground painted over an object farther. Its fog follows the
  * view depth z (the draw distance's edge is a band across the view, not a circle: the far
  * passes keep squares by their depth, distance.c, and the game's rings are bands too), rising
- * from FOG_START of the way to the edge to full just before it, faster as it goes. Not in split
- * screen.
+ * from FOG_START of the way to the edge to full just before it, faster as it goes.
+ *
+ * Ground lighting ([display] ground_lighting, experimental; the director, 2026-11-28: the ground
+ * lit by the sun every level has, which only objects used, with hill shadows): the same pass
+ * also draws, for every row, each ground triangle's light into a buffer of its own, blended
+ * from its corners. A corner's light comes from the map (map_light, worked out once per course
+ * from the heights, land_heights 0x487D50, and the sun, the engine's light record 0x44BD8C):
+ * how directly its slope faces the sun, less where a hill between it and the sun shades it
+ * (ground_shadows), as a brightness factor that leaves flat sunlit ground as painted. Site
+ * fog_cell knows each corner's grid point, and so its map point (the walk's camera square, as
+ * the far passes shift it: x = camera + gx - 31, z = camera + 32 - gy). The compose multiplies
+ * the ground's pixels (where the ground is in front of any object) by it, before the fog.
+ *
+ * Split screen (since 2026-11-28, the director: everything single races have): each view (the
+ * game's view_target 1 and 2) has its part of the buffers, at its own place in the view buffer
+ * (the bottom view starts view width x height in), and its own rows; as both views' depths go
+ * to the start of the engine's one depth buffer (engine_set_buffer 0x4406E0), each view's are
+ * copied after its list is painted.
  *
  * Only the rows the fog can reach are drawn, split in bands across the thread pool (threads.c):
  * far things stand on the far ground, which the camera sees above the near ground, so nothing
@@ -38,7 +54,10 @@
  * (full nearness, no fog) needn't be drawn below that strip's lowest far polygon. */
 #include "brrfix.h"
 #include "fixes.h"
+#include <math.h>
 #include <string.h>
+
+double brr_square_root(double v);  /* angles.c */
 
 #define LIST_SENTINEL   ((uint8_t *)G_display_list)
 #define LIST_WRITE      (*(uint8_t *volatile *)G_display_list_next)
@@ -53,6 +72,12 @@
 #define DEPTH_BUFFER    (*(uint16_t *volatile *)G_depth_buffer)
 #define SPLIT_SCREEN    (*(volatile int32_t *)G_view_split)
 #define VIEW_TARGET     (*(volatile int16_t *)G_view_target)
+#define VIEW_BUFFER     (*(uint8_t *volatile *)G_view_buffer)
+#define LAND_HEIGHTS    ((const volatile uint8_t *)G_land_heights)   /* 256 x 256, z x 256 + x; 16 units a step */
+#define SUN_PITCH       (*(volatile int16_t *)(G_light_record + 0x0C))  /* the sun: the light record's pitch, yaw */
+#define SUN_YAW         (*(volatile int16_t *)(G_light_record + 0x0E))
+#define WALK_CAMERA_X   (*(volatile int32_t *)(GAME_CAMERA_POS + 0))   /* the walk's camera square (far passes shift it) */
+#define WALK_CAMERA_Z   (*(volatile int32_t *)(GAME_CAMERA_POS + 8))
 #define SCALE_X         (*(volatile int32_t *)G_proj_scale_x)
 #define SCALE_Y         (*(volatile int32_t *)G_proj_scale_y)
 #define CENTRE_X        (*(volatile int32_t *)G_view_centre_x)
@@ -67,18 +92,28 @@
 #define LIST_MAX_NODES  (BRR_RECORDS + BRR_NODES + 16)
 #define MAX_VIEW_W      8192
 
-int brr_fog_active;      /* the fix is on (features.c, FIX_fog) */
+int brr_fog_active;      /* the ground's pass is on (features.c, FIX_fog): for the fog, ground lighting or both */
+static int fog_on, light_on, shadows_on;  /* what it's for */
 int brr_fog_horizon;     /* the haze below the horizon in the horizon's colour (sky.c) */
 int brr_fog_fade_add;    /* added to the vision distance by the game's fades (site fade_*) */
 
-static uint16_t *ground;  /* per pixel: 2^24 / z of the ground painted there, 0 = none */
-static uint8_t *snap;     /* the picture as the list left it */
+static uint16_t *ground_all;  /* per pixel of the view buffer: 2^24 / z of the ground painted there, 0 = none */
+static uint8_t *snap_all;     /* the picture as each view's list left it */
+static uint16_t *depth_all;   /* split screen: each view's depths, copied */
+static uint16_t *ground;      /* the view being drawn's part of ground_all */
+static uint8_t *light_all;    /* ground lighting: per pixel, the ground's brightness x 128 */
+static uint8_t *light;        /* the view being drawn's part of light_all */
+static uint8_t map_light[256 * 256];  /* per map point: its brightness x 128 (z x 256 + x) */
+static uint32_t map_key = 0xFFFFFFFFu;  /* what map_light was worked out for */
+static uint8_t *corner_light;  /* per landscape record: its two triangles' corners' brightness (6 bytes) */
 static uint8_t table[65536];  /* fog (0-255) by the nearer of 2^24 / z */
-static size_t capacity;
+static size_t capacity, depth_capacity;
 static int table_r0 = -1, table_r1 = -1;
 static int this_view;     /* the fog applies to the view being drawn */
+static int slot;          /* which view: 0 a single view or split screen's top one, 1 the bottom one */
+static size_t view_offset;  /* the view's start in the view buffer */
 static struct {
-    int valid, w, h, stride, rows;
+    int valid, w, h, stride, drawn[2], top[2], rows[2];  /* per view: its first row and its fog's rows */
     const uint8_t *picture;
     const uint16_t *depth;
     uint32_t serial;
@@ -93,11 +128,117 @@ static double scale_x, scale_y, centre_x, centre_y;
 void brr_fog_setup(void)
 {
     brr_fog_active = brr_fix_on(FIX_fog) == 1;
-    brr_fog_horizon = brr_fog_active && cfg.fog_colour == 1;
-    if (brr_fog_active)
+    fog_on = brr_fog_active && cfg.fog;
+    light_on = brr_fog_active && cfg.ground_lighting;
+    shadows_on = light_on && cfg.ground_shadows;
+    brr_fog_horizon = fog_on && cfg.fog_colour == 1;
+    if (fog_on)
         brr_log("fog: distance fog, fading into the %s; the game's own darkening with distance moved past the "
                 "edge (sites fade_*)", brr_fog_horizon ? "horizon's colour (the haze below the horizon too)"
                                                        : "level's haze below the horizon and the sky above it");
+    if (light_on)
+        brr_log("fog: ground lighting from the level's sun (experimental)%s", shadows_on ? ", with hill shadows" : "");
+}
+
+/* ---- ground lighting: the map's light, once per course ---- */
+static int32_t round_int(double v);
+#define LIGHT_AMBIENT 0.45      /* brightness with the sun hidden, before the flat ground's is scaled to 1 */
+#define LIGHT_SUN     0.55      /* and what the sun adds, by the cosine of its angle to the slope */
+#define SHADOW_SOFT   48.0      /* units of hill above the sun's ray for a full shadow (softer edges) */
+#define LIGHT_MOST    1.35      /* the brightest, so sunlit snow and pale ground don't wash out */
+static double sun_x, sun_y, sun_z;      /* towards the sun: x east, y up, z north */
+static int32_t step_x, step_z, step_rise;  /* the march towards the sun: map 16.16 a step, units up a step */
+
+static int height_at(int x, int z)
+{
+    return 16 * LAND_HEIGHTS[(z & 255) * 256 + (x & 255)];
+}
+
+/* The height (units, up) at map position (px, pz) in 16.16, between its square's four corners */
+static int32_t height_between(int32_t px, int32_t pz)
+{
+    int x = px >> 16, z = pz >> 16;
+    int32_t fx = (px & 0xFFFF) >> 4, fz = (pz & 0xFFFF) >> 4;  /* 12 bits */
+    int32_t h00 = height_at(x, z), h10 = height_at(x + 1, z), h01 = height_at(x, z + 1), h11 = height_at(x + 1, z + 1);
+    int32_t top = h00 + ((h10 - h00) * fx >> 12), bottom = h01 + ((h11 - h01) * fx >> 12);
+    return top + ((bottom - top) * fz >> 12);
+}
+
+static void __cdecl light_band(void *ctx, int band, int bands)
+{
+    int z0 = 256 * band / bands, z1 = 256 * (band + 1) / bands, x, z;
+    double flat = LIGHT_AMBIENT + LIGHT_SUN * (sun_y > 0.05 ? sun_y : 0.05);
+    (void)ctx;
+    for (z = z0; z < z1; z++)
+        for (x = 0; x < 256; x++) {
+            int32_t h0 = height_at(x, z);
+            double gx = (height_at(x + 1, z) - height_at(x - 1, z)) / 1024.0;
+            double gz = (height_at(x, z + 1) - height_at(x, z - 1)) / 1024.0;
+            double length = brr_square_root(gx * gx + 1.0 + gz * gz);
+            double facing = (-gx * sun_x + sun_y - gz * sun_z) / length, shade = 0, value;
+            if (facing < 0)
+                facing = 0;
+            if (shadows_on && facing > 0 && step_rise > 0) {  /* a hill between the point and the sun */
+                int32_t px = x << 16, pz = z << 16, ray = h0 + 8, k;
+                for (k = 1; k < 160 && ray < 4096 + 64; k++) {
+                    int32_t over;
+                    px += step_x;
+                    pz += step_z;
+                    ray += step_rise;
+                    over = height_between(px, pz) - ray;
+                    if (over > 0) {
+                        double s = over / SHADOW_SOFT;
+                        if (s > shade)
+                            shade = s;
+                        if (shade >= 1) {
+                            shade = 1;
+                            break;
+                        }
+                    }
+                }
+            }
+            value = (LIGHT_AMBIENT + LIGHT_SUN * facing * (1 - shade)) / flat;
+            value = (value > LIGHT_MOST ? LIGHT_MOST : value) * 128.0;
+            map_light[z * 256 + x] = (uint8_t)(value <= 0 ? 0 : value >= 255 ? 255 : round_int(value));
+        }
+}
+
+/* map_light for the course and sun now, if they've changed (a sample of the heights tells) */
+static void map_light_update(void)
+{
+    uint32_t key = (uint16_t)SUN_PITCH * 65537u ^ (uint16_t)SUN_YAW ^ (uint32_t)shadows_on << 31, i;
+    double pitch, yaw, rise;
+    for (i = 0; i < 65536; i += 61)
+        key = key * 31 + LAND_HEIGHTS[i];
+    if (key == map_key)
+        return;
+    map_key = key;
+    pitch = SUN_PITCH * 3.14159265358979 / 32768.0;
+    yaw = SUN_YAW * 3.14159265358979 / 32768.0;
+    /* the light's forward axis (the third column of its rotation: cos P sin Y, sin P, cos P cos Y,
+     * y down) is the way the light travels; towards the sun is the other way, y up */
+    sun_x = -cos(pitch) * sin(yaw);
+    sun_y = sin(pitch);
+    sun_z = -cos(pitch) * cos(yaw);
+    rise = sun_y > 0.05 ? 256.0 * sun_y / brr_square_root(1.0 - sun_y * sun_y) : 0;
+    step_x = round_int(-sin(yaw) * 32768.0);  /* half a square a step, towards the sun */
+    step_z = round_int(-cos(yaw) * 32768.0);
+    step_rise = round_int(rise);
+    {
+        int bands = brr_threads_bands();
+        int64_t t0 = brr_qpc();
+        uint32_t lit = 0, dark = 0;
+        brr_threads_run(bands > 64 ? 64 : bands, light_band, NULL);
+        for (i = 0; i < 65536; i++) {
+            lit += map_light[i] > 140;
+            dark += map_light[i] < 110;
+        }
+        brr_log("fog: ground lighting: the sun %.1f degrees up, towards %.0f degrees (pitch %d, yaw %d); of the map's "
+                "65536 points %lu brighter and %lu darker than flat ground%s; %ld us",
+                asin(sun_y) * 57.2957795, atan2(sun_x, sun_z) * 57.2957795, (int)SUN_PITCH, (int)SUN_YAW,
+                (unsigned long)lit, (unsigned long)dark, shadows_on ? " (hill shadows)" : "",
+                (long)((brr_qpc() - t0) * 1000000 / brr_qpc_freq()));
+    }
 }
 
 /* The nearest whole number, without the library's slow conversion (|v| < 2^31) */
@@ -112,9 +253,33 @@ static int32_t round_int(double v)
  * game's fades (read during the walk and the list) and the passes below */
 void brr_fog_view_begin(void)
 {
-    this_view = brr_fog_active && !SPLIT_SCREEN && VIEW_TARGET == 0;
-    brr_fog_fade_add = this_view ? FADE_AWAY : 0;
-    frame.valid = 0;
+    int w, h, vh;
+    if (SPLIT_SCREEN) {
+        this_view = brr_fog_active && (VIEW_TARGET == 1 || VIEW_TARGET == 2) && brr_split_picture(&w, &h, &vh);
+        slot = VIEW_TARGET == 2;
+    } else {
+        this_view = brr_fog_active && VIEW_TARGET == 0;
+        slot = 0;
+    }
+    brr_fog_fade_add = this_view && fog_on ? FADE_AWAY : 0;
+    if (this_view && light_on)
+        map_light_update();
+    if (slot == 0) {
+        frame.valid = 0;
+        frame.drawn[0] = frame.drawn[1] = 0;
+    }
+}
+
+/* A landscape record's index in the list's buffer (ours, or the game's), or -1 */
+static int record_index(const uint8_t *record)
+{
+    uint32_t at = (uint32_t)(record - brr_records);
+    if (record >= brr_records && at / 0xBD < BRR_RECORDS)
+        return (int)(at / 0xBD);
+    at = (uint32_t)(record - (const uint8_t *)G_display_records);
+    if (record >= (const uint8_t *)G_display_records && at / 0xBD < 2000)
+        return (int)(at / 0xBD);
+    return -1;
 }
 
 /* Site fog_cell (through brr_hook_add_cell): the record about to be linked into the list */
@@ -122,24 +287,43 @@ void __cdecl brr_fog_cell(void)
 {
     static const int around[4] = {0, 1, 64, 65};
     uint8_t *record = LIST_WRITE;
-    int cell = LANDSCAPE_CELL, t, k, c;
+    int cell = LANDSCAPE_CELL, t, k, c, index = -1, mx = 0, mz = 0;
     if (!this_view || !record || cell < 0 || cell + 65 >= GRID_CORNERS)
         return;
     cells++;
+    if (light_on && corner_light) {  /* the square's map point: grid (gx, gy) is map (cx + gx - 31, cz + 32 - gy) */
+        index = record_index(record);
+        mx = (WALK_CAMERA_X >> 9) + (cell & 63) - 31;
+        mz = (WALK_CAMERA_Z >> 9) + 32 - (cell >> 6);
+    }
     for (t = 0; t < 2; t++) {
         uint8_t *tri = record + (t ? 0x65 : 0x0D);
         int32_t *v = (int32_t *)(tri + 0xC);
-        if (*(const uint32_t *)tri & 0x300)
-            continue;  /* camera-space corners carry their own z */
+        int camera_space = (*(const uint32_t *)tri & 0x300) != 0;
         for (k = 0; k < 3; k++) {
             int32_t z = 0;
+            int found = -1;
             for (c = 0; c < 4; c++) {
-                const int32_t *s = CORNER_SCREEN + (cell + around[c]) * 2;
-                if (s[0] == v[3 * k] && s[1] == v[3 * k + 1]) {
-                    z = CORNER_CAM[(cell + around[c]) * 3 + 2];
-                    break;
+                if (camera_space) {  /* camera-space corners carry their own z: matched for the light only */
+                    const int32_t *q = CORNER_CAM + (cell + around[c]) * 3;
+                    if (q[0] == v[3 * k] && q[1] == v[3 * k + 1] && q[2] == v[3 * k + 2]) {
+                        found = c;
+                        break;
+                    }
+                } else {
+                    const int32_t *q = CORNER_SCREEN + (cell + around[c]) * 2;
+                    if (q[0] == v[3 * k] && q[1] == v[3 * k + 1]) {
+                        z = CORNER_CAM[(cell + around[c]) * 3 + 2];
+                        found = c;
+                        break;
+                    }
                 }
             }
+            if (index >= 0)
+                corner_light[index * 6 + t * 3 + k] = found < 0 ? 128
+                    : map_light[((mz - (found >> 1)) & 255) * 256 + ((mx + (found & 1)) & 255)];
+            if (camera_space)
+                continue;
             if (!z)
                 cells_unmatched++;
             v[3 * k + 2] = z;
@@ -174,6 +358,7 @@ static void make_table(int r0, int r1)
 struct poly {
     int32_t ya[4], yb[4], xa[4], dx[4];  /* each edge from its top corner; dy = yb - ya > 0 */
     double a, b, c;
+    double la, lb, lc;               /* ground lighting: the light across it, la x + lb y + lc */
     int edges, row0, row1, near_only, valid, x_min, x_max;  /* x_min, x_max: the corners' columns */
 };
 static struct poly *polys;      /* two slots per ground record of the list, in its order */
@@ -182,7 +367,7 @@ static uint32_t *poly_rows;     /* each slot's rows, first << 16 | end (0: nothi
 static int fog_rows;            /* rows from the top that can be fogged: down to the lowest far polygon's */
 #define STRIP 16                /* columns per strip of strip_low */
 static int strip_low[MAX_VIEW_W / STRIP + 2];  /* per strip of columns: the lowest row any far polygon reaches */
-static int dirty_rows;          /* rows of the ground buffer the last frame may have written */
+static int dirty_rows[2];       /* rows of each view's part of the ground buffer the last frame may have written */
 static int clear_rows;          /* the rows this frame clears and fills: those, or the fog's if more */
 static uint8_t **records;       /* the list's ground records, in painting order */
 static int record_count, polys_drawn;
@@ -190,7 +375,7 @@ static double z_start;          /* the fog's start: nearer everywhere, a polygon
 
 /* One convex screen polygon (n corners in whole pixels, y down, facing the camera) into its slot,
  * the view depth z at each corner given; w = 2^24 / z is affine across it (from its first three) */
-static void add_polygon(struct poly *q, const int32_t *x, const int32_t *y, const double *z, int n)
+static void add_polygon(struct poly *q, const int32_t *x, const int32_t *y, const double *z, const double *l, int n)
 {
     double det, w[3];
     int32_t ymin = y[0], ymax = y[0];
@@ -205,7 +390,7 @@ static void add_polygon(struct poly *q, const int32_t *x, const int32_t *y, cons
         if (y[i] > ymax) ymax = y[i];
         if (x[i] < q->x_min) q->x_min = x[i];
         if (x[i] > q->x_max) q->x_max = x[i];
-        if (z[i] > z_start)
+        if (z[i] > z_start || light_on)
             q->near_only = 0;
     }
     q->row0 = ymin < 0 ? 0 : ymin;  /* rows from the top corner's to the bottom one's, not included */
@@ -234,6 +419,11 @@ static void add_polygon(struct poly *q, const int32_t *x, const int32_t *y, cons
         q->a = ((w[1] - w[0]) * (y[2] - y[0]) - (w[2] - w[0]) * (y[1] - y[0])) / det;
         q->b = ((double)(x[1] - x[0]) * (w[2] - w[0]) - (double)(x[2] - x[0]) * (w[1] - w[0])) / det;
         q->c = w[0] - q->a * x[0] - q->b * y[0];
+    }
+    if (light_on) {
+        q->la = ((l[1] - l[0]) * (y[2] - y[0]) - (l[2] - l[0]) * (y[1] - y[0])) / det;
+        q->lb = ((double)(x[1] - x[0]) * (l[2] - l[0]) - (double)(x[2] - x[0]) * (l[1] - l[0])) / det;
+        q->lc = l[0] - q->la * x[0] - q->lb * y[0];
     }
     q->valid = 1;
 }
@@ -323,6 +513,22 @@ static void fill_rows(int b0, int b1)
             if (x1 <= x0)
                 continue;
             out = ground + (size_t)row * (size_t)view_stride + x0;
+            if (light_on) {  /* the light along the row, in 16.16 */
+                uint8_t *lo = light + (size_t)row * (size_t)view_stride + x0;
+                double start = (q->la * x0 + q->lb * row + q->lc) * 65536.0, step = q->la * 65536.0;
+                int32_t acc, inc;
+                if (start > 2.0e9) start = 2.0e9;
+                if (start < -2.0e9) start = -2.0e9;
+                if (step > 1.0e8) step = 1.0e8;
+                if (step < -1.0e8) step = -1.0e8;
+                acc = round_int(start);
+                inc = round_int(step);
+                for (k = x1 - x0; k > 0; k--) {
+                    int32_t v = acc >> 16;
+                    *lo++ = (uint8_t)(v > 255 ? 255 : v < 0 ? 0 : v);
+                    acc += inc;
+                }
+            }
             if (q->near_only) {
                 fill16(out, 0xFFFF, (size_t)(x1 - x0));
             } else {
@@ -352,7 +558,7 @@ static void fill_rows(int b0, int b1)
     }
 }
 
-static void triangle(const uint8_t *tri, struct poly *slot);
+static void triangle(const uint8_t *tri, struct poly *slot, const uint8_t *corner);
 
 /* A slice of the list's ground records made into polygons (on any of the pool's threads) */
 static void __cdecl prepare_band(void *ctx, int band, int bands)
@@ -360,9 +566,9 @@ static void __cdecl prepare_band(void *ctx, int band, int bands)
     int k, k0 = record_count * band / bands, k1 = record_count * (band + 1) / bands;
     (void)ctx;
     for (k = k0; k < k1; k++) {
-        int t;
-        triangle(records[k] + 0x0D, &polys[2 * k]);
-        triangle(records[k] + 0x65, &polys[2 * k + 1]);
+        int t, index = light_on && corner_light ? record_index(records[k]) : -1;
+        triangle(records[k] + 0x0D, &polys[2 * k], index >= 0 ? corner_light + index * 6 : NULL);
+        triangle(records[k] + 0x65, &polys[2 * k + 1], index >= 0 ? corner_light + index * 6 + 3 : NULL);
         for (t = 2 * k; t < 2 * k + 2; t++)
             poly_rows[t] = polys[t].valid ? (uint32_t)polys[t].row0 << 16 | (uint32_t)polys[t].row1
                                             | (polys[t].near_only ? 0 : 0x80000000u) : 0;
@@ -382,12 +588,12 @@ static void __cdecl fill_band(void *ctx, int band, int bands)
  * hook wrote, or camera-space corners, projected as engine_draw_polygon does (0x441CF0: x *
  * scale / z + centre, divided as whole numbers) and cut at the near plane as clip_edge_near
  * (0x4433F0) does */
-static void triangle(const uint8_t *tri, struct poly *slot)
+static void triangle(const uint8_t *tri, struct poly *slot, const uint8_t *corner)
 {
     uint32_t type = *(const uint32_t *)tri;
     const int32_t *v = (const int32_t *)(tri + 0xC);
     int32_t x[4], y[4];
-    double z[4], area;
+    double z[4], l[4], area;
     int i, n = 0;
     slot->valid = 0;
     if ((type & 0xFF) != 0 && (type & 0xFF) != 3 && (type & 0xFF) != 4)
@@ -397,6 +603,7 @@ static void triangle(const uint8_t *tri, struct poly *slot)
             x[i] = v[3 * i];
             y[i] = v[3 * i + 1];
             z[i] = v[3 * i + 2];
+            l[i] = corner ? corner[i] : 128;
             if (x[i] > 1000000 || x[i] < -1000000 || y[i] > 1000000 || y[i] < -1000000)
                 return;
         }
@@ -409,6 +616,7 @@ static void triangle(const uint8_t *tri, struct poly *slot)
             if (in_p) {
                 x[n] = p[0] * sx / p[2] + cx;
                 y[n] = p[1] * sy / p[2] + cy;
+                l[n] = corner ? corner[i] : 128;
                 z[n++] = p[2];
             }
             if (in_p != in_q) {
@@ -418,6 +626,12 @@ static void triangle(const uint8_t *tri, struct poly *slot)
                 int32_t ny = round_int(floor_div((double)(in[1] - out[1]) * t)) + out[1];
                 x[n] = nx * sx / (int32_t)NEAR_Z + cx;
                 y[n] = ny * sy / (int32_t)NEAR_Z + cy;
+                if (corner) {  /* the light where the edge meets the near plane */
+                    double l_out = corner[in_p ? (i + 1) % 3 : i], l_in = corner[in_p ? i : (i + 1) % 3];
+                    l[n] = l_out + (l_in - l_out) * t / 65536.0;
+                } else {
+                    l[n] = 128;
+                }
                 z[n++] = NEAR_Z;
             }
         }
@@ -430,7 +644,7 @@ static void triangle(const uint8_t *tri, struct poly *slot)
         area += (double)x[i] * y[(i + 1) % n] - (double)x[(i + 1) % n] * y[i];
     if (area <= 0)
         return;  /* a back face: poly_cull_visible 0x445E20 drops it */
-    add_polygon(slot, x, y, z, n);
+    add_polygon(slot, x, y, z, l, n);
 }
 
 /* Site display_list_call, before display_list_draw (after horizon culling): the ground's
@@ -450,7 +664,8 @@ void __cdecl brr_fog_pass(void)
     scale_y = SCALE_Y;
     centre_x = CENTRE_X;
     centre_y = CENTRE_Y;
-    need = (size_t)view_stride * (size_t)view_h;
+    view_offset = SPLIT_SCREEN && VIEW_PICTURE > VIEW_BUFFER ? (size_t)(VIEW_PICTURE - VIEW_BUFFER) : 0;
+    need = view_offset + (size_t)view_stride * (size_t)view_h;
     if (view_w <= 0 || view_h <= 0 || view_w > MAX_VIEW_W || view_stride < view_w || scale_x <= 0 || scale_y <= 0
         || depth <= 2)
         return;
@@ -464,17 +679,35 @@ void __cdecl brr_fog_pass(void)
         }
     }
     if (need > capacity) {
-        if (ground)
-            HeapFree(GetProcessHeap(), 0, ground);
-        if (snap)
-            HeapFree(GetProcessHeap(), 0, snap);
-        dirty_rows = 1 << 15;
-        ground = (uint16_t *)HeapAlloc(GetProcessHeap(), 0, need * 2);
-        snap = (uint8_t *)HeapAlloc(GetProcessHeap(), 0, need);
-        capacity = ground && snap ? need : 0;
+        if (ground_all)
+            HeapFree(GetProcessHeap(), 0, ground_all);
+        if (snap_all)
+            HeapFree(GetProcessHeap(), 0, snap_all);
+        if (light_all)
+            HeapFree(GetProcessHeap(), 0, light_all);
+        dirty_rows[0] = dirty_rows[1] = 1 << 15;
+        ground_all = (uint16_t *)HeapAlloc(GetProcessHeap(), 0, need * 2);
+        snap_all = (uint8_t *)HeapAlloc(GetProcessHeap(), 0, need);
+        light_all = light_on ? (uint8_t *)HeapAlloc(GetProcessHeap(), 0, need) : NULL;
+        capacity = ground_all && snap_all && (light_all || !light_on) ? need : 0;
         if (!capacity)
             return;
     }
+    if (light_on && !corner_light) {
+        corner_light = (uint8_t *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, (size_t)BRR_RECORDS * 6);
+        if (!corner_light)
+            return;
+    }
+    if (SPLIT_SCREEN && need > depth_capacity) {
+        if (depth_all)
+            HeapFree(GetProcessHeap(), 0, depth_all);
+        depth_all = (uint16_t *)HeapAlloc(GetProcessHeap(), 0, need * 2);
+        depth_capacity = depth_all ? need : 0;
+        if (!depth_capacity)
+            return;
+    }
+    ground = ground_all + view_offset;
+    light = light_all ? light_all + view_offset : NULL;
     /* full at the edge: the far passes keep squares whose centre is within the distance (a
      * square's nearest part 106 units nearer), the game's rings end 1 square either side of it */
     r1 = far_passes ? depth * 512 - 192 : depth * 512 - 768;
@@ -515,8 +748,10 @@ void __cdecl brr_fog_pass(void)
                     strip_low[b] = low;
         }
         fog_rows = fog_rows ? (fog_rows + 2 < view_h ? fog_rows + 2 : view_h) : 0;
+        if (light_on)
+            fog_rows = view_h;  /* ground lighting: every row, near ground with its own distance */
         /* near ground needn't be recorded below everything far in its columns */
-        for (k = 0; k < 2 * record_count; k++) {
+        for (k = 0; k < 2 * record_count && !light_on; k++) {
             uint32_t r = poly_rows[k];
             int row0 = (int)(r >> 16 & 0x7FFF), row1 = (int)(r & 0xFFFF), s0, s1, low = 0;
             if (!r || (r & 0x80000000u))
@@ -533,10 +768,10 @@ void __cdecl brr_fog_pass(void)
                 row1 = low;
             poly_rows[k] = row1 > row0 ? (uint32_t)row0 << 16 | (uint32_t)row1 : 0;
         }
-        clear_rows = dirty_rows > fog_rows ? dirty_rows : fog_rows;
+        clear_rows = dirty_rows[slot] > fog_rows ? dirty_rows[slot] : fog_rows;
         if (clear_rows > view_h)
             clear_rows = view_h;
-        dirty_rows = fog_rows;
+        dirty_rows[slot] = fog_rows;
         timed_triangles += (uint32_t)polys_drawn;
         filling = brr_qpc();
         if (bands > clear_rows / 8)
@@ -560,30 +795,44 @@ void __cdecl brr_fog_pass(void)
 void __cdecl brr_fog_drawn(void)
 {
     int64_t started = brr_qpc();
+    int w, h, vh;
     if (!this_view || !capacity || view_w != VIEW_W || view_h != VIEW_H)
         return;
-    memcpy(snap, VIEW_PICTURE, (size_t)view_stride * (size_t)fog_rows);
+    memcpy(snap_all + view_offset, VIEW_PICTURE, (size_t)view_stride * (size_t)fog_rows);
+    if (SPLIT_SCREEN) {  /* the next view's depths go to the same place */
+        if (!depth_capacity || !DEPTH_BUFFER || !brr_split_picture(&w, &h, &vh))
+            return;
+        memcpy(depth_all + view_offset, DEPTH_BUFFER, (size_t)view_stride * (size_t)fog_rows * 2);
+        frame.picture = VIEW_BUFFER;
+        frame.depth = depth_all;
+        frame.w = w;
+        frame.h = h;
+    } else {
+        frame.picture = VIEW_PICTURE;
+        frame.depth = DEPTH_BUFFER;
+        frame.w = view_w;
+        frame.h = view_h;
+    }
     t_copy += brr_qpc() - started;
     timed_frames++;
-    frame.picture = VIEW_PICTURE;
-    frame.depth = DEPTH_BUFFER;
-    frame.w = view_w;
-    frame.h = view_h;
     frame.stride = view_stride;
-    frame.rows = fog_rows;
-    frame.serial++;
+    frame.drawn[slot] = 1;
+    frame.top[slot] = (int)(view_offset / (size_t)view_stride);
+    frame.rows[slot] = fog_rows;
+    if (slot == 0)
+        frame.serial++;
     frame.valid = frame.depth != NULL;
-    if (cfg.debug_fog_log > 0 && frame.valid) {
-        static const int at[5][2] = {{50, 85}, {78, 62}, {50, 50}, {25, 40}, {85, 30}};
+    if (cfg.debug_fog_log > 0 && frame.valid && *GAME_TICK_COUNT >= cfg.debug_shot_tick) {  /* tests: from shot_tick's frame */
+        static const int at[7][2] = {{50, 85}, {78, 62}, {50, 50}, {25, 40}, {85, 30}, {32, 35}, {35, 34}};
         int i;
         cfg.debug_fog_log--;
-        for (i = 0; i < 5; i++) {
+        for (i = 0; i < 7; i++) {
             int x = view_w * at[i][0] / 100, y = view_h * at[i][1] / 100;
             size_t k = (size_t)y * (size_t)view_stride + (size_t)x;
-            uint32_t g = ground[k], d = frame.depth[k];
+            uint32_t g = ground[k], d = frame.depth[view_offset + k];
             uint32_t w = g > d * 8 ? g : d * 8;
             brr_log("fog check: pixel %d,%d colour %u: ground %lu, depth %lu (x 8: %lu): fog %u", x, y,
-                    (unsigned)snap[k], (unsigned long)g, (unsigned long)d, (unsigned long)d * 8,
+                    (unsigned)snap_all[view_offset + k], (unsigned long)g, (unsigned long)d, (unsigned long)d * 8,
                     w < 65536 ? (unsigned)table[w] : 0u);
         }
     }
@@ -598,13 +847,19 @@ uint32_t brr_fog_serial(void)
  * view the passes above saw */
 int brr_fog_frame(const uint8_t *origin, int w, int h, int pitch, struct brr_fog_view *out)
 {
+    int i;
     if (!frame.valid || origin != frame.picture || w != frame.w || h != frame.h || pitch != frame.stride)
         return 0;
-    out->ground = ground;
-    out->rows = frame.rows;
+    out->ground = ground_all;
     out->depth = frame.depth;
-    out->snap = snap;
+    out->snap = snap_all;
     out->table = table;
+    out->light = light_on ? light_all : NULL;
+    out->fog_on = fog_on;
+    for (i = 0; i < 2; i++) {
+        out->y0[i] = frame.drawn[i] ? frame.top[i] : 0;
+        out->y1[i] = frame.drawn[i] ? frame.top[i] + frame.rows[i] : 0;
+    }
     return 1;
 }
 

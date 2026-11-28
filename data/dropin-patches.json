@@ -288,6 +288,18 @@
    "patch": "menu_draw_group's CALL menu_hotspot_draw (0x427C7C, the hotspot's index in AX) -> CALL brr_hook_hotspot_draw: the joystick menu navigation notes what was drawn (another mode's buttons aren't), gives the selected item's texts their font and its animated sprites their frame of the moment it was selected (they stop shimmering), leaves out the pointer while the joystick has the menus, and notes where each text ends (the pointer goes 3/4 along; menunav.c)"
   },
   {
+   "name": "faces_draw_call",
+   "fix": "menu_nav",
+   "address": "0x409C9C",
+   "original": "E8 77 8C 00 00",
+   "code": [
+    {
+     "call": "brr_hook_face_draw"
+    }
+   ],
+   "patch": "network_draw's CALL font_draw_sprite_char (0x412918) of the multi-player screen's player-count faces (character 0x9D in text_font, the font the last script text left: MODEM's, as its group is drawn after the Players row's) -> CALL brr_hook_face_draw: while the joystick has the menus, each face takes the font of the row it's in (Players) as drawn this frame, so it stops or animates with that row (menunav.c nav_font_at)"
+  },
+  {
    "name": "label_draw_call",
    "fix": "menu_nav",
    "address": "0x40B4A4",

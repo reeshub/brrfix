@@ -41,6 +41,11 @@
 #define REACH 94                    /* squares either side of the camera considered (60 x 1.5 + 4) */
 #define SIDE (2 * REACH + 1)
 #define WINDOW 61                   /* squares per window side: grid 1..61, corners up to 62 */
+/* The squares wanted beyond the near pass: their centres up to SIDE_SPARE units outside the
+ * field of view's sides and from NEAREST deep (the director, 2026-11-28: ground still popped in
+ * at the screen's edges on Kenya's tight turns; 2 squares and 2 squares out before) */
+#define SIDE_SPARE 1536.0           /* 3 squares */
+#define NEAREST    (-256.0)         /* half a square behind the camera: a square's front still shows */
 
 /* The display list's two buffers, bigger (patch group big_lists, always with the Modern renderer; sites
  * record_* and node_*): the game's 2,000 landscape records of 0xBD bytes (0x4CA430; its walk
@@ -86,18 +91,17 @@ static int cone_setup(struct cone *v, int square_x, int square_z, int ring)
     v->square_x = square_x;
     v->square_z = square_z;
     v->ring = ring;
-    /* centre in front, within the far distance and the field of view (with a square and a half
-     * to spare at the sides), from the game's camera matrix */
+    /* centre in front (or just behind), within the far distance and the field of view (with
+     * SIDE_SPARE at the sides), from the game's camera matrix */
     v->row_x = sqrt((double)v->m[0] * v->m[0] + (double)v->m[1] * v->m[1] + (double)v->m[2] * v->m[2]);
     v->row_z = sqrt((double)v->m[6] * v->m[6] + (double)v->m[7] * v->m[7] + (double)v->m[8] * v->m[8]);
     if (v->row_x <= 0 || v->row_z <= 0)
         return 0;
     v->ratio = (double)HALF_WIDTH / FOCAL_X;
-    /* from 2 squares out, so that wider views get the sides the near pass's 4:3-shaped area
-     * leaves out, even turning (it was 8, and before that ring - 6, 19); each square drawn by
-     * its own distance's routine (the near ones with near-plane clipping), with 2 squares to
-     * spare at the field of view's sides */
-    v->nearest = 2 * 512.0;
+    /* from NEAREST, so that wider views get the sides the near pass's 4:3-shaped area leaves
+     * out, even turning (it was 2 squares, before that 8, and before that ring - 6, 19); each
+     * square drawn by its own distance's routine (the near ones with near-plane clipping) */
+    v->nearest = NEAREST;
     v->furthest = brr_far_distance * 512.0 + 256;
     if (!ring_ready) {
         int a, b;
@@ -119,7 +123,7 @@ static uint8_t square_wanted(const struct cone *v, int dx, int dz, double *depth
     double side = (v->m[0] * rel_x + v->m[1] * rel_y + v->m[2] * rel_z) / v->row_x;
     int square_ring;
     *depth_out = depth;
-    if (!(depth >= v->nearest && depth <= v->furthest && fabs(side) <= depth * v->ratio + 1024))
+    if (!(depth >= v->nearest && depth <= v->furthest && fabs(side) <= depth * v->ratio + SIDE_SPARE))
         return 0;
     square_ring = ring_of[dz < 0 ? -dz : dz][dx < 0 ? -dx : dx];
     if (square_ring > v->ring)
@@ -161,8 +165,8 @@ static int row_span(const struct cone *v, int dz, int *lo_out, int *hi_out)
     double e = (v->m[0] * rel_x + v->m[1] * rel_y + v->m[2] * rel_z) / v->row_x, c = v->m[0] * 512.0 / v->row_x;
     double lo = -REACH, hi = REACH;
     if (!narrow(-a, b - v->nearest, &lo, &hi) || !narrow(a, v->furthest - b, &lo, &hi)
-        || !narrow(c - v->ratio * a, 1024 + v->ratio * b - e, &lo, &hi)
-        || !narrow(-c - v->ratio * a, 1024 + v->ratio * b + e, &lo, &hi))
+        || !narrow(c - v->ratio * a, SIDE_SPARE + v->ratio * b - e, &lo, &hi)
+        || !narrow(-c - v->ratio * a, SIDE_SPARE + v->ratio * b + e, &lo, &hi))
         return 0;
     if (lo > hi + 6)
         return 0;

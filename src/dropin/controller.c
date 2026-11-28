@@ -872,9 +872,58 @@ static void pads_before_joystick(void)
         check_vehicles();
 }
 
+/* [controller] player1, player2 (Big Red Launcher's Controller tab; the director, 2026-11-28):
+ * each player's controls, set as the main menu follows the name screen, the player's config (its
+ * saved controls among them) having just been loaded (name_entry_finish 0x409AF4,
+ * name_entry_answer_new 0x409BC4), so the game's own controls menu can still change them for
+ * the session. Controller: the next joystick, player 1 JS1, player 2 JS2 (or JS1 if player 1 is on
+ * the keys: pads become JS1 and JS2 in the order they're first used); keyboard: the keys (type
+ * 0); auto: player 1 on JS1 if a pad or a Windows joystick is connected, player 2 on the keys. */
+static int any_joystick(void)
+{
+    JOYINFOEX info;
+    int i;
+    for (i = 0; i < SLOTS; i++)
+        if (slot_connected[i])
+            return 1;
+    for (i = 0; i < 2; i++)  /* the game's two joysticks, as Windows numbers them */
+        if (joystick_read(i, JOY_RETURNALL, &info) == JOYERR_NOERROR)
+            return 1;
+    return 0;
+}
+
+static void players_preset(void)
+{
+    static uint16_t last = 0xFFFF;
+    uint16_t now = *SCREEN;
+    int p;
+    if (now == last)
+        return;
+    if (last == 0x0F) {
+        int pad = -1, sticks = 0;
+        for (p = 0; p < 2; p++) {
+            int want = cfg.player_controls[p], type;
+            if (want == 2) {
+                if (pad < 0)
+                    pad = any_joystick();
+                want = p == 0 && pad;
+            }
+            type = want ? ++sticks : 0;
+            if (PLAYER_TYPE(p) != type)
+                brr_log("controller: player %d's controls set to %s ([controller] player%d=%s; the game's were type %d)",
+                        p + 1, type == 1 ? "JS1" : type == 2 ? "JS2" : "the keys", p + 1,
+                        cfg.player_controls[p] == 1 ? "controller" : cfg.player_controls[p] == 0 ? "keyboard" : "auto",
+                        PLAYER_TYPE(p));
+            PLAYER_TYPE(p) = (uint8_t)type;
+        }
+    }
+    last = now;
+}
+
 /* run_screen_frame's per-tick call to joystick_to_keys (site joystick_call; thunks.asm), before it */
 void __cdecl brr_before_joystick(void)
 {
+    players_preset();
     if (cfg.debug_log_joysticks)
         log_joysticks();
     pads_before_joystick();

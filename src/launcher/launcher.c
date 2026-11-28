@@ -33,6 +33,7 @@
 #include <commctrl.h>
 #include <shlobj.h>
 #include <shellapi.h>
+#include <mmsystem.h>
 #include <stddef.h>
 #include <string.h>
 #include "resource.h"
@@ -385,6 +386,8 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_SORT_FOOT:
     case IDC_CLOSE_GAPS:
     case IDC_HORIZON:
+    case IDC_GROUND_LIGHT:
+    case IDC_GROUND_SHADOWS:
     case IDC_DATA_NOTE:
     case IDC_DATA_GROUP:
     case IDC_DATA_GAPS:
@@ -416,6 +419,46 @@ static int hidden_by_choice(HWND dialog, int id)
         return !fresh;
     }
     return 0;
+}
+
+/* The controllers connected now, for the Controller tab's Player 1 and Player 2 (the director,
+ * 2026-11-28: detected as the launcher opens): Windows' joysticks (every XInput pad is one
+ * too), or failing those the XInput pads (Proton lists each pad twice there, so they're only
+ * the fallback). Looked up at run time, so the imports stay Windows 95's. */
+typedef UINT (WINAPI *joy_devs_fn)(void);
+typedef MMRESULT (WINAPI *joy_pos_fn)(UINT, JOYINFOEX *);
+typedef DWORD (WINAPI *xinput_state_fn)(DWORD, void *);
+static int count_controllers(void)
+{
+    static const char *const xinputs[] = {"xinput1_4.dll", "xinput1_3.dll", "xinput9_1_0.dll"};
+    HMODULE winmm = LoadLibraryA("winmm.dll");
+    int n = 0, i;
+    if (winmm) {
+        joy_devs_fn devs = (joy_devs_fn)GetProcAddress(winmm, "joyGetNumDevs");
+        joy_pos_fn pos = (joy_pos_fn)GetProcAddress(winmm, "joyGetPosEx");
+        UINT count = devs && pos ? devs() : 0, j;
+        for (j = 0; j < count && j < 16; j++) {
+            JOYINFOEX info;
+            memset(&info, 0, sizeof info);
+            info.dwSize = sizeof info;
+            info.dwFlags = JOY_RETURNALL;
+            if (pos(j, &info) == JOYERR_NOERROR)
+                n++;
+        }
+    }
+    for (i = 0; !n && !windows_9x && i < (int)(sizeof xinputs / sizeof xinputs[0]); i++) {
+        HMODULE x = LoadLibraryA(xinputs[i]);
+        xinput_state_fn get = x ? (xinput_state_fn)GetProcAddress(x, "XInputGetState") : NULL;
+        DWORD slot;
+        unsigned char state[16];
+        if (!get)
+            continue;
+        for (slot = 0; slot < 4; slot++)
+            if (get(slot, state) == 0)
+                n++;
+        break;
+    }
+    return n;
 }
 
 /* a control's place, in dialog units */
@@ -516,8 +559,8 @@ static void fill_resolutions(HWND dialog, const char *value)
 
 /* Native widescreen in effect: Max in full screen with Native widescreen ticked, on a screen
  * wider than 4:3. The pictures then have the screen's shape, so cnc-ddraw keeps it (save); the
- * 4:3 content in them (the menus, the races' 1996 vertical stretch, the HUD) is drawn at the
- * 1996 monitor's shape already, so Scaling aspect has nothing to do (the director, 2026-11-27). */
+ * 4:3 content in them (the menus, the races' 1996 vertical stretch) is drawn at the 1996
+ * monitor's shape already, and the HUD with square pixels, so Scaling aspect has nothing to do (the director, 2026-11-27). */
 static int native_widescreen(HWND dialog)
 {
     return new_renderer(dialog) && !lstrcmpiA(chosen(dialog, IDC_MODE, modes), "fullscreen")
@@ -560,6 +603,7 @@ static void update_enabled(HWND dialog)
     /* the fog's colour is the fog's */
     enable(dialog, IDC_FOG_COLOUR_LABEL, checked(dialog, IDC_FOG));
     enable(dialog, IDC_FOG_COLOUR, checked(dialog, IDC_FOG));
+    enable(dialog, IDC_GROUND_SHADOWS, checked(dialog, IDC_GROUND_LIGHT));
     /* the curve is the interpolation's */
     enable(dialog, IDC_INTERP_CURVE, checked(dialog, IDC_INTERP));
     /* the Modern renderer's window (cnc-ddraw's) */
@@ -619,6 +663,10 @@ static const struct { int id; const char *text; } tips[] = {
                     "showing through the hills in front of them."},
     {IDC_CLOSE_GAPS, "Pieces the level designers placed a hair apart (Italy's tunnels, the start's billboards) drawn "
                      "together, and polygon edges worked out exactly: fewer slits of sky."},
+    {IDC_GROUND_LIGHT, "Experimental: the ground lit by the level's own sun, as trees, buildings and trucks are: "
+                       "slopes facing the sun brighter, slopes facing away darker, flat ground as painted."},
+    {IDC_GROUND_SHADOWS, "With Ground lighting: hills cast shadows on the ground behind them, from the level's sun "
+                         "(low on most courses, so the shadows are long)."},
     {IDC_HORIZON, "Experimental: skips drawing ground and objects that nearer hills will cover anyway. The same "
                   "picture; it saves about as much time as it takes on a fast PC, perhaps more on a slower one at a "
                   "high resolution. Needs Close gaps."},
@@ -674,9 +722,13 @@ static const struct { int id; const char *text; } tips[] = {
     {IDC_VOLUME, "Music volume, on top of the game's own CD volume option."},
     {IDC_FOLDER, "The folder with the ripped tracks: Music next to the launcher, or a full path."},
     {IDC_BROWSE, "Choose the folder with the ripped tracks."},
-    {IDC_PAD, "Use an Xbox-style pad, or another pad Windows reads, as the game's joystick (choose the joystick in the "
-              "game's controls menu). The D-pad steers too."},
+    {IDC_PAD, "Use an Xbox-style pad, or another pad Windows reads, as the game's joystick (Players, below, chooses "
+              "who uses it). The D-pad steers too."},
     {IDC_JOYCPL, "Opens Windows' game controller settings, to set up and calibrate a joystick or pad."},
+    {IDC_PLAYER1, "Player 1's controls in the game: Controller (joystick 1) or Keyboard. Set from the controllers "
+                  "connected when the launcher opens; you can still change them in the game's Options, Joysticks."},
+    {IDC_PLAYER2, "Player 2's controls in the game (split screen): Controller (joystick 2) or Keyboard. Set from the "
+                  "controllers connected when the launcher opens; you can still change them in the game."},
     {IDC_PADDB, "Opens github.com/mdqinc/SDL_GameControllerDB, the community's list of which button is which on "
                 "hundreds of pads, which the launcher uses for pads without XInput."},
     {IDC_LANGUAGE, "The game's language, as in its window's Language menu."},
@@ -1071,6 +1123,11 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
         set_title(dialog);
         show_version(dialog);
         load(dialog, FROM_FILES);
+        {  /* each player's controls from the controllers connected now (changeable before Play) */
+            int pads = count_controllers();
+            fill(dialog, IDC_PLAYER1, player_controls, pads >= 1 ? "controller" : "keyboard");
+            fill(dialog, IDC_PLAYER2, player2_controls, pads >= 2 ? "controller" : "keyboard");
+        }
         add_tips(dialog);
         if (windows_9x) {  /* no cnc-ddraw (DirectDraw does full screen itself), no XInput, no new renderer */
             hide_for_good(dialog, IDC_RENDERER);
@@ -1090,6 +1147,11 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
             /* the note in a group of two rows (menu navigation, which works with a 1996
              * joystick too, is on the Menus tab) */
             place(dialog, IDC_PAD_GROUP, 12, 24, 300, 44);
+            place(dialog, IDC_PLAYERS_GROUP, 12, 72, 300, 30);  /* under it, as the pad's rows are hidden */
+            place(dialog, IDC_PLAYER1_LABEL, 18, 86, 44, 8);
+            place(dialog, IDC_PLAYER1, 64, 84, 70, 60);
+            place(dialog, IDC_PLAYER2_LABEL, 180, 86, 44, 8);
+            place(dialog, IDC_PLAYER2, 226, 84, 70, 60);
         } else
             hide_for_good(dialog, IDC_PAD_NOTE);
         /* under Proton, Steam Input sets up controllers */
@@ -1147,6 +1209,7 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
         case IDC_NITRO_RUMBLE:
         case IDC_MENU_NAV:
         case IDC_FOG:
+        case IDC_GROUND_LIGHT:
         case IDC_DATA_TEST1:
         case IDC_DATA_CITY3:
             update_enabled(dialog);

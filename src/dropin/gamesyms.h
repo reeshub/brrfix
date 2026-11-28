@@ -13,6 +13,7 @@
 #define G_file_open 0x411B78  /* Opens a game file for reading after file_patch_lookup: a plain file (handle 0x452638, size to... */
 #define G_file_load_direct 0x4120B8  /* Loads a whole file straight from disk into new memory, bypassing PATCHES.TXT and any open... */
 #define G_text_draw 0x4124A0  /* Draws a text entry: @X position, @C colour ramp, @F font, @M another entry's text; stops at NUL... */
+#define G_font_draw_sprite_char 0x412918  /* Draws character EAX in sprite font EDX (a .SPR bank in fonts 0x44B61C; character map at... */
 #define G_menu_background_save 0x412EAC  /* Copies the view buffer (0x44BE68, width x height) to the menu background (0x44BDAC) once a... */
 #define G_replay_draw 0x4131DC  /* Screen 0x83 (RECOSCN.SCN, the developers' Black Box Recorder; -REC) draw callback: run once per... */
 #define G_replay_tick 0x413400  /* Screen 0x83 (RECOSCN.SCN, the developers' Black Box Recorder; -REC) tick callback, once per 70... */
@@ -130,6 +131,7 @@
 #define G_credits_line 0x44BCE0  /* Index n of the next credits line (CRED_n, 0-27; KNOWLEDGE) */
 #define G_credits_last_tick 0x44BCE4  /* tick_count when the ticker last changed line; credits_tick calls credits_next 128 ticks later */
 #define G_always_sprites 0x44BD88  /* ALWAYS.SPR sprite bank from ALWAYS.WAP (game_load_sprites); sprite 0x11 is the credits ticker's box */
+#define G_light_record 0x44BD8C  /* The sun: the engine's only light, a 0x20-byte engine object added by engine_setup_light_view... */
 #define G_draw_fade 0x44BD9F  /* The sun's intensity, 0-255: byte +0x13 of the light record 0x44BD8C, which the engine reads... */
 #define G_menu_background 0x44BDAC  /* Pointer to the menu background copy (view-sized; menu_background_save, menu_background_restore) */
 #define G_shape_info 0x44BDB0  /* Pointer to the array of 0x76-byte .FT records, one per shape slot (shape_load); a record starts... */

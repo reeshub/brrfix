@@ -93,6 +93,8 @@ struct brr_config {
     int debug_log_mouse;     /* log mouse positions in a window (tests) */
     int music, music_volume, music_follow_game;  /* [music] */
     int controller, pad_deadzone, pad_sensitivity, pad_curve, pad_triggers, pad_analogue;  /* [controller] */
+    int player_controls[2];         /* [controller] player1, player2: 0 keyboard, 1 controller, 2 auto */
+    int ground_lighting, ground_shadows;  /* [display]: the ground lit by the level's sun, with hill shadows (fog.c) */
     int pad_vibration, pad_nitro_rumble;        /* [controller] vibration (a buzz on damage), nitro_rumble */
     int pad_damage_strength, pad_nitro_strength; /* % of the motors: vibration_intensity, and half of it */
     int debug_pad_test;      /* tests: a simulated pad (half right, full throttle) */
@@ -132,7 +134,8 @@ struct brr_config {
     int debug_lod_log;              /* tests: each model's level-of-detail distances, once (render.c) */
     int debug_sound_log;            /* tests: each vehicle's pan and distance every 2 s (sound.c) */
     int debug_horizon_log;          /* tests: N: the coverage line for N frames from tick 300; 999: no culling, timed (horizon.c) */
-    int debug_fog_log;              /* tests: N: the fog's distances at five pixels for N frames (fog.c) */
+    int debug_light_check;          /* tests: the pixels ground lighting lights, in magenta (render.c) */
+    int debug_fog_log;              /* tests: N: the ground pass's distances at seven pixels for N frames from [debug] shot_tick (fog.c) */
     int debug_shot_tick;            /* tests: save the full-colour picture at this race tick */
     int debug_threads_check;        /* tests: each picture composed again on one thread and compared (render.c) */
     int debug_shot_every, debug_shot_count;  /* tests: a series of pictures (and sky models), every N race ticks */
@@ -226,7 +229,13 @@ extern char brr_data_list[MAX_PATH];   /* the patch list the game reads (site da
 extern int brr_data_active;            /* copies made: the game reads them */
 extern int brr_data_gaps_everywhere;   /* close_gaps' copy of every level's MAP.DAT is read */
 /* fog.c: distance fog (the Modern renderer) */
-struct brr_fog_view { const uint16_t *ground, *depth; const uint8_t *snap, *table; int rows; };  /* rows: the fog's, from the top */
+struct brr_fog_view {                     /* fog.c's ground pass, for the compose (render.c) */
+    const uint16_t *ground, *depth;
+    const uint8_t *snap, *table;
+    const uint8_t *light;                 /* ground lighting: the ground's brightness x 128, or NULL */
+    int fog_on;
+    int y0[2], y1[2];                     /* each view's rows the buffers hold, y0 to y1 - 1 */
+};
 extern int brr_fog_active, brr_fog_horizon, brr_fog_fade_add;
 void brr_fog_setup(void);
 int brr_horizon_wanted(void);              /* horizon.c: horizon culling is on */
@@ -479,6 +488,7 @@ void brr_hook_menu_hotspots(void);
 extern uint32_t brr_orig_hotspot_draw, brr_orig_sprite_draw, brr_orig_text_draw;
 void brr_hook_hotspot_draw(void);              /* site hotspot_draw_call */
 void brr_hook_label_draw(void);                /* site label_draw_call */
+void brr_hook_face_draw(void);                 /* site faces_draw_call */
 void brr_sound_sprite_down(void);              /* sites sound_button_*: frame base - step */
 void brr_sound_sprite_up(void);                /* base + step */
 void brr_sound_sprite_up2(void);               /* base + 2 x step */

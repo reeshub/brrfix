@@ -16,10 +16,12 @@
  * moving dots) adds its visible pixels to the element's box. When the race picture is
  * composed (render.c), each layer is laid over it enlarged by whole numbers (with
  * [display] hud_size=small, the default, about a 400th of the picture's height; large, a
- * 200th, as the 1996 low resolution filled the screen; with hud_aspect43=1 the columns
- * nearest the 4:3 monitor's shape, pixels 1.2 times taller than wide), and placed by its box:
+ * 200th, as the 1996 low resolution filled the screen; square, as the race picture's pixels
+ * are: the director, 2026-11-28, found the 4:3 monitor's shape, 1.2 times taller than wide,
+ * stretched), and placed by its box:
  * the map at the top left and the place at the top right, the same margin from each edge; the
- * nitro and the laps right-aligned with the place below it, evenly spaced; the messages and
+ * nitro and the laps right-aligned with the place below it, the nitro about halfway between
+ * them (the director, 2026-11-28: it sat too low); the messages and
  * the ticker centred at the top; the playback icon at the bottom left. The map is the same
  * scale as the rest (the director, 2026-11-24: twice the rest's, from 2026-11-16, was too big).
  * The 3D view itself never holds the HUD.
@@ -53,8 +55,9 @@
 #define HUD_H 200
 #define HUD_PIXELS (HUD_W * HUD_H)
 #define MARGIN 8                   /* HUD pixels from the picture's edges (to the art's light pixels) */
-#define GAP_PLACE 7                /* HUD pixels under the place, before the nitro */
-#define GAP 4                      /* HUD pixels between the nitro and the laps */
+#define GAP_PLACE 4                /* HUD pixels under the tallest place (3rd-5th), before the nitro */
+#define GAP 7                      /* HUD pixels between the nitro and the laps: the nitro halfway
+                                    * between a 2nd (17 rows) and the laps, 1st and 3rd near it */
 /* The menus' texts: 'anim 5,5,7, 2,3,4,5,6' in every screen script (menu_animate_text 0x405114) */
 #define PROMPT_FONT 2              /* the first of the shimmering fonts, WIBS1.SPR */
 #define PROMPT_FONTS 5             /* WIBS1-5.SPR in slots 2-6 */
@@ -122,7 +125,7 @@ void brr_hud_setup(void)
     }
     brr_log("hud: the race HUD drawn from the game's 320x200 art on layers of its own, enlarged by "
             "whole numbers (%s, %s) and laid out by element ([display] hud=lowres)",
-            cfg.hud_large ? "large" : "small", "the 4:3 monitor's shape from 4 race pixels tall");
+            cfg.hud_large ? "large" : "small", "square pixels");
 }
 
 static uint8_t *layer_of(int set, int element)
@@ -482,7 +485,7 @@ static void hud_scale(int h, int w, int *kx, int *ky)
     if (y < 1)
         y = 1;
     *ky = y;
-    *kx = (y * 5 + 3) / 6;  /* a 1996 4:3 monitor's pixel shape (1.2 times taller), 3x4 and up; smaller square */
+    *kx = y;  /* square, as the race picture's pixels */
     if (*kx * HUD_W > w)
         *kx = w / HUD_W;
     if (*kx < 1)

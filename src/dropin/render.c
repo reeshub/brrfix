@@ -787,6 +787,13 @@ static uint32_t fog_w(const struct brr_fog_view *f, size_t at)
     return g > d ? g : d;
 }
 
+/* Ground lighting (fog.c): a colour at a brightness of l / 128 */
+static uint32_t lit(uint32_t c, uint32_t l)
+{
+    uint32_t r = (c >> 16 & 0xFF) * l >> 7, g = (c >> 8 & 0xFF) * l >> 7, b = (c & 0xFF) * l >> 7;
+    return (r > 255 ? 255 : r) << 16 | (g > 255 ? 255 : g) << 8 | (b > 255 ? 255 : b);
+}
+
 /* As compose, in 32 bits, for the final picture's rows y0 to y1 - 1: each game pixel through the
  * palette, a smoothly shaded one (shade.c) blended between its shade and the next, and the sky's
  * marker pixels (sky.c) coloured per final pixel, so a row with sky in it is worked out afresh
@@ -824,7 +831,15 @@ static void compose32_rows(const struct compose_job *j, int y0, int y1)
             const uint16_t *side = brr_shade_row(j->origin + (size_t)row * (size_t)in_pitch, cols);
             uint32_t *q = o + left;
             size_t at = (size_t)row * (size_t)in_pitch;  /* the fog's buffers are laid out as the picture */
-            int x, k, fog_row = j->fog && row < j->fog_view.rows;
+            int x, k, fog_lo = 0, fog_hi = 0, fog_row;
+            if (j->fog) {  /* the fogged rows of the view this row is in (split screen: two views) */
+                for (k = 0; k < 2; k++)
+                    if (row >= j->fog_view.y0[k] && row < j->fog_view.y1[k]) {
+                        fog_lo = j->fog_view.y0[k];
+                        fog_hi = j->fog_view.y1[k];
+                    }
+            }
+            fog_row = fog_hi > fog_lo;
             if (j->fog && view >= 0) {  /* the sky behind each pixel: its first final pixel's */
                 fog_s = brr_sky_s(view, left, y);
                 fog_ds = brr_sky_ds(view) * l->sx;
@@ -844,19 +859,24 @@ static void compose32_rows(const struct compose_job *j, int y0, int y1)
                     if (side && (side[x] & 0xFF) && (side[x] >> 8) == v && v != 255
                         && (!cfg.debug_shade_split || x < cols / 2))
                         c = blend256(c, j->palette[v + 1], side[x] & 0xFF);
-                    /* the fog: by the nearer of the ground's distance and the objects', for pixels
-                     * the list painted (not the cockpit or icons drawn after it), into the sky's
+                    /* the ground's light, then the fog: by the nearer of the ground's distance and
+                     * the objects', for pixels the list painted (not the cockpit or icons drawn
+                     * after it); the light where the ground is in front, the fog into the sky's
                      * colour behind them */
                     if (fog_row && j->fog_view.snap[at + x] == v) {
-                        uint32_t w = fog_w(&j->fog_view, at + x), t;
+                        const struct brr_fog_view *f = &j->fog_view;
+                        size_t here = at + x, from = here;
+                        uint32_t w = fog_w(f, here), t;
                         if (!w) {  /* no distance (a model's line, an edge pixel): a neighbour's */
                             uint32_t n;
-                            if (row + 1 < j->fog_view.rows && (n = fog_w(&j->fog_view, at + in_pitch + x)) > w) w = n;
-                            if (x > 0 && (n = fog_w(&j->fog_view, at + x - 1)) > w) w = n;
-                            if (x + 1 < cols && (n = fog_w(&j->fog_view, at + x + 1)) > w) w = n;
-                            if (row > 0 && (n = fog_w(&j->fog_view, at - in_pitch + x)) > w) w = n;
+                            if (row + 1 < fog_hi && (n = fog_w(f, here + in_pitch)) > w) { w = n; from = here + in_pitch; }
+                            if (x > 0 && (n = fog_w(f, here - 1)) > w) { w = n; from = here - 1; }
+                            if (x + 1 < cols && (n = fog_w(f, here + 1)) > w) { w = n; from = here + 1; }
+                            if (row > fog_lo && (n = fog_w(f, here - in_pitch)) > w) { w = n; from = here - in_pitch; }
                         }
-                        t = w < 65536 ? j->fog_view.table[w] : 0;
+                        if (f->light && f->ground[from] && f->ground[from] >= (uint32_t)f->depth[from] << 3)
+                            c = cfg.debug_light_check ? 0xFF00FFu : lit(c, f->light[from]);
+                        t = f->fog_on && w < 65536 ? f->table[w] : 0;
                         if (t)
                             c = blend256(c, view >= 0 ? brr_sky_lut(view, fog_s + fog_ds * x) : j->fog_colour,
                                          t + (t >> 7));

@@ -69,6 +69,8 @@
 #define IDC_FOG          1331
 #define IDC_FOG_COLOUR_LABEL 1332
 #define IDC_FOG_COLOUR   1333
+#define IDC_GROUND_LIGHT 1334
+#define IDC_GROUND_SHADOWS 1335
 
 /* Audio */
 #define IDC_PAGE_AUDIO   1400
@@ -104,6 +106,11 @@
 #define IDC_INTENSITY    1515
 #define IDC_PADDB_NOTE   1516
 #define IDC_PADDB        1517
+#define IDC_PLAYERS_GROUP 1518
+#define IDC_PLAYER1_LABEL 1519
+#define IDC_PLAYER1      1520
+#define IDC_PLAYER2_LABEL 1521
+#define IDC_PLAYER2      1522
 
 /* Advanced */
 #define IDC_PAGE_ADVANCED 1600

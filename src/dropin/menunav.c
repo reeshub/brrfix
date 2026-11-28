@@ -62,9 +62,9 @@
  *   it), until the mouse is moved: then the menus are the mouse's again, with the pointer, and
  *   all animating, until the stick, a button or a navigation key is used again. Other keys are
  *   the scripts' own and leave it as it is.
- * - While the joystick has been used for it, player 1's controls are JS1 if they were Keys
- *   (not for the arrow keys alone), until the player changes them by hand on the joysticks
- *   screen (then they're left alone).
+ * - Each player's controls are no longer set by using the joystick in the menus (until
+ *   2026-11-28 player 1's became JS1 that way): Big Red Launcher's Player 1 and Player 2
+ *   choices set them (controller.c, [controller] player1 and player2).
  * - The name screen starts with the last name accepted (BRRNAME.TXT); button 1 takes it, and
  *   "CREATE NEW FILE?" takes button 1 as Y and button 2 as N. Not on the keys screen or the
  *   recording name screen (button 2 still goes back).
@@ -147,7 +147,7 @@ static const unsigned char held_keys[] = { KEY_B1, KEY_B2, KEY_RETURN, KEY_PAD_E
 #define HELD_KEYS     (sizeof held_keys)
 
 static int started, joy, screen, ticks_on_screen, selected, have_target, press_button, hid_clicks;
-static int pending_action, manual_type, full_name, owners_screen, owners_count, drawn_any, input_seen;
+static int pending_action, full_name, owners_screen, owners_count, drawn_any, input_seen;
 static int globe_again, stick_used, arrived;
 static int saved_index, saved_value, saved_what, still_set, still_step;
 static unsigned char hid_click[3], held_over[HELD_KEYS], hid_over[HELD_KEYS];
@@ -766,10 +766,6 @@ void nav_before_tick(void)
         chose = 1;  /* the push that starts it selects the top item */
     }
     stick_used |= stick_pressed;
-    if (stick_used && !manual_type && NAV_PLAYER1 == 0) {  /* the joystick's, not the arrow keys' */
-        NAV_PLAYER1 = 1;
-        nav_note("player 1 set to JS1, screen", s);
-    }
     owners();
     if (!navigable(selected)) {
         if (!drawn_any && ticks_on_screen < 10)  /* the screen's first picture first */
@@ -835,10 +831,6 @@ void nav_after_tick(void)
     if (pending_action >= 0) {
         NAV_ACTION = (short)pending_action;
         pending_action = -1;
-    }
-    if (NAV_SCREEN == SCREEN_STICKS && NAV_ACTION == 3 && !manual_type) {
-        manual_type = 1;
-        nav_note("player 1's controls set by hand (left alone now), type", NAV_PLAYER1);
     }
 }
 
@@ -908,15 +900,13 @@ void nav_after_draw(int d)
     }
 }
 
-/* A text the screen's own code draws (site label_draw_call: the joysticks screen's "Keys/Custom",
- * "JS1" and so on beside "Pl1:" and "Pl2:"), which takes whatever font the last script text
- * left, "Pl2:"'s: the font of the item it's in, as that item's own text shows this frame */
-void nav_label_font(void)
+/* The font of the item at (x, y), as that item's own text shows this frame: font if there's
+ * none, or the joystick doesn't have the menus */
+static int font_at(int x, int y, int font)
 {
     int n, d, m;
-    short x = NAV_TEXT_X, y = NAV_TEXT_Y;
     if (!NAV_ENABLED || !started || !joy || NAV_SCREEN != screen || owners_screen != screen)
-        return;
+        return font;
     n = count();
     for (m = 0; m < n; m++) {
         short *b = HS(m);
@@ -925,10 +915,27 @@ void nav_label_font(void)
         for (d = 0; d < n; d++)
             if (HS(d)[TYPE] == 2 && part_of(d, m)) {
                 int f = hold(d);
-                NAV_TEXT_FONT = (short)(f >= 0 ? f : HS(d)[TX_FONT]);
-                return;
+                return f >= 0 ? f : HS(d)[TX_FONT];
             }
     }
+    return font;
+}
+
+/* A text the screen's own code draws (site label_draw_call: the joysticks screen's "Keys/Custom",
+ * "JS1" and so on beside "Pl1:" and "Pl2:"), which takes whatever font the last script text
+ * left, "Pl2:"'s: the font of the item it's in */
+void nav_label_font(void)
+{
+    NAV_TEXT_FONT = (short)font_at(NAV_TEXT_X, NAV_TEXT_Y, NAV_TEXT_FONT);
+}
+
+/* A sprite-font character the screen's own code draws at (x, y) in the font the last script
+ * text left (site faces_draw_call: the multi-player screen's player-count faces, drawn after
+ * MODEM's group, so they followed MODEM; the director, 2026-11-28): the font of the item it's in,
+ * the Players row */
+int __cdecl nav_font_at(int x, int y, int font)
+{
+    return font_at(x, y, font);
 }
 
 /* The sound screen's own buttons and levels (sound_options_draw's sprite_draw calls, through

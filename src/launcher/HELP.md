@@ -138,8 +138,8 @@ picture of your screen's shape, which cnc-ddraw enlarges to fill the screen's
 height, with their backgrounds across the whole screen (Widescreen menu
 backgrounds, Menus tab) or black bars at the sides. What was 4:3 in 1996 is
 drawn at a 1996 monitor's shape inside the wide picture: the menus' pixels a
-little taller than wide, the races with the game's own 20% vertical stretch
-(it drew its 3D that way for 4:3 monitors), and the dashboard likewise. Unless the screen's height is a
+little taller than wide, and the races with the game's own 20% vertical stretch
+(it drew its 3D that way for 4:3 monitors). Unless the screen's height is a
 multiple of 200 (800 on the Steam Deck), the picture changes size between the
 menus and a race, which cnc-ddraw may show as a brief flicker.
 
@@ -308,8 +308,8 @@ the end of the draw distance, so whatever comes into view at the edge fades in
 instead of popping up, and the edge of the drawn ground melts away. The fog
 starts halfway to the edge and thickens as it goes. The game's own darkening
 with distance (objects going dark before they vanish, the ground's colours
-dimming) is moved out of the way, as the fog takes its place. It isn't used in
-split-screen races, and the cockpit and on-screen icons are never fogged.
+dimming) is moved out of the way, as the fog takes its place. Split-screen
+races have it in both views; the cockpit and on-screen icons are never fogged.
 
 **Fog colour** (with Distance fog)
 
@@ -333,17 +333,14 @@ version's speed, while the race runs (they stop when you pause, as in DOS).
 **HUD size** (Modern renderer)
 
 The race dashboard (map, place, nitro, laps, damage and messages) is the
-game's 320x200 art, enlarged by whole numbers, each of its pixels a little
-taller than wide when the enlargement allows it (from 4 of the race's pixels
-tall: 3x4, then 4x5), as the art looked on a 1996 4:3 monitor, like the menus
-and the races. At smaller sizes there's no whole-number 4:3 shape, so it's
-square.
+game's 320x200 art, enlarged by whole numbers, each of its pixels square, as
+the race picture's are.
 
 - **Small** (the default): smaller than in 1996: about a 400th of the race
   picture's height for each of the art's pixels (2 on the Steam Deck, 3 at
   1080 rows).
 - **Large (1996):** about as big as the game's low resolution showed it (4 on the
-  Steam Deck, 5 tall at 1080 rows).
+  Steam Deck, 5 at 1080 rows).
 
 In split-screen races each player's view has its own dashboard at the same
 size, laid out the same way in its half of the screen; as in 1996, the map is
@@ -391,7 +388,7 @@ edges. Some slits remain where separate pieces meet at an angle.
 
 Nothing here changes the level files or the races: only what the Modern
 renderer draws changes, and the trucks hit everything where they always did.
-All but Horizon culling are on by default for testing.
+All but Horizon culling and Ground lighting are on by default for testing.
 
 **Join barrier and block runs**
 
@@ -439,6 +436,21 @@ will surely cover is left out: the picture is exactly the same. On a fast PC
 it saves about as much time as it takes to work out (on Italy it leaves out
 half to three quarters of the ground squares); on a slower PC at a high
 resolution, where painting takes longer, it may save more.
+
+**Ground lighting (sun)** (off by default)
+
+Every course has a sun, which lights the trees, buildings and vehicles, but
+in 1996 the ground ignored it, and the artists didn't paint shading into the
+ground either. Ticked, the ground is lit by the course's own sun too: slopes
+facing it brighter, slopes facing away darker, smoothly across each slope,
+while flat ground in the sun stays as it was painted. It costs about a
+millisecond a picture on a fast PC.
+
+**Hill shadows** (with Ground lighting; on by default)
+
+Hills cast shadows on the ground behind them, away from the sun. The sun is
+low on most courses (22.5 degrees up), so the shadows are long. Only the
+ground is shaded: trees, buildings and vehicles keep the game's own lighting.
 
 ## Data (Modern renderer)
 
@@ -640,6 +652,19 @@ calibrate a joystick or pad (the Windows version of the game has no
 calibration screen of its own; the DOS version does). Not shown under
 Proton, where Steam sets up controllers.
 
+### Players
+
+**Player 1, Player 2:** each player's controls in the game: **Controller**
+(player 1 on joystick 1, JS1; player 2 on joystick 2, JS2, or on JS1 when
+player 1 uses the keyboard) or **Keyboard**.
+When the launcher opens, it looks for connected controllers and sets these to
+match: one controller makes player 1 Controller, two make both Controller.
+Change them if that's not what you want. They're set in the game each time you
+enter your name, after your saved settings load, so you can still change them
+for that session in the game's Options, Joysticks. Until the launcher has
+saved them (an older settings file), player 1 uses the controller if one is
+connected.
+
 The settings below are not on Windows 95, 98 or ME, which have no support
 for modern pads.
 
@@ -759,10 +784,9 @@ seconds, as if the menu had just appeared (in 1996 it started 15 seconds after
 the menu appeared, however busy you were).
 
 The name screen starts with the last name you entered, so button 1 accepts it;
-if the game asks "Create new file?", button 1 is Y and button 2 is N. Using
-the joystick in the menus also sets player one's controls to it (JS1 in
-Options, Joysticks), unless you change that setting yourself; the arrow keys
-alone don't. Moving the mouse brings back the pointer and hands the menus to
+if the game asks "Create new file?", button 1 is Y and button 2 is N. (Using
+the joystick in the menus no longer changes player one's controls: the
+Controller tab's Player 1 and Player 2 choose them.) Moving the mouse brings back the pointer and hands the menus to
 the mouse (other keys do what they always did and leave this on), until you
 use the stick, the D-pad, a button, an arrow key, Return or Esc again (that
 press also does its usual job, such as left and right changing the vehicle); a

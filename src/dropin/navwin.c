@@ -9,6 +9,7 @@
 
 uint32_t brr_orig_hotspot_draw = G_menu_hotspot_draw;  /* menu_hotspot_draw */
 uint32_t brr_orig_text_draw = G_text_draw;     /* text_draw */
+uint32_t brr_orig_font_char = G_font_draw_sprite_char;  /* font_draw_sprite_char */
 uint32_t brr_orig_sprite_draw = G_sprite_draw;   /* sprite_draw */
 static int click_ready, cursor_hidden;
 
