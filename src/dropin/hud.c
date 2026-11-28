@@ -24,6 +24,11 @@
  * scale as the rest (the director, 2026-11-24: twice the rest's, from 2026-11-16, was too big).
  * The 3D view itself never holds the HUD.
  *
+ * Split screen (the director, 2026-11-28: the new HUD there too): each view's hud_draw goes to a
+ * set of layers of its own, laid out the same way in its half of the picture (render.c
+ * brr_split_picture), at the scale of a single race's whole picture, as the game's HUD kept its
+ * size in split screen. The game leaves the map out of the bottom view (view_target 0x44BE94 = 2).
+ *
  * A prompt in the middle of the picture, on a layer of its own (the director, 2026-11-24):
  * PAUSED while the race is paused, or END RACE? with YES and NO (pause.c asks), in the menus'
  * shimmering letters (font slots 2-6, WIBS1-5.SPR, drawn by the game's own
@@ -37,6 +42,8 @@
 #define VIEW_H        (*(volatile int16_t *)(G_view_record + GF_view_height))
 #define VIEW_HIRES    (*(volatile int32_t *)G_view_hires)
 #define VIEW_TARGET   (*(uint8_t *volatile *)G_view_picture)  /* where the 2D routines draw */
+#define VIEW_BUFFER   (*(uint8_t *volatile *)G_view_buffer)
+#define VIEW_PART     (*(volatile int16_t *)G_view_target)    /* split screen: 1 the top view, 2 the bottom */
 #define SPLIT_SCREEN  (*(volatile int32_t *)G_view_split)
 #define SCREEN        (*(volatile uint16_t *)G_screen_current)
 #define RACE_PAUSED   (*(volatile int32_t *)G_race_paused)   /* race_paused: Break, or a pad's Start */
@@ -58,6 +65,7 @@
 #define ANSWER_OFFSET 40           /* YES and NO centred this far left and right of the middle */
 
 enum { MAP, PLACE, NITRO, LAPS, MESSAGE, TICKER, ICON, OTHER, PROMPT, LAYERS };  /* drawn in this order */
+#define SETS 2  /* a set of layers for each of split screen's views (the top one's for a single view) */
 
 
 struct box { int x0, y0, x1, y1; };  /* HUD pixels, x1 and y1 past the end; empty if x1 <= x0 */
@@ -66,9 +74,12 @@ int brr_hud_active;                /* decided at patch time */
 int brr_hud_drawing;               /* inside hud_draw: thunks.asm's sprite hook reads it */
 uint32_t brr_orig_hud_draw = G_hud_draw, brr_orig_hud_icon = G_hud_draw_playback_icon;
 
-static uint8_t *layers;
-static int touched[LAYERS];
-static struct box boxes[LAYERS];
+static uint8_t *layers;            /* SETS x LAYERS layers */
+static int touched[SETS][LAYERS];
+static struct box boxes[SETS][LAYERS];
+static int set_drawn[SETS];        /* the set holds this frame's HUD for its view */
+static int cur;                    /* the set being drawn */
+static int split_view_h;           /* split screen: each view's height in the picture (0: a single view) */
 static int place_height;           /* the tallest place sprite, so the nitro and laps don't move */
 static int drawing_first;          /* inside hud_draw (not the playback icon's call) */
 static int prompt_key;             /* the prompt up: 0 none, 1 PAUSED, 2 + n the n-th END RACE? */
@@ -103,7 +114,7 @@ void brr_hud_setup(void)
     brr_hud_active = brr_renderer_active && cfg.hud_lowres;
     if (!brr_hud_active)
         return;
-    layers = (uint8_t *)VirtualAlloc(NULL, LAYERS * HUD_PIXELS, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    layers = (uint8_t *)VirtualAlloc(NULL, SETS * LAYERS * HUD_PIXELS, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     if (!layers) {
         brr_log("hud: out of memory; the game's own HUD");
         brr_hud_active = 0;
@@ -114,9 +125,9 @@ void brr_hud_setup(void)
             cfg.hud_large ? "large" : "small", "the 4:3 monitor's shape from 4 race pixels tall");
 }
 
-static uint8_t *layer_of(int element)
+static uint8_t *layer_of(int set, int element)
 {
-    return layers + (size_t)element * HUD_PIXELS;
+    return layers + ((size_t)set * LAYERS + (size_t)element) * HUD_PIXELS;
 }
 
 /* How far font_draw_sprite_char moves on after character ch of font slot font (sprite header
@@ -208,8 +219,8 @@ static void prompt_draw(void)
         animated[chosen] = inverted;
         animated[3 - chosen] = !inverted;
     }
-    VIEW_TARGET = layer_of(PROMPT);
-    touched[PROMPT] = 1;
+    VIEW_TARGET = layer_of(0, PROMPT);
+    touched[0][PROMPT] = 1;
     prompt_drawn = 1;
     shown = (int)(now - prompt_since) + 1;  /* letters so far, the texts one after another */
     for (i = 0; i < count && shown > 0; i++) {
@@ -269,37 +280,57 @@ static void dim_picture(void *out, int out_w, int out_h, int out_pitch, int x, i
     }
 }
 
-/* Before hud_draw (first = 1, a new frame's HUD) or hud_draw_playback_icon (first = 0) in
- * render_view: the 2D routines pointed at our OTHER layer, at 320x200, low resolution.
- * Split screen keeps the game's own HUD. */
+/* Before hud_draw (first = 1, a view's HUD) or hud_draw_playback_icon (first = 0) in
+ * render_view: the 2D routines pointed at our OTHER layer, at 320x200, low resolution. In split
+ * screen each view has its own set of layers, if render.c draws the views as ours; otherwise
+ * split screen keeps the game's own HUD. */
 void __cdecl brr_hud_begin(int first)
 {
-    int i;
+    int i, set = 0, pw, ph, vh;
     if (!brr_hud_active)
         return;
     if (SPLIT_SCREEN) {
-        valid = 0;
-        return;
-    }
-    drawing_first = first;
-    if (first) {
-        for (i = 0; i < LAYERS; i++) {
-            if (touched[i]) {
-                memset(layer_of(i), 0, HUD_PIXELS);
-                touched[i] = 0;
-            }
-            boxes[i].x0 = boxes[i].y0 = HUD_W + HUD_H;
-            boxes[i].x1 = boxes[i].y1 = -1;
+        if (!brr_split_picture(&pw, &ph, &vh)) {
+            valid = 0;
+            return;
         }
-        prompt_drawn = 0;
-        for_picture = VIEW_TARGET;
-        for_w = VIEW_W;
-        for_h = VIEW_H;
-        for_screen = SCREEN;
-        valid = 0;
-    } else if (!valid) {
+        set = VIEW_PART == 2;
+    }
+    if (first) {
+        if (set == 0) {  /* a new frame's HUD */
+            for (i = 0; i < SETS; i++)
+                set_drawn[i] = 0;
+            prompt_drawn = 0;
+            if (SPLIT_SCREEN) {
+                for_picture = VIEW_BUFFER;  /* the views are presented together, from the buffer's start */
+                for_w = pw;
+                for_h = ph;
+                split_view_h = vh;
+            } else {
+                for_picture = VIEW_TARGET;
+                for_w = VIEW_W;
+                for_h = VIEW_H;
+                split_view_h = 0;
+            }
+            for_screen = SCREEN;
+            valid = 0;
+        } else if (!split_view_h) {
+            return;  /* a bottom view without its top one */
+        }
+        for (i = 0; i < LAYERS; i++) {
+            if (touched[set][i]) {
+                memset(layer_of(set, i), 0, HUD_PIXELS);
+                touched[set][i] = 0;
+            }
+            boxes[set][i].x0 = boxes[set][i].y0 = HUD_W + HUD_H;
+            boxes[set][i].x1 = boxes[set][i].y1 = -1;
+        }
+        set_drawn[set] = 1;
+    } else if (!valid || !set_drawn[set]) {
         return;
     }
+    cur = set;
+    drawing_first = first;
     saved_w = VIEW_W;
     saved_h = VIEW_H;
     saved_hires = VIEW_HIRES;
@@ -307,17 +338,24 @@ void __cdecl brr_hud_begin(int first)
     VIEW_W = HUD_W;
     VIEW_H = HUD_H;
     VIEW_HIRES = 0;
-    VIEW_TARGET = layer_of(OTHER);
-    touched[OTHER] = 1;  /* anything drawn before a sprite (text) lands here */
+    VIEW_TARGET = layer_of(cur, OTHER);
+    touched[cur][OTHER] = 1;  /* anything drawn before a sprite (text) lands here */
     brr_hud_drawing = 1;
+}
+
+/* Whether the HUD is ours in split screen (pause.c: then END RACE? can be asked there too) */
+int brr_hud_split(void)
+{
+    int w, h, vh;
+    return brr_hud_active && SPLIT_SCREEN && brr_split_picture(&w, &h, &vh);
 }
 
 void __cdecl brr_hud_end(void)
 {
     if (!brr_hud_drawing)
         return;
-    if (drawing_first)
-        prompt_draw();
+    if (drawing_first && cur == 0)
+        prompt_draw();  /* once a frame, in the middle of the whole picture */
     VIEW_W = saved_w;
     VIEW_H = saved_h;
     VIEW_HIRES = saved_hires;
@@ -411,14 +449,14 @@ void __cdecl brr_hud_sprite(uint32_t ret, const uint8_t *bank, int32_t index, in
             edges = callers[i].edges;
             break;
         }
-    VIEW_TARGET = layer_of(element);
-    touched[element] = 1;
+    VIEW_TARGET = layer_of(cur, element);
+    touched[cur][element] = 1;
     if (edges && bank && index >= 0 && index < 256) {
         const uint8_t *sprite = bank + *(const int32_t *)(bank + index * 4 + 2);
         struct box b = sprite_box(sprite);
         int lw = HUD_W, for640 = (sprite[5] & 0x80) != 0;
         int left = x * lw / 640, top = y * lw / 640;  /* as sprite_draw_scaled places it */
-        struct box *e = &boxes[element];
+        struct box *e = &boxes[cur][element];
         /* as sprite_draw_scaled sizes it: x the view's width / 640 if drawn for 640, / 320 if not */
         b.x0 = b.x0 * lw / (for640 ? 640 : 320);
         b.y0 = b.y0 * lw / (for640 ? 640 : 320);
@@ -451,56 +489,59 @@ static void hud_scale(int h, int w, int *kx, int *ky)
         *kx = 1;
 }
 
-/* Where each element's layer goes: its origin in the picture's pixels */
-static void layout(int w, int h, int kx, int ky, int *ox, int *oy)
+/* Where each element's layer of a set goes: its origin in the picture's pixels. The set's view
+ * is rows top to top + vh of the w x h picture; the prompt goes in the middle of the whole. */
+static void layout(int set, int w, int h, int top, int vh, int kx, int ky, int *ox, int *oy)
 {
     const struct box *b;
     int i, right_top;
     for (i = 0; i < LAYERS; i++) {  /* by default, where the game put it, the layer centred */
         ox[i] = (w - HUD_W * kx) / 2;
-        oy[i] = 0;
+        oy[i] = top;
     }
     oy[PROMPT] = (h - HUD_H * ky) / 2;  /* the prompt in the middle */
-    b = &boxes[MAP];
+    b = &boxes[set][MAP];
     if (b->x1 > b->x0) {
         ox[MAP] = (MARGIN - b->x0) * kx;
-        oy[MAP] = (MARGIN - b->y0) * ky;
+        oy[MAP] = top + (MARGIN - b->y0) * ky;
     }
     right_top = MARGIN;
-    b = &boxes[PLACE];
+    b = &boxes[set][PLACE];
     if (b->x1 > b->x0) {
         ox[PLACE] = w - (MARGIN + b->x1) * kx;
-        oy[PLACE] = (MARGIN - b->y0) * ky;
+        oy[PLACE] = top + (MARGIN - b->y0) * ky;
         right_top = MARGIN + (place_height > b->y1 - b->y0 ? place_height : b->y1 - b->y0) + GAP_PLACE;
     }
-    b = &boxes[NITRO];
+    b = &boxes[set][NITRO];
     if (b->x1 > b->x0) {
         ox[NITRO] = w - (MARGIN + b->x1) * kx;
-        oy[NITRO] = (right_top - b->y0) * ky;
+        oy[NITRO] = top + (right_top - b->y0) * ky;
         right_top += b->y1 - b->y0 + GAP;
     }
-    b = &boxes[LAPS];
+    b = &boxes[set][LAPS];
     if (b->x1 > b->x0) {
         ox[LAPS] = w - (MARGIN + b->x1) * kx;
-        oy[LAPS] = (right_top - b->y0) * ky;
+        oy[LAPS] = top + (right_top - b->y0) * ky;
     }
     for (i = MESSAGE; i <= TICKER; i++) {  /* centred on what's drawn, at the top */
-        b = &boxes[i];
+        b = &boxes[set][i];
         if (b->x1 > b->x0) {
             ox[i] = (w - (b->x1 - b->x0) * kx) / 2 - b->x0 * kx;
-            oy[i] = (MARGIN - b->y0) * ky;
+            oy[i] = top + (MARGIN - b->y0) * ky;
         }
     }
-    b = &boxes[ICON];
+    b = &boxes[set][ICON];
     if (b->x1 > b->x0) {
         ox[ICON] = (MARGIN - b->x0) * kx;
-        oy[ICON] = h - (MARGIN + b->y1) * ky;
+        oy[ICON] = top + vh - (MARGIN + b->y1) * ky;
     }
 }
 
-/* The lay-over worked out for the picture being composed (brr_hud_prepare), for brr_hud_rows */
+/* The lay-over worked out for the picture being composed (brr_hud_prepare), for brr_hud_rows:
+ * per set, its layers' origins and its view's rows (clip), the game picture's */
 static struct {
-    int out_w, out_h, out_pitch, w, h, px, py, sx, sy, kx, ky, ox[LAYERS], oy[LAYERS];
+    int out_w, out_h, out_pitch, w, h, px, py, sx, sy, kx, ky, sets;
+    int ox[SETS][LAYERS], oy[SETS][LAYERS], clip0[SETS], clip1[SETS];
     const uint32_t *colours;
 } lay;
 
@@ -512,28 +553,41 @@ static struct {
 int brr_hud_prepare(const uint8_t *origin, int w, int h, int out_w, int out_h, int out_pitch,
                     int px, int py, int sx, int sy, const uint32_t *colours, int again)
 {
-    static int logged_w, logged_h;
-    int i;
+    static int logged_w, logged_h, logged_split;
+    int i, set;
     if (!brr_hud_active || !valid)
         return 0;
     if (!again && (origin != for_picture || w != for_w || h != for_h || SCREEN != for_screen))
         return 0;
     hud_scale(h, w, &lay.kx, &lay.ky);
-    layout(w, h, lay.kx, lay.ky, lay.ox, lay.oy);
+    lay.sets = split_view_h ? SETS : 1;
+    for (set = 0; set < lay.sets; set++) {
+        int top = split_view_h ? set * split_view_h : 0, vh = split_view_h ? split_view_h : h;
+        layout(set, w, h, top, vh, lay.kx, lay.ky, lay.ox[set], lay.oy[set]);
+        lay.clip0[set] = top;
+        lay.clip1[set] = top + vh < h ? top + vh : h;
+    }
     if (prompt_drawn && !colours)
         dim_map_update();
-    if (w != logged_w || h != logged_h) {
+    if (w != logged_w || h != logged_h || split_view_h != logged_split) {
         static const char *const names[LAYERS] = {"map", "place", "nitro", "laps", "message", "ticker", "icon", "other",
                                                   "prompt"};
         logged_w = w;
         logged_h = h;
-        brr_log("hud: on the %dx%d race picture: the 320x200 HUD's pixels %dx%d, laid out by element", w, h, lay.kx,
-                lay.ky);
-        for (i = 0; i < LAYERS; i++)
-            if (boxes[i].x1 > boxes[i].x0)
-                brr_log("hud: %s: drawn at %d,%d-%d,%d in the game's layout; placed at %d,%d in the picture", names[i],
-                        boxes[i].x0, boxes[i].y0, boxes[i].x1, boxes[i].y1, lay.ox[i] + boxes[i].x0 * lay.kx,
-                        lay.oy[i] + boxes[i].y0 * lay.ky);
+        logged_split = split_view_h;
+        if (split_view_h)
+            brr_log("hud: on the %dx%d split-screen picture (two views %d rows tall): the 320x200 HUD's pixels %dx%d, "
+                    "each view's laid out by element", w, h, split_view_h, lay.kx, lay.ky);
+        else
+            brr_log("hud: on the %dx%d race picture: the 320x200 HUD's pixels %dx%d, laid out by element", w, h,
+                    lay.kx, lay.ky);
+        for (set = 0; set < lay.sets; set++)
+            for (i = 0; i < LAYERS; i++)
+                if (boxes[set][i].x1 > boxes[set][i].x0)
+                    brr_log("hud: %s%s: drawn at %d,%d-%d,%d in the game's layout; placed at %d,%d in the picture",
+                            split_view_h ? (set ? "bottom view's " : "top view's ") : "", names[i],
+                            boxes[set][i].x0, boxes[set][i].y0, boxes[set][i].x1, boxes[set][i].y1,
+                            lay.ox[set][i] + boxes[set][i].x0 * lay.kx, lay.oy[set][i] + boxes[set][i].y0 * lay.ky);
     }
     lay.out_w = out_w;
     lay.out_h = out_h;
@@ -549,12 +603,13 @@ int brr_hud_prepare(const uint8_t *origin, int w, int h, int out_w, int out_h, i
 }
 
 /* The prepared HUD laid over out's rows y0 to y1 - 1, only those (so bands of rows can be done
- * at the same time): the picture darkened behind a prompt, then each layer in turn, each HUD
- * pixel a block of the race picture's pixels, clipped to the picture. */
+ * at the same time): the picture darkened behind a prompt, then each set's layers in turn, each
+ * HUD pixel a block of the race picture's pixels, clipped to its view (the prompt to the whole
+ * picture). */
 void brr_hud_rows(void *out, int y0, int y1)
 {
     const uint32_t *colours = lay.colours;
-    int w = lay.w, h = lay.h, sx = lay.sx, sy = lay.sy, out_w = lay.out_w, out_pitch = lay.out_pitch, i;
+    int w = lay.w, h = lay.h, sx = lay.sx, sy = lay.sy, out_w = lay.out_w, out_pitch = lay.out_pitch, i, set;
     if (y0 < 0)
         y0 = 0;
     if (y1 > lay.out_h)
@@ -564,19 +619,21 @@ void brr_hud_rows(void *out, int y0, int y1)
         if (bottom > top)
             dim_picture(out, out_w, lay.out_h, out_pitch, lay.px, top, w * sx, bottom - top, colours != NULL);
     }
+    for (set = 0; set < lay.sets; set++)
     for (i = 0; i < LAYERS; i++) {
-        const uint8_t *layer = layer_of(i);
+        const uint8_t *layer = layer_of(set, i);
         int x, y, bx = lay.kx, by = lay.ky, dim = prompt_drawn && i != PROMPT;
-        if (!touched[i])
+        int lo = i == PROMPT ? 0 : lay.clip0[set], hi = i == PROMPT ? h : lay.clip1[set];
+        if (!touched[set][i] || !set_drawn[set])
             continue;
         for (y = 0; y < HUD_H; y++) {
             const uint8_t *p = layer + (size_t)y * HUD_W;
-            int gy = lay.oy[i] + y * by, rows, fy, top, r0, r1, r;
-            if (gy >= h || gy + by <= 0)
+            int gy = lay.oy[set][i] + y * by, rows, fy, top, r0, r1, r;
+            if (gy >= hi || gy + by <= lo)
                 continue;
-            /* the row of blocks, clipped to the picture, in out's rows; then to the band */
-            top = gy < 0 ? 0 : gy;
-            rows = (gy + by > h ? h : gy + by) - top;
+            /* the row of blocks, clipped to the view, in out's rows; then to the band */
+            top = gy < lo ? lo : gy;
+            rows = (gy + by > hi ? hi : gy + by) - top;
             if (rows <= 0)
                 continue;
             fy = lay.py + top * sy;
@@ -594,7 +651,7 @@ void brr_hud_rows(void *out, int y0, int y1)
                     continue;
                 if (dim && !colours)
                     v = dim_map[v];
-                gx = lay.ox[i] + x * bx;
+                gx = lay.ox[set][i] + x * bx;
                 left = gx < 0 ? 0 : gx;
                 cols = (gx + bx > w ? w : gx + bx) - left;
                 if (cols <= 0)

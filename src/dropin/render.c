@@ -20,8 +20,9 @@
  * screen's shape (race_view_size, worked out once at start-up): the recip_* sites point the 3D
  * engine at a reciprocal table of ours, bigger than its own 1,024 entries; site view_max raises
  * the view record's maximum before the engine allocates its picture, depth buffer and row
- * table from it, and site set_view_entry turns the game's 640x480 race view into ours. The game's display stays 640x480 (menus,
- * the window, DirectDraw, split screen and the menu mouse are unchanged); the HUD is laid over
+ * table from it, and site set_view_entry turns the game's 640x480 race view into ours (and split
+ * screen's two views into halves of a picture that size). The game's display stays 640x480 (menus,
+ * the window, DirectDraw and the menu mouse are unchanged); the HUD is laid over
  * the composed picture by hud.c ([display] hud=lowres), or with hud=game is the game's own,
  * scaled by its own code to the view's width.
  * Full colour ([display] full_colour, 2026-11-15): the final picture is made in 32 bits, each
@@ -68,6 +69,8 @@ static int mode_switches;
 static int window_w, window_h;         /* cnc-ddraw's window (ddraw.ini width, height; 0: the game's size) */
 static int final_w, final_h;           /* the last final picture's size, for the mouse */
 static int race_w, race_h;             /* Max: the race view we last gave the game (0: none) */
+static int split_w, split_h, split_pic_h;  /* Max: split screen's two views, each split_w x split_h, in a
+                                            * picture split_w x split_pic_h (0: none) */
 static int race_max_w, race_max_h;     /* Max: the race picture's size for this screen or window */
 
 /* ---- deciding (at patch time) ---- */
@@ -241,6 +244,9 @@ static int game_picture(const uint8_t **pixels, int *w, int *h, int *pitch)
     } else if (race_w && source == VIEW_BUFFER && VIEW_W == race_w && VIEW_H == race_h) {
         *w = race_w;  /* Max: our race view (a multiple of 16 wide, so the rows are packed) */
         *h = race_h;
+    } else if (split_w && SPLIT_SCREEN && source == VIEW_BUFFER && VIEW_W == split_w && VIEW_H == split_h) {
+        *w = split_w;  /* Max: split screen's two views, one above the other, as one picture */
+        *h = split_pic_h;
     } else {
         *w = DISPLAY_W;
         *h = DISPLAY_H;
@@ -1259,19 +1265,40 @@ static void race_view_size(int out_w, int out_h, int *w, int *h)
  * (0x426014). Returns height << 16 | width. */
 uint32_t __cdecl brr_view_size(uint32_t width, uint32_t height)
 {
-    static int logged_w, logged_h;
+    static int logged_w, logged_h, split_logged_w, split_logged_h;
     int out_w = screen_w, out_h = screen_h, w, h;  /* races chosen for the screen's height */
+    int split = SPLIT_SCREEN && (width & 0xFFFF) == 640 && ((height & 0xFFFF) == 240 || (height & 0xFFFF) == 238);
     if (brr_modern_window && window_w > 0 && window_h > 0) {  /* or the window's: cnc-ddraw only enlarges */
         out_w = window_w;
         out_h = window_h;
     }
     brr_proj_scale = 0;
-    if ((width & 0xFFFF) != 640 || (height & 0xFFFF) != 480 || SPLIT_SCREEN || out_w <= 0)
+    if (out_w <= 0 || (!split && ((width & 0xFFFF) != 640 || (height & 0xFFFF) != 480 || SPLIT_SCREEN)))
         return (height & 0xFFFF) << 16 | (width & 0xFFFF);
     race_view_size(out_w, out_h, &w, &h);
     if (w > race_max_w || h > race_max_h) {  /* the engine's buffers were made for this */
         w = race_max_w;
         h = race_max_h;
+    }
+    if (split) {
+        /* split screen (view_split_on 0x426404 and WndProc ask for 640x240 at high resolution,
+         * view_resize_split 0x426170 for 640x238): the single race's picture, cut in two across,
+         * each view its full width and half its height, the bottom one straight after the top one
+         * in the buffer (view_select_bottom 0x425DF0); the projection the single view's, as the
+         * game's 640x240 views had 640x480's, so each shows as much across and less from top to
+         * bottom (set_view puts the centre at 6/10 of the view's height) */
+        split_w = w;
+        split_h = h / 2;
+        split_pic_h = h;
+        if (brr_widescreen && w * 3 != h * 4)
+            brr_proj_scale = h * 16 / 15;
+        if (w != split_logged_w || h != split_logged_h) {
+            split_logged_w = w;
+            split_logged_h = h;
+            brr_log("render: Max: split screen drawn as two %dx%d views in a %dx%d picture, instead of 640x%d each",
+                    split_w, split_h, w, h, (int)(height & 0xFFFF));
+        }
+        return (uint32_t)split_h << 16 | (uint32_t)split_w;
     }
     race_w = w;
     race_h = h;
@@ -1297,11 +1324,19 @@ uint32_t __cdecl brr_view_size(uint32_t width, uint32_t height)
 int __cdecl brr_landscape_width(int q)
 {
     static int logged_w, logged_d;
-    int d = DETAIL_LEVEL, w, cap;
-    if (!brr_widescreen || !race_w || VIEW_W != race_w || VIEW_H != race_h || race_w * 3 <= race_h * 4
-        || d < 1 || d > 30)
+    int d = DETAIL_LEVEL, w, cap, pw, ph;
+    if (race_w && VIEW_W == race_w && VIEW_H == race_h) {
+        pw = race_w;
+        ph = race_h;
+    } else if (split_w && SPLIT_SCREEN && VIEW_W == split_w && VIEW_H == split_h) {
+        pw = split_w;  /* a split view sees as far across as the whole picture would */
+        ph = split_pic_h;
+    } else {
         return q;
-    w = 7 * d * race_w * 3 / (10 * race_h * 4);
+    }
+    if (!brr_widescreen || pw * 3 <= ph * 4 || d < 1 || d > 30)
+        return q;
+    w = 7 * d * pw * 3 / (10 * ph * 4);
     for (cap = 0; d * d + (cap + 2) * (cap + 2) <= 961; cap++)  /* the largest width - 1 that fits */
         ;
     if (w > cap)
@@ -1314,10 +1349,73 @@ int __cdecl brr_landscape_width(int q)
         logged_d = d;
         if (logs++ < 6)
             brr_log("landscape: widescreen: the visible ground %d cells either side at vision %d (4:3: %d)%s",
-                    w + 1, d, q + 1, w == cap && 7 * d * race_w * 3 / (10 * race_h * 4) > cap
+                    w + 1, d, q + 1, w == cap && 7 * d * pw * 3 / (10 * ph * 4) > cap
                     ? ", the most the 64x64 grid holds" : "");
     }
     return w;
+}
+
+/* ---- split screen (fix split_screen, the Modern renderer) ----
+ * The game's two-player race draws two views one above the other in the view buffer and
+ * presents them as one picture (present_split 0x426370). In 1996's Windows version, WndProc
+ * set the views to 640x240 every frame and present_split's view_resize_split (0x426170) then
+ * shrank them to 640x238, clearing their edges and presenting a second time: two presents a
+ * frame, and the divider it clears (the display's middle row) two rows inside the bottom view.
+ * Here the views keep the size set_view gave them (640x240, or at Max brr_view_size's), so
+ * view_resize_split is skipped, and the divider is a black line between them. */
+
+/* The split-screen picture now being drawn: its size, and each view's height (the bottom one
+ * starts that many rows down). 0 when there's no split screen, or it isn't drawn as ours. */
+int brr_split_picture(int *w, int *h, int *view_h)
+{
+    int pw, ph;
+    if (!brr_renderer_active || !SPLIT_SCREEN || VIEW_W <= 0 || VIEW_H <= 0)
+        return 0;
+    if (split_w && VIEW_W == split_w && VIEW_H == split_h) {
+        pw = split_w;
+        ph = split_pic_h;
+    } else if (VIEW_W == DISPLAY_W && VIEW_H * 2 == DISPLAY_H) {
+        pw = DISPLAY_W;  /* the game's own views (Max off): 640x240 at high resolution */
+        ph = DISPLAY_H;
+    } else {
+        return 0;
+    }
+    *w = pw;
+    *h = ph;
+    *view_h = VIEW_H;
+    return 1;
+}
+
+/* Site split_resize (through thunks.asm): 1 to skip view_resize_split, whose resizing would
+ * clear the views' edges and present a second time */
+int __cdecl brr_split_resize_skip(void)
+{
+    int w, h, vh;
+    return brr_split_picture(&w, &h, &vh);
+}
+
+/* Site split_divider (present_split's memset of the display's middle row, through thunks.asm):
+ * a black line between the views, about as thick as 1996's one row at 480 rows, and any row
+ * below the bottom view cleared; or, for views that aren't ours, the game's own row. */
+void __cdecl brr_split_divider(uint8_t *at, uint32_t count)
+{
+    static int logged;
+    int w, h, vh, d, top;
+    uint8_t *buffer = VIEW_BUFFER;
+    if (!buffer || !brr_split_picture(&w, &h, &vh)) {
+        memset(at, 0, count);
+        return;
+    }
+    d = (h + 240) / 480;
+    if (d < 1)
+        d = 1;
+    top = vh - d / 2;
+    memset(buffer + (size_t)top * (size_t)w, 0, (size_t)d * (size_t)w);
+    if (h > 2 * vh)
+        memset(buffer + (size_t)(2 * vh) * (size_t)w, 0, (size_t)(h - 2 * vh) * (size_t)w);
+    if (!logged++)
+        brr_log("render: split screen: two %dx%d views in a %dx%d picture, a %d-row black line between them; "
+                "one present a frame (view_resize_split skipped)", w, vh, w, h, d);
 }
 
 /* ---- DirectDraw at the picture's own size ---- */

@@ -38,6 +38,7 @@ static int rule(int fix, int *known)
     case FIX_resolution: return cfg.resolution_high;
     case FIX_credits: return 1;
     case FIX_render_max: return cfg.render_max && brr_renderer_active;
+    case FIX_split_screen: return brr_renderer_active;  /* split screen's views as one picture (render.c) */
     case FIX_full_colour: return brr_full_colour;
     case FIX_sky: return brr_sky_active || brr_shade_active;  /* the 3D view's start, for both */
     case FIX_shading: return brr_shade_active;

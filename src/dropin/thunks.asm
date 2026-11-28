@@ -65,6 +65,7 @@
         ; trampolines.asm (generated): each runs the instructions its site replaced, then goes on in the game
         extrn   _brr_tramp_present:near, _brr_tramp_set_view:near, _brr_tramp_dd_setup:near
         extrn   _brr_tramp_render_view:near, _brr_tramp_sprite_scaled:near, _brr_tramp_rotation:near
+        extrn   _brr_tramp_split_resize:near
         extrn   _brr_before_present_window:near
         extrn   _brr_display_choice:near
         extrn   _brr_before_joystick:near
@@ -144,6 +145,8 @@
         public  _brr_backface, _brr_clip_t_x, _brr_clip_t_y, _brr_cull_margin, _brr_shading_restore
         public  _brr_project_x, _brr_project_y, _brr_hook_shading_threshold, _brr_hook_lod
         public  _brr_hook_fit_depth, _brr_hook_model_link
+        public  _brr_hook_split_resize, _brr_hook_split_divider
+        extrn   _brr_split_resize_skip:near, _brr_split_divider:near
         extrn   _brr_content_model:near
         extrn   _brr_data_sample_path:near
         extrn   _brr_data_courses_added:dword
@@ -771,6 +774,36 @@ _brr_hook_hud_draw:
         call    _brr_mark
         add     esp, 4
         popad
+        ret
+
+; Site split_resize (view_resize_split 0x426170's first instructions, its six PUSHes) -> JMP here:
+; with split screen's views drawn as ours (render.c brr_split_resize_skip) straight back to its
+; callers (present_split, view_set_race), as if the views were already the size it wants; else its
+; own code, from the PUSHes (the trampoline).
+_brr_hook_split_resize:
+        pushad
+        cld
+        call    _brr_split_resize_skip
+        test    eax, eax
+        popad                                   ; keeps the flags from TEST
+        jnz     short sr_skip
+        jmp     _brr_tramp_split_resize
+sr_skip:
+        ret
+
+; Site split_divider (present_split 0x426394: XOR EDX,EDX; CALL memset, with EAX the display's
+; middle row in the view buffer and EBX the display's width) -> CALL here: render.c's
+; brr_split_divider clears the line between our views, or that row as the game did. EDX 0 after,
+; as the game's XOR left it; every other register kept.
+_brr_hook_split_divider:
+        pushad
+        cld
+        push    ebx
+        push    eax
+        call    _brr_split_divider
+        add     esp, 8
+        popad
+        xor     edx, edx
         ret
 
 ; Site persp_setup_hook (engine_draw_polygon type 4 stores this in poly_setup_hook 0x5430D4

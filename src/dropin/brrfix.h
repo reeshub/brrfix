@@ -302,6 +302,7 @@ int brr_threads_bands(void);
 int brr_threads_run(int bands, patchnt_band_fn fn, void *ctx);
 /* hud.c: the race HUD on layers of its own */
 extern int brr_hud_active;
+int brr_hud_split(void);                    /* the HUD is ours in split screen (hud.c) */
 /* pause.c: the pause's fixes and the END RACE? question, which hud.c draws */
 void brr_pause_tick(void);
 extern int brr_quit_open, brr_quit_choice, brr_quit_serial;  /* choice: 0 YES, 1 NO */
@@ -407,6 +408,13 @@ void brr_call_landscape_far_walk(void);     /* the walk's loop (0x41D618) on our
  * set_view (0x425F78) through brr_view_size, which enlarges the single-view 640x480 race view */
 uint32_t __cdecl brr_view_size(uint32_t width, uint32_t height);
 void brr_hook_set_view(void);
+/* Split screen with the Modern renderer (render.c; sites split_resize, split_divider): the
+ * two views as one picture, w x h, each view_h tall, the bottom one view_h rows down */
+int brr_split_picture(int *w, int *h, int *view_h);
+int __cdecl brr_split_resize_skip(void);
+void __cdecl brr_split_divider(uint8_t *at, uint32_t count);
+void brr_hook_split_resize(void);           /* thunks.asm: sites split_resize, split_divider */
+void brr_hook_split_divider(void);
 /* The 3D engine's reciprocal table (2^32 / n, 0x54A380) has 1,024 entries: spans up to 1,022
  * pixels, edges up to 1,023 rows. Ours has RECIPROCALS, and every reader is pointed at it (the
  * recip_* sites), so Max views can be up to RENDER_LIMIT_W x RENDER_LIMIT_H; a multiple of 16

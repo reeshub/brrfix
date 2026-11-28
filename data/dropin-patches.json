@@ -1053,7 +1053,7 @@
      "call": "brr_hook_hud_draw"
     }
    ],
-   "patch": "render_view: CALL hud_draw (0x423658) -> CALL brr_hook_hud_draw (thunks.asm): the view's size set to 320x200, the high-resolution flag cleared and the 2D routines' buffer (0x542030) pointed at our layers around it, so the game draws its 320x200 HUD (GAMEVGA.SPR, the 64x64 map) there instead of into the 3D view; hud.c lays the layers over the composed race picture, enlarged by whole numbers and pinned to its corners. Modern renderer, single view; split screen and the screenshot's redraw keep the game's own"
+   "patch": "render_view: CALL hud_draw (0x423658) -> CALL brr_hook_hud_draw (thunks.asm): the view's size set to 320x200, the high-resolution flag cleared and the 2D routines' buffer (0x542030) pointed at our layers around it, so the game draws its 320x200 HUD (GAMEVGA.SPR, the 64x64 map) there instead of into the 3D view; hud.c lays the layers over the composed race picture, enlarged by whole numbers and pinned to its corners. Modern renderer; in split screen a set of layers for each view (when render.c draws the views as ours); the screenshot's redraw keeps the game's own"
   },
   {
    "name": "hud_icon_call",
@@ -3578,6 +3578,31 @@
    "patch": "Modern renderer, max_draw_distance above 25. render_view: MOV EAX,[0x44B044] (the vision distance, for the radius objects and other vehicles are gathered within: isqrt(vision^2 + (camera height / 512)^2) squares) -> brr_object_vision (patch.c: the far distance), so trees, buildings and vehicles are drawn as far as the ground; the vision distance stays 25 for the near pass. Their distance fade (display_list_draw) already follows the far distance"
   },
   {
+   "name": "split_resize",
+   "fix": "split_screen",
+   "address": "0x426170",
+   "original": "53 51 52 56 57 55",
+   "code": [
+    {
+     "jmp": "brr_hook_split_resize"
+    }
+   ],
+   "trampoline": "brr_tramp_split_resize",
+   "patch": "The Modern renderer. view_resize_split's first instructions (PUSH EBX; PUSH ECX; PUSH EDX; PUSH ESI; PUSH EDI; PUSH EBP) -> JMP brr_hook_split_resize (thunks.asm) and a NOP: while split screen's views are drawn as ours (render.c brr_split_resize_skip: Max's two views, or the game's own 640x240 ones), straight back to the caller, so the views keep their size, their edges aren't cleared and the frame is presented once (in 1996 WndProc set 640x240 every frame and this shrank them to 640x238 and presented again); otherwise its own code from 0x426176"
+  },
+  {
+   "name": "split_divider",
+   "fix": "split_screen",
+   "address": "0x426394",
+   "original": "31 D2 E8 E5 89 00 00",
+   "code": [
+    {
+     "call": "brr_hook_split_divider"
+    }
+   ],
+   "patch": "The Modern renderer. present_split's divider: XOR EDX,EDX; CALL memset (0x42ED80; EAX the display's middle row in the view buffer, EBX the display's width) -> CALL brr_hook_split_divider (thunks.asm) and 2 NOPs: brr_split_divider (render.c) draws a black line between split screen's views wherever they meet (with Max's views the game's row would fall across the top view), or clears the game's row for views that aren't ours"
+  },
+  {
    "name": "set_view_entry",
    "fix": "render_max",
    "address": "0x425F78",
@@ -3588,7 +3613,7 @@
     }
    ],
    "trampoline": "brr_tramp_set_view",
-   "patch": "[display] render_resolution=max (the default) with the Modern renderer. set_view's first instructions (PUSH EBX; PUSH ECX; PUSH ESI; MOV ESI,EDX) -> JMP brr_hook_set_view: brr_view_size (render.c) turns the single-view 640x480 race view (split-screen flag 0x44BE74 clear) into the biggest 4:3 view up to 1008x756 that fills the final picture best by a whole number; every other size passes through; then set_view runs as before from 0x425F7D"
+   "patch": "[display] render_resolution=max (the default) with the Modern renderer. set_view's first instructions (PUSH EBX; PUSH ECX; PUSH ESI; MOV ESI,EDX) -> JMP brr_hook_set_view: brr_view_size (render.c) turns the single-view 640x480 race view (split-screen flag 0x44BE74 clear) into Max's race view, and split screen's 640x240 or 640x238 views (flag set) into two of the race picture's width and half its height; every other size passes through; then set_view runs as before from 0x425F7D"
   },
   {
    "name": "prtsc_skip",

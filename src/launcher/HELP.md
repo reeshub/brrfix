@@ -100,7 +100,8 @@ full screen, as it always did).
   the Steam Deck and 960x540 on a 1080p screen with the default half.
   cnc-ddraw then enlarges it to fill the screen, as Scaling says. The
   dashboard (position, laps, map) is laid over it in whole-number blocks (see
-  Modern, above). Menus and split-screen races stay as they are.
+  Modern, above). Split-screen races fill the same picture: each player's
+  view is its full width and half its height. Menus stay as they are.
 
 **Max limit** (Modern renderer, with Max)
 
@@ -146,8 +147,9 @@ The game only works out the ground it needs for a 4:3 view, in a grid of
 limited size; it's widened to match, up to that grid's edge, and the draw
 distances chosen here (Race world) fill in the rest. With the in-game sliders
 on ultrawide screens, the farthest ground at the far left and right may be
-missing. In a window (which is 4:3), on a 4:3 screen and in split-screen
-races the picture stays 4:3.
+missing. In a window (which is 4:3) and on a 4:3 screen the picture stays
+4:3. Split-screen races are widescreen too: each player's view shows as much
+from side to side as a one-player race.
 
 With the Original renderer, keypad + and - still switch between high and low
 resolution in the game, as in 1996. The Modern renderer keeps the one chosen
@@ -342,6 +344,10 @@ square.
   1080 rows).
 - **Large (1996):** about as big as the game's low resolution showed it (4 on the
   Steam Deck, 5 tall at 1080 rows).
+
+In split-screen races each player's view has its own dashboard at the same
+size, laid out the same way in its half of the screen; as in 1996, the map is
+in the top view only.
 
 Either way the dashboard is laid out afresh: the map at the top left and the
 place at the top right sit the same distance from their edges, the nitro and
@@ -700,7 +706,8 @@ first. While END RACE? is up, Pause and Start do nothing. It animates as the
 menus do: with Original-ish menu animations the chosen answer holds still and
 the rest moves; with Inverted only the chosen answer moves. During the start's
 countdown, Esc and Back end the race at once, as in 1996, as they do with the
-Original renderer and in split screen.
+Original renderer. In split-screen races PAUSED and END RACE? show in the
+middle of the screen, across both views.
 
 ### Vibration
 
