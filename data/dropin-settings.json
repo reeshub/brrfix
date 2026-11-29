@@ -108,6 +108,7 @@
   {"section": "data", "key": "tunnel_joins", "type": "int", "default": 1, "field": "data_tunnel_joins", "launcher": {"control": "IDC_DATA_TUNNEL_JOIN"}},
   {"section": "data", "key": "tunnel_order", "type": "int", "default": 1, "field": "data_tunnel_order", "launcher": {"control": "IDC_DATA_TUNNEL_ORDER"}},
   {"section": "data", "key": "dirt1_bales", "type": "int", "default": 1, "field": "data_dirt1_bales", "launcher": {"control": "IDC_DATA_BALES"}},
+  {"section": "data", "key": "sky_colours", "type": "int", "default": 0, "field": "data_sky_colours", "launcher": {"control": "IDC_DATA_SKIES"}},
   {"section": "data", "key": "cut_test1", "type": "int", "default": 0, "field": "data_cut_test1", "launcher": {"control": "IDC_DATA_TEST1"}},
   {"section": "data", "key": "cut_city3", "type": "int", "default": 0, "field": "data_cut_city3", "launcher": {"control": "IDC_DATA_CITY3"}},
   {"section": "data", "key": "cut_raceable", "type": "int", "default": 0, "field": "data_cut_raceable", "launcher": {"control": "IDC_DATA_RACEABLE"}},

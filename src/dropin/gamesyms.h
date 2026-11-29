@@ -81,6 +81,7 @@
 #define G_light_level 0x4468E0  /* Light level 0-255 for one normal (index 0x54B4A0 into 0x54A1E8): rotated by the object matrix... */
 #define G_poly_light_smooth 0x446D70  /* Descriptor lighting set-up (smooth lighting of flat-coloured polygons): per vertex, light_level... */
 #define G_poly_setup_perspective 0x446FF0  /* Per-polygon hook (0x5430D4) for perspective-correct textures (model opcode 6, polygon types 4... */
+#define G_engine_alloc 0x447B60  /* Allocates size bytes (stack arg) with engine_mem_alloc, records the block in the allocation list... */
 #define G_matrix_multiply 0x448B20  /* 3x3 fixed-point matrix product (>> 15): EDX = EAX x EBX */
 #define G_section_DGROUP 0x44A000  /* Start of the DGROUP section, the initialised data; the writable sections (DGROUP, .bss,... */
 #define G_palette_current 0x44A008  /* The palette last set (768 bytes): palette_fade_in keeps it here and palette_set_black clears it;... */

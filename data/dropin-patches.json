@@ -3094,6 +3094,42 @@
    "patch": "Modern renderer, [display] object_perspective. poly_output_unlit (0x442C38): MOV EAX,[poly_setup_hook] (once per polygon, before its set-up) -> CALL brr_hook_setup_read (thunks.asm): brr_persp_bias back to the game's 0x8000, then the same load, so a polygon the game sets up gets the game's bias"
   },
   {
+   "name": "texture_alloc_file",
+   "fix": "texture_pages",
+   "address": "0x411EFC",
+   "original": "E8 5F 5C 03 00",
+   "code": [
+    {
+     "call": "brr_hook_texture_alloc"
+    }
+   ],
+   "patch": "The Modern renderer. file_load_aligned (0x411EC8, the engine's file-load hook: models, texture pages, palettes), a plain file: CALL engine_alloc (0x447B60, stdcall, the size on the stack) -> CALL brr_hook_texture_alloc (thunks.asm): a file of 49,152 bytes (a 256 x 192 texture page) gets 65,536, so the span routines' 16-bit texel index (row:column, 0x444AA0 and the like) always reads inside it; others as before"
+  },
+  {
+   "name": "texture_alloc_entry",
+   "fix": "texture_pages",
+   "address": "0x411F93",
+   "original": "E8 C8 5B 03 00",
+   "code": [
+    {
+     "call": "brr_hook_texture_alloc"
+    }
+   ],
+   "patch": "The Modern renderer. As texture_alloc_file, for a file in an archive (unpacked by wap_unpack 0x42A614)"
+  },
+  {
+   "name": "texture_loaded",
+   "fix": "texture_pages",
+   "address": "0x411FB8",
+   "original": "89 C8 5F 5E 5A 59 5B C3",
+   "code": [
+    {
+     "jmp": "brr_hook_texture_loaded"
+    }
+   ],
+   "patch": "The Modern renderer. file_load_aligned's end (MOV EAX,ECX; POP EDI, ESI, EDX, ECX, EBX; RET) -> JMP brr_hook_texture_loaded (thunks.asm), which does the same after brr_texture_loaded (persp.c) fills a texture page's 64 spare rows: 192-223 repeat its last row and 224-255 its first, so a texel just past either edge (a v of -11 reads row 245) shows the edge's colour"
+  },
+  {
    "name": "sort_radius_object",
    "fix": "sort_footprint",
    "address": "0x42BD81",

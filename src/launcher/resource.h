@@ -135,6 +135,7 @@
 #define IDC_DATA_TEST1   1910
 #define IDC_DATA_CITY3   1911
 #define IDC_DATA_RACEABLE 1912
+#define IDC_DATA_SKIES   1913
 
 /* the Advanced tab's Frames group (the Modern renderer's): ids 1800-1849, which launcher.c's
  * page_of puts on the Advanced page */

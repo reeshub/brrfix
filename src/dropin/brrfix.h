@@ -58,6 +58,7 @@ struct brr_config {
     int data_close_gaps;     /* [data] close_gaps: copies of MAP.DAT with pieces one unit apart moved together (datafix.c) */
     int data_collision;      /* [data] collision: copies of MAP.GRP whose zones cover their objects' footprints */
     int data_dirt1_bales;    /* [data] dirt1_bales: DIRT1's MAP.GRP with a zone for its ten lost objects */
+    int data_sky_colours;    /* [data] sky_colours: four levels' purple skies (MAP.COL) made Norway's blue */
     int data_cameras;        /* [data] cameras: level scripts with trackside cameras raised out of the ground */
     int data_cut_test1;      /* [data] cut_test1: the cut course TEST1 ("Developer's square") on the globe */
     int data_cut_city3;      /* [data] cut_city3: the cut course CITY3 (an unfinished city) on the globe */
@@ -134,7 +135,7 @@ struct brr_config {
     int debug_lod_log;              /* tests: each model's level-of-detail distances, once (render.c) */
     int debug_sound_log;            /* tests: each vehicle's pan and distance every 2 s (sound.c) */
     int debug_horizon_log;          /* tests: N: the coverage line for N frames from tick 300; 999: no culling, timed (horizon.c) */
-    int debug_light_check;          /* tests: the pixels ground lighting lights, in magenta (render.c) */
+    int debug_light_check;          /* tests: ground lighting's pixels, 1 magenta, 2 grey by their light, 3 a checkerboard fixed on the map (render.c, fog.c) */
     int debug_fog_log;              /* tests: N: the ground pass's distances at seven pixels for N frames from [debug] shot_tick (fog.c) */
     int debug_shot_tick;            /* tests: save the full-colour picture at this race tick */
     int debug_threads_check;        /* tests: each picture composed again on one thread and compared (render.c) */
@@ -368,6 +369,10 @@ void brr_hook_persp_objects(void);         /* thunks.asm: site object_persp_setu
 void brr_hook_setup_read(void);            /* thunks.asm: sites object_persp_reset_* */
 int __cdecl brr_persp_setup_objects(void); /* persp.c */
 extern int32_t brr_persp_bias;             /* persp.c: sites object_persp_bias_* */
+extern uint8_t *brr_texture_page;          /* persp.c: sites texture_alloc_*, texture_loaded */
+void __cdecl brr_texture_loaded(uint8_t *page);
+void brr_hook_texture_alloc(void);             /* sites texture_alloc_file, texture_alloc_entry */
+void brr_hook_texture_loaded(void);            /* site texture_loaded */
 extern uint32_t brr_count_persp_objects, brr_count_persp_held, brr_count_persp_wrapped;
 void brr_hook_sprite_scaled(void);
 int brr_hud_overlay(const uint8_t *origin, int w, int h, void *out, int out_w, int out_h, int out_pitch,
@@ -407,6 +412,7 @@ void brr_hook_render_view(void);
 
 /* distance.c: the far passes beyond the grid (site landscape_walk_call) */
 extern int brr_far_distance;
+extern int brr_far_shift_x, brr_far_shift_z;
 extern uint32_t brr_landscape_walk_fn, brr_landscape_walk_loop, brr_landscape_tables_fn;
 uint32_t __cdecl brr_landscape_walk(void);
 void brr_hook_landscape_walk(void);

@@ -49,6 +49,8 @@ static int rule(int fix, int *known)
     case FIX_ground_perspective: return cfg.ground_perspective && brr_renderer_active;
     /* objects' textures from u/z with its fraction (persp.c; experimental) */
     case FIX_object_perspective: return cfg.object_perspective && brr_renderer_active;
+    /* texture pages in 64 KB, so a texel index just past a page stays inside it (persp.c) */
+    case FIX_texture_pages: return brr_renderer_active;
     case FIX_close_gaps: return cfg.close_gaps && brr_renderer_active;
     /* level pieces drawn on the multiple of 256, unless the Data tab's copies have them there */
     case FIX_scenery_snap: return cfg.close_gaps && brr_renderer_active && !brr_data_gaps_everywhere;

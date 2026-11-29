@@ -147,6 +147,8 @@
         public  _brr_project_x, _brr_project_y, _brr_hook_shading_threshold, _brr_hook_lod
         public  _brr_hook_fit_depth, _brr_hook_model_link
         public  _brr_hook_split_resize, _brr_hook_split_divider
+        public  _brr_hook_texture_alloc, _brr_hook_texture_loaded
+        extrn   _brr_texture_page:dword, _brr_texture_loaded:near
         extrn   _brr_split_resize_skip:near, _brr_split_divider:near
         extrn   _brr_content_model:near
         extrn   _brr_data_sample_path:near
@@ -821,6 +823,37 @@ _brr_hook_split_divider:
         add     esp, 8
         popad
         xor     edx, edx
+        ret
+
+; Sites texture_alloc_file (0x411EFC) and texture_alloc_entry (0x411F93): file_load_aligned's
+; CALL engine_alloc (stdcall, the size on the stack; the caller keeps nothing in EAX). A
+; 49,152-byte file, a texture page, gets 64 KB, noted for brr_hook_texture_loaded (persp.c).
+_brr_hook_texture_alloc:
+        cmp     dword ptr [esp+4], 0C000h
+        je      short texture_page
+        mov     eax, G_engine_alloc
+        jmp     eax
+texture_page:
+        push    10000h
+        mov     eax, G_engine_alloc
+        call    eax
+        mov     dword ptr ds:[_brr_texture_page], eax
+        ret     4
+
+; Site texture_loaded (0x411FB8, JMP here): file_load_aligned's end, MOV EAX,ECX (the data),
+; then its own POPs and RET, after brr_texture_loaded fills a texture page's spare rows.
+_brr_hook_texture_loaded:
+        push    ecx
+        cld
+        push    ecx
+        call    _brr_texture_loaded
+        add     esp, 4
+        pop     eax
+        pop     edi
+        pop     esi
+        pop     edx
+        pop     ecx
+        pop     ebx
         ret
 
 ; Site persp_setup_hook (engine_draw_polygon type 4 stores this in poly_setup_hook 0x5430D4

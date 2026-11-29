@@ -189,13 +189,14 @@ BEGIN
     AUTOCHECKBOX    "Close &map gaps", IDC_DATA_GAPS, 18, 66, 288, 10, WS_TABSTOP
     AUTOCHECKBOX    "Fix map &collision data", IDC_DATA_COLLISION, 18, 80, 288, 10, WS_TABSTOP
     AUTOCHECKBOX    "Fix &trackside cameras", IDC_DATA_CAMERAS, 18, 94, 288, 10, WS_TABSTOP
-    GROUPBOX        "One level", IDC_DATA_LEVELS, 12, 116, 300, 30
+    GROUPBOX        "Some levels", IDC_DATA_LEVELS, 12, 116, 300, 44
     AUTOCHECKBOX    "&Japan's lost hay bales (Dirt 1)", IDC_DATA_BALES, 18, 128, 288, 10, WS_TABSTOP
-    GROUPBOX        "Cut content", IDC_DATA_CUT_GROUP, 12, 150, 300, 70
-    LTEXT           "Courses the game has but no menu reached, added to the single race's globe:", IDC_DATA_CUT_NOTE, 18, 162, 288, 8
-    AUTOCHECKBOX    "&Developer's square (Test 1): the developers' test track", IDC_DATA_TEST1, 18, 174, 288, 10, WS_TABSTOP
-    AUTOCHECKBOX    "&Unfinished city (City 3)", IDC_DATA_CITY3, 18, 188, 288, 10, WS_TABSTOP
-    AUTOCHECKBOX    "Make cut courses r&aceable (checkpoints and laps added)", IDC_DATA_RACEABLE, 18, 202, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Blue skies in Italy, Scotland, Australia and Russia", IDC_DATA_SKIES, 18, 142, 288, 10, WS_TABSTOP
+    GROUPBOX        "Cut content", IDC_DATA_CUT_GROUP, 12, 164, 300, 70
+    LTEXT           "Courses the game has but no menu reached, added to the single race's globe:", IDC_DATA_CUT_NOTE, 18, 176, 288, 8
+    AUTOCHECKBOX    "&Developer's square (Test 1): the developers' test track", IDC_DATA_TEST1, 18, 188, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Unfinished city (City 3)", IDC_DATA_CITY3, 18, 202, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Make cut courses r&aceable (checkpoints and laps added)", IDC_DATA_RACEABLE, 18, 216, 288, 10, WS_TABSTOP
 
     /* under the tabs (launcher.c, fit_window, moves them up on Windows 95, 98 and ME) */
     AUTOCHECKBOX    "S&kip this window next time (to see it again, hold Shift while starting, or use -setup)", IDC_SKIP, 8, 260, 310, 10, WS_TABSTOP

@@ -2499,6 +2499,49 @@
    ]
   },
   {
+   "name": "sky_colours",
+   "label": "Blue skies in Italy, Scotland, Australia and Russia",
+   "about": "Italy (CITY4), Scotland (SNOW2), Australia (CITY1) and Russia (SNOW3) have deep purple skies (MAP.COL colours 224 to 239, the sky's 16 bands from the horizon up, e.g. Italy's 45,0,26 to 22,0,38): these take Norway's (CHOPPER2), blue from a pale horizon (59,48,63 to 28,37,63; the director, 2026-11-29: 'the same as Norway for now'). The same colours are the engine's last ground shading ramp, so whatever the levels and vehicles drew in them follows the sky: the trucks' and helicopters' windows and rotors, Australia's office windows, a lightning bolt on a road sign; the fog fades into the new sky. The haze (222 and 223, the dark colour below the horizon, also the snow levels' speckles) is each level's own still.",
+   "files": [
+    {
+     "archive": "CITY4.LEV",
+     "file": "MAP.COL",
+     "size": 768,
+     "sha256": "2c250c1bf658298be189882ebebe4938ef88bf9a59b20fc1297ddc00bd7ff11d",
+     "edits": [
+      "bytes 2A0 2D001A2A001A28001B27011D26011E25011F2402202303212203212004211E03211D02221C02231A0124180125160026>3B303F392E3F382D3F362C3F342A3F32293F2F283F2D263F2A253F27243F24223F21213F20213F1E223F1D233F1C253F"
+     ]
+    },
+    {
+     "archive": "SNOW2.LEV",
+     "file": "MAP.COL",
+     "size": 768,
+     "sha256": "0b0918d42821bd1c31805969b5ea6534a8c8839d49c8435bc9366c36d05a4de6",
+     "edits": [
+      "bytes 2A0 36123F35103F350F3F340E3F330D3F330B3F330A3F32093F31073F31063F30053F2F043F2F023F2E013F2D003F2D003F>3B303F392E3F382D3F362C3F342A3F32293F2F283F2D263F2A253F27243F24223F21213F20213F1E223F1D233F1C253F"
+     ]
+    },
+    {
+     "archive": "CITY1.LEV",
+     "file": "MAP.COL",
+     "size": 768,
+     "sha256": "360ce85b8a57afb3f9d08a6f2c9367a041bf2f886267ebc585a6521b7110e967",
+     "edits": [
+      "bytes 2A0 382C3F37293F36263F35243F33213F321E3F311C3F30193F2F163F2E143F2D113F2C0E3F2A0C3F29093F28063F27043F>3B303F392E3F382D3F362C3F342A3F32293F2F283F2D263F2A253F27243F24223F21213F20213F1E223F1D233F1C253F"
+     ]
+    },
+    {
+     "archive": "SNOW3.LEV",
+     "file": "MAP.COL",
+     "size": 768,
+     "sha256": "43b9b9f25f72ba0445b91a4ddddb60abfb0930f3c06b8be911458f7e781a5e23",
+     "edits": [
+      "bytes 2A0 381D3F371B3F36193F36173F35153F34133F34113F330F3F320D3F320B3F31093F30073F2F053F2E033F2D013F2D003F>3B303F392E3F382D3F362C3F342A3F32293F2F283F2D263F2A253F27243F24223F21213F20213F1E223F1D233F1C253F"
+     ]
+    }
+   ]
+  },
+  {
    "name": "cameras",
    "label": "Fix trackside cameras",
    "about": "Trackside camera points (each level script's fixcam lines; the trackside view puts the camera exactly on the nearest one, 0x451050) under the ground or within 32 units of it, raised to 64 units above the highest ground at the point or 64 units around it, just clear of the near plane, so the designers' low shots stay low: CHOPPER1's HILLCAM 3, RUF3's 1ST WATER JUMP, SNOW1's 16, WATER1's 27 and WATER2's 7 were inside hills (by up to 2,200 units), and DIRT2's midroad and fence and WATER1's outside top and exit cameras sat 20-32 units above the ground, which cut into the view. Each y is rewritten in place, in the same number of characters. Drawing only: the races don't change.",

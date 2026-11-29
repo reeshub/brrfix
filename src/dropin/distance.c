@@ -59,6 +59,7 @@ uint32_t brr_record_limit = ((uint32_t)G_display_records + 1936 * 0xBD);  /* the
 uint32_t brr_landscape_walk_fn = G_landscape_walk, brr_landscape_walk_loop = (G_landscape_walk + 0x34);
 uint32_t brr_landscape_tables_fn = G_landscape_camera_tables;
 int brr_far_distance;               /* squares; 0 = no far passes */
+int brr_far_shift_x, brr_far_shift_z;  /* during a far window's walk: its camera square's shift (fog.c's ground lighting) */
 
 static uint8_t near_drawn[SIDE][SIDE], wanted[SIDE][SIDE];  /* [dz][dx], + REACH; wanted: its ring, or 0 */
 uint32_t brr_edge_squares;          /* squares added within 8 squares (the near area's sides), for the log */
@@ -312,7 +313,11 @@ static void far_passes(int ring)
             t0 = brr_qpc();
             far_t_setup += t0 - t1;
             far_windows++;
+            /* the walk sees the camera's own square again, but the grid is the window's */
+            brr_far_shift_x = sx;
+            brr_far_shift_z = sz;
             brr_call_landscape_far_walk();
+            brr_far_shift_x = brr_far_shift_z = 0;
             t1 = brr_qpc();
             far_t_walk += t1 - t0;
         }

@@ -875,7 +875,9 @@ static void compose32_rows(const struct compose_job *j, int y0, int y1)
                             if (row > fog_lo && (n = fog_w(f, here - in_pitch)) > w) { w = n; from = here - in_pitch; }
                         }
                         if (f->light && f->ground[from] && f->ground[from] >= (uint32_t)f->depth[from] << 3)
-                            c = cfg.debug_light_check ? 0xFF00FFu : lit(c, f->light[from]);
+                            c = cfg.debug_light_check == 1 ? 0xFF00FFu
+                                : cfg.debug_light_check >= 2 ? lit(0x7F7F7Fu, f->light[from])
+                                : lit(c, f->light[from]);
                         t = f->fog_on && w < 65536 ? f->table[w] : 0;
                         if (t)
                             c = blend256(c, view >= 0 ? brr_sky_lut(view, fog_s + fog_ds * x) : j->fog_colour,

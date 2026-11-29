@@ -235,3 +235,31 @@ int __cdecl brr_persp_setup_objects(void)
     brr_count_persp_objects++;
     return 1;
 }
+
+/* Texture pages in 64 KB (fix texture_pages, the Modern renderer; 2026-11-29: SNOW1 crashed at
+ * the start's Carstol board, 61 units away: span_persp_lit_z's texel read at 0x444AA0 took row
+ * 0xF5 of a 192-row page, a v of -11 as a byte, and read past the page's end). The spans index
+ * a page with 16 bits, row:column, so a texel just outside its 192 rows reads up to 16 KB past
+ * it: in 1996 whatever came next in memory, today often nothing. file_load_aligned loads each
+ * 49,152-byte file into 65,536 bytes (thunks.asm, sites texture_alloc_*), and here the spare
+ * rows repeat the edges: 192-223 the last row, for a texel just past the bottom, and 224-255
+ * the first, for one just above the top. */
+uint8_t *brr_texture_page;  /* the 64 KB block being loaded (thunks.asm), until it's filled */
+
+void __cdecl brr_texture_loaded(uint8_t *page)
+{
+    static int logged;
+    int row;
+    if (page && page == brr_texture_page) {
+        for (row = 192; row < 224; row++)
+            memcpy(page + row * 256, page + 191 * 256, 256);
+        for (row = 224; row < 256; row++)
+            memcpy(page + row * 256, page, 256);
+        if (!logged) {
+            logged = 1;
+            brr_log("textures: texture pages loaded into 64 KB, their 64 spare rows repeating their edges, so the "
+                    "1996 texel index can't read past them (fix texture_pages)");
+        }
+    }
+    brr_texture_page = NULL;
+}

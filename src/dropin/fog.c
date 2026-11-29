@@ -38,8 +38,10 @@
  * from the heights, land_heights 0x487D50, and the sun, the engine's light record 0x44BD8C):
  * how directly its slope faces the sun, less where a hill between it and the sun shades it
  * (ground_shadows), as a brightness factor that leaves flat sunlit ground as painted. Site
- * fog_cell knows each corner's grid point, and so its map point (the walk's camera square, as
- * the far passes shift it: x = camera + gx - 31, z = camera + 32 - gy). The compose multiplies
+ * fog_cell knows each corner's grid point, and so its map point: x = camera + gx - 31, z =
+ * camera + 32 - gy, the camera's square plus, in a far pass, its window's shift (distance.c
+ * moves the camera's square only while the window's tables are made, not for its walk; until
+ * 2026-11-29 the far squares took their light from that far off). The compose multiplies
  * the ground's pixels (where the ground is in front of any object) by it, before the fog.
  *
  * Split screen (since 2026-11-28, the director: everything single races have): each view (the
@@ -76,7 +78,7 @@ double brr_square_root(double v);  /* angles.c */
 #define LAND_HEIGHTS    ((const volatile uint8_t *)G_land_heights)   /* 256 x 256, z x 256 + x; 16 units a step */
 #define SUN_PITCH       (*(volatile int16_t *)(G_light_record + 0x0C))  /* the sun: the light record's pitch, yaw */
 #define SUN_YAW         (*(volatile int16_t *)(G_light_record + 0x0E))
-#define WALK_CAMERA_X   (*(volatile int32_t *)(GAME_CAMERA_POS + 0))   /* the walk's camera square (far passes shift it) */
+#define WALK_CAMERA_X   (*(volatile int32_t *)(GAME_CAMERA_POS + 0))   /* the camera square (a far window adds brr_far_shift_x, _z) */
 #define WALK_CAMERA_Z   (*(volatile int32_t *)(GAME_CAMERA_POS + 8))
 #define SCALE_X         (*(volatile int32_t *)G_proj_scale_x)
 #define SCALE_Y         (*(volatile int32_t *)G_proj_scale_y)
@@ -119,6 +121,25 @@ static struct {
     uint32_t serial;
 } frame;
 static uint32_t cells, cells_unmatched, frames_logged;
+static uint32_t verify_n[2], verify_far[2];  /* [debug] light_check=4: corners checked, and over a square out (near pass, far passes) */
+static double verify_sum[2];
+
+/* [debug] light_check=4: whether a corner's map point lies where the game put it (the view
+ * depth of the point and its height, through the engine's camera, against the corner's own) */
+static void verify_corner(int mx, int mz, int32_t z)
+{
+    const volatile int32_t *m = (const volatile int32_t *)G_camera_matrix, *cam = (const volatile int32_t *)G_camera_position;
+    double row = brr_square_root((double)m[6] * m[6] + (double)m[7] * m[7] + (double)m[8] * m[8]), d, e;
+    double rx = mx * 512.0 - cam[0], ry = -16.0 * LAND_HEIGHTS[(mz & 255) * 256 + (mx & 255)] - cam[1], rz = mz * 512.0 - cam[2];
+    int pass = brr_far_shift_x != 0 || brr_far_shift_z != 0;
+    if (row <= 0)
+        return;
+    d = (m[6] * rx + m[7] * ry + m[8] * rz) / row;
+    e = d > z ? d - z : z - d;
+    verify_n[pass]++;
+    verify_sum[pass] += e;
+    verify_far[pass] += e > 512;
+}
 static int unmatched_logged;
 static int64_t t_pass, t_copy, t_fill;   /* the passes' time, for the report */
 static uint32_t timed_frames, timed_triangles;
@@ -199,6 +220,8 @@ static void __cdecl light_band(void *ctx, int band, int bands)
             }
             value = (LIGHT_AMBIENT + LIGHT_SUN * facing * (1 - shade)) / flat;
             value = (value > LIGHT_MOST ? LIGHT_MOST : value) * 128.0;
+            if (cfg.debug_light_check == 3)  /* tests: a checkerboard fixed on the map, 3 squares a side */
+                value = (x / 3 + z / 3) & 1 ? 200 : 60;
             map_light[z * 256 + x] = (uint8_t)(value <= 0 ? 0 : value >= 255 ? 255 : round_int(value));
         }
 }
@@ -206,7 +229,7 @@ static void __cdecl light_band(void *ctx, int band, int bands)
 /* map_light for the course and sun now, if they've changed (a sample of the heights tells) */
 static void map_light_update(void)
 {
-    uint32_t key = (uint16_t)SUN_PITCH * 65537u ^ (uint16_t)SUN_YAW ^ (uint32_t)shadows_on << 31, i;
+    uint32_t key = ((uint16_t)SUN_PITCH * 65537u ^ (uint16_t)SUN_YAW ^ (uint32_t)shadows_on << 31) + (uint32_t)cfg.debug_light_check, i;
     double pitch, yaw, rise;
     for (i = 0; i < 65536; i += 61)
         key = key * 31 + LAND_HEIGHTS[i];
@@ -293,8 +316,8 @@ void __cdecl brr_fog_cell(void)
     cells++;
     if (light_on && corner_light) {  /* the square's map point: grid (gx, gy) is map (cx + gx - 31, cz + 32 - gy) */
         index = record_index(record);
-        mx = (WALK_CAMERA_X >> 9) + (cell & 63) - 31;
-        mz = (WALK_CAMERA_Z >> 9) + 32 - (cell >> 6);
+        mx = (WALK_CAMERA_X >> 9) + brr_far_shift_x + (cell & 63) - 31;
+        mz = (WALK_CAMERA_Z >> 9) + brr_far_shift_z + 32 - (cell >> 6);
     }
     for (t = 0; t < 2; t++) {
         uint8_t *tri = record + (t ? 0x65 : 0x0D);
@@ -322,6 +345,8 @@ void __cdecl brr_fog_cell(void)
             if (index >= 0)
                 corner_light[index * 6 + t * 3 + k] = found < 0 ? 128
                     : map_light[((mz - (found >> 1)) & 255) * 256 + ((mx + (found & 1)) & 255)];
+            if (cfg.debug_light_check == 4 && index >= 0 && found >= 0)
+                verify_corner(mx + (found & 1), mz - (found >> 1), camera_space ? v[3 * k + 2] : z);
             if (camera_space)
                 continue;
             if (!z)
@@ -867,6 +892,14 @@ int brr_fog_frame(const uint8_t *origin, int w, int h, int pitch, struct brr_fog
 void brr_fog_report(void)
 {
     int64_t f = brr_qpc_freq();
+    int i;
+    for (i = 0; i < 2; i++)
+        if (verify_n[i])
+            brr_log("fog: light check, %s: %lu corners, their map points %.1f units from their depth on average, %lu over a square",
+                    i ? "far passes" : "the game's pass", (unsigned long)verify_n[i], verify_sum[i] / verify_n[i],
+                    (unsigned long)verify_far[i]);
+    verify_n[0] = verify_n[1] = verify_far[0] = verify_far[1] = 0;
+    verify_sum[0] = verify_sum[1] = 0;
     if (timed_frames)
         brr_log("fog: %lu frames, %lu ground polygons drawn a frame; us a frame: the ground's distances %ld (of "
                 "which drawing them, in bands, %ld), the picture's copy %ld", (unsigned long)timed_frames,
