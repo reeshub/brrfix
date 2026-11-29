@@ -147,7 +147,8 @@
         public  _brr_project_x, _brr_project_y, _brr_hook_shading_threshold, _brr_hook_lod
         public  _brr_hook_fit_depth, _brr_hook_model_link
         public  _brr_hook_split_resize, _brr_hook_split_divider
-        public  _brr_hook_texture_alloc, _brr_hook_texture_loaded
+        public  _brr_hook_texture_alloc, _brr_hook_texture_loaded, _brr_hook_near_clip
+        extrn   _brr_near_clip_check:near
         extrn   _brr_texture_page:dword, _brr_texture_loaded:near
         extrn   _brr_split_resize_skip:near, _brr_split_divider:near
         extrn   _brr_content_model:near
@@ -823,6 +824,25 @@ _brr_hook_split_divider:
         add     esp, 8
         popad
         xor     edx, edx
+        ret
+
+; Site near_clip_entry (0x443330, JMP here): clip_poly_near's entry, reached by a jump from
+; poly_output or poly_output_unlit after their PUSH EDI, ESI, EBP. brr_near_clip_check (nearclip.c)
+; says whether the game's clipper can clip the polygon: then its first instruction (MOV EAX,
+; [poly_desc]) and on; if not, the polygon's end in poly_clip_and_fill (0x442BFF: POP EBP, ESI,
+; EDI; JMP [ESI]), as for a polygon off the screen.
+_brr_hook_near_clip:
+        pushad
+        cld
+        call    _brr_near_clip_check
+        test    eax, eax
+        popad
+        jz      short near_clip_drop
+        mov     eax, dword ptr ds:[G_poly_desc]
+        push    G_clip_poly_near + 5
+        ret
+near_clip_drop:
+        push    G_poly_clip_and_fill + 105h
         ret
 
 ; Sites texture_alloc_file (0x411EFC) and texture_alloc_entry (0x411F93): file_load_aligned's

@@ -49,6 +49,8 @@
 #define G_dd_blit_to_window 0x42CD2C  /* Windowed present: Blt (+0x14) of the back surface 0x52D714 onto the primary at the window's... */
 #define G_object_draw 0x4410C0  /* Draws an engine object (0x20-byte record, stack arg): object_transform, object_cull_sphere on... */
 #define G_engine_draw_polygon 0x441BB0  /* Draws one polygon record: +0 type (low byte 0-12) plus 0x100 world or 0x200 view coordinates... */
+#define G_poly_clip_and_fill 0x442AFA  /* Second half of poly_output (also entered after near clipping): runs the per-polygon hook... */
+#define G_clip_poly_near 0x443330  /* Entered by poly_output/poly_output_unlit when vertices lie behind the near plane: runs the... */
 #define G_span_flat 0x443590  /* Span routine: flat colour 0x542B74, no depth, two pixels at a time; counts the polygon in... */
 #define G_span_flat_z 0x443640  /* Span routine: flat colour 0x542B74 with depth test and write (nearer = larger value) */
 #define G_span_gouraud 0x443710  /* Span routine: Gouraud, the interpolated shade is the palette index, no depth */
@@ -230,8 +232,11 @@
 #define G_object_gouraud_count 0x542B58  /* Word: Gouraud polygons drawn for the current object (span_gouraud...) */
 #define G_poly_ring 0x542B70  /* Current polygon: pointer to its first (after culling, topmost) vertex record; the vertices form... */
 #define G_poly_colour 0x542B74  /* Current polygon colour, or the shade-table row or base its span routine looks colours up in (set... */
+#define G_poly_last_near 0x542B78  /* Last vertex of the current polygon found behind the near plane; clip_poly_near starts from it */
 #define G_object_view_matrix 0x542BA0  /* 3x3 matrix taking the current object into view space (camera x object, object_draw); translation... */
 #define G_object_current 0x5430B8  /* Object being drawn (object_draw); model_op_if_state tests its byte +0x13 */
+#define G_poly_mode 0x5430CC  /* First dword of the current fill descriptor: the low word counts vertices behind the near plane... */
+#define G_poly_desc 0x5430D0  /* Pointer to the current fill descriptor +4: lighting set-up, edge routine, span routine */
 #define G_poly_setup_hook 0x5430D4  /* Per-polygon hook run before clipping: poly_setup_perspective for perspective-textured polygons,... */
 #define G_fill_descriptors 0x5430E0  /* Fill descriptors, 16 bytes each (mode dword, lighting set-up, edge routine, span routine) in... */
 #define G_span_pixels_left 0x54A15C  /* Pixels left in the current span (span fillers) */

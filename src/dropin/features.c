@@ -91,6 +91,8 @@ static int rule(int fix, int *known)
             || (cfg.max_draw_distance == DRAW_DISTANCE_GRID_MAX && brr_widescreen);
     case FIX_big_lists: return brr_renderer_active;
     case FIX_content: return 1;  /* both renderers, always: slips in the game's own files that break it */
+    /* both renderers, always, as content: polygons the game's near clipper would hang or crash on (nearclip.c) */
+    case FIX_near_clip: return 1;
     case FIX_demo_length: return cfg.debug_demo_ticks > 0;  /* tests: a longer attract demo */
     }
     *known = 0;

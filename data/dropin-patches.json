@@ -3130,6 +3130,18 @@
    "patch": "The Modern renderer. file_load_aligned's end (MOV EAX,ECX; POP EDI, ESI, EDX, ECX, EBX; RET) -> JMP brr_hook_texture_loaded (thunks.asm), which does the same after brr_texture_loaded (persp.c) fills a texture page's 64 spare rows: 192-223 repeat its last row and 224-255 its first, so a texel just past either edge (a v of -11 reads row 245) shows the edge's colour"
   },
   {
+   "name": "near_clip_entry",
+   "fix": "near_clip",
+   "address": "0x443330",
+   "original": "A1 D0 30 54 00",
+   "code": [
+    {
+     "jmp": "brr_hook_near_clip"
+    }
+   ],
+   "patch": "Both renderers. clip_poly_near's first instruction, MOV EAX,[poly_desc] (0x5430D0) -> JMP brr_hook_near_clip (thunks.asm): brr_near_clip_check (nearclip.c) walks the polygon's ring from poly_last_near (0x542B78) and lets the game's clipper go on only if the ring closes, has 3 or more corners, its corners behind match the count in poly_mode (0x5430CC), one is in front, and no edge across the plane has both depths in the same whole unit; otherwise the polygon is left out (0x442BFF, poly_clip_and_fill's end). Italy's STATUE.3DW lists corners twice ([78, 84, 78]): behind the camera, clip_poly_near walked round one corner forever (0x443397) or divided by zero (0x44343B)"
+  },
+  {
    "name": "sort_radius_object",
    "fix": "sort_footprint",
    "address": "0x42BD81",

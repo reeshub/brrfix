@@ -373,6 +373,8 @@ extern uint8_t *brr_texture_page;          /* persp.c: sites texture_alloc_*, te
 void __cdecl brr_texture_loaded(uint8_t *page);
 void brr_hook_texture_alloc(void);             /* sites texture_alloc_file, texture_alloc_entry */
 void brr_hook_texture_loaded(void);            /* site texture_loaded */
+void brr_hook_near_clip(void);                 /* site near_clip_entry */
+int __cdecl brr_near_clip_check(void);         /* nearclip.c */
 extern uint32_t brr_count_persp_objects, brr_count_persp_held, brr_count_persp_wrapped;
 void brr_hook_sprite_scaled(void);
 int brr_hud_overlay(const uint8_t *origin, int w, int h, void *out, int out_w, int out_h, int out_pitch,
