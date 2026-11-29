@@ -516,10 +516,12 @@ were left out of every zone, so the game never drew them and trucks drove
 straight through where they stand. In the copy they're back: drawn, and as
 solid as the bales beside them.
 
-**Blue skies in Italy, Scotland, Australia and Russia** (off by default)
+**Lighter skies in Italy, Scotland, Australia and Russia** (off by default)
 
-These four courses have a deep purple sky. Ticked, they take Norway's
-instead: blue overhead, fading to pale at the horizon. A few things the
+These four courses have a deep purple sky. Ticked, Italy and Australia take
+Norway's instead (blue overhead, fading to pale at the horizon), and
+Scotland and Russia, whose snow is pink and lavender, the Arctic's much
+lighter purple. A few things the
 designers coloured from the sky's own colours change with it, as they were
 meant to: the trucks' and helicopters' windows and rotors, Australia's
 office windows, a lightning bolt on a road sign. The distance fog fades

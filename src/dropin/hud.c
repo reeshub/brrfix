@@ -21,7 +21,8 @@
  * stretched), and placed by its box:
  * the map at the top left and the place at the top right, the same margin from each edge; the
  * nitro and the laps right-aligned with the place below it, the nitro about halfway between
- * them (the director, 2026-11-28: it sat too low); the messages and
+ * them (the director, 2026-11-28: it sat too low; 2026-11-29: then too high, 2 back down) and
+ * fixed whatever place is shown; the messages and
  * the ticker centred at the top; the playback icon at the bottom left. The map is the same
  * scale as the rest (the director, 2026-11-24: twice the rest's, from 2026-11-16, was too big).
  * The 3D view itself never holds the HUD.
@@ -55,9 +56,9 @@
 #define HUD_H 200
 #define HUD_PIXELS (HUD_W * HUD_H)
 #define MARGIN 8                   /* HUD pixels from the picture's edges (to the art's light pixels) */
-#define GAP_PLACE 4                /* HUD pixels under the tallest place (3rd-5th), before the nitro */
-#define GAP 7                      /* HUD pixels between the nitro and the laps: the nitro halfway
-                                    * between a 2nd (17 rows) and the laps, 1st and 3rd near it */
+#define GAP_PLACE 6                /* HUD pixels under the tallest place (3rd-5th), before the nitro */
+#define GAP 5                      /* HUD pixels between the nitro and the laps (the director,
+                                    * 2026-11-29: the nitro 2 lower than 2026-11-28's 4 and 7) */
 /* The menus' texts: 'anim 5,5,7, 2,3,4,5,6' in every screen script (menu_animate_text 0x405114) */
 #define PROMPT_FONT 2              /* the first of the shimmering fonts, WIBS1.SPR */
 #define PROMPT_FONTS 5             /* WIBS1-5.SPR in slots 2-6 */
@@ -83,7 +84,7 @@ static struct box boxes[SETS][LAYERS];
 static int set_drawn[SETS];        /* the set holds this frame's HUD for its view */
 static int cur;                    /* the set being drawn */
 static int split_view_h;           /* split screen: each view's height in the picture (0: a single view) */
-static int place_height;           /* the tallest place sprite, so the nitro and laps don't move */
+static int place_height;           /* the tallest place as drawn, so the nitro and laps don't move */
 static int drawing_first;          /* inside hud_draw (not the playback icon's call) */
 static int prompt_key;             /* the prompt up: 0 none, 1 PAUSED, 2 + n the n-th END RACE? */
 static int32_t prompt_since;       /* the tick it first showed */
@@ -416,25 +417,30 @@ static struct box sprite_box(const uint8_t *sprite)
     return b;
 }
 
-/* The tallest of the place sprites (1-7, a place each, and the suffixes 10-13: hud_draw_position),
- * so that the nitro and the laps below the place stay put whatever place is shown */
+/* A place sprite's rows in the 320-wide layer */
+static struct box place_sprite_box(const uint8_t *bank, int i)
+{
+    const uint8_t *sprite = bank + *(const int32_t *)(bank + i * 4 + 2);
+    struct box b = sprite_box(sprite);
+    if (sprite[5] & 0x80) {  /* drawn for 640: half its size in the 320-wide layer */
+        b.y0 /= 2;
+        b.y1 = (b.y1 + 1) / 2;
+    }
+    return b;
+}
+
+/* The tallest place as hud_draw_position draws it: its number (sprite place + 1, 1-7) and its
+ * suffix (10 + the place, at most 13) at the same height, so one starting higher and the other
+ * ending lower make it taller than either. The nitro and the laps go below that, so they stay
+ * put whatever place is shown (until 2026-11-29 the tallest single sprite: they could move). */
 static void measure_place(const uint8_t *bank)
 {
-    int i, tallest = 0;
-    for (i = 1; i <= 13; i++) {
-        struct box b;
-        if (i == 8 || i == 9)
-            continue;
-        {
-            const uint8_t *sprite = bank + *(const int32_t *)(bank + i * 4 + 2);
-            b = sprite_box(sprite);
-            if (sprite[5] & 0x80) {  /* drawn for 640: half its size in the 320-wide layer */
-                b.y0 /= 2;
-                b.y1 = (b.y1 + 1) / 2;
-            }
-        }
-        if (b.y1 - b.y0 > tallest)
-            tallest = b.y1 - b.y0;
+    int place, tallest = 0;
+    for (place = 0; place < 7; place++) {
+        struct box number = place_sprite_box(bank, place + 1), suffix = place_sprite_box(bank, 10 + (place < 3 ? place : 3));
+        int y0 = number.y0 < suffix.y0 ? number.y0 : suffix.y0, y1 = number.y1 > suffix.y1 ? number.y1 : suffix.y1;
+        if (y1 - y0 > tallest)
+            tallest = y1 - y0;
     }
     place_height = tallest;
 }

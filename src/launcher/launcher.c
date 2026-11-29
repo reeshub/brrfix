@@ -687,8 +687,8 @@ static const struct { int id; const char *text; } tips[] = {
                             "ground around it, so grass beyond its end no longer shows through its walls (Italy)."},
     {IDC_DATA_BALES, "Japan's seven hay bales and three chevrons, which the level left out, so they were never "
                      "drawn and trucks drove through them: put back."},
-    {IDC_DATA_SKIES, "Italy, Scotland, Australia and Russia with Norway's blue sky instead of their deep purple "
-                     "one. Windows and rotors drawn in the sky's colours, and the fog, follow it."},
+    {IDC_DATA_SKIES, "Lighter skies instead of the deep purple: Norway's blue for Italy and Australia, the Arctic's "
+                     "pale purple for Scotland and Russia. Windows and rotors drawn in the sky's colours, and the fog, follow it."},
     {IDC_DATA_TEST1, "TEST1, \"Developer's square\": the developers' test track of ramps, decks and tunnels, "
                      "with its own recorded opponents, on the single race's globe (England) as it was left: no "
                      "checkpoints, so drive around and leave with Esc. CD music no course played."},
