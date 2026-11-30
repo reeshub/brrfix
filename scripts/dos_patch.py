@@ -22,7 +22,10 @@ Interpolation, fine Angles, Roll and retrace (V) fixes on. (The menu's number be
 V2.25, the official update the file comes from; the game itself still said V2.24.)
 
 This file runs on its own (Python 3.8 or newer, standard library only) with
-dos-patches.json beside it, or as "python3 brr.py dos-patch" in the project.
+dos-patches.json beside it, or as "python3 brr.py dos-patch" in the project. It's the
+developers' patcher (any options, logging builds, --verify). Players use BRRPATCH: the DOS
+program, or its Python port src/brrpatch/brrpatch.py (since 2026-11-30 the zip's PYTHON
+folder holds that, not this file), which patch the game's files in place.
 
 Usage:
   python3 dos_patch.py [RACING.EXE] [-o BRRFIX.EXE] [options]

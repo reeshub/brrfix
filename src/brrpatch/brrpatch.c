@@ -17,7 +17,10 @@
  * its bytes copied, except each model's entry, which is unpacked from the player's own file,
  * checked by size and SHA-256, given our edits (BRR_EDITS) and written back stored (method
  * 0). Only when the whole archive is exactly the patched one brrpatch-build worked out is the
- * original renamed to .ORI and .NEW to its name. */
+ * original renamed to .ORI and .NEW to its name.
+ *
+ * brrpatch.py is the same patcher in Python (for Linux and macOS), with the same data
+ * (BRRPATCH.JSN): change the two together; brrpatch-test runs both through the same cases. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

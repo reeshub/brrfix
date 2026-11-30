@@ -132,15 +132,18 @@ too), and pressed again puts the originals back. Or run BRRPATCH in DOSBox.
 
 On Linux and macOS (or any PC with Python)
 ------------------------------------------
-The PYTHON folder holds the same patch as a Python 3.8+ script (standard
-library only). It writes a patched copy, BRRFIX.EXE, beside your RACING.EXE,
-which it never changes; start the game with BRRFIX instead of RACING:
-       python3 PYTHON/DOSPATCH.PY ~/bigred/RACING.EXE
-Options such as --no-retrace turn single fixes off, and --menu-original
-gives the menus original-ish animations (python3 PYTHON/DOSPATCH.PY --help lists them);
---verify checks a patched file. To undo, delete BRRFIX.EXE. It doesn't
-correct the 3D models, as it never changes the game's files: for those, run
-BRRPATCH in DOSBox, or use Big Red Launcher's button.
+The PYTHON folder holds BRRPATCH as a Python 3.8+ script (standard library
+only), with its data beside it. It does exactly what BRRPATCH.EXE does: the
+same questions, the same fixes made in place in the game's folder, the same
+.ORI copies of the originals, and the same files, byte for byte. Give it the
+folder you mount as C: in DOSBox:
+       python3 PYTHON/BRRPATCH.PY ~/bigred
+       python3 PYTHON/BRRPATCH.PY -y ~/bigred     (every fix, without asking)
+       python3 PYTHON/BRRPATCH.PY -u ~/bigred     (put the originals back)
+(/Y and /U work too.) Then start the game in DOSBox as usual, with RACING.
+File names are found in any case, so a game installed as racing.exe is fine.
+What one of them patched, the other (and Big Red Launcher's button) can
+change or undo.
 
 What's in this zip
 ------------------
@@ -148,9 +151,9 @@ What's in this zip
                  only our own code and the list of changes: no part of the
                  game. It checks your files before and after patching.
 - README.TXT     this file
-- PYTHON\DOSPATCH.PY   the Python patcher (see "On Linux and macOS")
-- PYTHON\DOSPATCH.JSN  its patch data: our own compiled code, where it goes,
-                       and checksums of the places it changes
+- PYTHON\BRRPATCH.PY   the same patcher in Python (see "On Linux and macOS")
+- PYTHON\BRRPATCH.JSN  its data, the same as BRRPATCH.EXE holds: our own
+                       bytes, where they go, and checksums
 - LICENSE.TXT    the patch's licence: the GNU GPL, version 3
 
 About
