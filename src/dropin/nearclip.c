@@ -1,6 +1,9 @@
-/* Polygons the game's near-plane clipper can't clip, left out (fix near_clip, both renderers,
- * as the content patches; the director, 2026-11-29: a hard crash jumping over the white steps
- * into Italy's town, "An integer divide by zero was encountered at address 0044343b", and a hang).
+/* Polygons the game's near-plane clipper can't clip, left out (fix near_clip; the director,
+ * 2026-11-29: a hard crash jumping over the white steps into Italy's town, "An integer divide by
+ * zero was encountered at address 0044343b", and a hang). The Modern renderer's safety net only
+ * (the director, 2026-11-30): the broken models themselves are corrected as they load (the
+ * content patches, [data] model_fixes, both renderers), and the Original renderer and DOS have
+ * just those.
  *
  * A polygon with corners behind the camera's near plane (view z under 64) and in front of it goes
  * to clip_poly_near (0x443330). The op that built its ring (model_op_poly_flat and its kin, or
@@ -29,7 +32,10 @@
 #define LAST_NEAR   (*(uint8_t *volatile *)G_poly_last_near)
 #define NEAR_COUNT  (*(volatile uint16_t *)G_poly_mode)   /* the low word: corners counted behind */
 
-static uint32_t dropped, logged;
+static uint32_t dropped, logged, checks, corners_walked;
+static int64_t timed_ticks;   /* [debug] near_clip_time: the clock's ticks for TIME_REPEAT checks, summed */
+static uint32_t timed_checks;
+#define TIME_REPEAT 100
 
 /* As the counting ops: CMP word [corner+0xA],0x40; JS (the whole part's signed word, under 64) */
 static int counted_behind(int32_t z)
@@ -43,13 +49,15 @@ static int clipped_behind(int32_t z)
     return (int32_t)((uint32_t)NEAR_DEPTH - (uint32_t)z) >= 0;
 }
 
-/* thunks.asm, site near_clip_entry: 1 if clip_poly_near can clip the current polygon, 0 to leave it out */
-int __cdecl brr_near_clip_check(void)
+struct ring {
+    int corners, behind, in_front, zero_edge, linked, closed;
+};
+
+/* Walks the ring from start as clip_poly_near would; 1 if it can clip it */
+static int ring_check(uint8_t *start, struct ring *r)
 {
-    uint8_t *start = LAST_NEAR, *corner = start;
+    uint8_t *corner = start;
     int corners = 0, behind = 0, in_front = 0, zero_edge = 0, linked = 1;
-    if (!start)
-        return 0;
     do {
         uint8_t *next = *(uint8_t **)(corner + 0x28);
         int32_t z = *(int32_t *)(corner + 8), z_next;
@@ -65,16 +73,63 @@ int __cdecl brr_near_clip_check(void)
         corner = next;
         corners++;
     } while (corner != start && corners < RING_MAX);
-    if (linked && corner == start && corners >= 3 && behind == NEAR_COUNT && in_front > 0 && !zero_edge)
+    r->corners = corners;
+    r->behind = behind;
+    r->in_front = in_front;
+    r->zero_edge = zero_edge;
+    r->linked = linked;
+    r->closed = corner == start;
+    return linked && corner == start && corners >= 3 && behind == NEAR_COUNT && in_front > 0 && !zero_edge;
+}
+
+/* thunks.asm, site near_clip_entry: 1 if clip_poly_near can clip the current polygon, 0 to leave it out */
+int __cdecl brr_near_clip_check(void)
+{
+    uint8_t *start = LAST_NEAR;
+    struct ring r;
+    int ok;
+    if (!start)
+        return 0;
+    if (cfg.debug_near_clip_time) {  /* repeated, so the clock's own cost doesn't swamp it */
+        int64_t t = brr_qpc();
+        int i;
+        for (i = 0; i < TIME_REPEAT; i++)
+            ring_check(start, &r);
+        timed_ticks += brr_qpc() - t;
+        timed_checks++;
+    }
+    ok = ring_check(start, &r);
+    checks++;
+    corners_walked += r.corners;
+    if (ok)
         return 1;
     dropped++;
     if (logged < 5) {
         logged++;
         brr_log("near clip: a polygon the game's clipper can't clip left out (%d corner(s) round its ring%s, "
-                "%d behind the near plane of %u counted, %d in front%s)%s", corners,
-                !linked ? ", broken links" : corner != start ? ", not closed" : "", behind, (unsigned)NEAR_COUNT,
-                in_front, zero_edge ? ", an edge across the plane in the same unit" : "",
+                "%d behind the near plane of %u counted, %d in front%s)%s", r.corners,
+                !r.linked ? ", broken links" : !r.closed ? ", not closed" : "", r.behind, (unsigned)NEAR_COUNT,
+                r.in_front, r.zero_edge ? ", an edge across the plane in the same unit" : "",
                 logged == 5 ? "; further ones not logged" : "");
     }
     return 0;
+}
+
+/* render.c's report: how many polygons crossed the near plane (each checked once), and with
+ * [debug] near_clip_time the check's cost */
+void brr_near_clip_report(void)
+{
+    if (checks) {
+        if (timed_checks)
+            brr_log("near clip: %lu polygons across the near plane checked (%lu corners), %lu left out; a check "
+                    "takes %ld ns, %ld us in all", (unsigned long)checks, (unsigned long)corners_walked,
+                    (unsigned long)dropped,
+                    (long)(timed_ticks * 1000000000 / brr_qpc_freq() / TIME_REPEAT / timed_checks),
+                    (long)(timed_ticks * 1000000 / brr_qpc_freq() / TIME_REPEAT * checks / timed_checks));
+        else
+            brr_log("near clip: %lu polygons across the near plane checked (%lu corners), %lu left out",
+                    (unsigned long)checks, (unsigned long)corners_walked, (unsigned long)dropped);
+    }
+    checks = corners_walked = dropped = timed_checks = 0;
+    timed_ticks = 0;
 }

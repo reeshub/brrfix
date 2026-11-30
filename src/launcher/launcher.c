@@ -195,21 +195,18 @@ static void enable(HWND dialog, int id, int on) { EnableWindow(GetDlgItem(dialog
 /* ---- the tabs ---- */
 /* All the settings are in one dialog; a tab shows its own controls and hides the rest.
  * resource.h numbers each tab's controls in its own hundred (tab_pages, in the tabs' order).
- * Data is the Modern renderer's alone, so its tab is there only while that is chosen (never on
- * Windows 95, 98 and ME); Updates is always the last tab (the director, 2026-11-25). */
+ * Every tab is there with either renderer (Data too since 2026-11-30: its model fixes, hay bales
+ * and cut content work with both); Updates is always the last tab (the director, 2026-11-25). */
 static const char *const tab_names[] = {"General", "Display", "Renderer", "Data", "Audio", "Controller",
                                         "Menus", "Advanced", "Updates"};
 static const int tab_pages[] = {IDC_PAGE_GENERAL, IDC_PAGE_DISPLAY, IDC_PAGE_RENDERER, IDC_PAGE_DATA,
                                 IDC_PAGE_AUDIO, IDC_PAGE_PAD, IDC_PAGE_MENUS, IDC_PAGE_ADVANCED, IDC_PAGE_UPDATES};
 #define TAB_COUNT ((int)(sizeof tab_names / sizeof tab_names[0]))
-#define DATA_PAGE 3
-#define DISPLAY_PAGE 1
 
 /* controls that this PC never shows (Windows 9x, Proton), whichever tab is chosen */
 static int never_shown[32], never_shown_count;
 static HFONT title_font;
 static int current_page;  /* the page shown (tab_pages), kept when the window comes back after the game */
-static int tabs_with_data = -1;  /* whether the tabs now include Data */
 static int returning;     /* the window is back after the game */
 
 /* controls numbered outside their tab's hundred (resource.h), and their tab's first number */
@@ -263,31 +260,21 @@ static void show_page(HWND dialog, int page)
     }
 }
 
-static int new_renderer(HWND dialog);
-
-/* The tabs for the renderer chosen (each tab's item keeps its page), the shown page's selected */
+/* The tabs (each tab's item keeps its page), the shown page's selected */
 static void add_tabs(HWND dialog)
 {
     HWND tabs = GetDlgItem(dialog, IDC_TABS);
     TCITEMA item;
-    int i, n = 0, with_data = new_renderer(dialog);
-    if (with_data != tabs_with_data || !SendMessageA(tabs, TCM_GETITEMCOUNT, 0, 0)) {
-        SendMessageA(tabs, TCM_DELETEALLITEMS, 0, 0);
+    int i;
+    if (!SendMessageA(tabs, TCM_GETITEMCOUNT, 0, 0))
         for (i = 0; i < TAB_COUNT; i++) {
-            if (i == DATA_PAGE && !with_data)
-                continue;
             memset(&item, 0, sizeof item);
             item.mask = TCIF_TEXT | TCIF_PARAM;
             item.pszText = (LPSTR)tab_names[i];
             item.lParam = i;
-            SendMessageA(tabs, TCM_INSERTITEMA, (WPARAM)n++, (LPARAM)&item);
+            SendMessageA(tabs, TCM_INSERTITEMA, (WPARAM)i, (LPARAM)&item);
         }
-        tabs_with_data = with_data;
-    }
-    if (current_page == DATA_PAGE && !with_data)
-        current_page = DISPLAY_PAGE;  /* where the renderer is chosen */
-    SendMessageA(tabs, TCM_SETCURSEL, (WPARAM)(current_page > DATA_PAGE && !with_data ? current_page - 1
-                                                                                       : current_page), 0);
+    SendMessageA(tabs, TCM_SETCURSEL, (WPARAM)current_page, 0);
     show_page(dialog, current_page);
 }
 
@@ -352,8 +339,9 @@ static int new_renderer(HWND dialog)
 /* The director's renderer split (2026-11-15): the Original renderer offers only what the 1996
  * game and cnc-ddraw did (mode, resolution, the full-screen scaling, smoothness, the game's 8
  * sound channels); the Modern one (always full colour since 2026-11-27) its own window size
- * and shape, draw distance, more sound channels and its engine fixes. The colour animation is
- * for both. */
+ * and shape, draw distance, more sound channels, its engine fixes and the level fixes it alone
+ * reads. The colour animation, and the Data tab's model fixes, hay bales and cut content
+ * (2026-11-30), are for both. */
 static int hidden_by_choice(HWND dialog, int id)
 {
     int fresh = new_renderer(dialog);
@@ -385,24 +373,13 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_GROUND_PERSP:
     case IDC_SORT_FOOT:
     case IDC_CLOSE_GAPS:
-    case IDC_HORIZON:
     case IDC_GROUND_LIGHT:
     case IDC_GROUND_SHADOWS:
-    case IDC_DATA_NOTE:
-    case IDC_DATA_GROUP:
     case IDC_DATA_GAPS:
     case IDC_DATA_COLLISION:
-    case IDC_DATA_LEVELS:
-    case IDC_DATA_BALES:
     case IDC_DATA_SKIES:
     case IDC_DATA_CAMERAS:
-    case IDC_DATA_CUT_GROUP:
-    case IDC_DATA_CUT_NOTE:
-    case IDC_DATA_TEST1:
-    case IDC_DATA_CITY3:
-    case IDC_DATA_RACEABLE:
     case IDC_DATA_JOIN:
-    case IDC_EXPERIMENTAL_LABEL:
     case IDC_RESULTS_SCALE:
     case IDC_OBJECT_PERSP:
     case IDC_DATA_TUNNEL_JOIN:
@@ -505,6 +482,41 @@ static void layout_display(HWND dialog)
     place(dialog, IDC_DISPLAY_GROUP, 12, 24, 156, y - 14 + 12 + 6 - 24);
 }
 
+/* The Data tab: with the Modern renderer every row, as launcher.rc places them; with the
+ * Original one (and on Windows 95, 98 and ME) only the fixes it reads, each group moved up
+ * below the last. Rows 14 units apart, each group down to its last row's 10 units and 8 below
+ * them, the next 4 units under it (launcher.rc's rules). */
+static void layout_data(HWND dialog, int fresh)
+{
+    int y = 54, top;
+#define GROUP(id) (top = y, y += 12)
+#define ROW(id) (place(dialog, id, 18, y, 288, 10), y += 14)
+#define END(id) (place(dialog, id, 12, top, 300, y - 14 + 10 + 8 - top), y += 22 - 14)
+    GROUP(IDC_DATA_GROUP);
+    ROW(IDC_DATA_MODELS);
+    if (fresh) {
+        ROW(IDC_DATA_GAPS);
+        ROW(IDC_DATA_COLLISION);
+        ROW(IDC_DATA_CAMERAS);
+    }
+    END(IDC_DATA_GROUP);
+    GROUP(IDC_DATA_LEVELS);
+    ROW(IDC_DATA_BALES);
+    if (fresh)
+        ROW(IDC_DATA_SKIES);
+    END(IDC_DATA_LEVELS);
+    GROUP(IDC_DATA_CUT_GROUP);
+    place(dialog, IDC_DATA_CUT_NOTE, 18, y, 288, 8);
+    y += 12;
+    ROW(IDC_DATA_TEST1);
+    ROW(IDC_DATA_CITY3);
+    ROW(IDC_DATA_RACEABLE);
+    END(IDC_DATA_CUT_GROUP);
+#undef GROUP
+#undef ROW
+#undef END
+}
+
 /* The tabs as tall as the tallest page this PC can show (its lowest control, 6 units above the
  * tabs' bottom, as at their sides), the controls under them and the window moved up to match:
  * on Windows 95, 98 and ME, whose pages are shorter, the window is too, and fits a 640x480
@@ -521,6 +533,7 @@ static void fit_window(HWND dialog)
     HWND tabs = GetDlgItem(dialog, IDC_TABS), child;
     RECT r, units = {TABS_X, TABS_Y, 0, 6};
     int lowest = 0, shift, i, origin_x, origin_y;
+    layout_data(dialog, !windows_9x);  /* the Modern renderer's Data rows, wherever it can run */
     for (child = GetWindow(dialog, GW_CHILD); child; child = GetWindow(child, GW_HWNDNEXT)) {
         int id = GetDlgCtrlID(child), skip = page_of(id) < 0 || (windows_9x && hidden_by_choice(dialog, id));
         for (i = 0; i < never_shown_count && !skip; i++)
@@ -531,6 +544,7 @@ static void fit_window(HWND dialog)
         if (!lowest || r.bottom > lowest)
             lowest = r.bottom;
     }
+    layout_data(dialog, new_renderer(dialog));
     MapDialogRect(dialog, &units);
     GetWindowRect(tabs, &r);
     shift = r.bottom - (lowest + units.bottom);
@@ -599,8 +613,6 @@ static void update_enabled(HWND dialog)
     }
     /* the cut courses' raceable versions, with either course */
     enable(dialog, IDC_DATA_RACEABLE, checked(dialog, IDC_DATA_TEST1) || checked(dialog, IDC_DATA_CITY3));
-    /* horizon culling counts on close gaps' exact edges */
-    enable(dialog, IDC_HORIZON, checked(dialog, IDC_CLOSE_GAPS));
     /* the fog's colour is the fog's */
     enable(dialog, IDC_FOG_COLOUR_LABEL, checked(dialog, IDC_FOG));
     enable(dialog, IDC_FOG_COLOUR, checked(dialog, IDC_FOG));
@@ -625,10 +637,8 @@ static void update_enabled(HWND dialog)
     enable(dialog, IDC_ASPECT_LABEL, (full || fresh) && !native_widescreen(dialog));
     enable(dialog, IDC_ASPECT, (full || fresh) && !native_widescreen(dialog));
     layout_display(dialog);
-    if (tabs_with_data >= 0)  /* the Data tab comes and goes with the Modern renderer */
-        add_tabs(dialog);
-    else
-        show_page(dialog, current_page);
+    layout_data(dialog, fresh);
+    show_page(dialog, current_page);
     for (i = 0; i < sizeof music_controls / sizeof music_controls[0]; i++)
         enable(dialog, music_controls[i], checked(dialog, IDC_MUSIC));
     for (i = 0; i < sizeof pad_controls / sizeof pad_controls[0]; i++)
@@ -664,26 +674,26 @@ static const struct { int id; const char *text; } tips[] = {
                     "showing through the hills in front of them."},
     {IDC_CLOSE_GAPS, "Pieces the level designers placed a hair apart (Italy's tunnels, the start's billboards) drawn "
                      "together, and polygon edges worked out exactly: fewer slits of sky."},
-    {IDC_GROUND_LIGHT, "Experimental: the ground lit by the level's own sun, as trees, buildings and trucks are: "
+    {IDC_GROUND_LIGHT, "The ground lit by the level's own sun, as trees, buildings and trucks are: "
                        "slopes facing the sun brighter, slopes facing away darker, flat ground as painted."},
     {IDC_GROUND_SHADOWS, "With Ground lighting: hills cast shadows on the ground behind them, from the level's sun "
                          "(low on most courses, so the shadows are long)."},
-    {IDC_HORIZON, "Experimental: skips drawing ground and objects that nearer hills will cover anyway. The same "
-                  "picture; it saves about as much time as it takes on a fast PC, perhaps more on a slower one at a "
-                  "high resolution. Needs Close gaps."},
+    {IDC_DATA_MODELS, "3D models that crash or freeze the game, corrected as they load: Italy's statue and the nitro "
+                      "flames (when the camera comes close), and a driver's mouth in the attract demo's close-ups. "
+                      "Your game's files are never changed."},
     {IDC_DATA_GAPS, "Level pieces the level editor placed one unit apart (tunnels, billboards, fences, bridges) "
                     "moved together in the copies: no slits of sky, and trucks hit them where they're drawn."},
     {IDC_DATA_COLLISION, "Objects the level left partly out of its collision zones (WATER3's jetties, RIG3's "
                          "hedges and more) made solid all over, as they look."},
     {IDC_DATA_CAMERAS, "Trackside camera points the levels put inside hills or right on the ground, raised just clear of it, so the trackside view shows the race. The races themselves don't change."},
-    {IDC_DATA_JOIN, "Experimental: crash barriers, city blocks and the water levels' platforms, which the levels "
+    {IDC_DATA_JOIN, "Crash barriers, city blocks and the water levels' platforms, which the levels "
                     "place a little further apart than they are long, drawn longer towards each other, so no "
                     "sky shows between them. Only what's drawn changes: nothing is copied, and the races don't change."},
-    {IDC_OBJECT_PERSP, "Experimental: the textures of buildings, vehicles and other objects worked out with more "
+    {IDC_OBJECT_PERSP, "The textures of buildings, vehicles and other objects worked out with more "
                        "precision than the engine kept, so they stay put as the camera moves (Italy's shop fronts)."},
-    {IDC_DATA_TUNNEL_JOIN, "Experimental: the pieces of the levels' tunnels drawn overlapping a little where they "
+    {IDC_DATA_TUNNEL_JOIN, "The pieces of the levels' tunnels drawn overlapping a little where they "
                            "meet, so no slits show between them. Only what's drawn changes."},
-    {IDC_DATA_TUNNEL_ORDER, "Experimental: while the camera is inside a tunnel, that tunnel is drawn after the "
+    {IDC_DATA_TUNNEL_ORDER, "While the camera is inside a tunnel, that tunnel is drawn after the "
                             "ground around it, so grass beyond its end no longer shows through its walls (Italy)."},
     {IDC_DATA_BALES, "Japan's seven hay bales and three chevrons, which the level left out, so they were never "
                      "drawn and trucks drove through them: put back."},
@@ -783,7 +793,8 @@ static const struct { int id; const char *text; } tips[] = {
     {IDC_MODERN, "Every setting for a modern PC: full screen, races at the screen's resolution (Max), drawn as far as the "
                  "engine allows, the Modern renderer in full colour, modern pads (press Save or Play to keep them)."},
     {IDC_SKIP, "Start the game straight away next time. Hold Shift while starting to see this window again."},
-    {IDC_DOSPATCH, "Fixes the DOS version's RACING.EXE for DOS PCs and DOSBox, keeping the original as RACING.ORI."},
+    {IDC_DOSPATCH, "Fixes the DOS version's RACING.EXE and three broken 3D models, for DOS PCs and DOSBox, keeping "
+                   "the originals as .ORI files."},
     {IDC_HELPFILE, "Opens the help file, which explains every setting (F1)."},
     {IDOK, "Saves the settings and starts the game."},
     {IDC_SAVE, "Saves the settings without starting the game."},
@@ -1063,7 +1074,7 @@ static void browse(HWND dialog)
 static void patch_dos(HWND dialog)
 {
     static const char title[] = "Big Red Racing: the DOS version";
-    char dos_folder[MAX_PATH], text[MAX_PATH + 400], message[512];
+    char dos_folder[MAX_PATH], text[MAX_PATH + 500], message[1200];
     int state, result;
     HCURSOR cursor;
     lstrcpynA(dos_folder, game_folder, MAX_PATH);
@@ -1083,20 +1094,22 @@ static void patch_dos(HWND dialog)
         state = brr_dos_state(dos_folder);
     }
     if (state == BRR_DOS_ORIGINAL) {
-        wsprintfA(text, "Patch the DOS version's RACING.EXE in %s?\n\nThis fixes the camera stutter and smooths "
-                  "the picture on fast PCs (patch %s); the physics is unchanged. The original is kept as "
-                  "RACING.ORI, and this button can put it back.", dos_folder, brr_dos_version());
+        wsprintfA(text, "Patch the DOS version in %s?\n\nThis fixes the camera stutter and smooths the picture "
+                  "on fast PCs (patch %s), and corrects three broken 3D models that can crash the game; the "
+                  "physics is unchanged. The originals are kept as RACING.ORI, CITY4.ORI, INGAME.ORI and "
+                  "TEAMS.ORI, and this button can put them back.", dos_folder, brr_dos_version());
         if (MessageBoxA(dialog, text, title, MB_YESNO | MB_ICONQUESTION) != IDYES)
             return;
     } else if (state == BRR_DOS_PATCHED) {
-        wsprintfA(text, "The DOS version's RACING.EXE in %s is already patched.\n\nPut the original back "
-                  "(from RACING.ORI)?", dos_folder);
+        wsprintfA(text, "The DOS version's RACING.EXE in %s is already patched.\n\nPut the originals back "
+                  "(from RACING.ORI and the other .ORI files)?", dos_folder);
         if (MessageBoxA(dialog, text, title, MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) != IDYES)
             return;
     } else if (state == BRR_DOS_EARLIER) {
         wsprintfA(text, "The DOS version's RACING.EXE in %s has an earlier version of this patch.\n\n"
-                  "Update it to patch %s? The original stays in RACING.ORI, and this button can put "
-                  "it back.", dos_folder, brr_dos_version());
+                  "Update it to patch %s? This also corrects three broken 3D models that can crash the "
+                  "game. The originals are kept as .ORI files, and this button can put them back.",
+                  dos_folder, brr_dos_version());
         if (MessageBoxA(dialog, text, title, MB_YESNO | MB_ICONQUESTION) != IDYES)
             return;
     }
@@ -1216,6 +1229,16 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
         case IDC_DATA_TEST1:
         case IDC_DATA_CITY3:
             update_enabled(dialog);
+            return TRUE;
+        case IDC_DATA_MODELS:  /* a crash fix: off only if the player means it (the director, 2026-11-30) */
+            if (HIWORD(wparam) == BN_CLICKED && !checked(dialog, IDC_DATA_MODELS)
+                && MessageBoxA(dialog,
+                               "These fixes stop crashes. Without them the game can stop with an error, or freeze, "
+                               "when the camera comes close to a broken 3D model: Italy's statue, by the white "
+                               "steps into the town, and a driver's close-ups in the attract demo.\n\n"
+                               "Turn them off anyway?",
+                               "Big Red Launcher", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES)
+                check(dialog, IDC_DATA_MODELS, 1);
             return TRUE;
         case IDC_MENU_ANIM:  /* still titles go with Inverted, animated with Original-ish (then the player's) */
             if (HIWORD(wparam) == CBN_SELCHANGE)

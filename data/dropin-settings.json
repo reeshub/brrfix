@@ -68,7 +68,7 @@
   {"section": "display", "key": "fog_colour", "type": "choice", "default": "haze",
    "choices": [{"value": "haze", "number": 0, "label": "Track haze"}, {"value": "horizon", "number": 1, "label": "Horizon colour"}],
    "other": 0, "launcher": {"control": "IDC_FOG_COLOUR", "list": "fog_colours"}},
-  {"section": "display", "key": "ground_lighting", "type": "int", "default": 0, "field": "ground_lighting",
+  {"section": "display", "key": "ground_lighting", "type": "int", "default": 1, "field": "ground_lighting",
    "launcher": {"control": "IDC_GROUND_LIGHT", "period": "0"}},
   {"section": "display", "key": "ground_shadows", "type": "int", "default": 1, "field": "ground_shadows",
    "launcher": {"control": "IDC_GROUND_SHADOWS", "period": "0"}},
@@ -78,7 +78,7 @@
   {"section": "display", "key": "object_perspective", "type": "int", "default": 1, "launcher": {"control": "IDC_OBJECT_PERSP"}},
   {"section": "display", "key": "sort_footprint", "type": "int", "default": 1, "launcher": {"control": "IDC_SORT_FOOT"}},
   {"section": "display", "key": "close_gaps", "type": "int", "default": 1, "launcher": {"control": "IDC_CLOSE_GAPS"}},
-  {"section": "display", "key": "horizon_culling", "type": "int", "default": 0, "launcher": {"control": "IDC_HORIZON"}},
+  {"section": "display", "key": "horizon_culling", "type": "int", "default": 0},
   {"section": "display", "key": "hires_menu_models", "type": "int", "default": 1, "launcher": {"control": "IDC_MENU_HIRES", "period": "0"}},
   {"section": "display", "key": "results_same_scale", "type": "int", "default": 1, "launcher": {"control": "IDC_RESULTS_SCALE", "period": "0"}},
   {"section": "display", "key": "enhanced_contrast", "type": "int", "default": 1, "launcher": {"control": "IDC_CONTRAST", "period": "0"}},
@@ -101,6 +101,7 @@
   {"section": "display", "key": "aspect", "type": "choice", "default": "4:3", "field": "window_aspect43", "hidden": true,
    "choices": [{"value": "4:3", "number": 1}, {"value": "square", "number": 0}], "other": 0},
 
+  {"section": "data", "key": "model_fixes", "type": "int", "default": 1, "field": "data_model_fixes", "launcher": {"control": "IDC_DATA_MODELS"}},
   {"section": "data", "key": "close_gaps", "type": "int", "default": 1, "field": "data_close_gaps", "launcher": {"control": "IDC_DATA_GAPS"}},
   {"section": "data", "key": "collision", "type": "int", "default": 1, "field": "data_collision", "launcher": {"control": "IDC_DATA_COLLISION"}},
   {"section": "data", "key": "cameras", "type": "int", "default": 1, "field": "data_cameras", "launcher": {"control": "IDC_DATA_CAMERAS"}},
@@ -233,6 +234,7 @@
   {"section": "debug", "key": "count_pixels", "type": "int", "default": 0},
   {"section": "debug", "key": "pace_ab", "type": "int", "default": 0},
   {"section": "debug", "key": "far_check", "type": "int", "default": 0},
+  {"section": "debug", "key": "near_clip_time", "type": "int", "default": 0},
   {"section": "debug", "key": "padmap", "type": "text", "default": ""}
  ]
 }

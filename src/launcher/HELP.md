@@ -357,8 +357,9 @@ RACE?: see Pausing and ending a race, under Controller).
 ### Engine fixes (Modern renderer)
 
 The 1996 3D engine's own faults, which show more at today's resolutions and
-draw distances. Untick one to see the game as it was. The first three are on
-by default; the experimental ones below them are still being tested.
+draw distances. Untick one to see the game as it was. All are on by default.
+None of them changes the level files or the races: only what the Modern
+renderer draws changes, and the trucks hit everything where they always did.
 
 **Steady ground textures**
 
@@ -383,12 +384,6 @@ as Italy's tunnel sections and the billboards at the start) one unit apart, a
 slit of sky at today's resolutions; they're now drawn together. Polygon edges
 are also worked out exactly, where the engine lost a little along long
 edges. Some slits remain where separate pieces meet at an angle.
-
-**Experimental (drawing only, being tested)**
-
-Nothing here changes the level files or the races: only what the Modern
-renderer draws changes, and the trucks hit everything where they always did.
-All but Horizon culling and Ground lighting are on by default for testing.
 
 **Join barrier and block runs**
 
@@ -428,16 +423,7 @@ instead, so it's painted after the ground around it, as bright as before.
 With Object lighting set to Original (1996), the pieces ahead may be lit from
 their corners rather than by face while you're inside.
 
-**Horizon culling** (off by default; needs Close gaps)
-
-The engine paints the scene from far to near, so the ground and objects
-behind a hill are painted and then covered. Ticked, anything nearer ground
-will surely cover is left out: the picture is exactly the same. On a fast PC
-it saves about as much time as it takes to work out (on Italy it leaves out
-half to three quarters of the ground squares); on a slower PC at a high
-resolution, where painting takes longer, it may save more.
-
-**Ground lighting (sun)** (off by default)
+**Ground lighting (sun)**
 
 Every course has a sun, which lights the trees, buildings and vehicles, but
 in 1996 the ground ignored it, and the artists didn't paint shading into the
@@ -452,12 +438,14 @@ Hills cast shadows on the ground behind them, away from the sun. The sun is
 low on most courses (22.5 degrees up), so the shadows are long. Only the
 ground is shaded: trees, buildings and vehicles keep the game's own lighting.
 
-## Data (Modern renderer)
+## Data
 
-Fixes to the game's level files: slips in the levels as they shipped, which
-the 1996 game kept. The tab is there only with the Modern renderer (Display
-tab); the Original renderer always plays the levels as they were. Every fix is
-on to begin with; the cut content is off.
+Fixes to the game's own files: slips in the levels and models as they
+shipped, which the 1996 game kept. The broken 3D models, Japan's hay bales and
+the cut content work with either renderer (and on Windows 95, 98 and ME); the
+other fixes are the Modern renderer's, and their rows are there only with it
+(Display tab). Every fix is on to begin with, apart from the lighter skies;
+the cut content is off.
 
 The files in your game's folder are never changed. When the game starts, the
 launcher reads each file a fix needs from the game's own archives, checks it
@@ -465,7 +453,9 @@ is the file the fix was made for (the v2.25 levels; any other version is left
 as it is, and the log says so), and puts a corrected copy in a folder called
 Data next to Big Red Racing.exe; the game then reads the copies instead. The
 copies are made again if your game's files change, and are only ever made
-from your own game.
+from your own game. The broken models are corrected as the game loads them,
+in the same way: each checked first, and left as it is if it isn't the one
+the fix was made for.
 
 The computer trucks drive recorded laps, so they go exactly where they went in
 1996 with these fixes on. Your truck may meet an object a unit away from where
@@ -475,7 +465,22 @@ back the same with the other.
 
 ### Every level
 
-**Close map gaps**
+**Patch broken 3D models that can cause crashes (bugfix)**
+
+A few of the game's 3D models have faults that can crash it. Italy's statue,
+at the top of the white steps into the town, and the nitro flames have
+polygons that list the same corner twice: the game draws them fine from a
+distance, but when the camera comes right up to one, the engine's clipping
+(cutting away what's behind the camera) can divide by zero or go round in
+circles, and the game stops with "An integer divide by zero was encountered"
+(jumping the steps did it), or freezes. And team 4's driver's mouth, in his
+close-ups in the attract demo, was drawn with whatever texture the engine had
+last used, which could crash it. Ticked, all three are corrected, and look as
+before. Unticking asks first, as it brings the crashes back. With the Modern
+renderer, the engine also leaves out any polygon it can't clip, as a safety
+net.
+
+**Close map gaps** (Modern renderer)
 
 The level designers' editor placed about half the pieces meant to meet one
 world unit apart: Italy's tunnel sections, the start's billboards, fences,
@@ -487,7 +492,7 @@ purpose. With it off, the Modern renderer still draws these pieces together
 (Close gaps between polygons, Renderer tab), but they stay where they were for
 the trucks.
 
-**Fix map collision data**
+**Fix map collision data** (Modern renderer)
 
 The game only tests a truck against the objects in the zones around it, and
 in some levels a zone leaves out part of an object, so a truck could drive
@@ -497,7 +502,7 @@ fences (by a little). In the copies those zones cover their objects, so a
 truck meets the whole of each object, as it looks. Checkpoints are left as
 they were.
 
-**Fix trackside cameras**
+**Fix trackside cameras** (Modern renderer)
 
 The trackside view (F4) puts the camera on points the levels set around each
 course. A few are inside hills, so the view showed the inside of the hill
@@ -516,7 +521,7 @@ were left out of every zone, so the game never drew them and trucks drove
 straight through where they stand. In the copy they're back: drawn, and as
 solid as the bales beside them.
 
-**Lighter skies in Italy, Scotland, Australia and Russia** (off by default)
+**Lighter skies in Italy, Scotland, Australia and Russia** (Modern renderer; off by default)
 
 These four courses have a deep purple sky. Ticked, Italy and Australia take
 Norway's instead (blue overhead, fading to pale at the horizon), and
@@ -1001,8 +1006,11 @@ the version there with yours.
   Hold Shift while starting, or start with -setup, to see this window again.
 - **Patch the DOS version:** fixes the DOS version's RACING.EXE in the Game
   folder (the same game fixes, for DOS PCs and DOSBox), keeping the original
-  as RACING.ORI. Press it again on a patched file to put the original back. On
-  one patched by an earlier version, it offers to update it.
+  as RACING.ORI, and corrects the broken 3D models (Data tab) in CITY4.LEV,
+  INGAME.WAP and TEAMS.TEA, keeping those as CITY4.ORI, INGAME.ORI and
+  TEAMS.ORI. The Windows version reads the corrected files just as well. Press
+  it again on a patched RACING.EXE to put the originals back. On one patched
+  by an earlier version, it offers to update it.
 - **Help:** opens this file (or press F1).
 - **Play:** saves the settings and starts the game. When the game ends, this
   window comes back (on the same tab), so you can change something and play
@@ -1027,10 +1035,9 @@ of Windows, and using our PATCH.DLL (the fixes) where the game used its own
 TIMER.DLL. It starts that copy in the Game folder. If the game's WINRACE.EXE
 changes, the copy is made again.
 
-With the Modern renderer, the Data tab's fixes are copies too: corrected
-copies of a few of the levels' files, in a folder called Data beside
-Big Red Racing.exe (Data tab). Deleting the folder does no harm: it's made
-again when the game starts.
+The Data tab's fixes are copies too: corrected copies of a few of the levels'
+files, in a folder called Data beside Big Red Racing.exe (Data tab).
+Deleting the folder does no harm: it's made again when the game starts.
 
 ## Starting from Steam
 

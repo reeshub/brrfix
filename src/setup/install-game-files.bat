@@ -147,8 +147,9 @@ function Same-File([string]$Path, $File) {
 
 # Which of the game's files are missing from the Game folder, or not the recorded file. The
 # installer's settings (DEFAULT.CFG, DIG.INI, VIDEO.BAT) only need to be there: the DOS sound
-# setup rewrites them. RACING.EXE may be patched by Big Red Launcher's DOS patch (or
-# BRRPATCH), which keeps the original as RACING.ORI.
+# setup rewrites them. RACING.EXE, CITY4.LEV, INGAME.WAP and TEAMS.TEA may be patched by Big
+# Red Launcher's DOS patch (or BRRPATCH), which keeps each original as a .ORI file.
+$DosPatched = @('RACING.EXE', 'CITY4.LEV', 'INGAME.WAP', 'TEAMS.TEA')
 function Check-Game($Files) {
     $wrong = @()
     $i = 0
@@ -158,8 +159,8 @@ function Check-Game($Files) {
         $path = Local-Path $GameDir $file.Name
         if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { $wrong += $file; continue }
         if ($file.Origin -eq 'installer' -or (Same-File $path $file)) { continue }
-        $original = Local-Path $GameDir 'RACING.ORI'
-        if ($file.Name -eq 'RACING.EXE' -and (Test-Path -LiteralPath $original -PathType Leaf) -and (Same-File $original $file)) { continue }
+        $original = Local-Path $GameDir ([IO.Path]::ChangeExtension($file.Name, '.ORI'))
+        if ($DosPatched -contains $file.Name -and (Test-Path -LiteralPath $original -PathType Leaf) -and (Same-File $original $file)) { continue }
         $wrong += $file
     }
     Write-Host -NoNewline "`r                              `r"

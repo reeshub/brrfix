@@ -10,8 +10,16 @@
  * file is rebuilt and checked, its options block and the main menu's tag ("F0.1 CIARV") get
  * them, as dos-patch writes them. A patched file is recognised with those bytes taken as
  * their defaults, so it's "patched" whatever was chosen. A RACING.EXE patched by an earlier
- * release (BRR_EARLIER) is rebuilt from RACING.ORI, which must be the original. */
+ * release (BRR_EARLIER) is rebuilt from RACING.ORI, which must be the original.
+ *
+ * The model fixes (the director, 2026-11-30: as Big Red Launcher's content patches, in place,
+ * with backups): each archive with a broken model (BRR_ARCHIVES) is written as ARCHIVE.NEW:
+ * its bytes copied, except each model's entry, which is unpacked from the player's own file,
+ * checked by size and SHA-256, given our edits (BRR_EDITS) and written back stored (method
+ * 0). Only when the whole archive is exactly the patched one brrpatch-build worked out is the
+ * original renamed to .ORI and .NEW to its name. */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
 #include "brrpatch.h"
@@ -241,7 +249,7 @@ static int write_patched(const char *source, const char *target)
     return ok && written == BRR_PATCHED_SIZE && matches(&s, BRR_PATCHED_SHA256);
 }
 
-int brr_dos_patch(const char *folder, const struct brr_dos_choices *choices, char *message, unsigned size)
+static int exe_patch(const char *folder, const struct brr_dos_choices *choices, char *message, unsigned size)
 {
     char exe[PATH_SIZE], backup[PATH_SIZE], fresh[PATH_SIZE], text[600], tag[BRR_TAG_SIZE];
     uint8_t block[BRR_OPTIONS_SIZE];
@@ -258,7 +266,7 @@ int brr_dos_patch(const char *folder, const struct brr_dos_choices *choices, cha
         return -1;
     }
     if (state == BRR_DOS_PATCHED && !choices) {
-        say(message, size, "RACING.EXE is already patched. Nothing was changed.");
+        say(message, size, "RACING.EXE is already patched.");
         return 1;
     }
     if (state == BRR_DOS_PATCHED) {
@@ -321,7 +329,7 @@ int brr_dos_patch(const char *folder, const struct brr_dos_choices *choices, cha
     return 0;
 }
 
-int brr_dos_restore(const char *folder, char *message, unsigned size)
+static int exe_restore(const char *folder, char *message, unsigned size)
 {
     char exe[PATH_SIZE], backup[PATH_SIZE];
     int state, kept;
@@ -330,7 +338,7 @@ int brr_dos_restore(const char *folder, char *message, unsigned size)
     kept = file_state(backup);
     state = file_state(exe);
     if (state == BRR_DOS_ORIGINAL) {
-        say(message, size, "RACING.EXE is already the original. Nothing was changed.");
+        say(message, size, "RACING.EXE is already the original.");
         return 1;
     }
     if (kept == BRR_DOS_MISSING) {
@@ -360,4 +368,345 @@ int brr_dos_restore(const char *folder, char *message, unsigned size)
     }
     say(message, size, "The original RACING.EXE is back in place.");
     return 0;
+}
+
+/* ---- the model fixes ---- */
+
+static void append(char *message, unsigned size, const char *text)
+{
+    size_t n = strlen(message);
+    if (n && n + 2 < size) {
+        message[n++] = ' ';
+        message[n] = 0;
+    }
+    if (n + 1 < size)
+        strncat(message, text, size - 1 - n);
+}
+
+/* An archive's state: BRR_DOS_ORIGINAL, _PATCHED (the model fixes made), _OTHER, _MISSING or
+ * _UNREADABLE */
+static int archive_state(const char *path, const struct brr_archive *a)
+{
+    struct brr_sha256_state s;
+    uint32_t total = 0;
+    size_t got;
+    int failed;
+    uint8_t digest[32];
+    char hex[65];
+    FILE *f = path[0] ? fopen(path, "rb") : NULL;
+    if (!f)
+        return BRR_DOS_MISSING;
+    brr_sha256_init(&s);
+    while ((got = fread(buffer, 1, CHUNK, f)) > 0) {
+        brr_sha256_update(&s, buffer, got);
+        total += (uint32_t)got;
+        progress();
+    }
+    failed = ferror(f);
+    fclose(f);
+    if (failed)
+        return BRR_DOS_UNREADABLE;
+    brr_sha256_final(&s, digest);
+    brr_sha256_hex(digest, hex);
+    if (total == a->size && !strcmp(hex, a->sha256))
+        return BRR_DOS_ORIGINAL;
+    if (total == a->patched_size && !strcmp(hex, a->patched_sha256))
+        return BRR_DOS_PATCHED;
+    return BRR_DOS_OTHER;
+}
+
+/* An archive entry's bytes unpacked (scripts/wap.py; the game's wap_unpack): methods 0 stored,
+ * 1 run-length, 2-5 LZSS with a 4,096 to 512-byte window starting at position 1. 1 if whole. */
+static int unpack(unsigned method, const uint8_t *in, size_t in_size, uint8_t *out, size_t size)
+{
+    static uint8_t window[4096];
+    size_t i = 0, n = 0;
+    if (method == 0) {
+        if (in_size < size)
+            return 0;
+        memcpy(out, in, size);
+        return 1;
+    }
+    if (method == 1) {
+        while (n < size && i + 1 < in_size) {
+            unsigned control = in[i];
+            size_t count;
+            if (control < 0x80) {
+                count = (size_t)control + 1;
+                if (i + 1 + count > in_size || n + count > size)
+                    return 0;
+                memcpy(out + n, in + i + 1, count);
+                i += 1 + count;
+            } else {
+                count = (size_t)control - 0x7D;
+                if (n + count > size)
+                    return 0;
+                memset(out + n, in[i + 1], count);
+                i += 2;
+            }
+            n += count;
+        }
+        return n == size;
+    }
+    if (method >= 2 && method <= 5) {
+        unsigned bits = 14 - method, mask = (1u << bits) - 1, at = 1, flags = 0, flag = 0;
+        memset(window, 0, sizeof window);
+        while (n < size) {
+            if (!flag) {
+                if (i >= in_size)
+                    return 0;
+                flags = in[i++];
+                flag = 1;
+            }
+            if (flags & flag) {
+                if (i >= in_size)
+                    return 0;
+                out[n++] = window[at] = in[i++];
+                at = (at + 1) & mask;
+            } else {
+                unsigned word, source, count;
+                if (i + 1 >= in_size)
+                    return 0;
+                word = (unsigned)in[i] | (unsigned)in[i + 1] << 8;
+                i += 2;
+                source = word & mask;
+                for (count = (word >> bits) + 2; count && n < size; count--) {
+                    out[n++] = window[at] = window[source];
+                    at = (at + 1) & mask;
+                    source = (source + 1) & mask;
+                }
+            }
+            flag = (flag << 1) & 0xFF;
+        }
+        return 1;
+    }
+    return 0;
+}
+
+/* length bytes from offset from of in to out */
+static int copy_range(FILE *in, FILE *out, struct brr_sha256_state *s, uint32_t from, uint32_t length)
+{
+    int ok = fseek(in, (long)from, SEEK_SET) == 0;
+    while (ok && length) {
+        size_t n = length > CHUNK ? CHUNK : (size_t)length;
+        ok = fread(buffer, 1, n, in) == n && put(out, s, buffer, n);
+        length -= n;
+    }
+    return ok;
+}
+
+/* A model's entry, stored, with our edits: unpacked from the player's archive and checked */
+static int write_model(FILE *in, FILE *out, struct brr_sha256_state *s, const struct brr_model *m)
+{
+    struct brr_sha256_state check;
+    uint8_t head[9];
+    uint8_t *packed = (uint8_t *)malloc((size_t)m->packed), *model = (uint8_t *)malloc((size_t)m->size);
+    unsigned i;
+    int ok = packed && model && fseek(in, (long)m->start, SEEK_SET) == 0
+             && fread(packed, 1, (size_t)m->packed, in) == (size_t)m->packed
+             && unpack(m->method, packed, (size_t)m->packed, model, (size_t)m->size);
+    if (ok) {
+        brr_sha256_init(&check);
+        brr_sha256_update(&check, model, (size_t)m->size);
+        ok = matches(&check, m->sha256);
+    }
+    for (i = 0; ok && i < m->edits; i++) {
+        const struct brr_edit *e = &BRR_EDITS[m->first_edit + i];
+        memcpy(model + e->offset, BRR_EDIT_BYTES + e->at, e->length);
+    }
+    if (ok) {
+        put_dword(head, m->size);
+        put_dword(head + 4, m->size);
+        head[8] = 0;
+        ok = put(out, s, (const uint8_t *)m->name, strlen(m->name) + 1) && put(out, s, head, sizeof head)
+             && put(out, s, model, (size_t)m->size);
+    }
+    free(packed);
+    free(model);
+    return ok;
+}
+
+/* ARCHIVE.NEW from the original archive; 1 when it's exactly the patched one */
+static int write_archive(const char *source, const char *target, unsigned a)
+{
+    struct brr_sha256_state s;
+    uint32_t at = 0, written;
+    unsigned i;
+    int ok = 1;
+    FILE *in = fopen(source, "rb"), *out;
+    if (!in)
+        return 0;
+    out = fopen(target, "wb");
+    if (!out) {
+        fclose(in);
+        return 0;
+    }
+    brr_sha256_init(&s);
+    for (i = 0; ok && i < BRR_MODEL_COUNT; i++) {
+        const struct brr_model *m = &BRR_MODELS[i];
+        if (m->archive != a)
+            continue;
+        ok = copy_range(in, out, &s, at, m->head - at) && write_model(in, out, &s, m);
+        at = m->start + m->packed;
+    }
+    ok = ok && copy_range(in, out, &s, at, BRR_ARCHIVES[a].size - at);
+    written = s.bytes;
+    fclose(in);
+    if (fclose(out) != 0)
+        ok = 0;
+    return ok && written == BRR_ARCHIVES[a].patched_size && matches(&s, BRR_ARCHIVES[a].patched_sha256);
+}
+
+/* "A, B and C" for the archives (or their backups) flagged in which */
+static void name_list(char *out, unsigned which, int backups)
+{
+    unsigned i, n = 0, count = 0;
+    out[0] = 0;
+    for (i = 0; i < BRR_ARCHIVE_COUNT; i++)
+        count += (which >> i) & 1;
+    for (i = 0; i < BRR_ARCHIVE_COUNT; i++)
+        if ((which >> i) & 1) {
+            if (n)
+                strcat(out, n + 1 == count ? " and " : ", ");
+            strcat(out, backups ? BRR_ARCHIVES[i].backup : BRR_ARCHIVES[i].name);
+            n++;
+        }
+}
+
+/* The model fixes made (want) or put back (!want) in each archive; sentences appended to
+ * message; 0 changed, 1 nothing to do, -1 failed */
+static int models_fix(const char *folder, int want, char *message, unsigned size)
+{
+    char path[PATH_SIZE], backup[PATH_SIZE], fresh[PATH_SIZE], names[120], more[120], text[400];
+    unsigned i, done = 0, missing = 0, other = 0, stuck = 0, failed = 0;
+    for (i = 0; i < BRR_ARCHIVE_COUNT; i++) {
+        const struct brr_archive *a = &BRR_ARCHIVES[i];
+        int state, kept;
+        char stem[16];
+        strcpy(stem, a->backup);
+        strcpy(strrchr(stem, '.'), ".NEW");
+        join(path, folder, a->name);
+        join(backup, folder, a->backup);
+        join(fresh, folder, stem);
+        state = archive_state(path, a);
+        if (want) {
+            if (state == BRR_DOS_PATCHED)
+                continue;
+            if (state == BRR_DOS_MISSING) {
+                missing |= 1u << i;
+                continue;
+            }
+            if (state != BRR_DOS_ORIGINAL) {
+                other |= 1u << i;
+                continue;
+            }
+            kept = archive_state(backup, a);  /* only when it matters: hashing is slow on a 486 */
+            if (kept != BRR_DOS_MISSING && kept != BRR_DOS_ORIGINAL) {
+                stuck |= 1u << i;
+                continue;
+            }
+            if (!write_archive(path, fresh, i)) {
+                remove(fresh);
+                failed |= 1u << i;
+                continue;
+            }
+            /* the .ORI may already hold the original, from an earlier patch and undo */
+            if (kept == BRR_DOS_ORIGINAL ? remove(path) != 0 : rename(path, backup) != 0) {
+                remove(fresh);
+                failed |= 1u << i;
+                continue;
+            }
+            if (rename(fresh, path) != 0) {
+                rename(backup, path);
+                remove(fresh);
+                failed |= 1u << i;
+                continue;
+            }
+            done |= 1u << i;
+        } else {
+            if (state == BRR_DOS_ORIGINAL)
+                continue;
+            kept = archive_state(backup, a);
+            if (state == BRR_DOS_MISSING && kept != BRR_DOS_ORIGINAL)
+                continue;
+            if (state != BRR_DOS_PATCHED && state != BRR_DOS_MISSING) {
+                if (kept == BRR_DOS_ORIGINAL)
+                    other |= 1u << i;
+                continue;
+            }
+            if (kept != BRR_DOS_ORIGINAL) {
+                stuck |= 1u << i;
+                continue;
+            }
+            if ((state == BRR_DOS_PATCHED && remove(path) != 0) || rename(backup, path) != 0) {
+                failed |= 1u << i;
+                continue;
+            }
+            done |= 1u << i;
+        }
+    }
+    if (done) {
+        name_list(names, done, 0);
+        name_list(more, done, 1);
+        if (want)
+            sprintf(text, "Corrected the broken 3D models in %s; the original%s saved as %s.", names,
+                    done & (done - 1) ? "s are" : " is", more);
+        else
+            sprintf(text, "The original%s %s %s back in place.", done & (done - 1) ? "s of" : "", names,
+                    done & (done - 1) ? "are" : "is");
+        append(message, size, text);
+    }
+    if (other) {
+        name_list(names, other, 0);
+        sprintf(text, want ? "%s %s changed by something other than this patch, so the 3D model fixes "
+                             "weren't made there."
+                           : "%s %s changed by something other than this patch, so the original wasn't "
+                             "put back.", names, other & (other - 1) ? "have been" : "has been");
+        append(message, size, text);
+    }
+    if (stuck) {
+        name_list(names, stuck, 1);
+        sprintf(text, want ? "%s %s already there and not the original, so the 3D model fixes weren't made "
+                             "there. Move or rename %s, then try again."
+                           : "%s %s missing or not the original, so the model fixes weren't undone there.",
+                names, stuck & (stuck - 1) ? "are" : "is", stuck & (stuck - 1) ? "them" : "it");
+        append(message, size, text);
+    }
+    if (failed) {
+        name_list(names, failed, 0);
+        sprintf(text, "Couldn't change %s (is the disk full or write-protected?).", names);
+        append(message, size, text);
+    }
+    if (want && missing) {
+        name_list(names, missing, 0);
+        sprintf(text, "%s %s not in this folder, so %s 3D model fixes weren't made.", names,
+                missing & (missing - 1) ? "are" : "is", missing & (missing - 1) ? "their" : "its");
+        append(message, size, text);
+    }
+    return failed || stuck || other ? -1 : done ? 0 : 1;
+}
+
+/* RACING.EXE's result and the models', as one */
+static int both(int exe, int models, char *message, unsigned size)
+{
+    int result = exe < 0 || models < 0 ? -1 : exe == 0 || models == 0 ? 0 : 1;
+    if (result == 1)
+        append(message, size, "Nothing was changed.");
+    return result;
+}
+
+int brr_dos_patch(const char *folder, const struct brr_dos_choices *choices, char *message, unsigned size)
+{
+    int exe = exe_patch(folder, choices, message, size);
+    if (exe < 0)
+        return exe;
+    return both(exe, models_fix(folder, !choices || choices->models, message, size), message, size);
+}
+
+int brr_dos_restore(const char *folder, char *message, unsigned size)
+{
+    int exe = exe_restore(folder, message, size);
+    if (exe < 0)
+        return exe;
+    return both(exe, models_fix(folder, 0, message, size), message, size);
 }

@@ -3,7 +3,9 @@
 Not a command: dropin-build calls check() and write(); level-check --data (data_fixes.py) uses
 parse() and apply() to try them. Each fix (the launcher's Data tab) is on with the [data] setting
 of the same name, or as its "when" says: the [data] settings that must all be on, "!NAME" for
-one that must be off (so two fixes can be each other's alternatives). Fixes with the same "group"
+one that must be off (so two fixes can be each other's alternatives); "renderers": "both" makes
+it with the Original renderer (and on Windows 95, 98 and ME) too, not only the Modern one.
+Fixes with the same "group"
 are used all together or not at all (a cut course without its tapes would stop the game). A fix
 lists the game files it changes: a file in an archive (a level's MAP.DAT, say), its size
 and SHA-256, and its edits. An edit is a line of text:
@@ -247,7 +249,10 @@ def render(doc):
               + ", ".join(str(groups.index(fix.get("group", fix["name"]))) for fix in doc["fixes"]) + "};",
               "/* the courses each fix adds to the single race's list (the attract demo leaves them out) */",
               "static const int data_fix_courses[DATA_FIX_COUNT] = {"
-              + ", ".join(str(int(fix.get("courses", 0))) for fix in doc["fixes"]) + "};", "",
+              + ", ".join(str(int(fix.get("courses", 0))) for fix in doc["fixes"]) + "};",
+              "/* whether each fix is made with the Original renderer too (\"renderers\": \"both\") */",
+              "static const int data_fix_both[DATA_FIX_COUNT] = {"
+              + ", ".join("1" if fix.get("renderers") == "both" else "0" for fix in doc["fixes"]) + "};", "",
               "/* the edits, each file's in the order they're made: offset (or DATA_ADD: at the end), length,",
               " * bytes removed, old bytes (NULL: an insertion, unchecked), new bytes */",
               "static const struct data_edit DATA_EDITS[] = {"]

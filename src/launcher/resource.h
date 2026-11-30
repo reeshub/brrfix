@@ -59,9 +59,7 @@
 #define IDC_GROUND_PERSP 1322
 #define IDC_SORT_FOOT    1323
 #define IDC_CLOSE_GAPS   1324
-#define IDC_HORIZON      1325
 /* Engine fixes' experimental ones (drawing only; on the Data tab until 2026-11-27) */
-#define IDC_EXPERIMENTAL_LABEL 1326
 #define IDC_DATA_JOIN    1327
 #define IDC_OBJECT_PERSP 1328
 #define IDC_DATA_TUNNEL_JOIN 1329
@@ -136,6 +134,7 @@
 #define IDC_DATA_CITY3   1911
 #define IDC_DATA_RACEABLE 1912
 #define IDC_DATA_SKIES   1913
+#define IDC_DATA_MODELS  1914
 
 /* the Advanced tab's Frames group (the Modern renderer's): ids 1800-1849, which launcher.c's
  * page_of puts on the Advanced page */

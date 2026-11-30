@@ -90,9 +90,11 @@ static int rule(int fix, int *known)
         return cfg.max_draw_distance > DRAW_DISTANCE_GRID_MAX
             || (cfg.max_draw_distance == DRAW_DISTANCE_GRID_MAX && brr_widescreen);
     case FIX_big_lists: return brr_renderer_active;
-    case FIX_content: return 1;  /* both renderers, always: slips in the game's own files that break it */
-    /* both renderers, always, as content: polygons the game's near clipper would hang or crash on (nearclip.c) */
-    case FIX_near_clip: return 1;
+    /* both renderers (and Windows 95, 98 and ME): broken 3D models that can crash the game, corrected
+     * as they load ([data] model_fixes, the Data tab, on by default) */
+    case FIX_content: return cfg.data_model_fixes;
+    /* the Modern renderer's safety net: polygons the game's near clipper would hang or crash on (nearclip.c) */
+    case FIX_near_clip: return brr_renderer_active;
     case FIX_demo_length: return cfg.debug_demo_ticks > 0;  /* tests: a longer attract demo */
     }
     *known = 0;

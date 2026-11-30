@@ -3,8 +3,9 @@ Big Red Racing DOS patch
 
 BRRPATCH.EXE fixes the DOS version of Big Red Racing (1996), v2.24 (from the
 official v2.25 update), for original PCs and for DOSBox. It patches the game's
-RACING.EXE where it is, and keeps the original as RACING.ORI, so you can put
-it back at any time.
+RACING.EXE where it is, and keeps the original as RACING.ORI, and corrects
+three broken 3D models in CITY4.LEV, INGAME.WAP and TEAMS.TEA, keeping those
+as CITY4.ORI, INGAME.ORI and TEAMS.ORI, so you can put them back at any time.
 
 What it fixes
 -------------
@@ -51,6 +52,14 @@ What it fixes
   is used again (also doing its usual job, such as changing the car); a race
   keeps the menus as they were. Any input on the main menu (mouse, keyboard or
   joystick) holds back its attract demo for another 15 seconds.
+- Broken 3D models: Italy's statue, at the top of the white steps into the
+  town, and the nitro flames have polygons that list the same corner twice,
+  so when the camera comes right up to one the 3D engine can divide by zero
+  (the game stops with an error; jumping the steps did it) or freeze. And
+  team 4's driver's mouth, in his close-up head, was drawn with whatever
+  texture the engine had last used, which could crash the game. All three are
+  corrected in the game's archives and look as before; the Windows version
+  reads the corrected files just as well.
 - The physics is left exactly as it was: the same game, bit for bit.
 
 "Fast machine" means one that draws a frame in 3 ticks (3/70 s) or less, on
@@ -81,8 +90,10 @@ Patching on a DOS PC (or a Windows 95/98/ME MS-DOS Prompt)
    (Return for Y, Esc to stop with nothing changed). If you say Y to menu
    navigation, it also asks about the menus' animations: I for inverted (only
    the selected item animates, and the headings stay still; Return) or O for
-   original-ish (the selected item stops animating). Checking and patching
-   take a few seconds on a 486.
+   original-ish (the selected item stops animating). The last question is the
+   broken 3D models: if you say N, it explains what can happen and asks once
+   more. Checking and patching take under a minute on a 486 (about 45
+   seconds in DOSBox at a 486's speed).
 3. BRRPATCH then starts the game for you (later, start it as usual, with
    RACING). The main menu shows the patch at the bottom right, for example
    "V2.25R F0.1 CIARV": patch 0.1 with the Camera, Interpolation, fine Angles,
@@ -95,7 +106,8 @@ It needs about 650 KB of free disk space while it works.
 To change the fixes later, run BRRPATCH again: it asks again and changes the
 patched RACING.EXE. If an earlier version of BRRPATCH (or of Big Red Launcher)
 patched it, the new one updates it, rebuilding it from RACING.ORI, the saved
-original. To put the original back:
+original. Saying N to the 3D models when they're already corrected puts the
+original archives back. To put all the originals back:
        BRRPATCH /U
 BRRPATCH /Y patches with every fix without asking (for batch files), and
 doesn't start the game; BRRPATCH /N asks but doesn't start the game.
@@ -115,8 +127,8 @@ On modern Windows
 -----------------
 BRRPATCH.EXE is a DOS program, so 64-bit Windows can't run it. Use Big Red
 Launcher instead (Big Red Racing.exe, from the Big Red Launcher download):
-its "Patch the DOS version" button does the same, and pressed again puts the
-original back. Or run BRRPATCH in DOSBox.
+its "Patch the DOS version" button does the same (every fix, the 3D models
+too), and pressed again puts the originals back. Or run BRRPATCH in DOSBox.
 
 On Linux and macOS (or any PC with Python)
 ------------------------------------------
@@ -126,13 +138,15 @@ which it never changes; start the game with BRRFIX instead of RACING:
        python3 PYTHON/DOSPATCH.PY ~/bigred/RACING.EXE
 Options such as --no-retrace turn single fixes off, and --menu-original
 gives the menus original-ish animations (python3 PYTHON/DOSPATCH.PY --help lists them);
---verify checks a patched file. To undo, delete BRRFIX.EXE.
+--verify checks a patched file. To undo, delete BRRFIX.EXE. It doesn't
+correct the 3D models, as it never changes the game's files: for those, run
+BRRPATCH in DOSBox, or use Big Red Launcher's button.
 
 What's in this zip
 ------------------
 - BRRPATCH.EXE   the patcher (a DOS program; no DOS extender needed). It holds
                  only our own code and the list of changes: no part of the
-                 game. It checks your RACING.EXE before and after patching.
+                 game. It checks your files before and after patching.
 - README.TXT     this file
 - PYTHON\DOSPATCH.PY   the Python patcher (see "On Linux and macOS")
 - PYTHON\DOSPATCH.JSN  its patch data: our own compiled code, where it goes,

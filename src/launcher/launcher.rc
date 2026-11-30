@@ -90,21 +90,18 @@ BEGIN
     AUTOCHECKBOX    "Distance f&og", IDC_FOG, 18, 114, 144, 10, WS_TABSTOP
     LTEXT           "&Fog colour:", IDC_FOG_COLOUR_LABEL, 180, 114, 50, 8
     COMBOBOX        IDC_FOG_COLOUR, 232, 112, 74, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
-    /* the experimental ones under their heading, being tested (the director, 2026-11-27; the
-     * Data tab's until then): drawing only, nothing is copied (joins.c, tunnels.c, persp.c,
-     * horizon.c) */
-    GROUPBOX        "Engine fixes", IDC_FIXES_GROUP, 12, 134, 300, 114
+    /* one group since 2026-11-30 (the director: the experimental ones playtested; Horizon
+     * culling no longer offered, its setting still read from BRRFIX.INI) */
+    GROUPBOX        "Engine fixes", IDC_FIXES_GROUP, 12, 134, 300, 84
     AUTOCHECKBOX    "Steady &ground textures", IDC_GROUND_PERSP, 18, 146, 144, 10, WS_TABSTOP
     AUTOCHECKBOX    "Better draw ord&er", IDC_SORT_FOOT, 180, 146, 126, 10, WS_TABSTOP
     AUTOCHECKBOX    "&Close gaps between polygons", IDC_CLOSE_GAPS, 18, 160, 144, 10, WS_TABSTOP
-    LTEXT           "Experimental (drawing only, being tested):", IDC_EXPERIMENTAL_LABEL, 18, 176, 288, 8
-    AUTOCHECKBOX    "Join barrier and b&lock runs", IDC_DATA_JOIN, 18, 188, 144, 10, WS_TABSTOP
-    AUTOCHECKBOX    "Steady object te&xtures", IDC_OBJECT_PERSP, 180, 188, 126, 10, WS_TABSTOP
-    AUTOCHECKBOX    "Join t&unnel sections", IDC_DATA_TUNNEL_JOIN, 18, 202, 144, 10, WS_TABSTOP
-    AUTOCHECKBOX    "Tunnel draw o&rder", IDC_DATA_TUNNEL_ORDER, 180, 202, 126, 10, WS_TABSTOP
-    AUTOCHECKBOX    "Horizo&n culling", IDC_HORIZON, 18, 216, 144, 10, WS_TABSTOP
-    AUTOCHECKBOX    "Ground lighting (&sun)", IDC_GROUND_LIGHT, 180, 216, 126, 10, WS_TABSTOP
-    AUTOCHECKBOX    "Hill shado&ws", IDC_GROUND_SHADOWS, 18, 230, 144, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Steady object te&xtures", IDC_OBJECT_PERSP, 180, 160, 126, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Join barrier and b&lock runs", IDC_DATA_JOIN, 18, 174, 144, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Join t&unnel sections", IDC_DATA_TUNNEL_JOIN, 180, 174, 126, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Tunnel draw o&rder", IDC_DATA_TUNNEL_ORDER, 18, 188, 144, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Ground lighting (&sun)", IDC_GROUND_LIGHT, 180, 188, 126, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Hill shado&ws", IDC_GROUND_SHADOWS, 180, 202, 126, 10, WS_TABSTOP
 
     /* Audio */
     GROUPBOX        "Music", IDC_PAGE_AUDIO, 12, 24, 300, 72
@@ -183,20 +180,22 @@ BEGIN
     LTEXT           "New versions of Big Red Launcher and the DOS patch are published on GitHub.", IDC_PAGE_UPDATES, 18, 72, 288, 8
     PUSHBUTTON      "Open the &Releases page", IDC_RELEASES, 18, 83, 100, 14, WS_TABSTOP
 
-    /* Data (the Modern renderer's: launcher.c, tab_pages, shows the tab only with it) */
-    LTEXT           "Fixes to the game's level files. When the game starts, corrected copies are made in the Data folder next to the launcher: the files in your game's folder are never changed, and the Original renderer reads them as they are.", IDC_DATA_NOTE, 14, 26, 296, 24
-    GROUPBOX        "Every level", IDC_DATA_GROUP, 12, 54, 300, 58
-    AUTOCHECKBOX    "Close &map gaps", IDC_DATA_GAPS, 18, 66, 288, 10, WS_TABSTOP
-    AUTOCHECKBOX    "Fix map &collision data", IDC_DATA_COLLISION, 18, 80, 288, 10, WS_TABSTOP
-    AUTOCHECKBOX    "Fix &trackside cameras", IDC_DATA_CAMERAS, 18, 94, 288, 10, WS_TABSTOP
-    GROUPBOX        "Some levels", IDC_DATA_LEVELS, 12, 116, 300, 44
-    AUTOCHECKBOX    "&Japan's lost hay bales (Dirt 1)", IDC_DATA_BALES, 18, 128, 288, 10, WS_TABSTOP
-    AUTOCHECKBOX    "&Lighter skies in Italy, Scotland, Australia and Russia", IDC_DATA_SKIES, 18, 142, 288, 10, WS_TABSTOP
-    GROUPBOX        "Cut content", IDC_DATA_CUT_GROUP, 12, 164, 300, 70
-    LTEXT           "Courses the game has but no menu reached, added to the single race's globe:", IDC_DATA_CUT_NOTE, 18, 176, 288, 8
-    AUTOCHECKBOX    "&Developer's square (Test 1): the developers' test track", IDC_DATA_TEST1, 18, 188, 288, 10, WS_TABSTOP
-    AUTOCHECKBOX    "&Unfinished city (City 3)", IDC_DATA_CITY3, 18, 202, 288, 10, WS_TABSTOP
-    AUTOCHECKBOX    "Make cut courses r&aceable (checkpoints and laps added)", IDC_DATA_RACEABLE, 18, 216, 288, 10, WS_TABSTOP
+    /* Data (both renderers since 2026-11-30, Windows 95, 98 and ME too; the Modern renderer's own
+     * rows hidden with the Original one, and the rest moved up: launcher.c, layout_data) */
+    LTEXT           "Fixes to the game's own files. When the game starts, corrected copies are made in the Data folder next to the launcher, and broken 3D models are corrected as they load: the files in your game's folder are never changed.", IDC_DATA_NOTE, 14, 26, 296, 24
+    GROUPBOX        "Every level", IDC_DATA_GROUP, 12, 54, 300, 72
+    AUTOCHECKBOX    "Patch &broken 3D models that can cause crashes (bugfix)", IDC_DATA_MODELS, 18, 66, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Close &map gaps", IDC_DATA_GAPS, 18, 80, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Fix map &collision data", IDC_DATA_COLLISION, 18, 94, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Fix &trackside cameras", IDC_DATA_CAMERAS, 18, 108, 288, 10, WS_TABSTOP
+    GROUPBOX        "Some levels", IDC_DATA_LEVELS, 12, 130, 300, 44
+    AUTOCHECKBOX    "&Japan's lost hay bales (Dirt 1)", IDC_DATA_BALES, 18, 142, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Lighter skies in Italy, Scotland, Australia and Russia", IDC_DATA_SKIES, 18, 156, 288, 10, WS_TABSTOP
+    GROUPBOX        "Cut content", IDC_DATA_CUT_GROUP, 12, 178, 300, 70
+    LTEXT           "Courses the game has but no menu reached, added to the single race's globe:", IDC_DATA_CUT_NOTE, 18, 190, 288, 8
+    AUTOCHECKBOX    "&Developer's square (Test 1): the developers' test track", IDC_DATA_TEST1, 18, 202, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Unfinished city (City 3)", IDC_DATA_CITY3, 18, 216, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Make cut courses r&aceable (checkpoints and laps added)", IDC_DATA_RACEABLE, 18, 230, 288, 10, WS_TABSTOP
 
     /* under the tabs (launcher.c, fit_window, moves them up on Windows 95, 98 and ME) */
     AUTOCHECKBOX    "S&kip this window next time (to see it again, hold Shift while starting, or use -setup)", IDC_SKIP, 8, 260, 310, 10, WS_TABSTOP

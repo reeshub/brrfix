@@ -171,25 +171,40 @@ static void bytes_hex(const uint8_t *data, size_t size, char *out)
 /* ---- content patches: slips in the game's own files that break it, corrected as they load ----
  * Called by brr_hook_model_link (thunks.asm; site model_link_hook) with a .3DW model's data as
  * the model cache loaded it, before the game links it. An entry applies only to the very file
- * it was made for: the bytes at its offset first (cheap), then the whole file's size and SHA-256. */
+ * it was made for: the bytes at its offset first (cheap), then the whole file's size and SHA-256.
+ * A file may have several (STATUE.3DW five, FLAMES.3DW fifteen): each is checked against the file
+ * as loaded, and only then are they made. */
+#define CONTENT_COUNT (sizeof CONTENT / sizeof CONTENT[0])
 void __cdecl brr_content_model(uint8_t *data)
 {
-    static uint8_t logged[sizeof CONTENT / sizeof CONTENT[0]];
+    static uint8_t logged[CONTENT_COUNT];
+    uint8_t apply[CONTENT_COUNT];
     char hex[65];
-    size_t i;
-    for (i = 0; i < sizeof CONTENT / sizeof CONTENT[0]; i++) {
+    uint32_t hashed = 0;  /* the size the hash in hex is of (0: none yet) */
+    size_t i, first = CONTENT_COUNT, count = 0;
+    for (i = 0; i < CONTENT_COUNT; i++) {
         const struct content_info *c = &CONTENT[i];
+        apply[i] = 0;
         if (!c->length || brr_fix_on(c->fix) != 1 || !readable((uint32_t)data, c->size)
             || memcmp(data + c->offset, c->original, c->length) != 0)
             continue;
-        hash_hex(data, c->size, hex);
-        if (strcmp(hex, c->sha256) != 0)
-            continue;
-        memcpy(data + c->offset, c->replacement, c->length);
-        if (!logged[i]++)
-            brr_log("content: %s corrected (%s, %lu bytes at +0x%lX)", c->file, c->name, (unsigned long)c->length,
-                    (unsigned long)c->offset);
+        if (hashed != c->size) {
+            hash_hex(data, c->size, hex);
+            hashed = c->size;
+        }
+        apply[i] = strcmp(hex, c->sha256) == 0;
     }
+    for (i = 0; i < CONTENT_COUNT; i++)
+        if (apply[i]) {
+            memcpy(data + CONTENT[i].offset, CONTENT[i].replacement, CONTENT[i].length);
+            if (first == CONTENT_COUNT)
+                first = i;
+            count++;
+        }
+    if (count && !logged[first]++)
+        brr_log("content: %s corrected (%lu patch(es), the first %s, %lu bytes at +0x%lX)", CONTENT[first].file,
+                (unsigned long)count, CONTENT[first].name, (unsigned long)CONTENT[first].length,
+                (unsigned long)CONTENT[first].offset);
 }
 
 /* What the sites point at, once the renderer is decided: the draw distance's (sites

@@ -53,8 +53,9 @@ struct brr_config {
     int object_lighting;     /* [display] object_lighting: far objects lit after effects (the game left them unlit) */
     int sort_footprint;      /* [display] sort_footprint: objects drawn in order of their footprint, not their height */
     int ground_perspective;  /* [display] ground_perspective: every textured ground square perspective-correct (persp.c) */
-    int object_perspective;  /* [display] object_perspective: objects' textures from fuller-precision u/z (persp.c; experimental) */
+    int object_perspective;  /* [display] object_perspective: objects' textures from fuller-precision u/z (persp.c) */
     int close_gaps;          /* [display] close_gaps: level pieces one unit apart drawn together; exact edge slopes */
+    int data_model_fixes;    /* [data] model_fixes: broken 3D models patched as they load (patch.c, content) */
     int data_close_gaps;     /* [data] close_gaps: copies of MAP.DAT with pieces one unit apart moved together (datafix.c) */
     int data_collision;      /* [data] collision: copies of MAP.GRP whose zones cover their objects' footprints */
     int data_dirt1_bales;    /* [data] dirt1_bales: DIRT1's MAP.GRP with a zone for its ten lost objects */
@@ -146,6 +147,7 @@ struct brr_config {
     int debug_close_ups;            /* tests: with object_detail, the drivers' heads' close-up versions at any distance too */
     int debug_count_pixels;         /* tests: the pixels the engine's span routines fill, every 10 s (shade.c) */
     int debug_pace_ab;              /* tests: with the Modern renderer, pace=start and present by turns, 10 s each */
+    int debug_near_clip_time;       /* tests: the near-clip check timed (nearclip.c's report) */
     int debug_far_check;            /* tests: the far passes' squares chosen again by testing every one, compared (distance.c) */
 };
 
@@ -249,6 +251,7 @@ void __cdecl brr_fog_pass(void);
 void __cdecl brr_fog_drawn(void);
 uint32_t brr_fog_serial(void);
 void brr_fog_report(void);
+void brr_near_clip_report(void);     /* nearclip.c: the polygons checked at the near plane, every report */
 int brr_fog_frame(const uint8_t *origin, int w, int h, int pitch, struct brr_fog_view *out);
 void brr_hook_add_cell(void);              /* thunks.asm: site fog_cell */
 void brr_hook_fade_detail(void);           /* thunks.asm: sites fade_* */

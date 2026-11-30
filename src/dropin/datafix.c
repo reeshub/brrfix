@@ -1,4 +1,6 @@
-/* The launcher's Data tab: fixes to the game's own level files, for the Modern renderer.
+/* The launcher's Data tab: fixes to the game's own level files, for the Modern renderer, and
+ * those marked for both renderers (Japan's hay bales and the cut courses, the director,
+ * 2026-11-30) for the Original renderer and Windows 95, 98 and ME too.
  *
  * Each fix ([data] in BRRFIX.INI; data/dropin-data.json, made into datafix.h by dropin-build)
  * changes a few files inside the game's archives: a level's MAP.DAT (where its objects stand)
@@ -15,8 +17,8 @@
  * site data_patch_list) is set to the Data folder's own list, which also carries the lines of
  * a PATCHES.TXT in the game's folder, if there is one, first. The list splits its lines at
  * spaces, so PATH is relative to the game's folder (..\Data\ when it is the launcher's Game
- * folder), or the folder's short name. With the Original renderer none of this happens: the
- * game reads its own files, as in 1996. */
+ * folder), or the folder's short name. With the Original renderer only the fixes for both
+ * renderers are made; without any, the game reads its own files, as in 1996. */
 #include "brrfix.h"
 #include <string.h>
 #include "sha256.h"
@@ -244,13 +246,20 @@ static int same_file(const struct data_file *a, const struct data_file *b)
 }
 
 /* Fixes of one group are used together or not at all: each that's on leaves with any that failed */
+/* on, and made with the renderer that runs: the Modern one makes them all, the Original only
+ * those for both renderers */
+static int fix_wanted(int fix)
+{
+    return data_fix_on(fix) && (brr_renderer_active || data_fix_both[fix]);
+}
+
 static void fail_groups(int *failed)
 {
     int i, j;
     for (i = 0; i < DATA_FIX_COUNT; i++)
-        if (failed[i] && data_fix_on(i))
+        if (failed[i] && fix_wanted(i))
             for (j = 0; j < DATA_FIX_COUNT; j++)
-                if (data_fix_group[j] == data_fix_group[i] && data_fix_on(j) && !failed[j]) {
+                if (data_fix_group[j] == data_fix_group[i] && fix_wanted(j) && !failed[j]) {
                     failed[j] = 1;
                     brr_log("data: %s left out with %s (they're used together)", data_fix_names[j], data_fix_names[i]);
                 }
@@ -280,8 +289,12 @@ void brr_data_prepare(void)
     if (!any)
         return;
     if (!brr_renderer_active) {
-        brr_log("data: the Data tab's fixes are the Modern renderer's: the game reads its own files, as in 1996");
-        return;
+        for (i = 0, any = 0; i < DATA_FIX_COUNT; i++)
+            any |= fix_wanted((int)i);
+        brr_log("data: the Original renderer: only the fixes for both renderers (Japan's hay bales, the cut "
+                "courses)%s", any ? "" : ", none of them on: the game reads its own files, as in 1996");
+        if (!any)
+            return;
     }
     brr_path_beside_dll(data_folder, sizeof data_folder, "Data\\");
     CreateDirectoryA(data_folder, NULL);
@@ -320,7 +333,7 @@ void brr_data_prepare(void)
         for (j = i; j < FILE_COUNT; j++)
             if (same_file(&DATA_FILES[j], d)) {
                 done[j] = 1;
-                wanted |= data_fix_on(DATA_FILES[j].fix) != 0;
+                wanted |= fix_wanted(DATA_FILES[j].fix) != 0;
             }
         if (!wanted)
             continue;
@@ -339,7 +352,7 @@ void brr_data_prepare(void)
         }
         if (!originals[i])
             for (j = i; j < FILE_COUNT; j++)
-                if (same_file(&DATA_FILES[j], d) && data_fix_on(DATA_FILES[j].fix))
+                if (same_file(&DATA_FILES[j], d) && fix_wanted(DATA_FILES[j].fix))
                     failed[DATA_FILES[j].fix] = 1;
     }
     /* then the copies; a fix that fails here takes its group with it, and the copies are made
@@ -362,7 +375,7 @@ void brr_data_prepare(void)
             continue;
         fixes[0] = 0;
         for (j = i; j < FILE_COUNT; j++)  /* every fix's entry for this file */
-            if (same_file(&DATA_FILES[j], d) && data_fix_on(DATA_FILES[j].fix) && !failed[DATA_FILES[j].fix]) {
+            if (same_file(&DATA_FILES[j], d) && fix_wanted(DATA_FILES[j].fix) && !failed[DATA_FILES[j].fix]) {
                 for (k = DATA_FILES[j].first; k < DATA_FILES[j].first + DATA_FILES[j].count; k++)
                     grow += DATA_EDITS[k].length;
                 count += DATA_FILES[j].count;
@@ -377,7 +390,7 @@ void brr_data_prepare(void)
         /* the edits in the order they're made: by offset (the additions at the end last),
          * insertions before a replacement at the same place, otherwise the fixes' order */
         for (j = i; j < FILE_COUNT && !bad; j++)
-            if (same_file(&DATA_FILES[j], d) && data_fix_on(DATA_FILES[j].fix) && !failed[DATA_FILES[j].fix])
+            if (same_file(&DATA_FILES[j], d) && fix_wanted(DATA_FILES[j].fix) && !failed[DATA_FILES[j].fix])
                 for (k = DATA_FILES[j].first; k < DATA_FILES[j].first + DATA_FILES[j].count; k++) {
                     const struct data_edit *x = &DATA_EDITS[k];
                     for (e = n; e > 0; e--) {
@@ -438,10 +451,10 @@ void brr_data_prepare(void)
             }
         }
         for (j = i; j < FILE_COUNT; j++)
-            if (same_file(&DATA_FILES[j], d) && data_fix_on(DATA_FILES[j].fix) && !failed[DATA_FILES[j].fix])
+            if (same_file(&DATA_FILES[j], d) && fix_wanted(DATA_FILES[j].fix) && !failed[DATA_FILES[j].fix])
                 used_files[DATA_FILES[j].fix] += !bad;
         for (j = i; j < FILE_COUNT && bad; j++)
-            if (same_file(&DATA_FILES[j], d) && data_fix_on(DATA_FILES[j].fix))
+            if (same_file(&DATA_FILES[j], d) && fix_wanted(DATA_FILES[j].fix))
                 failed[DATA_FILES[j].fix] = 1;
         release(order);
         release(copy);
@@ -459,13 +472,13 @@ void brr_data_prepare(void)
             brr_data_active = 1;
             for (i = 0; i < DATA_FIX_COUNT; i++)
                 if (!strcmp(data_fix_names[i], "close_gaps"))
-                    brr_data_gaps_everywhere = data_fix_on((int)i) && used_files[i] && !failed[i];
+                    brr_data_gaps_everywhere = fix_wanted((int)i) && used_files[i] && !failed[i];
         } else {
             brr_log("data: %s couldn't be written: the Data tab's fixes are off", brr_data_list);
         }
     }
     for (i = 0; i < DATA_FIX_COUNT; i++)
-        if (data_fix_on((int)i)) {
+        if (fix_wanted((int)i)) {
             fix_ready[i] = brr_data_active && !failed[i];
             brr_log("data: %s: %s", data_fix_names[i], fix_ready[i] ? "in use" : "off: a file it needs is missing, "
                     "isn't the one it was made for, or couldn't be written (above)");
