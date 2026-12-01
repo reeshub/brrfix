@@ -26,6 +26,7 @@
 #define NAV_SOUND_STEP   (*(volatile short *)G_sound_options_anim)             /* sound_options_anim: the sound screen's buttons' step */
 #define NAV_SOUND_CD     (cfg.cd_volume)                           /* our CD volume row (music.c; the game's draws none) */
 #define NAV_KEY_SLOT     (*(volatile short *)G_key_options_slot)             /* key_options_slot: the keys screen's row being set */
+#define NAV_KEY_PREV     ((volatile unsigned char *)G_key_options_prev_pressed)  /* key_options_prev_pressed: the key table as its capture last saw it */
 #define NAV_GLOBE_TRACK  (*(volatile short *)(G_globe_cursor + 0x2))             /* globe_cursor's track: -1 until one is picked */
 #define NAV_GLOBE_RACES  (*(volatile int *)G_series_races)               /* series_races: the races chosen on the globe */
 #define NAV_ENABLED      (cfg.menu_navigation)                     /* [controller] menu_navigation: 1 controller, 2 auto */

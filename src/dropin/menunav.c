@@ -33,7 +33,12 @@
  *   each, one step a push), and button 1 does nothing there (the director, 2026-11-24; holding
  *   button 1 on a - had stepped it every tick, and display's two distances push each other).
  * - The keys screen gives every key to its blinking row, so the navigation only shows that row
- *   as the selection there (its name animates or stays still, as any selection).
+ *   as the selection there (its name animates or stays still, as any selection). Its OK had no
+ *   key, only the mouse (the director, 2026-12-01): Return (and keypad Enter) is OK there and
+ *   is never given to a row, and once respot (the last row) has its key the selection goes to
+ *   OK, no row blinks and no key is taken: Return or button 1 is OK, Esc or button 2 goes back
+ *   (no way back to the top but leaving and coming back, as games of the time did); a click on
+ *   a row (the mouse, where it isn't ignored) carries on from that row.
  * - Any input on the main menu (the joystick, a key, the mouse moved or clicked) starts its 15
  *   seconds before the attract demo again, as if the screen had just appeared (the 1996 game
  *   counts from the screen's start, whatever the mouse or keyboard do; the director: every
@@ -127,6 +132,9 @@
 #define LABEL_REACH   110     /* pixels: from a label to the first item of its row */
 #define KEYS_REACH    200     /* the keys screen's: its names at x 10, their keys' boxes at 185 */
 #define KEYS_FIRST    10      /* the keys screen's first row's box (action), then one a row */
+#define KEYS_LAST     5       /* its rows (key_options_slot): accelerate 0 .. respot 5 */
+#define KEYS_DONE     6       /* past respot: OK is the selection, and no key is taken */
+#define ACTION_KEYS_OK 0      /* its OK (KEYSCN: mbox 0, no key of its own) */
 
 enum { B1, B2, LEFT = 4, RIGHT, UP, DOWN, JOY_KEYS };  /* 0x73 + n */
 enum { SAVED_FONT = 1, SAVED_FRAME, SAVED_TYPE };
@@ -153,7 +161,7 @@ static const unsigned char held_keys[] = { KEY_B1, KEY_B2, KEY_RETURN, KEY_PAD_E
 
 static int started, joy, screen, ticks_on_screen, selected, have_target, press_button, hid_clicks;
 static int pending_action, full_name, owners_screen, owners_count, drawn_any, input_seen;
-static int globe_again, stick_used, arrived;
+static int globe_again, stick_used, arrived, keys_slot_seen;
 static int saved_index, saved_value, saved_what, still_set, still_step;
 static unsigned char hid_click[3], held_over[HELD_KEYS], hid_over[HELD_KEYS];
 static short target_x, target_y;
@@ -626,6 +634,9 @@ static void changed_screen(int s)
     }
     screen = s;
     ticks_on_screen = 0;
+    keys_slot_seen = -1;
+    if (s == SCREEN_KEYS && NAV_KEY_SLOT == KEYS_DONE)  /* the game keeps the row it left on */
+        NAV_KEY_SLOT = 0;
     forget_screen();
     if (s == SCREEN_NAME && !NAV_NAME[0]) {  /* the last name, ready to take */
         char name[16];
@@ -682,7 +693,7 @@ void nav_before_tick(void)
 {
     volatile unsigned char *keys = NAV_KEYS;
     unsigned char now[JOY_KEYS], pressed[JOY_KEYS], stick[JOY_KEYS];
-    int s, i, own, way = -1, chose = 0, keyboard_nav_on, stick_pressed = 0, esc;
+    int s, i, own, way = -1, chose = 0, keyboard_nav_on, stick_pressed = 0, esc, enter = 0;
     unsigned j;
     hid_clicks = input_seen = 0;
     if (!NAV_ENABLED || !keys)
@@ -707,6 +718,8 @@ void nav_before_tick(void)
         unsigned char down = keys[i] != 0, fresh = down && !key_prev[i];
         key_prev[i] = down;
         input_seen |= fresh;
+        if (fresh && (i == KEY_RETURN || i == KEY_PAD_ENTER))
+            enter = 1;
         for (j = 0; keyboard_nav_on && j < KEYBOARD_NAV; j++)
             if (keyboard_nav[j] == i) {
                 int c = j < KEYBOARD_ARROWS ? LEFT + (int)(j / 2) : B1;
@@ -752,11 +765,14 @@ void nav_before_tick(void)
         name_screen(stick);
         return;
     }
+    if (s == SCREEN_KEYS && (enter || (stick[B1] && NAV_KEY_SLOT == KEYS_DONE)))
+        pending_action = ACTION_KEYS_OK;  /* Return, or button 1 after respot: OK (keys_draw) */
     if (s == SCREEN_KEYS && joy && count() > 0) {
         /* every key is the game's here: it gives the blinking row the next key pressed. The
-         * navigation only shows which row that is, as its selection (no pointer, no click) */
+         * navigation only shows which row that is, as its selection (no pointer, no click), or
+         * OK once respot has its key */
         owners();
-        select_item(box_with(KEYS_FIRST + NAV_KEY_SLOT), 0);
+        select_item(box_with(NAV_KEY_SLOT == KEYS_DONE ? ACTION_KEYS_OK : KEYS_FIRST + NAV_KEY_SLOT), 0);
         have_target = 0;
         return;
     }
@@ -845,6 +861,8 @@ void nav_after_tick(void)
         NAV_ACTION = (short)pending_action;
         pending_action = -1;
     }
+    if (NAV_ACTION != -1)  /* a click on a row, or OK, moves the keys screen's row: not a key taken */
+        keys_slot_seen = -1;
 }
 
 void nav_mouse(int moved, int buttons, short *x, short *y, short *buttons_now)
@@ -876,6 +894,23 @@ void nav_mouse(int moved, int buttons, short *x, short *y, short *buttons_now)
     *buttons_now = (short)(press_button ? 1 : buttons);
 }
 
+/* The keys screen's draw (key_options_draw) gives the blinking row a key newly down since its
+ * last look (key_options_capture_key, between its two groups' draws, which come here): a key
+ * marked as already down in its copy of the key table isn't new. Return and keypad Enter never
+ * are (they're OK, nav_before_tick); nor is any key once respot has had its key, which moves the
+ * row past the last (the game wraps it to the first; no click or OK did it) */
+static void keys_draw(void)
+{
+    volatile unsigned char *prev = NAV_KEY_PREV;
+    int i, slot = NAV_KEY_SLOT;
+    if (keys_slot_seen == KEYS_LAST && slot == 0)
+        NAV_KEY_SLOT = (short)(slot = KEYS_DONE);
+    keys_slot_seen = slot;
+    for (i = 0; i < 128; i++)
+        if (slot == KEYS_DONE || i == KEY_RETURN || i == KEY_PAD_ENTER)
+            prev[i] = 1;
+}
+
 void nav_before_draw(int d)
 {
     short *h;
@@ -889,6 +924,8 @@ void nav_before_draw(int d)
     follow_screen();
     drawn_at[d] = tick_serial;
     drawn_any = 1;
+    if (NAV_SCREEN == SCREEN_KEYS)
+        keys_draw();
     if (!joy)
         return;
     owners();

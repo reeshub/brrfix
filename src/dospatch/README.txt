@@ -39,7 +39,10 @@ What it fixes
   selected item stops animating (original-ish): BRRPATCH asks which; an item's
   label (such as "PL1:" beside a slider) and a slider's bar and knob go with
   it, and on the keys screen
-  the row being set is the selected one. The globe's Select and the vehicle
+  the row being set is the selected one. On the keys screen Return is OK (it
+  isn't given to a control), and once Respot has its key OK is selected:
+  Return or button 1 keeps the keys, Esc or button 2 leaves without them (to
+  start again from Accelerate, leave and come back). The globe's Select and the vehicle
   screen's "next" are put away meanwhile (only the mouse needs them). On the
   race, logo and car screens left and right still change them, as the arrow
   keys did. On the globe button 1 works as Return (the first press chooses the

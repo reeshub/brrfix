@@ -866,9 +866,14 @@ mouse (other keys do what they always did and leave the controller in charge),
 until you use the stick, the D-pad, a button, an arrow key, Return or Esc again
 (that press also does its usual job, such as left and right changing the
 vehicle); a race keeps the menus as they were, so the results come back the
-same way. On the keys screen every key you press goes to the
-control being set, as in 1996: there the selection only shows which control
-that is. The recording name is left to the keyboard (button 2 still goes back).
+same way. On the keys screen (Define Controls, and Options, Controls) every key
+you press goes to the control being set, as in 1996: there the selection only
+shows which control that is. Return isn't given to a control: it's OK, and keeps
+the controls you've set. Once Respot (the last) has its key, OK is selected and
+nothing more is taken: Return or button 1 (A) is OK, and Esc or button 2 (B)
+leaves without keeping them. To start again from Accelerate, leave the screen
+and come back. The recording name is left to the keyboard (button 2 still goes
+back).
 
 Whichever the device, the number keys (1 to 0 above the letters) do nothing in
 the menus. In 1996 they were shortcuts: 1 to 5 chose the main menu's rows and

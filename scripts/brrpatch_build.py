@@ -214,11 +214,9 @@ def choice_lines(patched, spec):
 
 def earlier_lines(patched):
     """brrdata.h's list of earlier releases' patched files (EARLIER), apart from this one."""
+    # (one this file's size too: BRRPATCH hashes a file this size as it is as well, when it isn't
+    # this release's whatever was chosen)
     earlier = [(version, size, digest) for version, size, digest in EARLIER if digest != sha256(patched)]
-    for version, size, _ in earlier:
-        if size == len(patched):  # BRRPATCH ignores this build's options block in a file this size
-            raise BuildError(f"patch {version}'s RACING.EXE is the same size as this one's, so BRRPATCH "
-                             "would need that version's options block to recognise it")
     lines = [f"#define BRR_EARLIER_COUNT {len(earlier)}"]
     if earlier:
         lines.append("static const struct { uint32_t size; const char *sha256; } BRR_EARLIER[BRR_EARLIER_COUNT] = {"

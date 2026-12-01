@@ -154,14 +154,15 @@ def file_state(path):
     progress(len(data))
     size = len(data)
     if size == D["patched"][0]:  # whatever was chosen
-        data = bytearray(data)
-        data[D["options_at"]:D["options_at"] + len(OPTIONS_DEFAULT)] = OPTIONS_DEFAULT
-        data[D["tag_at"]:D["tag_at"] + len(TAG_DEFAULT)] = TAG_DEFAULT
-    digest = hashlib.sha256(data).hexdigest()
+        chosen = bytearray(data)
+        chosen[D["options_at"]:D["options_at"] + len(OPTIONS_DEFAULT)] = OPTIONS_DEFAULT
+        chosen[D["tag_at"]:D["tag_at"] + len(TAG_DEFAULT)] = TAG_DEFAULT
+        if hashlib.sha256(chosen).hexdigest() == D["patched"][1]:
+            return PATCHED
+        progress(size)  # read again, as BRRPATCH.EXE does
+    digest = hashlib.sha256(data).hexdigest()  # as it is: an earlier release may be this size too
     if size == D["original"][0]:
         return ORIGINAL if digest == D["original"][1] else OTHER
-    if size == D["patched"][0]:
-        return PATCHED if digest == D["patched"][1] else OTHER
     return EARLIER if [size, digest] in D["earlier"] else OTHER
 
 

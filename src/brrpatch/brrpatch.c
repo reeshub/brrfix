@@ -161,40 +161,52 @@ static int write_choices(const char *path, const struct brr_dos_choices *c)
     return ok;
 }
 
-static int file_state(const char *path)
+/* SHA-256 of the whole file, from its start, as hex; chosen: with the options block and the tag
+ * taken as their defaults (a file this patch made, whatever was chosen). Nonzero if unreadable */
+static int hash_file(FILE *f, int chosen, uint32_t *total, char *hex)
 {
     struct brr_sha256_state s;
-    uint32_t total = 0;
-    size_t got;
-    int failed, patched_size;
     uint8_t digest[32];
+    size_t got;
+    *total = 0;
+    if (fseek(f, 0, SEEK_SET) != 0)
+        return 1;
+    brr_sha256_init(&s);
+    while ((got = fread(buffer, 1, CHUNK, f)) > 0) {
+        if (chosen) {
+            defaults_over(buffer, *total, got, BRR_OPTIONS_AT, BRR_OPTIONS_DEFAULT, BRR_OPTIONS_SIZE);
+            defaults_over(buffer, *total, got, BRR_TAG_AT, BRR_TAG_DEFAULT, BRR_TAG_SIZE);
+        }
+        brr_sha256_update(&s, buffer, got);
+        *total += (uint32_t)got;
+        progress();
+    }
+    if (ferror(f))
+        return 1;
+    brr_sha256_final(&s, digest);
+    brr_sha256_hex(digest, hex);
+    return 0;
+}
+
+static int file_state(const char *path)
+{
+    uint32_t total;
+    int state;
     char hex[65];
     FILE *f = path[0] ? fopen(path, "rb") : NULL;
     if (!f)
         return BRR_DOS_MISSING;
-    patched_size = fseek(f, 0, SEEK_END) == 0 && ftell(f) == (long)BRR_PATCHED_SIZE;
-    fseek(f, 0, SEEK_SET);
-    brr_sha256_init(&s);
-    while ((got = fread(buffer, 1, CHUNK, f)) > 0) {
-        if (patched_size) {  /* whatever was chosen */
-            defaults_over(buffer, total, got, BRR_OPTIONS_AT, BRR_OPTIONS_DEFAULT, BRR_OPTIONS_SIZE);
-            defaults_over(buffer, total, got, BRR_TAG_AT, BRR_TAG_DEFAULT, BRR_TAG_SIZE);
-        }
-        brr_sha256_update(&s, buffer, got);
-        total += (uint32_t)got;
-        progress();
-    }
-    failed = ferror(f);
+    if (fseek(f, 0, SEEK_END) == 0 && ftell(f) == (long)BRR_PATCHED_SIZE
+        && !hash_file(f, 1, &total, hex) && !strcmp(hex, BRR_PATCHED_SHA256))
+        state = BRR_DOS_PATCHED;
+    else if (hash_file(f, 0, &total, hex))  /* as it is: an earlier release may be this size too */
+        state = BRR_DOS_UNREADABLE;
+    else if (total == BRR_ORIGINAL_SIZE)
+        state = strcmp(hex, BRR_ORIGINAL_SHA256) ? BRR_DOS_OTHER : BRR_DOS_ORIGINAL;
+    else
+        state = earlier_release(total, hex) ? BRR_DOS_EARLIER : BRR_DOS_OTHER;
     fclose(f);
-    if (failed)
-        return BRR_DOS_UNREADABLE;
-    brr_sha256_final(&s, digest);
-    brr_sha256_hex(digest, hex);
-    if (total == BRR_ORIGINAL_SIZE)
-        return strcmp(hex, BRR_ORIGINAL_SHA256) ? BRR_DOS_OTHER : BRR_DOS_ORIGINAL;
-    if (total == BRR_PATCHED_SIZE)
-        return strcmp(hex, BRR_PATCHED_SHA256) ? BRR_DOS_OTHER : BRR_DOS_PATCHED;
-    return earlier_release(total, hex) ? BRR_DOS_EARLIER : BRR_DOS_OTHER;
+    return state;
 }
 
 int brr_dos_state(const char *folder)

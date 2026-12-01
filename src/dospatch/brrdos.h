@@ -73,7 +73,7 @@ enum {
     OPT_SEED,
     OPT_CAPTURE_FRAMES,
     OPT_CAPTURE_TICK,
-    OPT_PROVE,
+    OPT_PROVE,         /* unused since 2026-12-01 (the proof routine removed for room): kept so the others keep their places */
     OPT_MENU_PAD,
     OPT_MENU_ANIM,     /* the menus' animations: 0 original-ish (the selection still), 1 inverted */
     OPT_COUNT
@@ -89,7 +89,6 @@ extern const char brr_tag[];      /* "F0.1 CIARV", shown on the main menu */
 
 /* ---- thunks.asm ---- */
 struct rot_args { u32 pitch, yaw, roll; s32 *m; u32 regs[4]; };
-void brr_call_rotation_original(struct rot_args *a);
 
 /* ---- DOS, DPMI and port access ---- */
 s32 dos_create(const char *name);
@@ -135,6 +134,5 @@ void log_race_leave(void);
 void log_text(const char *text);
 void log_number(s32 value);
 void log_line(void);
-void prove_fine_angles(void);
 
 #endif

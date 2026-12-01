@@ -160,6 +160,7 @@
 #define G_vehicle_model_internal 0x451230  /* Per vehicle model, 4 shorts from the .VHC 'internal X,Y,Z,PITCH' line: the eye point and its pitch */
 #define G_camera_pos 0x451310  /* Camera position (3 dwords) written by camera_update */
 #define G_camera_angles 0x45131C  /* Camera angles (3 shorts: pitch, yaw, roll) written by camera_update: the record's angles minus... */
+#define G_key_options_prev_pressed 0x451970  /* Copy of KEY.DLL's _KEY_pressed (128 bytes) taken each frame by key_options_capture_key (and... */
 #define G_tourn_races_in_round 0x4524C8  /* The 'use' lines of the current game type's TOURN.TXT section (track_list_load): a tournament's... */
 #define G_series_races 0x4524CC  /* Number of races chosen for a two-player or network series ('Race n/m' second number);... */
 #define G_player_vehicle_model 0x4524FA  /* Each player's vehicle model (7 shorts) -> vehicle +0x26 (0x4143F4) */

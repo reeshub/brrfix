@@ -311,7 +311,9 @@ with the mouse, hands the menus to the controller and keyboard when you use
 them, and back to the mouse when you move it. Only the selected item animates and the headings are still, or with
 [controller] menu_animations=original the selected item stops animating
 (still_titles sets the headings either way). The number keys do nothing in the
-menus (in 1996 they were shortcuts). The name screen starts with your last
+menus (in 1996 they were shortcuts). On the keys screen Return is OK (it isn't
+given to a control), and once Respot has its key OK is selected: Return or A
+keeps the keys, Esc or B leaves without them. The name screen starts with your last
 name, so A accepts it. Each player's controls (keyboard, controller or auto)
 are the launcher's Controller tab's Player 1 and Player 2 ([controller]
 player1 and player2), whichever device runs the menus; the game's Options,
