@@ -89,6 +89,7 @@ BEGIN
     AUTOCHECKBOX    "I&ncrease colour depth", IDC_CONTRAST, 180, 126, 126, 10, WS_TABSTOP
     LTEXT           "HUD si&ze:", IDC_HUDSIZE_LABEL, 18, 142, 48, 8
     COMBOBOX        IDC_HUDSIZE, 68, 140, 94, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
+    AUTOCHECKBOX    "&Plain billboard bases", IDC_BILLBOARDS, 180, 142, 126, 10, WS_TABSTOP
     /* one group since 2026-11-30 (the director: the experimental ones playtested; Horizon
      * culling no longer offered, its setting still read from BRRFIX.INI) */
     GROUPBOX        "Engine fixes", IDC_FIXES_GROUP, 12, 162, 300, 72

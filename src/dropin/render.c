@@ -1703,6 +1703,7 @@ void brr_display_list_report(void)
     brr_edge_squares = 0;
     brr_far_report();
     brr_fog_report();
+    brr_billboard_report();
     brr_near_clip_report();
     if (brr_count_unlit)
         brr_log("object lighting: %lu times the game would have left far objects unlit after an effect",

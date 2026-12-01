@@ -182,6 +182,7 @@ void __cdecl brr_content_model(uint8_t *data)
     char hex[65];
     uint32_t hashed = 0;  /* the size the hash in hex is of (0: none yet) */
     size_t i, first = CONTENT_COUNT, count = 0;
+    brr_billboard_loaded(data);
     for (i = 0; i < CONTENT_COUNT; i++) {
         const struct content_info *c = &CONTENT[i];
         apply[i] = 0;

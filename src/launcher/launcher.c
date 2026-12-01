@@ -390,6 +390,7 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_CLOSE_GAPS:
     case IDC_GROUND_LIGHT:
     case IDC_GROUND_SHADOWS:
+    case IDC_BILLBOARDS:
     case IDC_DATA_GAPS:
     case IDC_DATA_COLLISION:
     case IDC_DATA_SKIES:
@@ -608,6 +609,7 @@ static void layout_renderer(HWND dialog)
     grid_check(&g, IDC_SORT_FOOT, 0);
     grid_check(&g, IDC_CONTRAST, 0);
     grid_combo(&g, IDC_HUDSIZE_LABEL, IDC_HUDSIZE, 48, 94, 60);
+    grid_check(&g, IDC_BILLBOARDS, 0);
     y = grid_end(&g, IDC_WORLD_GROUP);
     grid_start(&g, dialog, y);
     grid_check(&g, IDC_GROUND_PERSP, 0);
@@ -1068,6 +1070,9 @@ static const struct { int id; const char *text; } tips[] = {
                     "its top (or top and bottom) cropped; off: the menus 4:3 with black bars."},
     {IDC_GROUND_PERSP, "Ground textures drawn the same way at every distance: the game switched method 4 squares away, "
                        "so banks beside the road twitched as you came near."},
+    {IDC_BILLBOARDS, "The grey panel under the trackside billboards in one dark grey, as where it faces away from the "
+                     "sun, and the billboards lit by face, as the Arctic's always were. Off: lit from corners the game never "
+                     "gave a light direction, so the panel shows a gradient."},
     {IDC_SORT_FOOT, "Objects put in drawing order by their footprint, not their height, so trees and buildings stop "
                     "showing through the hills in front of them."},
     {IDC_CLOSE_GAPS, "Pieces the track designers placed a hair apart (Italy's tunnels, the start's billboards) drawn "

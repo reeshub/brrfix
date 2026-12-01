@@ -3823,7 +3823,7 @@
   },
   {
    "name": "model_link_hook",
-   "fix": "content",
+   "fix": "model_link",
    "address": "0x542AA0",
    "original": "20 5F 44 00",
    "code": [
@@ -3831,7 +3831,7 @@
      "abs32": "brr_hook_model_link"
     }
    ],
-   "patch": "The model cache's post-load hook (the .3DW cache 0x542A90, +0x10: model_link 0x445F20) -> brr_hook_model_link (thunks.asm): the content patches (patch.c, brr_content_model) on the model's data as loaded, then model_link as before."
+   "patch": "The model cache's post-load hook (the .3DW cache 0x542A90, +0x10: model_link 0x445F20) -> brr_hook_model_link (thunks.asm): the content patches (patch.c, brr_content_model) on the model's data as loaded, then model_link as before, then brr_billboard_linked (billboard.c: the billboards' bases without a normal, [display] billboard_bases)."
   },
   {
    "name": "demo_length",

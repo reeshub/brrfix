@@ -151,10 +151,11 @@
         extrn   _brr_near_clip_check:near
         extrn   _brr_texture_page:dword, _brr_texture_loaded:near
         extrn   _brr_split_resize_skip:near, _brr_split_divider:near
-        extrn   _brr_content_model:near
+        extrn   _brr_content_model:near, _brr_billboard_linked:near
         extrn   _brr_data_sample_path:near
         extrn   _brr_data_courses_added:dword
         extrn   _brr_fog_cell:near, _brr_fog_pass:near, _brr_fog_drawn:near
+        extrn   _brr_billboard_nodes:near
         extrn   _brr_fog_fade_add:dword
 
         .code
@@ -980,12 +981,14 @@ dp_high:
         ret
 
 ; Site display_list_call (render_view 0x417808: CALL display_list_draw) -> here: horizon culling
-; (horizon.c) takes out what nearer ground will paint over, then display_list_draw (0x42B8B4),
-; which returns to render_view.
+; (horizon.c) takes out what nearer ground will paint over, the billboards are lit by face
+; (billboard.c), the ground pass (fog.c), then display_list_draw (0x42B8B4), which returns to
+; render_view.
 _brr_hook_display_list:
         pushad
         cld
         call    _brr_horizon_cull
+        call    _brr_billboard_nodes
         call    _brr_fog_pass
         popad
         mov     eax, G_display_list_draw
@@ -1305,14 +1308,27 @@ ssc_done:
 
 ; Site model_link_hook: the model cache's post-load hook (0x542AA0, model_link 0x445F20; EAX
 ; the .3DW data as loaded, in the game's register convention) -> here: the content patches
-; (patch.c, brr_content_model) on the data, then model_link, which returns to the cache.
+; (patch.c, brr_content_model) on the data, then model_link, with every register as the cache
+; gave them, then brr_billboard_linked (billboard.c) on the linked model, and back to the cache
+; with model_link's registers.
 _brr_hook_model_link:
         pushad
         push    eax
         call    _brr_content_model
         add     esp, 4
         popad
+        push    eax                     ; the data, for after
+        push    offset ml_linked        ; model_link returns here
         push    G_model_link
+        ret
+ml_linked:
+        pushad
+        cld
+        push    dword ptr [esp + 32]
+        call    _brr_billboard_linked
+        add     esp, 4
+        popad
+        add     esp, 4
         ret
 
 ; The credits ticker's text lookup (0x423511, site credit_lookup_call): EAX = the entry's

@@ -396,6 +396,18 @@ static int dirty_rows[2];       /* rows of each view's part of the ground buffer
 static int clear_rows;          /* the rows this frame clears and fills: those, or the fog's if more */
 static uint8_t **records;       /* the list's ground records, in painting order */
 static int record_count, polys_drawn;
+/* Ground lighting: the vehicles' shadows (the list's type 2 nodes, vehicle_draw_shadow's
+ * near-black triangles 2 units above the ground, drawn with the depth buffer on) count as ground,
+ * kept nearer than the ground they lie on. Otherwise the depth a shadow leaves fights the
+ * ground's, as close as they are, and the ground painted over part of a shadow (by the list's
+ * order) keeps the shadow's depth: unlit, while the ground around it is lit, in a patch that
+ * changes shape every frame (the director, 2026-12-01: "the track regularly flickers
+ * immediately behind the player vehicle") */
+#define MAX_SHADOWS     128     /* the game's buffer holds 100 */
+#define SHADOW_NEARER   (65.0 / 64.0)
+#define SHADOW_WIDER    2
+static struct poly shadow_polys[MAX_SHADOWS];
+static int shadow_count;
 static double z_start;          /* the fog's start: nearer everywhere, a polygon has none */
 
 /* One convex screen polygon (n corners in whole pixels, y down, facing the camera) into its slot,
@@ -485,17 +497,82 @@ static int32_t floor_quotient(int32_t n, int32_t d)
  * engine's fill rule fills them (rows top to bottom, pixels from floor(left) to floor(right),
  * where each edge crosses the row: exactly, in whole numbers, stepped row by row); a polygon
  * nearer than the fog everywhere as the near value, 0xFFFF */
+static void fill_poly(const struct poly *q, int row, int end, int b0, int b1);
+static void fill_shadow(const struct poly *q, int b0, int b1);
+
 static void fill_rows(int b0, int b1)
 {
     int i, n = 2 * record_count;
     for (i = 0; i < n; i++) {
-        const struct poly *q;
         uint32_t r = poly_rows[i];
-        int row = (int)(r >> 16 & 0x7FFF), end = (int)(r & 0xFFFF), e, edges;
+        fill_poly(&polys[i], (int)(r >> 16 & 0x7FFF), (int)(r & 0xFFFF), b0, b1);
+    }
+    for (i = 0; i < shadow_count; i++)  /* after all the ground: kept wherever nearer */
+        if (shadow_polys[i].valid)
+            fill_shadow(&shadow_polys[i], b0, b1);
+}
+
+/* A polygon's span on a row inside it (row0 <= row < row1), as fill_poly finds it: false if none */
+static int span_at(const struct poly *q, int row, int32_t *x0, int32_t *x1)
+{
+    int e;
+    *x0 = 0x7FFFFFFF;
+    *x1 = -0x7FFFFFFF;
+    for (e = 0; e < q->edges; e++)
+        if (row >= q->ya[e] && row < q->yb[e]) {
+            int64_t n = (int64_t)q->dx[e] * (row - q->ya[e]), dy = q->yb[e] - q->ya[e];
+            int64_t f = n / dy - (n % dy != 0 && n < 0);  /* rounded down, as fill_poly's stepping */
+            int32_t x = q->xa[e] + (int32_t)(f > 0x3FFFFFFF ? 0x3FFFFFFF : f < -0x3FFFFFFF ? -0x3FFFFFFF : f);
+            if (x < *x0) *x0 = x;
+            if (x > *x1) *x1 = x;
+        }
+    return *x1 > *x0;
+}
+
+/* A shadow's rows within b0 to b1 - 1, SHADOW_WIDER pixels wider all round than it is drawn (the
+ * engine's own projection, in its own fixed point, puts its edges up to two pixels from ours) and 1/64 nearer (its depths, in its own fixed
+ * point, are up to a fraction of a percent nearer than ours): its distance wherever there's ground
+ * and the shadow is nearer; no light of its own (the ground's under it stays) */
+static void fill_shadow(const struct poly *q, int b0, int b1)
+{
+    int row = q->row0 - SHADOW_WIDER > b0 ? q->row0 - SHADOW_WIDER : b0, d;
+    int end = q->row1 + SHADOW_WIDER < b1 ? q->row1 + SHADOW_WIDER : b1;
+    for (; row < end; row++) {
+        int32_t x0 = 0x7FFFFFFF, x1 = -0x7FFFFFFF, a, b, x;
+        uint16_t *out;
+        double v, step;
+        for (d = -SHADOW_WIDER; d <= SHADOW_WIDER; d++) {
+            int r = row + d;
+            if (r >= q->row0 && r < q->row1 && span_at(q, r, &a, &b)) {
+                if (a < x0) x0 = a;
+                if (b > x1) x1 = b;
+            }
+        }
+        if (x1 < x0)
+            continue;
+        x0 -= SHADOW_WIDER;
+        x1 += SHADOW_WIDER;
+        if (x0 < 0) x0 = 0;
+        if (x1 > view_w) x1 = view_w;
+        out = ground + (size_t)row * (size_t)view_stride + x0;
+        v = (q->a * x0 + q->b * row + q->c) * SHADOW_NEARER;
+        step = q->a * SHADOW_NEARER;
+        for (x = x0; x < x1; x++, out++, v += step) {
+            uint16_t w = (uint16_t)(v > W_MAX ? W_MAX : v < 1 ? 1 : v);
+            if (*out && w > *out)
+                *out = w;
+        }
+    }
+}
+
+/* One polygon's rows from row to end - 1, within b0 to b1 - 1 */
+static void fill_poly(const struct poly *q, int row, int end, int b0, int b1)
+{
+    {
+        int e, edges;
         int32_t ex[4], rem[4], div[4], mod[4], dy[4];
         if (end <= b0 || row >= b1 || row >= end)
-            continue;
-        q = &polys[i];
+            return;
         if (row < b0) row = b0;
         if (end > b1) end = b1;
         edges = q->edges;
@@ -672,6 +749,44 @@ static void triangle(const uint8_t *tri, struct poly *slot, const uint8_t *corne
     add_polygon(slot, x, y, z, l, n);
 }
 
+/* A shadow triangle (display_list_add_polygon's copy: world corners, type 0x100) made into a
+ * polygon as engine_draw_polygon draws it: each corner less the camera's position, through the
+ * camera's matrix (its rows' lengths taken out: world units, as the ground's camera-space corners
+ * are), then cut at the near plane and projected as those are */
+static void shadow_triangle(const uint8_t *poly, struct poly *slot)
+{
+    const volatile int32_t *m = (const volatile int32_t *)G_camera_matrix, *cam = (const volatile int32_t *)G_camera_position;
+    const int32_t *v = (const int32_t *)(poly + 0xC);
+    uint8_t view[0xC + 36];
+    int32_t *out = (int32_t *)(view + 0xC);
+    double len[3];
+    int i, r;
+    slot->valid = 0;
+    if (!poly || *(const uint32_t *)poly != 0x100 || *(const int32_t *)(poly + 8) != 3)
+        return;
+    for (r = 0; r < 3; r++) {
+        len[r] = brr_square_root((double)m[3 * r] * m[3 * r] + (double)m[3 * r + 1] * m[3 * r + 1]
+                                 + (double)m[3 * r + 2] * m[3 * r + 2]);
+        if (len[r] <= 0)
+            return;
+    }
+    for (i = 0; i < 3; i++) {
+        double rx = (double)v[3 * i] - cam[0], ry = (double)v[3 * i + 1] - cam[1], rz = (double)v[3 * i + 2] - cam[2];
+        for (r = 0; r < 3; r++)
+            out[3 * i + r] = round_int((m[3 * r] * rx + m[3 * r + 1] * ry + m[3 * r + 2] * rz) / len[r]);
+    }
+    *(uint32_t *)view = 0x200;
+    triangle(view, slot, NULL);
+    if (!slot->valid) {  /* wound the other way (the fan of the outline vehicle_draw_shadow picks): the depth it leaves counts too */
+        for (r = 0; r < 3; r++) {
+            int32_t t = out[3 + r];
+            out[3 + r] = out[6 + r];
+            out[6 + r] = t;
+        }
+        triangle(view, slot, NULL);
+    }
+}
+
 /* Site display_list_call, before display_list_draw (after horizon culling): the ground's
  * distances, in the order the list paints it */
 void __cdecl brr_fog_pass(void)
@@ -740,11 +855,13 @@ void __cdecl brr_fog_pass(void)
     if (r0 != table_r0 || r1 != table_r1)
         make_table(r0, r1);
     z_start = r0;
-    record_count = 0;
+    record_count = shadow_count = 0;
     for (node = *(uint8_t **)(LIST_SENTINEL + 4); node && node != LIST_SENTINEL && count < LIST_MAX_NODES;
          node = *(uint8_t **)(node + 4), count++)
         if (node[0xC] == 7 && record_count < BRR_RECORDS)
             records[record_count++] = node;
+        else if (node[0xC] == 2 && light_on && shadow_count < MAX_SHADOWS)
+            shadow_triangle(*(const uint8_t **)(node + 0xD), &shadow_polys[shadow_count++]);
     {
         int bands = brr_threads_bands(), k, strips = (view_w + STRIP - 1) / STRIP, b;
         int64_t filling;

@@ -55,6 +55,7 @@
    "choices": [{"value": "flat", "number": 2, "label": "Flat"}, {"value": "smooth", "number": 1, "label": "Smooth"},
                {"value": "game", "number": 0, "label": "Original (1996)"}], "other": 0,
    "launcher": {"control": "IDC_LIGHTING", "list": "lightings"}},
+  {"section": "display", "key": "billboard_bases", "type": "int", "default": 1, "launcher": {"control": "IDC_BILLBOARDS", "period": "0"}},
   {"section": "display", "key": "object_detail", "type": "choice", "default": "highest",
    "choices": [{"value": "highest", "number": 2, "label": "Highest"}, {"value": "matched", "number": 1, "label": "Matched"},
                {"value": "original", "number": 0, "label": "Original (1996)"}], "other": 1,

@@ -238,7 +238,9 @@ the Original renderer; ours are to come). In full
 colour (32 bits) the sky is a smooth gradient instead of the game's 16 flat
 bands, and lit surfaces (buildings, trees, vehicles, tunnel walls) are shaded
 smoothly instead of a palette shade at a time ([display] full_colour,
-smooth_sky, smooth_shading). The race dashboard (map, place, nitro, laps,
+smooth_sky, smooth_shading). The trackside billboards' grey bases are one dark
+grey instead of a gradient, and the billboards lit by face ("Plain billboard
+bases", [display] billboard_bases). The race dashboard (map, place, nitro, laps,
 damage, messages) is the game's 320x200 art, drawn by the game on layers of
 its own and enlarged by whole numbers into the race picture's corners
 ([display] hud=lowres; hud=game gives the game's own, as before; "4:3 HUD

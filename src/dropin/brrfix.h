@@ -74,6 +74,7 @@ struct brr_config {
     int stereo_pan;          /* [sound] stereo_pan: pans as a balance, not near hard left or right (sound.c) */
     int sound_channels;      /* [sound] channels: 8 (the game's), 16 or 32 (the default; sound.c) */
     int object_shading;      /* [display] object_shading: 0 game (smooth near, flat beyond 8 squares), 1 smooth, 2 flat */
+    int billboard_bases;     /* [display] billboard_bases: the billboards' bases dark grey, the boards lit by face (billboard.c) */
     int texture_distance;    /* [display] texture_distance with max_draw_distance: 0 the slider's, else squares */
     int object_detail;       /* [display] object_detail: 0 original, 1 matched to the resolution, 2 highest */
     int fog;                 /* [display] fog: distance fog (fog.c) */
@@ -218,6 +219,12 @@ void brr_hook_demo_courses(void);          /* thunks.asm: site demo_courses */  
 /* patch.c */
 void brr_patch_all(void);
 void __cdecl brr_content_model(uint8_t *data);  /* content patches on a .3DW model as it loads */
+/* billboard.c: plain billboard bases */
+int brr_billboard_wanted(void);
+void brr_billboard_loaded(const uint8_t *data);    /* a model before model_link */
+void __cdecl brr_billboard_linked(uint8_t *data);  /* and after it */
+void __cdecl brr_billboard_nodes(void);            /* site display_list_call, before display_list_draw */
+void brr_billboard_report(void);
 void brr_hook_model_link(void);                  /* thunks.asm: site model_link_hook */
 void brr_sha256(const void *data, size_t size, uint8_t out[32]);
 extern uint32_t brr_orig_credit_lookup;
