@@ -354,7 +354,7 @@ Troubleshooting
 
 About
 -----
-Made for the Big Red Racing preservation project. Version @VERSION@.
+Released as part of the Big Red Racing 30th Anniversary preservation project. Version @VERSION@.
 
 Big Red Launcher is free software: you can redistribute it and/or modify it
 under the terms of the GNU General Public License as published by the Free

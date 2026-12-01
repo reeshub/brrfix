@@ -160,7 +160,7 @@ What's in this zip
 
 About
 -----
-Made for the Big Red Racing preservation project. Patch version @VERSION@.
+Released as part of the Big Red Racing 30th Anniversary preservation project. Patch version @VERSION@.
 
 The DOS patch and BRRPATCH are free software: you can redistribute them
 and/or modify them under the terms of the GNU General Public License as
