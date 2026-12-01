@@ -333,7 +333,7 @@ it at all beyond the last, usually 39 squares.
 - **Original (1996):** by distance, as in 1996: at today's sizes fences and
   barriers visibly change shape close up, and objects stop at 39 squares.
 
-**Distance fog** (on by default)
+**Distance fog** (Track haze by default)
 
 The far ground, scenery and vehicles fade into the background as they near
 the end of the draw distance, so whatever comes into view at the edge fades in
@@ -343,8 +343,6 @@ with distance (objects going dark before they vanish, the ground's colours
 dimming) is moved out of the way, as the fog takes its place. Split-screen
 races have it in both views; the cockpit and on-screen icons are never fogged.
 
-**Fog colour** (with Distance fog)
-
 What the far things fade into above the horizon is always the sky. Below it:
 
 - **Track haze** (the default): the track's own haze, the band of colour the
@@ -352,6 +350,7 @@ What the far things fade into above the horizon is always the sky. Below it:
   most).
 - **Horizon colour:** the sky's colour at the horizon, carried on down, for a
   misty look where the ground fades into the sky.
+- **Disabled:** no fog, and the game's own darkening with distance, as in 1996.
 
 **Ground lighting (sun)** (on by default)
 

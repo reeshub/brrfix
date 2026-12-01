@@ -379,7 +379,6 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_LIGHTING_LABEL:
     case IDC_DETAIL:
     case IDC_DETAIL_LABEL:
-    case IDC_FOG:
     case IDC_FOG_COLOUR_LABEL:
     case IDC_FOG_COLOUR:
     case IDC_HUDSIZE:
@@ -479,13 +478,14 @@ static int shown_here(HWND dialog, int id)
     return !hidden_by_choice(dialog, id);
 }
 
-/* A full-width group's rows, by launcher.rc's rules: cells in two columns (x 18 and 180) or
+/* A full-width group's rows, by launcher.rc's rules: cells in two columns (x 18 and 180, or the
+ * grid's own right column: the Renderer tab's halves, 18 and 164, the director, 2026-12-01) or
  * across the whole row, 14 units apart, only those shown here, so each group is as tall as the
  * rows it shows (the director, 2026-12-01). A row starting with a tick box under a row with a
  * box of choices is 4 units lower (BELOW_BOX), and a group whose last row has a box of choices
  * 4 units taller, so the gaps look even (the box is 12 units tall, a tick box 10). */
 #define BELOW_BOX 4
-struct grid { HWND dialog; int top, y, column, used, row_box, last_row_box; };
+struct grid { HWND dialog; int top, y, column, used, row_box, last_row_box, right; };
 
 static void grid_start(struct grid *g, HWND dialog, int top)
 {
@@ -495,6 +495,7 @@ static void grid_start(struct grid *g, HWND dialog, int top)
     g->column = 0;
     g->used = 0;
     g->row_box = g->last_row_box = 0;
+    g->right = 180;
 }
 
 static void grid_next(struct grid *g, int whole)
@@ -519,7 +520,8 @@ static void grid_check(struct grid *g, int id, int whole)
         g->y += BELOW_BOX;
         g->last_row_box = 0;
     }
-    place(g->dialog, id, g->column ? 180 : 18, g->y, whole ? 288 : g->column ? 126 : 144, 10);
+    place(g->dialog, id, g->column ? g->right : 18, g->y,
+          whole ? 288 : g->column ? 306 - g->right : (g->right - 22 < 144 ? g->right - 22 : 144), 10);
     g->used = 1;
     grid_next(g, whole);
 }
@@ -527,7 +529,7 @@ static void grid_check(struct grid *g, int id, int whole)
 /* a label (label_w wide, 2 units lower) and its box in the next column */
 static void grid_combo(struct grid *g, int label, int box, int label_w, int box_w, int list_h)
 {
-    int x = g->column ? 180 : 18;
+    int x = g->column ? g->right : 18;
     if (!shown_here(g->dialog, box))
         return;
     place(g->dialog, label, x, g->y + 2, label_w, 8);
@@ -592,26 +594,29 @@ static void layout_display(HWND dialog)
 }
 
 /* The Renderer tab: Camera Smoothness (launcher.rc places it), then the Modern experience's
- * Engine enhancements and Engine fixes (the 1996 experience: only its colour animation) */
+ * Engine enhancements (its six boxes of choices, then its tick boxes) and Engine fixes (the 1996
+ * experience: only its colour animation); in two equal halves (the director, 2026-12-01) */
+#define RENDERER_RIGHT 164
 static void layout_renderer(HWND dialog)
 {
     struct grid g;
     int y;
     grid_start(&g, dialog, 62);
-    grid_combo(&g, IDC_DRAWDIST_LABEL, IDC_DRAWDIST, 48, 94, 60);
-    grid_combo(&g, IDC_LIGHTING_LABEL, IDC_LIGHTING, 50, 74, 60);
-    grid_combo(&g, IDC_TEXTURES_LABEL, IDC_TEXTURES, 48, 94, 60);
-    grid_combo(&g, IDC_DETAIL_LABEL, IDC_DETAIL, 50, 74, 60);
-    grid_check(&g, IDC_FOG, 0);
-    grid_combo(&g, IDC_FOG_COLOUR_LABEL, IDC_FOG_COLOUR, 50, 74, 60);
+    g.right = RENDERER_RIGHT;
+    grid_combo(&g, IDC_DRAWDIST_LABEL, IDC_DRAWDIST, 48, 92, 60);
+    grid_combo(&g, IDC_LIGHTING_LABEL, IDC_LIGHTING, 50, 90, 60);
+    grid_combo(&g, IDC_TEXTURES_LABEL, IDC_TEXTURES, 48, 92, 60);
+    grid_combo(&g, IDC_DETAIL_LABEL, IDC_DETAIL, 50, 90, 60);
+    grid_combo(&g, IDC_FOG_COLOUR_LABEL, IDC_FOG_COLOUR, 48, 92, 60);
+    grid_combo(&g, IDC_HUDSIZE_LABEL, IDC_HUDSIZE, 50, 90, 60);
     grid_check(&g, IDC_GROUND_LIGHT, 0);
     grid_check(&g, IDC_GROUND_SHADOWS, 0);
     grid_check(&g, IDC_SORT_FOOT, 0);
     grid_check(&g, IDC_CONTRAST, 0);
-    grid_combo(&g, IDC_HUDSIZE_LABEL, IDC_HUDSIZE, 48, 94, 60);
     grid_check(&g, IDC_BILLBOARDS, 0);
     y = grid_end(&g, IDC_WORLD_GROUP);
     grid_start(&g, dialog, y);
+    g.right = RENDERER_RIGHT;
     grid_check(&g, IDC_GROUND_PERSP, 0);
     grid_check(&g, IDC_OBJECT_PERSP, 0);
     grid_check(&g, IDC_CLOSE_GAPS, 0);
@@ -1010,8 +1015,6 @@ static void update_enabled(HWND dialog)
     /* the cut tracks' raceable versions, with either track */
     enable(dialog, IDC_DATA_RACEABLE, checked(dialog, IDC_DATA_TEST1) || checked(dialog, IDC_DATA_CITY3));
     /* the fog's colour is the fog's */
-    enable(dialog, IDC_FOG_COLOUR_LABEL, checked(dialog, IDC_FOG));
-    enable(dialog, IDC_FOG_COLOUR, checked(dialog, IDC_FOG));
     enable(dialog, IDC_GROUND_SHADOWS, checked(dialog, IDC_GROUND_LIGHT));
     /* the curve is the interpolation's */
     enable(dialog, IDC_INTERP_CURVE, checked(dialog, IDC_INTERP));
@@ -1187,12 +1190,11 @@ static const struct { int id; const char *text; } tips[] = {
     {IDC_DETAIL, "Which of a model's versions is drawn. Highest: always the most detailed. Matched: picked by its size "
                  "on screen, so fences and barriers don't change shape close up. Original: by distance, for the 1996 "
                  "picture."},
-    {IDC_FOG, "Distance fog: the ground and everything on it fade, over the second half of the draw distance, "
-              "into what lies behind them, so nothing pops into view at the edge. Instead of the game's own "
-              "darkening with distance."},
-    {IDC_FOG_COLOUR, "What the far ground fades into. Track haze: the track's own haze, below the horizon. Horizon "
-                     "colour: the sky's colour at the horizon, which then fills the haze below it too. Above the "
-                     "horizon things fade into the sky with either."},
+    {IDC_FOG_COLOUR, "The ground and everything on it fade, over the second half of the draw distance, into what "
+                     "lies behind them, so nothing pops into view at the edge, instead of the game's own darkening "
+                     "with distance. Track haze: into the track's own haze, below the horizon. Horizon colour: into "
+                     "the sky's colour at the horizon, which then fills the haze below it too. Above the horizon "
+                     "things fade into the sky with either. Disabled: the game's darkening."},
     {IDC_HUDSIZE, "The race dashboard's size: Small (the default, about half) or Large, as big as the 1996 "
                   "low-resolution picture showed it."},
     {IDC_PERIOD, "Every setting as the 1996 experience: the game's own drawing, full screen at 320x200, with the "
@@ -1366,6 +1368,13 @@ static void load(HWND dialog, int defaults)
          listed(channel_counts, GET(f, "sound", "channels", DEFAULT_SOUND_CHANNELS),
                 period || (windows_9x && !defaults) ? PERIOD_SOUND_CHANNELS : "32"));
     SetDlgItemTextA(dialog, IDC_FOLDER, GET(f, "music", "folder", DEFAULT_MUSIC_FOLDER));
+    {   /* Distance fog: two keys in one box ([display] fog, fog_colour; the director, 2026-12-01) */
+        int on = defaults ? lstrcmpA(DEFAULT(DISPLAY_FOG), "0") != 0
+                          : ini_flag("display", "fog", lstrcmpA(DEFAULT(DISPLAY_FOG), "0") != 0);
+        GET(f, "display", "fog_colour", DEFAULT_DISPLAY_FOG_COLOUR);
+        fill(dialog, IDC_FOG_COLOUR, fog_modes,
+             !on ? "off" : !lstrcmpiA(v, "horizon") ? "horizon" : "haze");
+    }
     {  /* still titles with Inverted, animated with Original-ish, unless set */
         int inverted = lstrcmpiA(chosen(dialog, IDC_MENU_ANIM, menu_animations), "original") != 0;
         check(dialog, IDC_MENU_TITLES, defaults ? inverted : ini_flag("controller", "still_titles", inverted));
@@ -1417,6 +1426,12 @@ static void save(HWND dialog)
     GetDlgItemTextA(dialog, IDC_FOLDER, text, sizeof text);
     ini_set(brrfix_ini, "music", "folder", text[0] ? text : DEFAULT_MUSIC_FOLDER);
     ini_set(brrfix_ini, "controller", "still_titles", checked(dialog, IDC_MENU_TITLES) ? "1" : "0");
+    {   /* Distance fog: Disabled keeps the colour chosen before */
+        const char *fog = chosen(dialog, IDC_FOG_COLOUR, fog_modes);
+        ini_set(brrfix_ini, "display", "fog", lstrcmpiA(fog, "off") ? "1" : "0");
+        if (lstrcmpiA(fog, "off"))
+            ini_set(brrfix_ini, "display", "fog_colour", fog);
+    }
     ini_set(brrfix_ini, "sound", "channels", chosen(dialog, IDC_CHANNELS, channel_counts));
     ini_set(brrfix_ini, "clock", "frame_limit", chosen_frame_limit(dialog));
     if (windows_9x)
@@ -1777,7 +1792,6 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
         case IDC_INTERP:
         case IDC_VIBRATION:
         case IDC_NITRO_RUMBLE:
-        case IDC_FOG:
         case IDC_GROUND_LIGHT:
         case IDC_DATA_TEST1:
         case IDC_DATA_CITY3:
