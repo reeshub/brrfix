@@ -57,6 +57,8 @@ extern void game_sound_play_sample(const char *name);       /* SAMPLES\<name>.WA
 #define NAV_GLOBE_TRACK game_globe_track
 #define NAV_GLOBE_RACES game_series_races
 #define NAV_ENABLED   (OPTION(OPT_MENU_PAD))
+#define NAV_AT_START  1               /* the menus start with the navigation */
+/* no NAV_LOCKED: moving the mouse hands them back (Windows' Controller / keyboard ignores it) */
 #define NAV_INVERTED  (OPTION(OPT_MENU_ANIM) == 1)
 #define NAV_STILL_TITLES NAV_INVERTED /* the headings still with Inverted (Windows: a launcher option) */
 #define NAV_KEY_SLOT  game_key_options_slot

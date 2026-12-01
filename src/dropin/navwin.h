@@ -28,7 +28,9 @@
 #define NAV_KEY_SLOT     (*(volatile short *)G_key_options_slot)             /* key_options_slot: the keys screen's row being set */
 #define NAV_GLOBE_TRACK  (*(volatile short *)(G_globe_cursor + 0x2))             /* globe_cursor's track: -1 until one is picked */
 #define NAV_GLOBE_RACES  (*(volatile int *)G_series_races)               /* series_races: the races chosen on the globe */
-#define NAV_ENABLED      (cfg.menu_navigation)
+#define NAV_ENABLED      (cfg.menu_navigation)                     /* [controller] menu_navigation: 1 controller, 2 auto */
+#define NAV_AT_START     (cfg.menu_navigation == 1)                /* the menus start with the navigation */
+#define NAV_LOCKED       (cfg.menu_navigation == 1)                /* and keep it: the mouse is ignored */
 #define NAV_INVERTED     (cfg.menu_animations == 1)                /* [controller] menu_animations=inverted */
 #define NAV_STILL_TITLES (cfg.menu_still_titles)                   /* [controller] still_titles */
 #define NAV_RESULTS_OK   1  /* the results screen starts on OK (the director, 2026-11-27; not in the DOS patch) */

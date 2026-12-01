@@ -117,10 +117,10 @@ static void (*const MENU_AFTER[])(void) = {
     brr_pause_tick,             /* pause.c: a race's pause and END RACE? */
 };
 
+/* Always: keys.c hides the number keys from the menus (the director, 2026-12-01) */
 int brr_menu_tick_wanted(void)
 {
-    return cfg.fix_menu_keys || cfg.debug_log_keys || cfg.menu_navigation || cfg.cd_volume || cfg.fix_pause
-        || (cfg.quit_confirm && brr_hud_active);
+    return 1;
 }
 
 void __cdecl brr_before_menu_hotspots(void)

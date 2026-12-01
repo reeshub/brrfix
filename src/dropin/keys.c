@@ -29,6 +29,12 @@
  * with an existing player or no name the main menu comes straight after, whose own
  * Return hotspot would otherwise fire on its first tick (two screens for one press).
  *
+ * The number keys (1-0 above the letters, key-table indices 0x02-0x0B) are hidden from
+ * menu_hotspots_tick on every menu screen, whatever the settings (the director, 2026-12-01):
+ * in 1996 they chose the main menu's five rows, removed the globe's chosen tracks and picked
+ * the joysticks screen's joystick. Typing a name (_KEY_down) and giving a control a key (the
+ * keys screen's own tick) don't go through the hotspots, so they still take them.
+ *
  * [debug] log_keys=1 logs, to BRRFIX.LOG, every keyboard event the game's thread sees,
  * and on each tick the key table's changes, _KEY_down, any hotspot action and each
  * screen's key hotspots. Diagnostics only. */
@@ -54,6 +60,9 @@ static uint8_t hidden[256];  /* hidden from this call of menu_hotspots_tick */
 static uint8_t noted[256];   /* this press's stopped repeat is in the log */
 static uint32_t stopped;     /* repeat firings stopped (for the log) */
 static int fix_screen = -1;  /* the screen at the previous tick */
+#define FIRST_DIGIT 0x02     /* the number keys 1-9 and 0 */
+#define DIGITS      10
+static uint8_t digit_hidden[DIGITS];  /* their key-table entries, hidden from this call */
 
 /* debug logging */
 static uint8_t last_keys[256];
@@ -181,6 +190,11 @@ void brr_keys_before_tick(void)
     }
     if (cfg.debug_log_keys)
         log_tick(keys);
+    for (k = 0; k < DIGITS; k++) {
+        digit_hidden[k] = *SCREEN < 0x80 ? keys[FIRST_DIGIT + k] : 0;  /* the menus, not a race */
+        if (digit_hidden[k])
+            keys[FIRST_DIGIT + k] = 0;
+    }
     if (!cfg.fix_menu_keys)
         return;
     if (*SCREEN != fix_screen) {
@@ -219,6 +233,11 @@ void brr_keys_after_tick(void)
     uint8_t *keys = *(uint8_t **)KEY_PRESSED_IMPORT;
     int16_t latch = *HOTSPOT_LATCH;
     int k;
+    for (k = 0; k < DIGITS; k++)
+        if (digit_hidden[k]) {
+            keys[FIRST_DIGIT + k] = digit_hidden[k];
+            digit_hidden[k] = 0;
+        }
     if (cfg.fix_menu_keys) {
         for (k = 0; k < 256; k++)
             if (hidden[k])

@@ -61,7 +61,12 @@
  *   the results screen's OK), through races (the results come back to
  *   it), until the mouse is moved: then the menus are the mouse's again, with the pointer, and
  *   all animating, until the stick, a button or a navigation key is used again. Other keys are
- *   the scripts' own and leave it as it is.
+ *   the scripts' own and leave it as it is. That is DOS's way; Windows has three (Big Red
+ *   Launcher's Device, [controller] menu_navigation; the director, 2026-12-01): Controller /
+ *   keyboard (1) has it from the name screen's first picture and keeps it, the mouse ignored
+ *   (NAV_LOCKED: its movement and buttons never reach the menus); Auto (2) starts with the
+ *   mouse's menus and switches both ways, as above; Mouse (1996) (0) is the 1996 menus, with
+ *   none of this.
  * - Each player's controls are no longer set by using the joystick in the menus (until
  *   2026-11-28 player 1's became JS1 that way): Big Red Launcher's Player 1 and Player 2
  *   choices set them (controller.c, [controller] player1 and player2).
@@ -210,6 +215,10 @@ static void build_click(void)
     }
 }
 
+#ifdef NAV_LOCKED
+static void take(void);
+#endif
+
 static void start(void)
 {
     started = 1;
@@ -218,6 +227,10 @@ static void start(void)
     saved_index = -1;
     forget_screen();
     nav_install_click();
+#ifdef NAV_LOCKED
+    if (NAV_LOCKED)  /* Windows' Controller / keyboard: no pointer from the first picture */
+        take();
+#endif
 }
 
 /* the "@Xx,y" that starts a text: where text_draw puts its first letter */
@@ -607,7 +620,7 @@ static void changed_screen(int s)
         nav_name_save((const char *)NAV_NAME);
     /* the menus start with the navigation (the director, 2026-11-24): the main menu after the
      * name has its top item selected and no pointer, from its first picture, until the mouse moves */
-    if (screen == SCREEN_NAME && s == SCREEN_MAIN && !joy) {
+    if (NAV_AT_START && screen == SCREEN_NAME && s == SCREEN_MAIN && !joy) {
         take();
         nav_note("on: the menus' start", s);
     }
@@ -838,6 +851,18 @@ void nav_mouse(int moved, int buttons, short *x, short *y, short *buttons_now)
 {
     if (!NAV_ENABLED || !started || NAV_SCREEN == SCREEN_RACE)
         return;
+#ifdef NAV_LOCKED
+    if (NAV_LOCKED) {
+        /* Windows' Controller / keyboard (the director, 2026-12-01): the mouse is ignored, its
+         * movement and its buttons. The menus' pointer is at the selection, or else parked in the
+         * top right corner, inside no box but the name screens' click-anywhere (the back boxes
+         * are top left) */
+        *x = have_target ? target_x : 319;
+        *y = have_target ? target_y : 0;
+        *buttons_now = (short)(have_target && press_button);
+        return;
+    }
+#endif
     if (joy && moved && ticks_on_screen > MOUSE_GRACE) {  /* moved, not just a button */
         leave();
         nav_note("off: the mouse", NAV_SCREEN);
@@ -855,6 +880,10 @@ void nav_before_draw(int d)
 {
     short *h;
     saved_index = -1;
+#ifdef NAV_LOCKED
+    if (NAV_LOCKED && NAV_ENABLED && !started)  /* the first picture is drawn before the first tick */
+        start();
+#endif
     if (!NAV_ENABLED || !started || d < 0 || d >= MAX_HOTSPOTS)
         return;
     follow_screen();

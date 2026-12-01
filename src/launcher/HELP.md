@@ -825,13 +825,19 @@ default); the nitro rumble is half as strong.
 
 Which runs the game's menus:
 
-- **Controller / keyboard** (the default): a joystick, a pad or the arrow keys,
-  as below.
-- **Mouse (1996):** the mouse, as in 1996.
+- **Controller / keyboard** (the default): a joystick, a pad or the keyboard,
+  as below, from the first screen. There's no mouse pointer, and the mouse is
+  ignored in the menus.
+- **Mouse (1996):** the mouse, as in 1996, with its pointer. A joystick's
+  button 1 and the keys the 1996 menus had (such as Return and Esc) still work,
+  but nothing below.
+- **Auto:** both. The menus start with the mouse; using a joystick, a pad or
+  the keyboard's navigation keys hands them over, and moving the mouse hands
+  them back (more below).
 
-With Controller / keyboard, a joystick, a pad or the arrow keys can run the
-menus, and the menus start that way: after the name screen, the main menu's top item is selected and
-there's no mouse pointer. Up and down (the stick, the D-pad or an arrow key)
+With Controller / keyboard or Auto, a joystick, a pad or the arrow keys can run
+the menus; with Controller / keyboard they start that way: after the name
+screen, the main menu's top item is selected. Up and down (the stick, the D-pad or an arrow key)
 step through every item in reading order (along a row, then the next row),
 with a click, stopping at the top and the bottom; left and right move along a
 row. A slider (vision and texture distance on Display, the CD and effects
@@ -844,24 +850,33 @@ the arrow keys change the race, the logo or the car, left and right still do
 that, and the arrow buttons themselves are skipped. On the globe (track
 select), button 1 works as Return: the first press chooses the track the globe
 is showing and the second goes on; the next screen starts with Race selected
-(move left for View or Car). With Controller / keyboard, any input on the main menu (the
-mouse, a key or the joystick) holds back the attract demo for another 15
+(move left for View or Car). With Controller / keyboard or Auto, any input on the
+main menu (a key or the joystick, and with Auto the mouse) holds back the attract demo for another 15
 seconds, as if the menu had just appeared (in 1996 it started 15 seconds after
 the menu appeared, however busy you were).
 
 The name screen starts with the last name you entered, so button 1 accepts it;
-if the game asks "Create new file?", button 1 is Y and button 2 is N. (Using
-the joystick in the menus no longer changes player one's controls: the
-Controller tab's Player 1 and Player 2 choose them.) Moving the mouse brings back the pointer and hands the menus to
-the mouse (other keys do what they always did and leave this on), until you
-use the stick, the D-pad, a button, an arrow key, Return or Esc again (that
-press also does its usual job, such as left and right changing the vehicle); a
-race keeps the menus as they were, so the results
-come back the same way. On the keys screen every key you press goes to the
+if the game asks "Create new file?", button 1 is Y and button 2 is N. Each
+player's controls come from the Controller tab's Player 1 and Player 2,
+whichever device runs the menus (the game's Options, Joysticks can still
+change them).
+
+With Auto, moving the mouse brings back the pointer and hands the menus to the
+mouse (other keys do what they always did and leave the controller in charge),
+until you use the stick, the D-pad, a button, an arrow key, Return or Esc again
+(that press also does its usual job, such as left and right changing the
+vehicle); a race keeps the menus as they were, so the results come back the
+same way. On the keys screen every key you press goes to the
 control being set, as in 1996: there the selection only shows which control
 that is. The recording name is left to the keyboard (button 2 still goes back).
 
-**Menu animations** (with Controller / keyboard; Inverted by default)
+Whichever the device, the number keys (1 to 0 above the letters) do nothing in
+the menus. In 1996 they were shortcuts: 1 to 5 chose the main menu's rows and
+removed the globe's chosen tracks, and 1 and 2 chose a joystick on the
+Joysticks screen. You can still type them in a name and give them to a
+control.
+
+**Menu animations** (with Controller / keyboard or Auto; Inverted by default)
 
 The menus' texts and buttons shimmer and wobble, as they always have.
 Inverted: only the selected item moves, everything else is still. Original-ish:
@@ -873,7 +888,7 @@ While the joystick or the arrow keys have the menus, the buttons only the
 mouse needs are put away: the globe's Select (button 1 or Return chooses the
 track) and "next" on Choose Your Vehicle (left and right change the vehicle).
 
-**Disable animated titles** (with Controller / keyboard; ticked with Inverted)
+**Disable animated titles** (with Controller / keyboard or Auto; ticked with Inverted)
 
 The screens' headings (such as SOUND OPTIONS) stay still too. Choosing Inverted
 ticks it and Original-ish unticks it, but you can change it either way. The

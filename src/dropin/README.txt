@@ -301,16 +301,21 @@ Start pauses (and carries on) and Back (View) ends it, as Pause and Esc do
 or Return does it, B or Esc goes back to the race; [display] quit_confirm). A
 race can't be paused before the lights turn green, and its sound effects and
 commentary pause with it ([fixes] pause). The
-menus start with a joystick, a pad (stick or D-pad) or the arrow keys in
-charge: up and down step through the items (no pointer), left and right move a
-slider or change the race, logo or car, A or Return chooses, B or Esc goes back
-(B also ends the attract demo and the track's View) ([controller]
-menu_navigation; moving the mouse hands the menus to it, and the stick, a
-button, an arrow key, Return or Esc takes them back). Only the selected item animates and the headings are still, or with
+menus are run by a joystick, a pad (stick or D-pad) or the keyboard: up and
+down step through the items (no pointer), left and right move a slider or
+change the race, logo or car, A or Return chooses, B or Esc goes back (B also
+ends the attract demo and the track's View), and the mouse is ignored
+([controller] menu_navigation=1, the launcher's Menus tab, Device: Controller /
+keyboard). Mouse (1996) gives the menus to the mouse, as in 1996; Auto starts
+with the mouse, hands the menus to the controller and keyboard when you use
+them, and back to the mouse when you move it. Only the selected item animates and the headings are still, or with
 [controller] menu_animations=original the selected item stops animating
-(still_titles sets the headings either way). The name screen starts with your last name, so A accepts it, and
-player 1's controls are set to the joystick (JS1) for you; otherwise choose
-the joystick (JS1 or JS2) in the game's Options, Joysticks. Deadzone,
+(still_titles sets the headings either way). The number keys do nothing in the
+menus (in 1996 they were shortcuts). The name screen starts with your last
+name, so A accepts it. Each player's controls (keyboard, controller or auto)
+are the launcher's Controller tab's Player 1 and Player 2 ([controller]
+player1 and player2), whichever device runs the menus; the game's Options,
+Joysticks can still change them. Deadzone,
 sensitivity, the response curve and how to accelerate and brake (triggers, or
 the stick up and down) are in the launcher and in BRRFIX.INI. The pad buzzes when your vehicle takes damage and
 rumbles while its nitro flames show (the launcher's Vibration settings: either

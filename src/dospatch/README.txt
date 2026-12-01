@@ -45,13 +45,15 @@ What it fixes
   keys did. On the globe button 1 works as Return (the first press chooses the
   track, the second goes on), and the next screen starts on Race. The name
   screen starts with the last name entered (kept in BRRNAME.TXT): button 1
-  takes it, and answers Y to "Create new file?" (button 2 is N). Using the
-  joystick in the menus sets player 1's controls to JS1, unless you change
-  them in Options, Joysticks. Moving the mouse hands the menus back to it
-  (other keys don't), until the stick, a button, an arrow key, Return or Esc
-  is used again (also doing its usual job, such as changing the car); a race
-  keeps the menus as they were. Any input on the main menu (mouse, keyboard or
-  joystick) holds back its attract demo for another 15 seconds.
+  takes it, and answers Y to "Create new file?" (button 2 is N). Each
+  player's controls are chosen in Options, Joysticks, as in 1996. Moving the
+  mouse hands the menus back to it (other keys don't), until the stick, a
+  button, an arrow key, Return or Esc is used again (also doing its usual
+  job, such as changing the car); a race keeps the menus as they were. Any
+  input on the main menu (mouse, keyboard or joystick) holds back its attract
+  demo for another 15 seconds. The number keys do nothing in the menus (in
+  1996 they were shortcuts for the main menu's rows and the globe's chosen
+  tracks); you can still type them in a name and give them to a control.
 - Broken 3D models: Italy's statue, at the top of the white steps into the
   town, and the nitro flames have polygons that list the same corner twice,
   so when the camera comes right up to one the 3D engine can divide by zero

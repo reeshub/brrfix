@@ -1044,9 +1044,9 @@ static void update_enabled(HWND dialog)
         enable(dialog, IDC_INTENSITY_LABEL, shaking);
         enable(dialog, IDC_INTENSITY, shaking);
     }
-    /* the menus' animations are the controller and keyboard navigation's */
+    /* the menus' animations are the controller and keyboard navigation's (Controller / keyboard, Auto) */
     {
-        int nav = !lstrcmpA(chosen(dialog, IDC_MENU_NAV, menu_devices), "1");
+        int nav = lstrcmpA(chosen(dialog, IDC_MENU_NAV, menu_devices), "0") != 0;
         enable(dialog, IDC_MENU_ANIM_LABEL, nav);
         enable(dialog, IDC_MENU_ANIM, nav);
         enable(dialog, IDC_MENU_TITLES, nav);
@@ -1151,7 +1151,8 @@ static const struct { int id; const char *text; } tips[] = {
     {IDC_INTENSITY, "How strong the damage buzz is; the nitro rumble is half as strong."},
     {IDC_MENU_NAV, "Controller / keyboard: a joystick, a pad (stick or D-pad) or the arrow keys run the menus: up and "
                    "down step through the items, left and right move sliders, button 1 (A) or Return chooses, button "
-                   "2 (B) goes back; moving the mouse brings the pointer back. Mouse (1996): the menus as in 1996."},
+                   "2 (B) goes back; the mouse is ignored. Mouse (1996): the menus as in 1996. Auto: the mouse to "
+                   "start with; a controller or the keyboard takes over when used, the mouse when moved."},
     {IDC_MENU_HIRES, "The menus' vehicles and characters: Higher, at half your screen's resolution (the default, in "
                      "keeping with the menus); Highest, at your screen's own, as sharp as the races; Original (1996), "
                      "at the menus' own 320x200."},

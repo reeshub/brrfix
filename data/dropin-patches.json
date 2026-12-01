@@ -249,7 +249,7 @@
      "call": "brr_hook_menu_hotspots"
     }
    ],
-   "patch": "run_screen_frame's per-tick CALL menu_hotspots_tick (0x427E28) -> CALL brr_hook_menu_hotspots, which runs it unchanged between brr_before_menu_hotspots and brr_after_menu_hotspots (src/dropin/keys.c). With [fixes] menu_keys, a key that has fired a menu action is hidden from that call (and only that call) until it is released or pressed afresh, so one press fires one action; [debug] log_keys logs the keyboard"
+   "patch": "run_screen_frame's per-tick CALL menu_hotspots_tick (0x427E28) -> CALL brr_hook_menu_hotspots, which runs it unchanged between brr_before_menu_hotspots and brr_after_menu_hotspots (src/dropin/keys.c). With [fixes] menu_keys, a key that has fired a menu action is hidden from that call (and only that call) until it is released or pressed afresh, so one press fires one action; the number keys (0x02-0x0B) are always hidden from it on menu screens (1996's number-key shortcuts removed); [debug] log_keys logs the keyboard"
   },
   {
    "name": "scn_commit_call",
