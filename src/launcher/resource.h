@@ -14,35 +14,34 @@
 #define IDC_MODERN_TEXT  1104
 #define IDC_DEFAULTS_NOTE 1105
 #define IDC_DEFAULTS_GROUP 1106
+#define IDC_PERIOD_TEXT  1107
 
 /* Display */
 #define IDC_PAGE_DISPLAY 1200
 #define IDC_MODE         1201
-#define IDC_SCALE        1202
 #define IDC_PRESET       1204
 #define IDC_PRESET_LABEL 1205
-#define IDC_SCALE_LABEL  1206
 #define IDC_RESOLUTION   1207
-#define IDC_RENDERER     1209
 #define IDC_FRAMES       1212
 #define IDC_VSYNC        1213
-#define IDC_RENDERER_LABEL 1214
 #define IDC_DISPLAY_GROUP 1224
-#define IDC_MAXLIMIT     1226
-#define IDC_MAXLIMIT_LABEL 1227
 #define IDC_WIDESCREEN   1229
 #define IDC_ASPECT       1230
 #define IDC_ASPECT_LABEL 1231
 #define IDC_MODE_LABEL   1232
 #define IDC_RESOLUTION_LABEL 1233
-#define IDC_CONTRAST     1234
+#define IDC_SCALING_GROUP 1235
+#define IDC_FRAME_RATE_GROUP 1236
+#define IDC_FRAMES_LABEL 1237
 
 /* Renderer */
 #define IDC_PAGE_RENDERER 1300
 #define IDC_INTERP       1301
 #define IDC_INTERP_CURVE 1850  /* outside the hundred: launcher.c's other_page puts it on this tab */
 #define IDC_SMOOTHING    1302
-#define IDC_WORLD_GROUP  1306
+#define IDC_SMOOTH_GROUP 1303
+#define IDC_SMOOTHING_LABEL 1304
+#define IDC_WORLD_GROUP  1306  /* Engine enhancements (Race world until 2026-12-01) */
 #define IDC_DRAWDIST     1307
 #define IDC_DRAWDIST_LABEL 1308
 #define IDC_TEXTURES     1309
@@ -51,7 +50,6 @@
 #define IDC_LIGHTING_LABEL 1312
 #define IDC_DETAIL       1313
 #define IDC_DETAIL_LABEL 1314
-#define IDC_MISC_GROUP   1315
 #define IDC_COLOUR_ANIM  1316
 #define IDC_HUDSIZE      1318
 #define IDC_HUDSIZE_LABEL 1319
@@ -69,6 +67,7 @@
 #define IDC_FOG_COLOUR   1333
 #define IDC_GROUND_LIGHT 1334
 #define IDC_GROUND_SHADOWS 1335
+#define IDC_CONTRAST     1336  /* "Increase colour depth" (the Display tab's Enhanced contrast until 2026-12-01) */
 
 /* Audio */
 #define IDC_PAGE_AUDIO   1400
@@ -116,10 +115,19 @@
 #define IDC_RATE         1602
 #define IDC_CAP          1603
 #define IDC_LOG          1604
+#define IDC_GAME_GROUP   1605
+#define IDC_LANGUAGE_LABEL 1606
+#define IDC_CLOCK_GROUP  1607
+#define IDC_RATE_LABEL   1608
+#define IDC_CAP_LABEL    1609
+#define IDC_TROUBLE_GROUP 1610
+#define IDC_DOS_GROUP    1611
+#define IDC_DOS_NOTE     1612
+#define IDC_DOSPATCH     1613  /* under the tabs until 2026-12-01 */
 #define IDC_THREADS      2000
 #define IDC_THREADS_LABEL 2001
 
-/* Data (the Modern renderer's; shown between Renderer and Audio: launcher.c, tab_pages) */
+/* Data (shown between Renderer and Audio: launcher.c, tab_pages) */
 #define IDC_PAGE_DATA    1900
 #define IDC_DATA_NOTE    1901
 #define IDC_DATA_GROUP   1902
@@ -157,14 +165,17 @@
 #define IDC_MENU_HIRES   2107
 #define IDC_WIDEMENUS    2108  /* the Renderer tab's until 2026-11-27 */
 #define IDC_RESULTS_SCALE 2109
+#define IDC_MENU_NAV_LABEL 2110
 
 /* Updates */
 #define IDC_PAGE_UPDATES 1700
 #define IDC_VERSION      1701
 #define IDC_RELEASES     1702
+#define IDC_NEW_GROUP    1703
+#define IDC_UPDATE_TEXT  1704
+#define IDC_CHECK_UPDATES 1705
 
 /* under the tabs, always shown */
 #define IDC_SKIP         1050
 #define IDC_SAVE         1051
-#define IDC_DOSPATCH     1052
 #define IDC_HELPFILE     1053

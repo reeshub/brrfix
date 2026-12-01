@@ -27,7 +27,7 @@ Windows and on Linux/Steam Deck through Proton, and makes it run smoothly:
   window's menu or keypad +), and its language chosen in the launcher.
 - The window's Full screen switch (and Tab), which broke cnc-ddraw's window,
   removed (kept on Windows 95, 98 and ME, where it works).
-- The colour animation of four levels (CHOPPER3, CITY4, MOON2, RIG4), lost in
+- The colour animation of four tracks (Hawaii, Italy, Venus and Spain), lost in
   the Windows version, restored as in DOS.
 - The main menu says V2.25, the official update you installed (the game
   itself still said V2.24), with Big Red Launcher's version, and its credits
@@ -53,7 +53,8 @@ and 11: the game's two zips from myabandonware.com (search there for Big Red
 Racing), the disc image and the official v2.25 patch:
   Big-Red-Racing_DOS_EN_Disc-Image.zip
   Big-Red-Racing_Patch_DOS_EN_Patch-v2-25.zip
-and "Install Game Files.bat" does the rest (see Install). Or a copy you have
+and "Install Game Files.bat" does the rest (see Install): if they aren't in its
+folder, it offers to download them first. Or a copy you have
 installed and updated with the official patch yourself. Check: WINRACE.EXE
 should be 534,016 bytes, SHA-256
 @WINRACE_SHA256@
@@ -75,6 +76,8 @@ What's in this zip
                       Windows XP to 11, Wine and Proton (its ddraw.dll, renamed
                       so that no other DirectDraw can take its place)
 - ddraw.ini           our cnc-ddraw settings, with scaling presets
+- GAMEFILES.INI       where the game's two zips are downloaded from, and
+                      whether the game's files have been checked (see Install)
 - Install Game Files.bat  makes the Game and Music folders from the game's
                       two zips (Windows 10 and 11; see Install)
 - LICENSE.txt         Big Red Launcher's licence: the GNU GPL, version 3
@@ -100,8 +103,11 @@ called Game inside it and the CD music in a folder called Music:
    DirectPlay, and they have only the original renderer.
    cnc-ddraw needs Windows XP or later, so there the launcher doesn't use it
    even if it's in the folder.
-2. The game, the easy way (Windows 10 and 11): put the game's two zips (see
-   You need) in the same folder and double-click "Install Game Files.bat".
+2. The game, the easy way (Windows 10 and 11): double-click "Install Game
+   Files.bat". If the game's two zips (see You need) aren't in the same folder,
+   it first offers to download them from myabandonware.com (about 490 MB; if
+   that doesn't work, download them yourself from
+   https://www.myabandonware.com/game/big-red-racing-2n8 and put them there).
    It checks the zips, installs the game into a folder called Game and patches
    it to v2.25, checking every file against the known game; converts the CD
    music into a folder called Music if you want it (FLAC, Ogg Vorbis or WAV;
@@ -120,7 +126,12 @@ called Game inside it and the CD music in a folder called Music:
    in BRRFIX.INI to its folder (game=C:\BIGRED).
 3. The music goes in a folder called Music, next to Big Red Racing.exe:
    "Install Game Files.bat" puts it there, or see Music.
-4. Start Big Red Racing.exe (make a shortcut to it if you like).
+4. Start Big Red Racing.exe (make a shortcut to it if you like). The first
+   time, it checks every one of the game's files in the Game folder against
+   Big Red Racing v2.25 (a few seconds), unless "Install Game Files.bat" has
+   just done so, and notes it in GAMEFILES.INI; without the game's files it
+   doesn't start (on Windows 10 and 11 it offers to run "Install Game
+   Files.bat").
    It makes WINRACEP.EXE ("P" for patched) beside itself: a copy of the game's
    WINRACE.EXE with small changes. Its file headers are corrected, because
    the 1996 linker wrote them carelessly and Windows 10 and 11 refuse to start
@@ -160,7 +171,11 @@ The launcher
 ------------
 Its settings window covers the display, smoothness, music, controller and
 advanced settings, and writes them into BRRFIX.INI and ddraw.ini (keeping their
-comments). It works with the keyboard alone: Tab, arrow keys, Enter (Play) and
+comments). Its General tab chooses between two experiences, each setting every
+setting: the 1996 experience (the game drawn as in 1996, with the fixes) and
+the Modern experience (the Modern renderer; not on Windows 95, 98 and ME). Its
+Updates tab can check GitHub for a newer version each time it opens (not on
+Windows 95, 98 and ME; "Check for updates automatically"). It works with the keyboard alone: Tab, arrow keys, Enter (Play) and
 Esc (Quit), so a controller mapped to keys by Steam Input can use it.
 - "Skip this window next time" starts the game straight away from then on.
 - To see the window again: hold Shift while starting, or start with -setup.
@@ -174,7 +189,8 @@ comes back (unless it was skipped, or started with -play).
 The DOS version
 ---------------
 The launcher can also fix the DOS version (RACING.EXE, v2.24 from the v2.25
-update) for playing on an old PC or in DOSBox: press "Patch the DOS version".
+update) for playing on an old PC or in DOSBox: press "Patch the DOS version..."
+on its Advanced tab.
 It patches RACING.EXE in the Game folder (or asks where the DOS version is),
 keeping the original as RACING.ORI; press it again to put the original back.
 This does the same as BRRPATCH.EXE, the DOS patch download, for PCs that can't
@@ -204,19 +220,20 @@ trucks'. The stereo works too: the game panned a truck only a little off
 centre almost entirely into one speaker; it now moves smoothly between them
 ("Stereo fix (bugfix)"; [sound] stereo_pan). And with the Modern renderer it
 has 32 sound channels instead of 8 (or 16, or the game's 8: "Sound channels"),
-with every truck's engine heard instead of 3 ([sound] channels). The Original
-renderer, and so Windows 95, 98 and ME, keeps the game's 8: there each sound
+with every truck's engine heard instead of 3 ([sound] channels). The 1996
+experience, and so Windows 95, 98 and ME, keeps the game's 8: there each sound
 playing at once costs a 1990s PC some speed.
 
 Display and scaling
 -------------------
-Two renderers ("Renderer" in the launcher, [display] renderer in BRRFIX.INI):
+Two renderers, chosen with the launcher's experiences ([display] renderer in
+BRRFIX.INI):
 
-Modern (renderer=new, the default; Windows 2000 onwards, Wine and Proton, with
-cnc-ddraw): each picture goes to cnc-ddraw at its own size, crisp and with no
-black borders (the menus' 320x200, races' 640x480 or bigger), and cnc-ddraw
-enlarges it with the launcher's Scaling aspect and Scaling choices (Square and
-Sharp by default). PrtSc does nothing (the game's own screenshots are left to
+Modern (the Modern experience, renderer=new, the default; Windows 2000
+onwards, Wine and Proton, with cnc-ddraw): each picture goes to cnc-ddraw at
+its own size, crisp and with no black borders (the menus' 320x200, races' at
+the size chosen), and cnc-ddraw enlarges it with the launcher's Scaling aspect
+and Scaling choices (Square and Nearest by default). PrtSc does nothing (the game's own screenshots are left to
 the Original renderer; ours are to come). In full
 colour (32 bits) the sky is a smooth gradient instead of the game's 16 flat
 bands, and lit surfaces (buildings, trees, vehicles, tunnel walls) are shaded
@@ -227,19 +244,19 @@ its own and enlarged by whole numbers into the race picture's corners
 ([display] hud=lowres; hud=game gives the game's own, as before; "4:3 HUD
 correction" gives its pixels the 1996 monitor's shape); while the race is
 paused, PAUSED shows in the middle, in the menus' shimmering letters, with the
-race darkened behind it. With Max in full
-screen on a wide screen, races are drawn at the screen's own shape ("Native
+race darkened behind it. With Full, Half or
+Quarter in full screen on a wide screen, races are drawn at the screen's own shape ("Native
 widescreen", [display] widescreen; the menus stay 4:3 in the middle, their
 background pictures widened across the screen: "Widescreen menu backgrounds",
 [display] widescreen_menus, and the title picture at the start a widescreen
 version).
-Windowed, it's a plain window drawn by cnc-ddraw: Alt+Enter switches to full
-screen and back. Its options: scaling, window size, colour depth,
-"Resolution: Max" (the default: races drawn with a part of the screen's
-height, "Max limit": half by default, a third, a quarter, a fifth or all of
-it, at its shape with native widescreen, then enlarged to fill it; the game
-draws in software, so more rows cost frame rate), and the
-"Race world": "Draw distance" (the in-game sliders, the engine's own maximum
+Windowed, it's a plain window drawn by cnc-ddraw, the largest that fits:
+Alt+Enter switches to full screen and back. Its options: scaling,
+"Resolution" (your screen's or window's own size, "Full", or half of it each
+way, "Half", the default, or a quarter: races drawn with that many pixels, at
+the screen's shape with native widescreen, then enlarged to fill it; the game
+draws in software, so more pixels cost frame rate), and the
+"Engine enhancements": "Draw distance" (the in-game sliders, the engine's own maximum
 of 25 squares, Far at 44 or Max out at 60, the default, with the scenery and
 vehicles as far as the ground), "Textures" (how far the ground is textured),
 "Object lighting" (flat everywhere by default, or smooth; the game switched
@@ -251,9 +268,10 @@ ground textures (no switch 4 squares out), objects ordered by their footprint
 so they don't show through hills, and gaps between level pieces closed
 ([display] ground_perspective, sort_footprint, close_gaps).
 
-Original (renderer=original; the only one on Windows 95, 98 and ME): the 1996
-game's own drawing, as players saw it, with only the smooth-motion fixes and
-cnc-ddraw's full-screen scaling presets (Square and Sharp by default).
+Original (the 1996 experience, renderer=original; the only one on Windows 95,
+98 and ME): the 1996 game's own drawing, as players saw it, with only the
+smooth-motion fixes and cnc-ddraw's full-screen scaling presets (Square and
+Sharp by default).
 Windowed, it's the game's own window with its
 1996 menu bar (About, Modes, Language) at the game's own size. Keypad + and -
 switch between 640x480 and 320x200 as in 1996; the draw distance is the
@@ -263,9 +281,9 @@ Both: the game's switch between a window and full screen (Tab, and the Modes
 menu's Full screen item) broke cnc-ddraw's window and is removed: choose the
 mode in the launcher. On Windows 95, 98 and ME, without cnc-ddraw, it works and
 stays, as in 1996: started in a window, Tab goes full screen and back. The
-colour cycling of four levels (CHOPPER3, CITY4 Italy, MOON2, RIG4), which the
-DOS version has and the Windows version lost, runs again ("Colour animation
-(bugfix)", [display] colour_animation).
+colour cycling of four tracks (Hawaii, Italy, Venus and Spain), which the DOS
+version has and the Windows version lost, runs again ("Reinstate colour
+animation", [display] colour_animation).
 
 Controllers
 -----------
@@ -292,8 +310,8 @@ button, an arrow key, Return or Esc takes them back). Only the selected item ani
 (still_titles sets the headings either way). The name screen starts with your last name, so A accepts it, and
 player 1's controls are set to the joystick (JS1) for you; otherwise choose
 the joystick (JS1 or JS2) in the game's Options, Joysticks. Deadzone,
-sensitivity, the response curve and the layout (triggers or stick) are in the
-launcher and in BRRFIX.INI. The pad buzzes when your vehicle takes damage and
+sensitivity, the response curve and how to accelerate and brake (triggers, or
+the stick up and down) are in the launcher and in BRRFIX.INI. The pad buzzes when your vehicle takes damage and
 rumbles while its nitro flames show (the launcher's Vibration settings: either
 can be off, and an intensity). No-code alternative: Steam Input can map the
 pad to keyboard keys instead (steering is then on or off, as with the

@@ -5,7 +5,8 @@ rem License, version 3 or (at your option) any later version: see LICENSE.txt. I
 rem NO WARRANTY. Big Red Racing itself is not included, and not covered by this licence.
 rem
 rem Makes the Game and Music folders next to Big Red Racing.exe from your own copy of the
-rem two Big Red Racing zips from myabandonware.com (the disc image and the v2.25 patch).
+rem two Big Red Racing zips from myabandonware.com (the disc image and the v2.25 patch),
+rem which it offers to download first if they aren't here.
 rem The work is done by Windows PowerShell (part of Windows), with the script below the
 rem marker line: nothing else needs installing.
 rem
@@ -47,6 +48,7 @@ $Root = Split-Path -Parent $env:BRR_SETUP
 $GameDir = Join-Path $Root 'Game'
 $MusicDir = Join-Path $Root 'Music'
 $ToolsDir = Join-Path $Root 'Tools'
+$GameFilesIni = Join-Path $Root 'GAMEFILES.INI'
 $Sep = [IO.Path]::DirectorySeparatorChar
 $RawSector = 2352
 $MB = 1048576
@@ -90,6 +92,45 @@ function Size-Text([double]$Bytes) {
     if ($Bytes -ge 1GB) { return ('{0:N1} GB' -f ($Bytes / 1GB)) }
     if ($Bytes -lt 10 * $MB) { return ('{0:N1} MB' -f ([math]::Ceiling($Bytes / $MB * 10) / 10)) }
     return ('{0:N0} MB' -f [math]::Ceiling($Bytes / $MB))
+}
+
+# ---- GAMEFILES.INI: the zips' download links, and whether the game's files are confirmed ----
+# A value from it ($Default if the file, the section or the key isn't there, or it's empty)
+function Ini-Value([string]$Section, [string]$Key, [string]$Default) {
+    if (-not (Test-Path -LiteralPath $GameFilesIni -PathType Leaf)) { return $Default }
+    $inside = $false
+    foreach ($line in [IO.File]::ReadAllLines($GameFilesIni)) {
+        $text = $line.Trim()
+        if ($text -match '^\[(.+)\]$') { $inside = ($Matches[1].Trim() -ieq $Section); continue }
+        if ($inside -and $text -match '^([^;=][^=]*)=(.*)$' -and $Matches[1].Trim() -ieq $Key -and $Matches[2].Trim()) {
+            return $Matches[2].Trim()
+        }
+    }
+    return $Default
+}
+
+# Set a value in it, keeping its comments and everything else (the file made if it isn't there)
+function Set-IniValue([string]$Section, [string]$Key, [string]$Value) {
+    $lines = @()
+    if (Test-Path -LiteralPath $GameFilesIni -PathType Leaf) { $lines = @([IO.File]::ReadAllLines($GameFilesIni)) }
+    $out = New-Object Collections.Generic.List[string]
+    $inside = $false; $seen = $false; $done = $false
+    foreach ($line in $lines) {
+        $text = $line.Trim()
+        if ($text -match '^\[(.+)\]$') {
+            if ($inside -and -not $done) { $out.Add("$Key=$Value"); $done = $true }
+            $inside = ($Matches[1].Trim() -ieq $Section)
+            if ($inside) { $seen = $true }
+        } elseif ($inside -and -not $done -and $text -match '^([^;=][^=]*)=' -and $Matches[1].Trim() -ieq $Key) {
+            $out.Add("$Key=$Value"); $done = $true; continue
+        }
+        $out.Add($line)
+    }
+    if (-not $done) {
+        if (-not $seen) { $out.Add("[$Section]") }
+        $out.Add("$Key=$Value")
+    }
+    [IO.File]::WriteAllLines($GameFilesIni, $out)
 }
 
 # ---- files and checksums ----
@@ -287,10 +328,11 @@ function Tool-Ready($Tool) {
     return $true
 }
 
-function Download([string]$Url, [string]$Path, [long]$Size) {
+function Download([string]$Url, [string]$Path, [long]$Size, $Cookies = $null) {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     $request = [Net.HttpWebRequest]::Create($Url)
     $request.UserAgent = "BigRedLauncherSetup/$SetupVersion"
+    if ($Cookies) { $request.CookieContainer = $Cookies }
     $response = $request.GetResponse()
     $in = $response.GetResponseStream()
     $out = [IO.File]::Create($Path)
@@ -344,6 +386,36 @@ function Get-Tool($Tool) {
     } finally { $zip.Dispose() }
     Remove-Item -LiteralPath $zipPath -Force
     if (-not (Tool-Ready $Tool)) { Fail "$($Tool.Label) didn't unpack as expected." }
+}
+
+# ---- the game's two zips: downloaded from myabandonware.com if they aren't here ----
+# myabandonware.com's download links work for a visitor of the game's page: the page sets a
+# session cookie, and with it a link leads on to the zip itself (without it, back to the page).
+# Each zip is checked by its SHA-256, and kept only if it's the known one.
+function Download-Zips($Missing, [string]$Page) {
+    $cookies = New-Object Net.CookieContainer
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $request = [Net.HttpWebRequest]::Create($Page)
+    $request.UserAgent = "BigRedLauncherSetup/$SetupVersion"
+    $request.CookieContainer = $cookies
+    $request.GetResponse().Close()
+    foreach ($zip in $Missing) {
+        $path = Join-Path $Root $zip.Info.Name
+        $part = "$path.part"
+        Say "  downloading $($zip.Info.Name) ($(Size-Text $zip.Info.Size)), $($zip.Info.What):"
+        Say "  $($zip.Url)"
+        try { Download $zip.Url $part $zip.Info.Size $cookies }
+        catch {
+            if (Test-Path -LiteralPath $part) { Remove-Item -LiteralPath $part -Force }
+            throw
+        }
+        if ((File-Sha256 $part) -ne $zip.Info.Sha256) {
+            Remove-Item -LiteralPath $part -Force
+            throw "the file downloaded as $($zip.Info.Name) isn't the known zip (its SHA-256 differs)"
+        }
+        Move-Item -LiteralPath $part -Destination $path -Force
+        Say "  checked: SHA-256 $($zip.Info.Sha256)" 'Green'
+    }
 }
 
 # Start a converter reading raw CD audio from its standard input. BRR_SETUP_RUNNER (only for
@@ -469,17 +541,40 @@ function Main {
     Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
 
+    # First, the game's two zips: downloaded if they aren't here (the director, 2026-12-01)
     Heading 'The zips'
+    $page = Ini-Value 'download' 'page' $DownloadLinks.Page
     $discZip = Find-Zip $DiscZipInfo.Pattern $DiscZipInfo.Name
     $patchZip = Find-Zip $PatchZipInfo.Pattern $PatchZipInfo.Name
     if (-not $discZip -or -not $patchZip) {
-        Say 'These two files from myabandonware.com (search there for Big Red Racing) need to be in this folder:' 'Red'
+        $missing = @()
+        if (-not $discZip) { $missing += @{ Info = $DiscZipInfo; Url = (Ini-Value 'download' 'disc' $DownloadLinks.Disc) } }
+        if (-not $patchZip) { $missing += @{ Info = $PatchZipInfo; Url = (Ini-Value 'download' 'patch' $DownloadLinks.Patch) } }
+        $size = 0L
+        foreach ($zip in $missing) { $size += $zip.Info.Size }
+        Say "  The game's two zips from myabandonware.com need to be in this folder, and $(if ($missing.Count -eq 2) { 'neither is' } else { 'one isn''t' }):"
         foreach ($pair in @(@($DiscZipInfo, $discZip), @($PatchZipInfo, $patchZip))) {
             $mark = if ($pair[1]) { 'found  ' } else { 'MISSING' }
-            Say ('  {0}  {1}  ({2}, {3})' -f $mark, $pair[0].Name, $pair[0].What, (Size-Text $pair[0].Size)) 'Red'
+            Say ('    {0}  {1}  ({2}, {3})' -f $mark, $pair[0].Name, $pair[0].What, (Size-Text $pair[0].Size))
         }
-        Say 'Download them, put them next to this file (keep their names) and run it again.' 'Red'
-        return 1
+        if (-not (Ask-YesNo "  Download $(if ($missing.Count -eq 2) { 'them' } else { 'it' }) from myabandonware.com now ($(Size-Text $size))?" $true)) {
+            Say ''
+            Say 'Install Game Files can''t go on without the game''s two zips. These two files need to be' 'Red'
+            Say "in this folder ($Root), next to this file, with these names:" 'Red'
+            foreach ($info in @($DiscZipInfo, $PatchZipInfo)) { Say ('  {0}  ({1}, {2})' -f $info.Name, $info.What, (Size-Text $info.Size)) 'Red' }
+            Say "Download them from $page, put them here and run this again." 'Red'
+            return 1
+        }
+        try { Download-Zips $missing $page }
+        catch {
+            Say ''
+            Say "The download didn't work ($($_.Exception.Message))." 'Red'
+            Say "Download the game's two zips from $page instead, put them in this folder" 'Red'
+            Say "($Root) with their names as above, and run this again." 'Red'
+            return 1
+        }
+        $discZip = Find-Zip $DiscZipInfo.Pattern $DiscZipInfo.Name
+        $patchZip = Find-Zip $PatchZipInfo.Pattern $PatchZipInfo.Name
     }
     Say "  found $(Split-Path -Leaf $discZip) and $(Split-Path -Leaf $patchZip)"
 
@@ -488,6 +583,7 @@ function Main {
     $files = Game-Files
     $todo = $files
     $gameNote = ''
+    $declined = $false
     if (Test-Path -LiteralPath (Join-Path $GameDir 'WINRACE.EXE')) {
         Say '  There is a Game folder already: checking it against the game''s known files...'
         $todo = @(Check-Game $files)
@@ -501,6 +597,7 @@ function Main {
             if (-not (Ask-YesNo '  Put the original files back from the zips? (Nothing else in the Game folder is touched.)' $true)) {
                 $todo = @()
                 $gameNote = 'left as it was, with the differences above'
+                $declined = $true
             }
         }
     }
@@ -699,6 +796,11 @@ function Main {
             Say '  converter deleted'
         }
         if (@(Get-ChildItem -LiteralPath $ToolsDir -Force).Count -eq 0) { Remove-Item -LiteralPath $ToolsDir -Force }
+    }
+
+    # Every one of the game's files checked and right: Big Red Launcher needn't check them again
+    if (-not $declined -and $bad.Count -eq 0) {
+        try { Set-IniValue 'game' 'confirmed' '1' } catch { Say "  Couldn't note it in GAMEFILES.INI ($($_.Exception.Message))." 'Yellow' }
     }
 
     Heading 'Done'

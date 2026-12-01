@@ -4,17 +4,21 @@ Fills the template src/setup/install-game-files.bat with facts from data/: every
 the patched game (data/game-manifest.json: its name, where it comes from, its size and
 SHA-256), the installed folders and the three files the 1996 installer writes
 (data/install-layout.json, made again with prep_install), the zips' names and checksums
-(data/inputs.json) and the CD's audio tracks (data/disc.json), plus the pinned music
-converters below. Writes work/build/dropin/Install Game Files.bat (ASCII, Windows line
+(data/inputs.json), the CD's audio tracks (data/disc.json) and the zips' download links
+(src/dropin/GAMEFILES.INI's, which the script reads at run time from the GAMEFILES.INI beside
+it, these as the fallback), plus the pinned music converters below. Writes work/build/dropin/Install Game Files.bat (ASCII, Windows line
 endings); dropin-package puts it in the zip next to Big Red Racing.exe. Needs work/ from
 python3 brr.py prepare (for the installer's files).
 
 The batch file runs Windows PowerShell 5.1 (part of Windows 10 and 11) on the script after
-its marker line. It reads the disc image straight out of its zip in one pass (the data
+its marker line. If the zips aren't beside it, it offers to download them from
+myabandonware.com (the game's page first, for its session cookie), checked by SHA-256. It reads the disc image straight out of its zip in one pass (the data
 track, then the audio tracks), installs and patches the game into Game\ as the prepare
 pipeline does (checked file by file), converts the music into Music\ (FLAC, Ogg Vorbis or
 WAV; the converter is downloaded into Tools\ and checked by SHA-256), and offers a desktop
-shortcut and to delete the zips and the converter. Test it with python3 brr.py setup-test.
+shortcut and to delete the zips and the converter. With every game file right, it sets
+GAMEFILES.INI's [game] confirmed=1, so Big Red Launcher doesn't check them again. Test it with
+python3 brr.py setup-test.
 Example:
     python3 brr.py setup-build
 """
@@ -56,6 +60,19 @@ FFMPEG = {"Label": "FFmpeg 9.0.2", "Source": "a build linked from ffmpeg.org (gy
           "Files": [{"Entry": "ffmpeg-9.0.2-essentials_build/bin/ffmpeg.exe", "Target": "ffmpeg/ffmpeg.exe",
                      "Sha256": "3256173f3f8bffd7df12227c68adf68025edb1832273a9530688a7bb1ed8edec"}]}
 ZIP_WHAT = {"disc": "the CD as a disc image", "patch": "the official v2.25 patch"}
+GAMEFILES_INI = ROOT / "src" / "dropin" / "GAMEFILES.INI"
+
+
+def download_links():
+    """GAMEFILES.INI's [download] links: {"Disc", "Patch", "Page"}"""
+    import configparser
+    ini = configparser.ConfigParser(comment_prefixes=(";",))
+    ini.read_string(GAMEFILES_INI.read_text())
+    links = {key.capitalize(): ini.get("download", key) for key in ("disc", "patch", "page")}
+    for key, url in links.items():
+        if not url.startswith("https://"):
+            raise SystemExit(f"setup-build: {rel(GAMEFILES_INI)}'s [download] {key.lower()} isn't an https:// link")
+    return links
 
 
 def ps_string(value):
@@ -107,6 +124,7 @@ def data_block(version):
     out = [f"$SetupVersion = {ps_string(version)}",
            f"$DiscZipInfo = {ps_value(zips['disc'])}",
            f"$PatchZipInfo = {ps_value(zips['patch'])}",
+           f"$DownloadLinks = {ps_value(download_links())}",
            f"$GameFolders = {ps_value(sorted(layout['folders']))}",
            "$GameFileList = @'", *lines, "'@",
            "$InstallerFiles = @{"]
