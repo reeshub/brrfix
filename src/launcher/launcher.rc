@@ -37,12 +37,12 @@ BEGIN
     LTEXT           "ctrl-alt-rees.com", IDC_PAGE_GENERAL, 14, 37, 296, 8
     LTEXT           "A small utility to patch and launch the original Windows version of Big Red Racing (Big Red Software, 1996) on Windows 95 onwards, and on Linux through Wine / Proton.", IDC_PAGE_GENERAL, 14, 52, 296, 16
     LTEXT           "Choose your settings on these tabs, then press Play. Hover over a setting for a one-line reminder; Help (or F1) explains every setting.", IDC_PAGE_GENERAL, 14, 72, 296, 16
-    GROUPBOX        "", IDC_DEFAULTS_GROUP, 12, 94, 300, 130
-    PUSHBUTTON      "1996 experience", IDC_PERIOD, 18, 106, 70, 14, WS_TABSTOP
-    LTEXT           "The original experience patched to add modern Windows / wine / proton support, critical bugfixes, optional camera fixes, optional improved menu navigation, optional support for ripped audio tracks, and optional modern controller support. Did I mention that everything is optional?", IDC_PERIOD_TEXT, 94, 105, 212, 48
-    PUSHBUTTON      "Modern experience", IDC_MODERN, 18, 158, 70, 14, WS_TABSTOP
-    LTEXT           "Overhauled for the 21st Century. An extensive suite of modern quality of life improvements, while still preserving the soul of the game. Expands and extends the original menu code and Virtek 3D rendering engine to bring it bang up to date - and everything is tweakable!", IDC_MODERN_TEXT, 94, 157, 212, 48
-    LTEXT           "Each sets every setting; press Save or Play to keep them.", IDC_DEFAULTS_NOTE, 18, 210, 288, 8
+    /* the two experiences side by side, each button centred over its text (the director, 2026-12-01) */
+    GROUPBOX        "", IDC_DEFAULTS_GROUP, 12, 94, 300, 120
+    PUSHBUTTON      "1996 experience", IDC_PERIOD, 32, 106, 110, 22, WS_TABSTOP
+    CTEXT           "The original experience patched to add modern Windows / wine / proton support, critical bugfixes, optional camera fixes, optional improved menu navigation, optional support for ripped audio tracks, and optional modern controller support. Did I mention that everything is optional?", IDC_PERIOD_TEXT, 18, 134, 138, 72
+    PUSHBUTTON      "Modern experience", IDC_MODERN, 182, 106, 110, 22, WS_TABSTOP
+    CTEXT           "Overhauled for the 21st Century. An extensive suite of modern quality of life improvements, while still preserving the soul of the game. Expands and extends the original menu code and Virtek 3D rendering engine to bring it bang up to date - and everything is tweakable!", IDC_MODERN_TEXT, 168, 134, 138, 72
 
     /* Display (launcher.c, layout_display, shows each experience's rows and moves the rows
      * below them) */
@@ -166,13 +166,13 @@ BEGIN
     COMBOBOX        IDC_FRAME_DISPLAY, 76, 118, 100, 60, CBS_DROPDOWNLIST | WS_TABSTOP
     LTEXT           "Pac&ing:", IDC_PACE_LABEL, 18, 134, 56, 8
     COMBOBOX        IDC_PACE, 76, 132, 100, 60, CBS_DROPDOWNLIST | WS_TABSTOP
-    GROUPBOX        "DOS version", IDC_DOS_GROUP, 12, 154, 300, 34
-    PUSHBUTTON      "Patch the DOS ve&rsion...", IDC_DOSPATCH, 18, 166, 96, 14, WS_TABSTOP
+    GROUPBOX        "DOS executable", IDC_DOS_GROUP, 12, 154, 300, 34
+    PUSHBUTTON      "Patch the DOS .&EXE", IDC_DOSPATCH, 18, 166, 96, 14, WS_TABSTOP
     LTEXT           "For DOS PCs and DOSBox: the same fixes in the DOS version's RACING.EXE, the originals kept as .ORI files.", IDC_DOS_NOTE, 120, 166, 186, 16
-    GROUPBOX        "Troubleshooting", IDC_TROUBLE_GROUP, 12, 192, 300, 44
+    GROUPBOX        "Troubleshooting", IDC_TROUBLE_GROUP, 12, 192, 300, 48
     LTEXT           "Drawing t&hreads:", IDC_THREADS_LABEL, 18, 206, 60, 8
     COMBOBOX        IDC_THREADS, 80, 204, 64, 80, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
-    AUTOCHECKBOX    "Lo&g (writes BRRFIX.LOG next to the launcher)", IDC_LOG, 18, 218, 200, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Lo&g (writes BRRFIX.LOG next to the launcher)", IDC_LOG, 18, 222, 200, 10, WS_TABSTOP
 
     /* Updates (launcher.c, layout_updates: Check for updates automatically not on Windows 95,
      * 98 and ME) */

@@ -189,8 +189,8 @@ comes back (unless it was skipped, or started with -play).
 The DOS version
 ---------------
 The launcher can also fix the DOS version (RACING.EXE, v2.24 from the v2.25
-update) for playing on an old PC or in DOSBox: press "Patch the DOS version..."
-on its Advanced tab.
+update) for playing on an old PC or in DOSBox: press "Patch the DOS .EXE" on
+its Advanced tab.
 It patches RACING.EXE in the Game folder (or asks where the DOS version is),
 keeping the original as RACING.ORI; press it again to put the original back.
 This does the same as BRRPATCH.EXE, the DOS patch download, for PCs that can't
@@ -250,7 +250,8 @@ widescreen", [display] widescreen; the menus stay 4:3 in the middle, their
 background pictures widened across the screen: "Widescreen menu backgrounds",
 [display] widescreen_menus, and the title picture at the start a widescreen
 version).
-Windowed, it's a plain window drawn by cnc-ddraw, the largest that fits:
+Windowed, it's a plain window drawn by cnc-ddraw, the largest that fits (4:3, or
+the screen's shape with native widescreen):
 Alt+Enter switches to full screen and back. Its options: scaling,
 "Resolution" (your screen's or window's own size, "Full", or half of it each
 way, "Half", the default, or a quarter: races drawn with that many pixels, at

@@ -33,7 +33,7 @@
  * director, 2026-11-16). On Windows NT onwards (Wine and Proton too) the window asks GitHub
  * whether a newer release is out (Updates tab, Check for updates automatically).
  *
- * The Advanced tab's "Patch the DOS version" button patches (or restores) the DOS version's
+ * The Advanced tab's "Patch the DOS .EXE" button patches (or restores) the DOS version's
  * RACING.EXE on disk, with the same code as BRRPATCH.EXE, for players on modern Windows. */
 #include <windows.h>
 #include <commctrl.h>
@@ -629,10 +629,10 @@ static void layout_advanced(HWND dialog)
     place(dialog, IDC_DOS_NOTE, 120, y + 12, 186, 16);
     top = y + 38;
     y = top + 12;
-    if (fresh) {
+    if (fresh) {  /* the box and the tick box below it 4 units further apart than rows of tick boxes */
         place(dialog, IDC_THREADS_LABEL, 18, y + 2, 60, 8);
         place(dialog, IDC_THREADS, 80, y, 64, 80);
-        y += 14;
+        y += 18;
     }
     place(dialog, IDC_LOG, 18, y, 200, 10);
     place(dialog, IDC_TROUBLE_GROUP, 12, top, 300, y + 10 + 8 - top);
@@ -717,42 +717,76 @@ static void fit_window(HWND dialog)
     RedrawWindow(dialog, NULL, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_ALLCHILDREN);
 }
 
-/* The Modern renderer's window (cnc-ddraw's): window_scale whole multiples of 640x480 from
- * BRRFIX.INI, auto (the default) the largest that fits 85% of the desktop's work area. The
- * launcher no longer offers a choice (the director, 2026-12-01: the largest window that fits). */
-static void modern_window_size(int *w, int *h)
+/* Whether native widescreen can apply: the screen is wider than 4:3 */
+static int wide_screen(void)
 {
-    char v[16];
-    int scale;
-    ini_get(brrfix_ini, "display", "window_scale", DEFAULT_DISPLAY_WINDOW_SCALE, v, sizeof v);
-    scale = v[0] >= '1' && v[0] <= '8' && !v[1] ? v[0] - '0' : 0;
-    if (scale <= 0) {
-        RECT work;
-        SystemParametersInfoA(SPI_GETWORKAREA, 0, &work, 0);
-        for (scale = 8; scale > 1; scale--)
-            if (640 * scale <= (work.right - work.left) * 85 / 100 && 480 * scale <= (work.bottom - work.top) * 85 / 100)
-                break;
-    }
-    *w = 640 * scale;
-    *h = 480 * scale;
+    return GetSystemMetrics(SM_CXSCREEN) * 3 > GetSystemMetrics(SM_CYSCREEN) * 4;
 }
 
-/* What the Modern experience's races are drawn for: the screen, or in a window the window */
+/* The Modern renderer's window (cnc-ddraw's), the largest that fits 85% of the desktop's work
+ * area: 4:3, or with wide (native widescreen) the screen's shape (the director, 2026-12-01: the
+ * window's shape follows Native widescreen), a multiple of 16 wide as the races are. A
+ * window_scale of 1 to 8 in BRRFIX.INI (set by hand; the launcher no longer offers it) is that
+ * multiple of 640x480 instead. */
+static void modern_window_size(int wide, int *w, int *h)
+{
+    char v[16];
+    int sw = wide ? GetSystemMetrics(SM_CXSCREEN) : 4, sh = wide ? GetSystemMetrics(SM_CYSCREEN) : 3, ww, hh;
+    RECT work;
+    ini_get(brrfix_ini, "display", "window_scale", DEFAULT_DISPLAY_WINDOW_SCALE, v, sizeof v);
+    if (v[0] >= '1' && v[0] <= '8' && !v[1]) {
+        *w = 640 * (v[0] - '0');
+        *h = 480 * (v[0] - '0');
+        return;
+    }
+    if (sw <= 0 || sh <= 0)
+        sw = 4, sh = 3;
+    SystemParametersInfoA(SPI_GETWORKAREA, 0, &work, 0);
+    hh = (work.bottom - work.top) * 85 / 100;
+    ww = (work.right - work.left) * 85 / 100;
+    if (hh * sw / sh < ww)
+        ww = hh * sw / sh;
+    ww &= ~15;
+    hh = ww * sh / sw;
+    if (ww < 640 || hh < 480) {
+        ww = 640;
+        hh = 480;
+    }
+    *w = ww;
+    *h = hh;
+}
+
+/* What the Modern experience's races are drawn for: the screen, or in a window the window (of
+ * the screen's shape with Native widescreen ticked) */
 static void max_area(HWND dialog, int *w, int *h)
 {
     if (!lstrcmpiA(chosen(dialog, IDC_MODE, modes), "windowed"))
-        modern_window_size(w, h);
+        modern_window_size(checked(dialog, IDC_WIDESCREEN) && wide_screen(), w, h);
     else {
         *w = GetSystemMetrics(SM_CXSCREEN);
         *h = GetSystemMetrics(SM_CYSCREEN);
     }
 }
 
-/* The Resolution box (the director, 2026-12-01). With the Modern experience: the screen's (or
- * the window's) own size, then half, a quarter and an eighth of it each way, while bigger than
- * 640x480 and not 640x480 itself (1920x1080 (Full), 960x540 (Half) on 1080p); then the 1996
- * Low and High, which are all the 1996 experience has. want is chosen, or else the nearest Max
- * size by its rows, or else High. */
+/* A Max race's size for an area, as PATCH.DLL works it out (render.c, race_view_size): part of
+ * its height, at its shape with native widescreen or else 4:3, a multiple of 16 wide */
+static void race_size(int area_w, int area_h, int part, int wide, int *w, int *h)
+{
+    int sw = wide ? area_w : 4, sh = wide ? area_h : 3, ww, hh = area_h / part;
+    ww = hh * sw / sh;
+    if (ww > area_w)
+        ww = area_w;
+    ww &= ~15;
+    *w = ww;
+    *h = ww * sh / sw;
+}
+
+/* The Resolution box (the director, 2026-12-01). With the Modern experience: the races' size at
+ * the screen's (or the window's) own height, then at half, a quarter and an eighth of it, at the
+ * screen's shape with Native widescreen ticked or else 4:3 (1920x1080 (Full), 960x540 (Half) on
+ * 1080p; 1440x1080, 720x540 in 4:3), while bigger than 640x480 and not 640x480 itself; then the
+ * 1996 Low and High, which are all the 1996 experience has. want is chosen, or else the nearest
+ * Max size by its rows, or else High. */
 static void fill_resolutions(HWND dialog, int want)
 {
     static const char *const parts[] = {"", "Full", "Half", "", "Quarter", "", "", "", "Eighth"};
@@ -760,21 +794,23 @@ static void fill_resolutions(HWND dialog, int want)
     int chosen_item = -1, best_rows = -1, i;
     SendMessageA(box, CB_RESETCONTENT, 0, 0);
     if (new_renderer(dialog)) {
-        int w, h, part, rows;
+        int w, h, part, rows, wide;
         max_area(dialog, &w, &h);
+        wide = checked(dialog, IDC_WIDESCREEN) && w * 3 > h * 4;
         rows = want >= RES_ROWS ? want - RES_ROWS : want > RES_MAX ? h / (want - RES_MAX) : -1;
         if (rows > h)
             rows = h;
         for (part = 1; part <= 8; part *= 2) {
             char label[48];
             LRESULT item;
-            int pw = w / part, ph = h / part, off;
+            int pw, ph, off;
+            race_size(w, h, part, wide, &pw, &ph);
             if (pw < 640 || ph < 480 || (pw == 640 && ph == 480))
                 break;
             wsprintfA(label, "%dx%d (%s)", pw, ph, parts[part]);
             item = SendMessageA(box, CB_ADDSTRING, 0, (LPARAM)label);
             SendMessageA(box, CB_SETITEMDATA, (WPARAM)item, RES_MAX + part);
-            off = ph > rows ? ph - rows : rows - ph;
+            off = h / part > rows ? h / part - rows : rows - h / part;
             if (rows >= 0 && (best_rows < 0 || off < best_rows)) {
                 best_rows = off;
                 chosen_item = (int)item;
@@ -797,15 +833,15 @@ static int chosen_resolution(HWND dialog)
     return item >= 0 ? (int)SendDlgItemMessageA(dialog, IDC_RESOLUTION, CB_GETITEMDATA, (WPARAM)item, 0) : RES_HIGH;
 }
 
-/* Native widescreen in effect: a Max size in full screen with Native widescreen ticked, on a
- * screen wider than 4:3. The pictures then have the screen's shape, so cnc-ddraw keeps it (save); the
- * 4:3 content in them (the menus, the races' 1996 vertical stretch) is drawn at the 1996
- * monitor's shape already, and the HUD with square pixels, so Scaling aspect has nothing to do (the director, 2026-11-27). */
+/* Native widescreen in effect: a Max size with Native widescreen ticked, on a screen wider than
+ * 4:3, in full screen or (since 2026-12-01) in a window, which then has the screen's shape. The
+ * pictures then have that shape, so cnc-ddraw keeps it (save); the 4:3 content in them (the
+ * menus, the races' 1996 vertical stretch) is drawn at the 1996 monitor's shape already, and the
+ * HUD with square pixels, so Scaling aspect has nothing to do (the director, 2026-11-27). */
 static int native_widescreen(HWND dialog)
 {
-    return new_renderer(dialog) && !lstrcmpiA(chosen(dialog, IDC_MODE, modes), "fullscreen")
-        && checked(dialog, IDC_WIDESCREEN) && chosen_resolution(dialog) > RES_MAX
-        && GetSystemMetrics(SM_CXSCREEN) * 3 > GetSystemMetrics(SM_CYSCREEN) * 4;
+    return new_renderer(dialog) && checked(dialog, IDC_WIDESCREEN) && chosen_resolution(dialog) > RES_MAX
+        && wide_screen();
 }
 
 /* Grey out what the other choices make irrelevant, and lay the tabs out for the experience */
@@ -828,8 +864,8 @@ static void update_enabled(HWND dialog)
     {
         int max = chosen_resolution(dialog) > RES_MAX;
         enable(dialog, IDC_WIDESCREEN, max);
-        /* the menus' backgrounds across the screen: for native widescreen only (Menus tab) */
-        enable(dialog, IDC_WIDEMENUS, max && full && checked(dialog, IDC_WIDESCREEN));
+        /* the menus' backgrounds across the picture: for native widescreen only (Menus tab) */
+        enable(dialog, IDC_WIDEMENUS, max && checked(dialog, IDC_WIDESCREEN));
     }
     /* the cut tracks' raceable versions, with either track */
     enable(dialog, IDC_DATA_RACEABLE, checked(dialog, IDC_DATA_TEST1) || checked(dialog, IDC_DATA_CITY3));
@@ -882,13 +918,14 @@ static void update_enabled(HWND dialog)
 /* One line on each setting, shown when the mouse rests on it */
 static const struct { int id; const char *text; } tips[] = {
     {IDC_MODE, "Full screen, or a window: the 1996 experience, the game's own with its 1996 menu bar; the Modern "
-               "experience, the largest that fits, Alt+Enter for full screen."},
-    {IDC_RESOLUTION, "Full, Half, Quarter: races at your screen's (or window's) own size, or a part of it each way, "
-                     "enlarged to fill it. Half is the default (Rees's favourite - retro looks and great "
-                     "performance). Low and High: the game's own 1996 sizes."},
-    {IDC_WIDESCREEN, "With Full, Half or Quarter, in full screen on a wide screen: races at the screen's own shape, "
-                     "seeing more at the sides; the menus 4:3 in the middle (their backgrounds across the screen: "
-                     "Menus tab)."},
+               "experience, the largest that fits (4:3, or the screen's shape with Native widescreen), Alt+Enter for "
+               "full screen."},
+    {IDC_RESOLUTION, "Full, Half, Quarter: races at your screen's (or window's) own height, or a part of it, at its "
+                     "shape (Native widescreen) or 4:3, enlarged to fill it. Half is the default (Rees's favourite - "
+                     "retro looks and great performance). Low and High: the game's own 1996 sizes."},
+    {IDC_WIDESCREEN, "With Full, Half or Quarter on a wide screen: races (and a window) at the screen's own shape, "
+                     "seeing more at the sides, Scaling aspect Square; the menus 4:3 in the middle (their backgrounds "
+                     "across: Menus tab). Unticked: 4:3, Scaling aspect 4:3."},
     {IDC_WIDEMENUS, "With native widescreen: each menu's background picture across the whole screen, sharp, "
                     "its top (or top and bottom) cropped; off: the menus 4:3 with black bars."},
     {IDC_GROUND_PERSP, "Ground textures drawn the same way at every distance: the game switched method 4 squares away, "
@@ -1215,10 +1252,10 @@ static void save(HWND dialog)
     {   /* the experience's renderer, and Max's part of the height (only when a Max size is chosen) */
         int resolution = chosen_resolution(dialog), max = resolution > RES_MAX;
         ini_set(brrfix_ini, "display", "resolution", resolution == RES_LOW ? "low" : "high");
-        if (!windows_9x) {
-            ini_set(brrfix_ini, "display", "renderer", modern ? "new" : "original");
+        /* on Windows 95, 98 and ME too, where it says the 1996 experience's settings are saved */
+        ini_set(brrfix_ini, "display", "renderer", modern ? "new" : "original");
+        if (!windows_9x)
             ini_set(brrfix_ini, "display", "render_resolution", max ? "max" : "original");
-        }
         if (max) {
             char part[8];
             wsprintfA(part, "1/%d", resolution - RES_MAX);
@@ -1273,7 +1310,7 @@ static void save(HWND dialog)
             char number[16];
             int w = 0, h = 0;
             if (fresh && !full)
-                modern_window_size(&w, &h);
+                modern_window_size(native_widescreen(dialog), &w, &h);
             wsprintfA(number, "%d", w);
             ini_set(ddraw_ini, "ddraw", "width", number);
             wsprintfA(number, "%d", h);
@@ -1482,6 +1519,15 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
         set_title(dialog);
         show_version(dialog);
         load(dialog, FROM_FILES);
+        /* Windows 95, 98 and ME have only the 1996 experience, and start with its settings (the
+         * director, 2026-12-01) until the launcher has saved them there (renderer=original; the
+         * zip's BRRFIX.INI says new). The settings the experiences leave alone stay the file's. */
+        if (windows_9x) {
+            char renderer[16];
+            ini_get(brrfix_ini, "display", "renderer", DEFAULT_DISPLAY_RENDERER, renderer, sizeof renderer);
+            if (lstrcmpiA(renderer, "original"))
+                load(dialog, PERIOD_DEFAULTS);
+        }
         {  /* each player's controls from the controllers connected now (changeable before Play) */
             int pads = count_controllers();
             fill(dialog, IDC_PLAYER1, player_controls, pads >= 1 ? "controller" : "keyboard");
@@ -1494,7 +1540,7 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
                                            /* the experiences: only the 1996 one runs here (the
                                             * director, 2026-12-01: the group hidden) */
                                            IDC_DEFAULTS_GROUP, IDC_PERIOD, IDC_PERIOD_TEXT, IDC_MODERN,
-                                           IDC_MODERN_TEXT, IDC_DEFAULTS_NOTE};
+                                           IDC_MODERN_TEXT};
             for (i = 0; i < sizeof not_here / sizeof not_here[0]; i++)
                 hide_for_good(dialog, not_here[i]);
             for (i = 0; i < sizeof pad_controls / sizeof pad_controls[0]; i++)
@@ -1567,9 +1613,17 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
                              shown >= 0 ? shown : 0);
             }
             return TRUE;
+        case IDC_WIDESCREEN:  /* the sizes follow the shape, and Scaling aspect with them: Square or 4:3 */
+            if (HIWORD(wparam) == BN_CLICKED) {
+                int shown = shown_preset(dialog), square = checked(dialog, IDC_WIDESCREEN);
+                fill(dialog, IDC_ASPECT, aspects, square ? "square" : "4:3");
+                fill_presets(dialog, square, shown >= 0 ? shown : 0);
+                fill_resolutions(dialog, wanted_resolution);
+                update_enabled(dialog);
+            }
+            return TRUE;
         case IDC_MUSIC:
         case IDC_PAD:
-        case IDC_WIDESCREEN:
         case IDC_CLOSE_GAPS:
         case IDC_INTERP:
         case IDC_VIBRATION:

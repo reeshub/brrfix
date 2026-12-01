@@ -44,8 +44,9 @@ starts straight away.
 
 ## General
 
-Who made Big Red Launcher, what it does, and two experiences to choose from
-(not on Windows 95, 98 or ME, which have only the 1996 experience):
+Who made Big Red Launcher, what it does, and two experiences to choose from,
+side by side (not on Windows 95, 98 or ME, which have only the 1996 experience,
+and start with its settings):
 
 - **1996 experience:** the original experience patched to add modern Windows /
   wine / proton support, critical bugfixes, optional camera fixes, optional
@@ -101,9 +102,9 @@ Choices marked **(1996)** are the game's own, as it was in 1996.
 
 - **Full screen** (the default): the game fills the screen, without asking.
 - **Windowed:** with the Modern experience, a plain window (no menu bar) that
-  cnc-ddraw draws, the largest whole multiple of 640x480 that fits on your
-  screen (in 85% of it); press **Alt+Enter** to switch it to full screen and
-  back. With the 1996 experience, the game's own 1996 window, with its menu bar
+  cnc-ddraw draws, the largest that fits in 85% of your screen: 4:3, or with
+  Native widescreen your screen's own shape (1632x918 on a 1080p screen);
+  press **Alt+Enter** to switch it to full screen and back. With the 1996 experience, the game's own 1996 window, with its menu bar
   (About, Modes, Language), as on a Windows 95 desktop, at the game's own size.
 
 To switch between a window and full screen otherwise, quit and choose the
@@ -118,14 +119,16 @@ full screen, as it always did).
 How many pixels races (and the attract-mode demo) are drawn with. The menus are
 always the game's own 320x200 pictures.
 
-With the Modern experience, the list starts with your screen's own resolution
-and whole parts of it, each with its numbers, then the 1996 game's two:
+With the Modern experience, the list starts with races at your screen's own
+height and whole parts of it, each with its numbers, then the 1996 game's two.
+With Native widescreen (below) they have your screen's shape; without it they
+are 4:3 at that height (in brackets here, for a 1080p screen):
 
-- **Full:** your screen's own size, the sharpest: 1920x1080 on a 1080p screen,
-  1280x800 on the Steam Deck.
+- **Full:** your screen's own size, the sharpest: 1920x1080 on a 1080p screen
+  (1440x1080), 1280x800 on the Steam Deck.
 - **Half** (the default; Rees's favourite - retro looks and great performance):
-  half of it each way, enlarged exactly twice: 960x540 on a 1080p screen,
-  1280x720 on 1440p, 1920x1080 on 4K.
+  half of it each way, enlarged exactly twice: 960x540 on a 1080p screen
+  (720x540), 1280x720 on 1440p, 1920x1080 on 4K.
 - **Quarter, Eighth:** a quarter (or an eighth) each way, chunkier and quicker
   still: 960x540 on 4K.
 - **Low (320x200) (1996)** and **High (640x480) (1996)**, as below.
@@ -138,9 +141,7 @@ worked out from the window's size instead of the screen's.
 
 The game draws in software, on the processor, so every extra row costs frame
 rate: on a 4K screen even a fast PC manages only about 25 frames a second at
-Full. With native widescreen (below) the race's width follows the screen's
-shape; otherwise it's 4:3 at that height (1440x1080 for Full on a 1080p
-screen). The dashboard is laid over it in whole-number blocks (see the Modern
+Full. The dashboard is laid over it in whole-number blocks (see the Modern
 experience, above), so with fewer rows it's a little bigger on the screen.
 Split-screen races fill the same picture: each player's view is its full width
 and half its height.
@@ -158,8 +159,8 @@ here.
 **Native widescreen** (Modern experience, with Full, Half, Quarter or Eighth;
 on by default)
 
-In full screen on a screen wider than 4:3 (16:10 like the Steam Deck, 16:9,
-or wider), races are drawn at your screen's own shape: 1280x800 on the Steam
+On a screen wider than 4:3 (16:10 like the Steam Deck, 16:9, or wider), races
+are drawn at your screen's own shape, and a window has that shape too: 1280x800 on the Steam
 Deck, 960x540 on a 1080p screen at Half. The game sees as much from top to
 bottom as in 4:3 and more at the sides; nothing is stretched, and the dashboard
 stays in the corners. The menus stay 4:3, enlarged by whole numbers in the
@@ -177,9 +178,13 @@ The game only works out the ground it needs for a 4:3 view, in a grid of
 limited size; it's widened to match, up to that grid's edge, and the draw
 distances chosen on the Renderer tab fill in the rest. With the in-game
 sliders on ultrawide screens, the farthest ground at the far left and right
-may be missing. In a window (which is 4:3) and on a 4:3 screen the picture
-stays 4:3. Split-screen races are widescreen too: each player's view shows as
-much from side to side as a one-player race.
+may be missing. On a 4:3 screen the picture stays 4:3. Split-screen races
+are widescreen too: each player's view shows as much from side to side as a
+one-player race.
+
+Ticking it sets Scaling aspect (below) to Square, which it needs; unticking it
+sets 4:3, so the menus have the 1996 monitor's shape too (you can still change
+that).
 
 ### Frame rate
 
@@ -879,7 +884,7 @@ sharp as the races. Everything drawn over them (the buttons, the texts) and
 the rest of the menus stay the game's own. Untick it for the 1996 look.
 
 **Widescreen menu backgrounds** (Modern experience, with Full, Half, Quarter or
-Eighth, Native widescreen and full screen; on by default)
+Eighth and Native widescreen, in full screen or a window; on by default)
 
 With native widescreen the menus stay 4:3 in the middle of the screen.
 Ticked, each menu's background picture is enlarged to the screen's whole
@@ -1005,9 +1010,9 @@ Modern experience's default) pictures are paced from their start, and Pacing
 is greyed out. The physics, and how fast the game runs, are the same either
 way.
 
-### DOS version
+### DOS executable
 
-**Patch the DOS version...** fixes the DOS version's RACING.EXE in the Game
+**Patch the DOS .EXE** fixes the DOS version's RACING.EXE in the Game
 folder (the same game fixes, for DOS PCs and DOSBox), keeping the original as
 RACING.ORI, and corrects the broken 3D models (Data tab) in CITY4.LEV,
 INGAME.WAP and TEAMS.TEA, keeping those as CITY4.ORI, INGAME.ORI and
