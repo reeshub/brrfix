@@ -401,6 +401,7 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_DATA_TUNNEL_ORDER:
     case IDC_MENU_3D_GROUP:
     case IDC_MENU_HIRES:
+    case IDC_MENU_HIRES_LABEL:
     case IDC_THREADS:
     case IDC_THREADS_LABEL:
     case IDC_FRAME_GROUP:
@@ -479,8 +480,11 @@ static int shown_here(HWND dialog, int id)
 
 /* A full-width group's rows, by launcher.rc's rules: cells in two columns (x 18 and 180) or
  * across the whole row, 14 units apart, only those shown here, so each group is as tall as the
- * rows it shows (the director, 2026-12-01) */
-struct grid { HWND dialog; int top, y, column, used; };
+ * rows it shows (the director, 2026-12-01). A row starting with a tick box under a row with a
+ * box of choices is 4 units lower (BELOW_BOX), so the gaps look even (the box is 12 units tall,
+ * a tick box 10). */
+#define BELOW_BOX 4
+struct grid { HWND dialog; int top, y, column, used, row_box, last_row_box; };
 
 static void grid_start(struct grid *g, HWND dialog, int top)
 {
@@ -489,6 +493,7 @@ static void grid_start(struct grid *g, HWND dialog, int top)
     g->y = top + 12;
     g->column = 0;
     g->used = 0;
+    g->row_box = g->last_row_box = 0;
 }
 
 static void grid_next(struct grid *g, int whole)
@@ -496,6 +501,8 @@ static void grid_next(struct grid *g, int whole)
     if (whole || g->column) {
         g->y += 14;
         g->column = 0;
+        g->last_row_box = g->row_box;
+        g->row_box = 0;
     } else
         g->column = 1;
 }
@@ -507,6 +514,10 @@ static void grid_check(struct grid *g, int id, int whole)
         return;
     if (whole && g->column)
         grid_next(g, 1);
+    if (!g->column && g->last_row_box) {
+        g->y += BELOW_BOX;
+        g->last_row_box = 0;
+    }
     place(g->dialog, id, g->column ? 180 : 18, g->y, whole ? 288 : g->column ? 126 : 144, 10);
     g->used = 1;
     grid_next(g, whole);
@@ -521,6 +532,7 @@ static void grid_combo(struct grid *g, int label, int box, int label_w, int box_
     place(g->dialog, label, x, g->y + 2, label_w, 8);
     place(g->dialog, box, x + label_w + 2, g->y, box_w, list_h);
     g->used = 1;
+    g->row_box = 1;
     grid_next(g, 0);
 }
 
@@ -549,12 +561,15 @@ static void layout_display(HWND dialog)
     ROW(IDC_RESOLUTION_LABEL, IDC_RESOLUTION, 90);
 #undef ROW
     if (new_renderer(dialog)) {
-        place(dialog, IDC_WIDESCREEN, 18, y, 144, 10);
-        y += 14;
+        place(dialog, IDC_WIDESCREEN, 18, y + BELOW_BOX, 144, 10);
+        y += 14 + BELOW_BOX;
     }
     height = y - 14 + 12 + 6 - 24;  /* down to the last row's 12 units and 6 below them */
+    if (height < 48)  /* Frame rate's: Framerate cap, and Vsync under it */
+        height = 48;
     place(dialog, IDC_DISPLAY_GROUP, 12, 24, 156, height);
     place(dialog, IDC_FRAME_RATE_GROUP, 174, 24, 138, height);
+    place(dialog, IDC_VSYNC, 180, 36 + 14 + BELOW_BOX, 126, 10);
     y = 24 + height + 4;
     place(dialog, IDC_SCALING_GROUP, 12, y, 300, 30);
     place(dialog, IDC_ASPECT_LABEL, 18, y + 14, 54, 8);
@@ -600,7 +615,7 @@ static void layout_data(HWND dialog)
 {
     struct grid g;
     int y;
-    grid_start(&g, dialog, 54);
+    grid_start(&g, dialog, 46);
     grid_check(&g, IDC_DATA_MODELS, 1);
     grid_check(&g, IDC_DATA_GAPS, 1);
     grid_check(&g, IDC_DATA_COLLISION, 1);
@@ -611,8 +626,8 @@ static void layout_data(HWND dialog)
     grid_check(&g, IDC_DATA_SKIES, 1);
     y = grid_end(&g, IDC_DATA_LEVELS);
     grid_start(&g, dialog, y);
-    place(dialog, IDC_DATA_CUT_NOTE, 18, g.y, 288, 8);
-    g.y += 12;
+    place(dialog, IDC_DATA_CUT_NOTE, 18, g.y, 288, 16);
+    g.y += 20;
     grid_check(&g, IDC_DATA_TEST1, 1);
     grid_check(&g, IDC_DATA_CITY3, 1);
     grid_check(&g, IDC_DATA_RACEABLE, 1);
@@ -632,7 +647,7 @@ static void layout_advanced(HWND dialog)
     if (fresh) {  /* the box and the tick box below it 4 units further apart than rows of tick boxes */
         place(dialog, IDC_THREADS_LABEL, 18, y + 2, 60, 8);
         place(dialog, IDC_THREADS, 80, y, 64, 80);
-        y += 18;
+        y += 14 + BELOW_BOX;
     }
     place(dialog, IDC_LOG, 18, y, 200, 10);
     place(dialog, IDC_TROUBLE_GROUP, 12, top, 300, y + 10 + 8 - top);
@@ -682,24 +697,40 @@ static void fit_window(HWND dialog)
 {
     static const int below[] = {IDC_SKIP, IDC_HELPFILE, IDOK, IDC_SAVE, IDCANCEL};
     HWND tabs = GetDlgItem(dialog, IDC_TABS), child;
-    RECT r, units = {TABS_X, TABS_Y, 0, 6}, work;
-    int lowest = 0, shift, i, origin_x, origin_y, top;
+    RECT r, units = {TABS_X, TABS_Y, 0, 6}, work, credit = {0, 0, 0, 8 + 24};
+    int lowest = 0, shift, i, origin_x, origin_y, top, pinned = shown_here(dialog, IDC_PADDB);
     layout_all(dialog);
+    MapDialogRect(dialog, &units);
+    MapDialogRect(dialog, &credit);
     for (child = GetWindow(dialog, GW_CHILD); child; child = GetWindow(child, GW_HWNDNEXT)) {
         int id = GetDlgCtrlID(child);
-        if (page_of(id) < 0 || !shown_here(dialog, id))
+        if (page_of(id) < 0 || !shown_here(dialog, id) || id == IDC_PADDB || id == IDC_PADDB_NOTE)
             continue;
         GetWindowRect(child, &r);
+        if (id == IDC_VIB_GROUP && pinned)  /* room under it for the credit, 8 units down */
+            r.bottom += credit.bottom;
         if (!lowest || r.bottom > lowest)
             lowest = r.bottom;
     }
-    MapDialogRect(dialog, &units);
     GetWindowRect(tabs, &r);
     shift = r.bottom - (lowest + units.bottom);
-    if (!lowest || !shift)
-        return;
     origin_x = r.left - units.left;
     origin_y = r.top - units.top;
+    /* the Controller tab's SDL_GameControllerDB credit and button at the foot of the tab (the
+     * director, 2026-12-01), the credit's last line 6 units above the tabs' bottom */
+    if (pinned) {
+        RECT note = {18, 0, 18 + 196, 24}, button = {222, 0, 222 + 84, 14};
+        int foot = r.bottom - shift - origin_y - units.bottom;
+        MapDialogRect(dialog, &note);
+        MapDialogRect(dialog, &button);
+        SetWindowPos(GetDlgItem(dialog, IDC_PADDB_NOTE), NULL, note.left, foot - (note.bottom - note.top),
+                     note.right - note.left, note.bottom - note.top, SWP_NOZORDER | SWP_NOACTIVATE);
+        SetWindowPos(GetDlgItem(dialog, IDC_PADDB), NULL, button.left,
+                     foot - (note.bottom - note.top + button.bottom - button.top) / 2,
+                     button.right - button.left, button.bottom - button.top, SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+    if (!lowest || !shift)
+        return;
     SetWindowPos(tabs, NULL, 0, 0, r.right - r.left, r.bottom - r.top - shift, SWP_NOZORDER | SWP_NOMOVE | SWP_NOACTIVATE);
     for (i = 0; i < (int)(sizeof below / sizeof below[0]); i++) {
         GetWindowRect(GetDlgItem(dialog, below[i]), &r);
@@ -1014,8 +1045,9 @@ static const struct { int id; const char *text; } tips[] = {
     {IDC_MENU_NAV, "Controller / keyboard: a joystick, a pad (stick or D-pad) or the arrow keys run the menus: up and "
                    "down step through the items, left and right move sliders, button 1 (A) or Return chooses, button "
                    "2 (B) goes back; moving the mouse brings the pointer back. Mouse (1996): the menus as in 1996."},
-    {IDC_MENU_HIRES, "The menus' vehicles and characters drawn at your screen's resolution, as sharp as the races, instead "
-                     "of the menus' own 320x200."},
+    {IDC_MENU_HIRES, "The menus' vehicles and characters: Higher, at half your screen's resolution (the default, in "
+                     "keeping with the menus); Highest, at your screen's own, as sharp as the races; Original (1996), "
+                     "at the menus' own 320x200."},
     {IDC_RESULTS_SCALE, "The results screen's six vehicles drawn to one scale, so a Beetle is bigger than a Mini, as in "
                         "a race; off: each fills its place, as in 1996."},
     {IDC_MENU_ANIM, "Inverted: only the selected item animates. Original-ish: the selected item stops animating, the rest animate."},

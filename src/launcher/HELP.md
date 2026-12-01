@@ -45,7 +45,7 @@ starts straight away.
 ## General
 
 Who made Big Red Launcher, what it does, and two experiences to choose from,
-side by side (not on Windows 95, 98 or ME, which have only the 1996 experience,
+one above the other (not on Windows 95, 98 or ME, which have only the 1996 experience,
 and start with its settings):
 
 - **1996 experience:** the original experience patched to add modern Windows /
@@ -718,8 +718,9 @@ keyboard does), and A and B are the joystick's buttons. In the game's controls
 menu, each player chooses JS1 or JS2. While a pad is connected, other joysticks
 (ones without XInput) are left out. Without one, a pad Windows reads itself is
 used the same way, its buttons found in SDL's controller database
-(SDL_GameControllerDB, the community's list of hundreds of pads, by Sam
-Lantinga and its contributors; the button at the bottom of the tab opens it):
+(SDL_GameControllerDB, the free, open source community list of hundreds of
+pads, by Sam Lantinga and its contributors; the button at the foot of the tab
+opens it):
 its stick and D-pad, A and B (by position, as an Xbox pad's: the bottom face
 button is A) as the joystick's buttons, its triggers or shoulder buttons as
 the pedals, and its Back (Select) and Start. A pad the list doesn't know uses
@@ -873,15 +874,21 @@ Click Deep" by SoundShelfStudio, from Pixabay) in Game\SAMPLES\JOYCLICK.WAV.
 
 ### Graphics
 
-**High-resolution vehicles and characters** (Modern experience; on by default)
+**Vehicles and characters** (Modern experience; Higher by default)
 
 The menus are 320x200 pictures, enlarged to fill your screen, and in 1996 the
 vehicles turning on Choose Your Vehicle, the drivers, the logo screen's jeep
 and the cars on the results were drawn into those small pictures too, so they
-came out blocky on today's screens. With this on, they're drawn a second time
-at your screen's resolution (as the races are) and shown over the menu, as
-sharp as the races. Everything drawn over them (the buttons, the texts) and
-the rest of the menus stay the game's own. Untick it for the 1996 look.
+came out blocky on today's screens. Everything drawn over them (the buttons,
+the texts) and the rest of the menus stay the game's own whichever you choose.
+
+- **Original (1996):** drawn into the menus' 320x200 pictures, as in 1996.
+- **Higher** (the default): drawn a second time at half the menus' size on
+  your screen each way, and shown over the menu: 640x400 on the Steam Deck,
+  640x600 on a 1080p screen. Smoother than 1996, but still a little chunky,
+  in keeping with the menus around them (the same idea as Half for races).
+- **Highest:** drawn at the menus' full size on your screen (960x800 on the
+  Steam Deck, 1280x1000 on 1080p), as sharp as the races at Full.
 
 **Widescreen menu backgrounds** (Modern experience, with Full, Half, Quarter or
 Eighth and Native widescreen, in full screen or a window; on by default)

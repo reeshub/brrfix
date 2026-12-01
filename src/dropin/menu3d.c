@@ -1,6 +1,9 @@
-/* The menus' 3D at the final picture's resolution ([display] hires_menu_models, the Menus tab's
- * "High-resolution vehicles and characters"; the director's playtest, 2026-11-26; Modern
- * renderer, full colour).
+/* The menus' 3D at a higher resolution ([display] hires_menu_models, the Menus tab's "Vehicles
+ * and characters"; the director's playtest, 2026-11-26; Modern renderer, full colour): highest =
+ * the final picture's (the menus' whole-number enlargement, sx x sy); higher (the default since
+ * 2026-12-01, the director: the highest looked too sharp beside the rest of the menus) = half
+ * that each way, rounded up, at least 2 (4 x 5 at 1080p becomes 2 x 3), each of its pixels
+ * stretched over the final picture's as it's composed.
  *
  * The menus are 320x200 pictures (render.c), enlarged by whole numbers (sx, sy) into the final
  * picture, so their rotating vehicles and characters were drawn at 320x200 too. The models the
@@ -54,6 +57,7 @@ static int32_t *layer_rows;
 static int layer_w, layer_h, layer_capacity, rows_capacity;
 static int want_sx, want_sy;           /* the menus' enlargement, from the last menu picture composed */
 static int layer_sx, layer_sy;         /* the layer's, this frame */
+static int frame_sx, frame_sy;         /* the menus' enlargement the layer was drawn for, this frame */
 static uint8_t s0[MENU_W * MENU_H], s1[MENU_W * MENU_H];
 static uint8_t covered[MENU_W * MENU_H];  /* 2D drawn between two models and no model over it since */
 static uint32_t frame_started = 0xFFFFFFFFu;  /* brr_menu3d_frame when this frame's first model was drawn */
@@ -145,8 +149,21 @@ int __cdecl brr_menu3d_prepare(void)
         sx--;
     while (sy > 1 && MENU_H * sy > limit)
         sy--;
-    if (sx < 2 || sy < 2 || !layer_ready(sx, sy))
+    if (sx < 2 || sy < 2)
         return 0;
+    {   /* the layer's scale: the menus' (highest), or half of it (higher) */
+        int lsx = sx, lsy = sy;
+        if (cfg.hires_menu_models == 2) {
+            lsx = (sx + 1) / 2 < 2 ? 2 : (sx + 1) / 2;
+            lsy = (sy + 1) / 2 < 2 ? 2 : (sy + 1) / 2;
+        }
+        if (!layer_ready(lsx, lsy))
+            return 0;
+        if (frame_started != brr_menu3d_frame) {
+            layer_sx = lsx;
+            layer_sy = lsy;
+        }
+    }
     if (frame_started == brr_menu3d_frame && foot_x1 >= 0 && !depth_left()) {
         /* the game's 3D was wiped since the last model, with no picture shown in between: a
          * new frame (results_enter draws the leader's big car, saves it as the background,
@@ -174,8 +191,8 @@ int __cdecl brr_menu3d_prepare(void)
         memcpy(s0, VIEW_BUFFER, sizeof s0);
         memcpy(s1, VIEW_BUFFER, sizeof s1);
         memset(covered, 0, sizeof covered);
-        layer_sx = sx;
-        layer_sy = sy;
+        frame_sx = sx;
+        frame_sy = sy;
         drawn = 0;
     } else {  /* what the menu drew since the last model is over it */
         const uint8_t *pic = VIEW_BUFFER;
@@ -186,10 +203,11 @@ int __cdecl brr_menu3d_prepare(void)
                 s1[i] = pic[i];
             }
     }
-    if (sx != layer_sx || sy != layer_sy)
+    if (sx != frame_sx || sy != frame_sy || layer_w != MENU_W * layer_sx || layer_h != MENU_H * layer_sy)
         return 0;
     if (!logged++)
-        brr_log("menus: the models drawn again at %d x %d (screen 0x%02X)", sx, sy, SCREEN);
+        brr_log("menus: the models drawn again at %d x %d the menu picture, shown at %d x %d (screen 0x%02X)",
+                layer_sx, layer_sy, sx, sy, SCREEN);
     return 1;
 }
 
@@ -317,7 +335,7 @@ void brr_menu3d_rows(uint32_t *out, int out_pitch, int y0, int y1, int lx, int l
 {
     uint16_t clear = DEPTH_CLEAR;
     int y, top = ly + over_y0 * sy, bottom = ly + (over_y1 + 1) * sy;
-    if (!overlay || sx != layer_sx || sy != layer_sy)
+    if (!overlay || sx != frame_sx || sy != frame_sy)
         return;
     if (y0 < top)
         y0 = top;
@@ -325,17 +343,18 @@ void brr_menu3d_rows(uint32_t *out, int out_pitch, int y0, int y1, int lx, int l
         y1 = bottom;
     for (y = y0; y < y1; y++) {
         int hy = y - ly, my = hy / sy, x, left = lx + over_x0 * sx, right = lx + (over_x1 + 1) * sx;
+        int layer_y = hy * layer_sy / sy;  /* the layer's row for this one (the same, at highest) */
         uint32_t *o = out + (size_t)y * (size_t)out_pitch;
         const uint8_t *k = kind + my * MENU_W;
-        const uint8_t *row = layer + (size_t)hy * (size_t)layer_w;
-        const uint16_t *drow = layer_depth + (size_t)hy * (size_t)layer_w;
+        const uint8_t *row = layer + (size_t)layer_y * (size_t)layer_w;
+        const uint16_t *drow = layer_depth + (size_t)layer_y * (size_t)layer_w;
         for (x = left; x < right; x++) {
-            int hx = x - lx, mx = hx / sx, v;
+            int hx = x - lx, mx = hx / sx, lx2 = hx * layer_sx / sx, v;
             uint8_t what = k[mx];
             if (!what)
                 continue;
-            if (drow[hx] != clear)
-                o[x] = colours[row[hx]];
+            if (drow[lx2] != clear)
+                o[x] = colours[row[lx2]];
             else if (what == 2) {
                 v = s0[my * MENU_W + mx];
                 if (bg) {

@@ -165,6 +165,7 @@
 #define IDC_WIDEMENUS    2108  /* the Renderer tab's until 2026-11-27 */
 #define IDC_RESULTS_SCALE 2109
 #define IDC_MENU_NAV_LABEL 2110
+#define IDC_MENU_HIRES_LABEL 2111
 
 /* Updates */
 #define IDC_PAGE_UPDATES 1700
