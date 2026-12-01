@@ -46,6 +46,7 @@ struct brr_config {
     int hud_lowres;          /* [display] hud=lowres: the race HUD from the 320x200 art on its own layers,
                               * enlarged by whole numbers (hud.c; the new renderer only); game = the game's own */
     int hud_large;           /* [display] hud_size=large: the 1996 low resolution's size; small (half) the default */
+    int hud_colour_fix;      /* [display] hud_colour_fix: the messages' greys from DAMAGE's white (hud.c) */
     int widescreen;          /* [display] widescreen: Max races at the screen's shape (render.c) */
     int widescreen_menus;    /* [display] widescreen_menus: menu backgrounds across the whole width (render.c) */
     int splash_seconds;      /* [display] splash_seconds: the start-up splash held this long, unless skipped (splash.c) */

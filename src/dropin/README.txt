@@ -246,7 +246,9 @@ its own and enlarged by whole numbers into the race picture's corners
 ([display] hud=lowres; hud=game gives the game's own, as before; "4:3 HUD
 correction" gives its pixels the 1996 monitor's shape); while the race is
 paused, PAUSED shows in the middle, in the menus' shimmering letters, with the
-race darkened behind it. With Full, Half or
+race darkened behind it. FINAL LAP, MISSED CHECK and WRONG WAY are white on
+every track, as DAMAGE is ("HUD colour fix", [display] hud_colour_fix; the
+game drew them in each track's own greys). With Full, Half or
 Quarter in full screen on a wide screen, races are drawn at the screen's own shape ("Native
 widescreen", [display] widescreen; the menus stay 4:3 in the middle, their
 background pictures widened across the screen: "Widescreen menu backgrounds",

@@ -32,6 +32,10 @@
 #define IDC_SCALING_GROUP 1235
 #define IDC_FRAME_RATE_GROUP 1236
 #define IDC_FRAMES_LABEL 1237
+#define IDC_HUDSIZE      1238  /* the Renderer tab's (1318) until 2026-12-01 */
+#define IDC_HUDSIZE_LABEL 1239
+#define IDC_HUD_GROUP    1240
+#define IDC_HUD_COLOUR   1241  /* "HUD colour fix" ([display] hud_colour_fix) */
 
 /* Renderer */
 #define IDC_PAGE_RENDERER 1300
@@ -50,8 +54,6 @@
 #define IDC_DETAIL       1313
 #define IDC_DETAIL_LABEL 1314
 #define IDC_COLOUR_ANIM  1316
-#define IDC_HUDSIZE      1318
-#define IDC_HUDSIZE_LABEL 1319
 #define IDC_FIXES_GROUP  1321
 #define IDC_GROUND_PERSP 1322
 #define IDC_SORT_FOOT    1323

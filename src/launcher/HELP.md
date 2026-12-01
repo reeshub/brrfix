@@ -248,6 +248,41 @@ each:
 - **Stretch:** fills the whole screen, whatever its shape (the same under
   either aspect).
 
+### HUD (Modern experience)
+
+**HUD size**
+
+The race dashboard (map, place, nitro, laps, damage and messages) is the
+game's 320x200 art, enlarged by whole numbers, each of its pixels square, as
+the race picture's are.
+
+- **Small** (the default): smaller than in 1996: about a 400th of the race
+  picture's height for each of the art's pixels (2 on the Steam Deck, 3 at
+  1080 rows).
+- **Large (1996):** about as big as the game's low resolution showed it (4 on the
+  Steam Deck, 5 at 1080 rows).
+
+In split-screen races each player's view has its own dashboard at the same
+size, laid out the same way in its half of the screen; as in 1996, the map is
+in the top view only.
+
+Either way the dashboard is laid out afresh: the map at the top left and the
+place at the top right sit the same distance from their edges, the nitro and
+the lap counter line up under the place with even gaps, and the messages
+(DAMAGE, FINAL LAP, WRONG WAY) are centred. While the race is paused, PAUSED
+shows in the middle of the screen, in the menus' own shimmering letters, at
+the dashboard's size, with the race darkened behind it (and the same for END
+RACE?: see Pausing and ending a race, under Controller).
+
+**HUD colour fix** (on by default)
+
+FINAL LAP, MISSED CHECK and WRONG WAY are drawn in the track's own greys, which
+each track's colours set: a light grey on most, darker on Germany, Italy,
+Ireland and Spain, and tinted on Australia, the water tracks, Venus and the
+Moon. DAMAGE uses a white that's the same everywhere. Ticked, the three
+messages use DAMAGE's white too, on every track. Untick it for the game's own
+look.
+
 ## Renderer
 
 How the race world and the pictures are drawn. With the 1996 experience (and
@@ -384,30 +419,6 @@ colour of a race goes through a curve that brightens the highlights and keeps
 the shadows where they were, so white stays white and nothing is lost. The
 menus and the race dashboard keep their own colours. Untick it for the game's
 own colours.
-
-**HUD size**
-
-The race dashboard (map, place, nitro, laps, damage and messages) is the
-game's 320x200 art, enlarged by whole numbers, each of its pixels square, as
-the race picture's are.
-
-- **Small** (the default): smaller than in 1996: about a 400th of the race
-  picture's height for each of the art's pixels (2 on the Steam Deck, 3 at
-  1080 rows).
-- **Large (1996):** about as big as the game's low resolution showed it (4 on the
-  Steam Deck, 5 at 1080 rows).
-
-In split-screen races each player's view has its own dashboard at the same
-size, laid out the same way in its half of the screen; as in 1996, the map is
-in the top view only.
-
-Either way the dashboard is laid out afresh: the map at the top left and the
-place at the top right sit the same distance from their edges, the nitro and
-the lap counter line up under the place with even gaps, and the messages
-(DAMAGE, FINAL LAP, WRONG WAY) are centred. While the race is paused, PAUSED
-shows in the middle of the screen, in the menus' own shimmering letters, at
-the dashboard's size, with the race darkened behind it (and the same for END
-RACE?: see Pausing and ending a race, under Controller).
 
 ### Engine fixes
 

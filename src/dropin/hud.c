@@ -559,6 +559,58 @@ static struct {
  * it is composed into a picture of out_w x out_h (rows out_pitch pixels apart) at px, py, each
  * of its pixels sx x sy. colours: the palette in 32 bits, or NULL for an 8-bit picture. 1 if
  * there's a HUD to lay: then brr_hud_rows lays it, a band of rows at a time (on any thread). */
+/* [display] hud_colour_fix (the director, 2026-12-01): FINAL LAP, MISSED CHECK and WRONG WAY are
+ * drawn in the palette's grey ramp (32 its brightest, 46 its darkest, 47 the outline), whose shades
+ * each level's palette sets: a light grey at best on most, darker on CHOPPER1, CITY4, RIG3 and RIG4,
+ * tinted on CITY1, WATER1-3, MOON2 and MOON3. DAMAGE uses 16-19, the same in every palette. The
+ * message layer's 32-47 are drawn as neutral greys, each as bright against colour 16 (DAMAGE's
+ * white) as it is against 32 in the palette on screen: 32 is 16, the outline stays dark, and a
+ * fade dims them with everything else. In 8 bits each takes the nearest of 16-19. */
+#define GREY_FIRST 32
+#define GREYS      16
+static uint32_t message_greys[GREYS];   /* 32-bit: the colours; */
+static uint8_t message_indices[GREYS];  /* 8-bit: DAMAGE's colours */
+static int message_fix;
+
+static int luminance(uint32_t c)
+{
+    return (int)(((c >> 16) & 0xFF) * 299 + ((c >> 8) & 0xFF) * 587 + (c & 0xFF) * 114);
+}
+
+static void message_colours(const uint32_t *colours)
+{
+    int i;
+    message_fix = cfg.hud_colour_fix;
+    if (!message_fix)
+        return;
+    if (colours) {
+        int top = luminance(colours[GREY_FIRST]);
+        uint32_t white = colours[16];
+        for (i = 0; i < GREYS; i++) {
+            uint32_t c = colours[GREY_FIRST + i], out = 0;
+            int lum = luminance(c), shift;
+            if (top <= 0) {
+                message_greys[i] = c;
+                continue;
+            }
+            for (shift = 0; shift < 24; shift += 8) {
+                uint32_t v = ((white >> shift) & 0xFF) * (uint32_t)(lum > top ? top : lum) / (uint32_t)top;
+                out |= v << shift;
+            }
+            message_greys[i] = out | (white & 0xFF000000u);
+        }
+    } else {
+        const PALETTEENTRY *p = (const PALETTEENTRY *)G_dd_palette_entries;
+        int top = p[GREY_FIRST].peRed * 299 + p[GREY_FIRST].peGreen * 587 + p[GREY_FIRST].peBlue * 114;
+        for (i = 0; i < GREYS; i++) {
+            const PALETTEENTRY *e = &p[GREY_FIRST + i];
+            int lum = e->peRed * 299 + e->peGreen * 587 + e->peBlue * 114;
+            int k = top <= 0 ? 0 : lum * 6 / top;  /* 16 white, 17 two thirds, 18 a third, 19 black */
+            message_indices[i] = (uint8_t)(k >= 5 ? 16 : k >= 3 ? 17 : k >= 1 ? 18 : 19);
+        }
+    }
+}
+
 int brr_hud_prepare(const uint8_t *origin, int w, int h, int out_w, int out_h, int out_pitch,
                     int px, int py, int sx, int sy, const uint32_t *colours, int again)
 {
@@ -608,6 +660,7 @@ int brr_hud_prepare(const uint8_t *origin, int w, int h, int out_w, int out_h, i
     lay.sx = sx;
     lay.sy = sy;
     lay.colours = colours;
+    message_colours(colours);
     return 1;
 }
 
@@ -656,8 +709,12 @@ void brr_hud_rows(void *out, int y0, int y1)
             for (x = 0; x < HUD_W; x++) {
                 int gx, cols, fx, c, left;
                 uint8_t v = p[x];
+                int grey;
                 if (!v)
                     continue;
+                grey = message_fix && i == MESSAGE && v >= GREY_FIRST && v < GREY_FIRST + GREYS;
+                if (grey && !colours)
+                    v = message_indices[v - GREY_FIRST];
                 if (dim && !colours)
                     v = dim_map[v];
                 gx = lay.ox[set][i] + x * bx;
@@ -672,7 +729,8 @@ void brr_hud_rows(void *out, int y0, int y1)
                 for (r = r0; r < r1; r++) {
                     if (colours) {
                         uint32_t *o = (uint32_t *)out + (size_t)r * (size_t)out_pitch + fx;
-                        uint32_t value = dim ? dim32(colours[v]) : colours[v];
+                        uint32_t c32 = grey ? message_greys[v - GREY_FIRST] : colours[v];
+                        uint32_t value = dim ? dim32(c32) : c32;
                         for (c = 0; c < cols; c++)
                             o[c] = value;
                     } else if (cols > 0) {

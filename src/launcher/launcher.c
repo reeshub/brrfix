@@ -383,6 +383,8 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_FOG_COLOUR:
     case IDC_HUDSIZE:
     case IDC_HUDSIZE_LABEL:
+    case IDC_HUD_GROUP:
+    case IDC_HUD_COLOUR:
     case IDC_WIDEMENUS:
     case IDC_GROUND_PERSP:
     case IDC_SORT_FOOT:
@@ -585,16 +587,23 @@ static void layout_display(HWND dialog)
     place(dialog, IDC_DISPLAY_GROUP, 12, 24, 156, height);
     place(dialog, IDC_FRAME_RATE_GROUP, 174, 24, 138, height);
     place(dialog, IDC_VSYNC, 180, 36 + 14 + BELOW_BOX, 126, 10);
+    /* Scaling (cnc-ddraw) and HUD side by side under them, as wide as Display and Frame rate (the
+     * director, 2026-12-01): two rows each, a box over a box and a box over a tick box */
     y = 24 + height + 4;
-    place(dialog, IDC_SCALING_GROUP, 12, y, 300, 34);
+    place(dialog, IDC_SCALING_GROUP, 12, y, 156, 48);
     place(dialog, IDC_ASPECT_LABEL, 18, y + 14, 54, 8);
     place(dialog, IDC_ASPECT, 74, y + 12, 88, 60);
-    place(dialog, IDC_PRESET_LABEL, 180, y + 14, 40, 8);
-    place(dialog, IDC_PRESET, 222, y + 12, 84, 80);
+    place(dialog, IDC_PRESET_LABEL, 18, y + 28, 54, 8);
+    place(dialog, IDC_PRESET, 74, y + 26, 88, 80);
+    place(dialog, IDC_HUD_GROUP, 174, y, 138, 48);
+    place(dialog, IDC_HUDSIZE_LABEL, 180, y + 14, 56, 8);
+    place(dialog, IDC_HUDSIZE, 238, y + 12, 68, 60);
+    place(dialog, IDC_HUD_COLOUR, 180, y + 26 + BELOW_BOX, 126, 10);
 }
 
 /* The Renderer tab: Camera smoothness (launcher.rc places it), then the Modern experience's
- * Engine enhancements (its six boxes of choices, then its tick boxes) and Engine fixes (the 1996
+ * Engine enhancements (its five boxes of choices, the sixth place HUD size's until it moved to the
+ * Display tab, then its tick boxes) and Engine fixes (the 1996
  * experience: only its colour animation); in two equal halves (the director, 2026-12-01) */
 #define RENDERER_RIGHT 164
 static void layout_renderer(HWND dialog)
@@ -610,7 +619,7 @@ static void layout_renderer(HWND dialog)
     grid_combo(&g, IDC_TEXTURES_LABEL, IDC_TEXTURES, 48, 92, 60);
     grid_combo(&g, IDC_DETAIL_LABEL, IDC_DETAIL, 60, 80, 60);
     grid_combo(&g, IDC_FOG_COLOUR_LABEL, IDC_FOG_COLOUR, 48, 92, 60);
-    grid_combo(&g, IDC_HUDSIZE_LABEL, IDC_HUDSIZE, 60, 80, 60);
+    grid_next(&g, 1);  /* HUD size's place left empty (the director: no reshuffle) */
     grid_check(&g, IDC_GROUND_LIGHT, 0);
     grid_check(&g, IDC_GROUND_SHADOWS, 0);
     grid_check(&g, IDC_SORT_FOOT, 0);
@@ -1197,6 +1206,8 @@ static const struct { int id; const char *text; } tips[] = {
                      "with distance. Track haze: into the track's own haze, below the horizon. Horizon colour: into "
                      "the sky's colour at the horizon, which then fills the haze below it too. Above the horizon "
                      "things fade into the sky with either. Disabled: the game's darkening."},
+    {IDC_HUD_COLOUR, "FINAL LAP, MISSED CHECK and WRONG WAY in the same white as DAMAGE on every track, instead of "
+                     "the track's own grey, which is darker or tinted on some."},
     {IDC_HUDSIZE, "The race dashboard's size: Small (the default, about half) or Large, as big as the 1996 "
                   "low-resolution picture showed it."},
     {IDC_PERIOD, "Every setting as the 1996 experience: the game's own drawing, full screen at 320x200, with the "
