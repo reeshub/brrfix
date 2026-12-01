@@ -558,7 +558,9 @@ static int splash_palette_ok(void)
  * as laid out (l), is as wide or wider, so it's kept. A 320x180 version is drawn at square
  * pixels, filling the picture; a version 200 rows tall (the director's, 2026-11-27) at the
  * menus' own pixel shape (l: their whole-number enlargement, so 1.2 times taller than wide
- * where the menus are), centred and cropped at the sides as the screen's shape needs */
+ * where the menus are), as tall as the picture (by whole numbers where its height is a
+ * multiple of 200; nearest pixel otherwise, as the widened backgrounds), centred and cropped at
+ * the sides as the screen's shape needs */
 static int draw_splash_wide(void *out, int out_w, int out_h, int out_pitch, const struct layout *l,
                             const uint32_t *colours)
 {
@@ -567,9 +569,9 @@ static int draw_splash_wide(void *out, int out_w, int out_h, int out_pitch, cons
     int dw, dh, x0, y0, x, y, last = -1, menu_shape = SPLASH_WIDE_H == MENU_H;
     if (out_w > RENDER_LIMIT_W)
         return 0;
-    if (menu_shape) {
-        dw = SPLASH_WIDE_W * l->sx;
-        dh = MENU_H * l->sy;
+    if (menu_shape) {  /* the menus' pixel shape, as tall as the picture (the menu may be less: 1080 rows) */
+        dh = out_h;
+        dw = (int)((long)SPLASH_WIDE_W * l->sx * out_h / (MENU_H * l->sy));
     } else if ((long)out_w * SPLASH_WIDE_H <= (long)out_h * SPLASH_WIDE_W) {
         dw = out_w;
         dh = out_w * SPLASH_WIDE_H / SPLASH_WIDE_W;
@@ -580,14 +582,14 @@ static int draw_splash_wide(void *out, int out_w, int out_h, int out_pitch, cons
     if (dw <= MENU_W * l->sx || out_w <= MENU_W * l->sx || dh < SPLASH_WIDE_H || !splash_palette_ok())
         return 0;
     x0 = (out_w - dw) / 2;  /* below 0: cropped at both sides */
-    y0 = menu_shape ? l->y : (out_h - dh) / 2;
+    y0 = menu_shape ? 0 : (out_h - dh) / 2;
     if (!logged++)
         brr_log("splash: the widescreen version, %dx%d drawn %dx%d at %d,%d in %dx%d (the 1996 one %dx%d)%s",
                 SPLASH_WIDE_W, SPLASH_WIDE_H, dw, dh, x0, y0, out_w, out_h, MENU_W * l->sx, MENU_H * l->sy,
                 menu_shape ? ", at the menus' pixel shape" : ", at square pixels");
     for (x = 0; x < out_w; x++) {  /* -1: outside it */
         int at = x - x0;
-        source_x[x] = (int16_t)(at < 0 || at >= dw ? -1 : menu_shape ? at / l->sx : (2 * at + 1) * SPLASH_WIDE_W / (2 * dw));
+        source_x[x] = (int16_t)(at < 0 || at >= dw ? -1 : (2 * at + 1) * SPLASH_WIDE_W / (2 * dw));
     }
     for (y = 0; y < out_h; y++) {
         int row = y - y0, sy;
@@ -600,7 +602,7 @@ static int draw_splash_wide(void *out, int out_w, int out_h, int out_pitch, cons
             last = -1;
             continue;
         }
-        sy = menu_shape ? row / l->sy : (2 * row + 1) * SPLASH_WIDE_H / (2 * dh);
+        sy = (2 * row + 1) * SPLASH_WIDE_H / (2 * dh);
         p = splash_wide + sy * SPLASH_WIDE_W;
         if (colours) {
             uint32_t *o = (uint32_t *)out + (size_t)y * (size_t)out_pitch;
@@ -1468,12 +1470,15 @@ uint32_t __cdecl brr_render_mode(uint32_t windowed)
 
 /* Widescreen: the DirectDraw mode for a picture of w x h. Races: the race picture (and the
  * game's own pictures that fit in it, such as split screen's 640x480, in its middle; bigger
- * ones get a picture of the screen's shape as tall as theirs). Menus (320x200): as tall as
- * their largest whole-number enlargement that fits the screen's height (whatever Max limit
- * says: below 600 rows there's no 4:3 whole-number shape for them), at the screen's shape, so
- * cnc-ddraw enlarges the whole picture to fill the screen's height (by its sharp scaling, as
- * the 4:3 presets do: 1.125 times at 900 rows), the menu 4:3 in its middle with black bars at
- * the sides. */
+ * ones get a picture of the screen's shape as tall as theirs). Menus (320x200): with the
+ * widescreen backgrounds (the director, 2026-12-01), the screen's (or the window's) own size, so
+ * cnc-ddraw shows it as it is: the menu at its largest whole-number enlargement in the middle
+ * (1280x1000 at 1080 rows, 40 rows above and below), its background widened across the whole
+ * picture, top and bottom too, by widen_rows (pinned as before). Without them: as tall as that
+ * enlargement (whatever the Resolution: below 600 rows there's no 4:3 whole-number shape for
+ * them), at the screen's shape, so cnc-ddraw enlarges the whole picture to fill the screen's
+ * height (1.08 times at 1080 rows, 1.125 at 900), the menu 4:3 in its middle with black bars at
+ * the sides. The two are the same where the height is a multiple of 200. */
 static void widescreen_mode(int w, int h, int *mode_w_out, int *mode_h_out)
 {
     int k, mh, mw, out_w = wide_out_w, out_h = wide_out_h;
@@ -1500,7 +1505,7 @@ static void widescreen_mode(int w, int h, int *mode_w_out, int *mode_h_out)
     k = out_h / MENU_H;
     if (k < 1)
         k = 1;
-    mh = MENU_H * k;
+    mh = cfg.widescreen_menus ? out_h : MENU_H * k;
     mw = ((mh * wide_out_w + wide_out_h / 2) / wide_out_h) & ~1;
     if (mw > out_w)
         mw = out_w;

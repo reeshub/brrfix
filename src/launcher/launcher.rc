@@ -23,7 +23,8 @@ IDI_APP ICON "launcher.ico"
  * The layout's rules (2026-11-22, the director: "they're all a bit inconsistent"): groups
  * from x 12 to 312, 4 units apart; side by side, 156 and 138 wide, 6 apart, as tall as each
  * other; rows 14 units apart, the first 12 below the group's top, labels 2 below their row;
- * a group is 30 units tall for one row, 14 more for each row after; a group's second column
+ * a group is 30 units tall for one row, 14 more for each row after, 4 more when its last row is
+ * a box of choices, and a tick box under a box of choices 4 lower; a group's second column
  * starts at x 180, under the right-hand group's. Each tab shows its groups as the layout
  * functions in launcher.c place them for the experience and the Windows version (the places
  * below are the Modern experience's), each group as tall as the rows it shows. */
@@ -53,7 +54,7 @@ BEGIN
     COMBOBOX        IDC_RESOLUTION, 74, 50, 88, 90, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
     AUTOCHECKBOX    "Na&tive widescreen", IDC_WIDESCREEN, 18, 64, 144, 10, WS_TABSTOP
     GROUPBOX        "Frame rate", IDC_FRAME_RATE_GROUP, 174, 24, 138, 58
-    LTEXT           "&Framerate cap:", IDC_FRAMES_LABEL, 180, 38, 56, 8
+    LTEXT           "&Target:", IDC_FRAMES_LABEL, 180, 38, 56, 8
     COMBOBOX        IDC_FRAMES, 238, 36, 68, 90, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
     AUTOCHECKBOX    "&Vsync", IDC_VSYNC, 180, 50, 126, 10, WS_TABSTOP
     /* cnc-ddraw's, so not on Windows 95, 98 and ME */
@@ -65,7 +66,7 @@ BEGIN
 
     /* Renderer (launcher.c, layout_renderer: the 1996 experience shows Camera Smoothness and
      * Engine fixes' colour animation) */
-    GROUPBOX        "Camera Smoothness", IDC_SMOOTH_GROUP, 12, 24, 300, 30
+    GROUPBOX        "Camera Smoothness", IDC_SMOOTH_GROUP, 12, 24, 300, 34
     AUTOCHECKBOX    "&Interpolation", IDC_INTERP, 18, 36, 64, 10, WS_TABSTOP
     AUTOCHECKBOX    "Cur&ved motion", IDC_INTERP_CURVE, 86, 36, 76, 10, WS_TABSTOP
     LTEXT           "Extra smoot&hing:", IDC_SMOOTHING_LABEL, 180, 38, 60, 8
@@ -116,66 +117,66 @@ BEGIN
 
     /* Controller (on Windows 95, 98 and ME a note instead of the pad's settings: launcher.c,
      * layout_controller) */
-    GROUPBOX        "Players", IDC_PLAYERS_GROUP, 12, 24, 300, 30
+    GROUPBOX        "Players", IDC_PLAYERS_GROUP, 12, 24, 300, 34
     LTEXT           "Player &1:", IDC_PLAYER1_LABEL, 18, 38, 44, 8
     COMBOBOX        IDC_PLAYER1, 64, 36, 70, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
     LTEXT           "Player &2:", IDC_PLAYER2_LABEL, 180, 38, 44, 8
     COMBOBOX        IDC_PLAYER2, 226, 36, 70, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
-    GROUPBOX        "Controller", IDC_PAD_GROUP, 12, 58, 300, 72
-    AUTOCHECKBOX    "Modern &XInput controller support", IDC_PAD, 18, 70, 160, 10, WS_TABSTOP
-    PUSHBUTTON      "Configure...", IDC_JOYCPL, 256, 69, 50, 14, WS_TABSTOP
-    LTEXT           "&Deadzone:", IDC_PAD_L1, 18, 86, 70, 8
-    COMBOBOX        IDC_DEADZONE, 90, 84, 50, 90, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
-    LTEXT           "Sensiti&vity:", IDC_PAD_L2, 18, 100, 70, 8
-    COMBOBOX        IDC_SENSITIVITY, 90, 98, 50, 90, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
-    LTEXT           "Accelerate / &brake:", IDC_PAD_L3, 18, 114, 70, 8
-    COMBOBOX        IDC_LAYOUT, 90, 112, 80, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
-    GROUPBOX        "Vibration", IDC_VIB_GROUP, 12, 134, 300, 58
-    AUTOCHECKBOX    "Enable vehicle damage vibration", IDC_VIBRATION, 18, 146, 200, 10, WS_TABSTOP
-    AUTOCHECKBOX    "Enable nitro boost vibration", IDC_NITRO_RUMBLE, 18, 160, 200, 10, WS_TABSTOP
-    LTEXT           "Intensity:", IDC_INTENSITY_LABEL, 18, 176, 70, 8
-    COMBOBOX        IDC_INTENSITY, 90, 174, 50, 90, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
+    GROUPBOX        "Controller", IDC_PAD_GROUP, 12, 62, 300, 76
+    AUTOCHECKBOX    "Modern &XInput controller support", IDC_PAD, 18, 74, 160, 10, WS_TABSTOP
+    PUSHBUTTON      "Configure...", IDC_JOYCPL, 256, 73, 50, 14, WS_TABSTOP
+    LTEXT           "&Deadzone:", IDC_PAD_L1, 18, 90, 70, 8
+    COMBOBOX        IDC_DEADZONE, 90, 88, 50, 90, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
+    LTEXT           "Sensiti&vity:", IDC_PAD_L2, 18, 104, 70, 8
+    COMBOBOX        IDC_SENSITIVITY, 90, 102, 50, 90, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
+    LTEXT           "Accelerate / &brake:", IDC_PAD_L3, 18, 118, 70, 8
+    COMBOBOX        IDC_LAYOUT, 90, 116, 80, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
+    GROUPBOX        "Vibration", IDC_VIB_GROUP, 12, 142, 300, 62
+    AUTOCHECKBOX    "Enable vehicle damage vibration", IDC_VIBRATION, 18, 154, 200, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Enable nitro boost vibration", IDC_NITRO_RUMBLE, 18, 168, 200, 10, WS_TABSTOP
+    LTEXT           "Intensity:", IDC_INTENSITY_LABEL, 18, 184, 70, 8
+    COMBOBOX        IDC_INTENSITY, 90, 182, 50, 90, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
     /* at the bottom of the tab (launcher.c, fit_window) */
-    LTEXT           "Big Red Launcher uses the free, open source SDL_GameControllerDB for button mappings on non-XInput controllers.", IDC_PADDB_NOTE, 18, 200, 196, 24
-    PUSHBUTTON      "SDL_GameControllerDB", IDC_PADDB, 222, 205, 84, 14, WS_TABSTOP
-    LTEXT           "Modern pads (XInput) need a newer version of Windows. Configure opens Windows' own joystick settings.", IDC_PAD_NOTE, 18, 70, 230, 24
+    LTEXT           "Big Red Launcher uses the free, open source SDL_GameControllerDB for button mappings on non-XInput controllers.", IDC_PADDB_NOTE, 18, 212, 196, 24
+    PUSHBUTTON      "SDL_GameControllerDB", IDC_PADDB, 222, 217, 84, 14, WS_TABSTOP
+    LTEXT           "Modern pads (XInput) need a newer version of Windows. Configure opens Windows' own joystick settings.", IDC_PAD_NOTE, 18, 74, 230, 24
 
     /* Menus (the Navigation group was the Controller tab's until 2026-11-26) */
-    GROUPBOX        "Navigation", IDC_MENU_GROUP, 12, 24, 300, 44
+    GROUPBOX        "Navigation", IDC_MENU_GROUP, 12, 24, 300, 48
     LTEXT           "&Device:", IDC_MENU_NAV_LABEL, 18, 38, 60, 8
     COMBOBOX        IDC_MENU_NAV, 80, 36, 100, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
     LTEXT           "Menu &animations:", IDC_MENU_ANIM_LABEL, 18, 52, 60, 8
     COMBOBOX        IDC_MENU_ANIM, 80, 50, 100, 60, CBS_DROPDOWNLIST | WS_TABSTOP
     AUTOCHECKBOX    "Disable animated &titles", IDC_MENU_TITLES, 188, 51, 118, 10, WS_TABSTOP
     /* a tick box under a box of choices is 18 units below it, 4 more than a row (the director, 2026-12-01) */
-    GROUPBOX        "Graphics", IDC_MENU_3D_GROUP, 12, 72, 300, 62
-    LTEXT           "&Vehicles and characters:", IDC_MENU_HIRES_LABEL, 18, 86, 84, 8
-    COMBOBOX        IDC_MENU_HIRES, 104, 84, 80, 60, CBS_DROPDOWNLIST | WS_TABSTOP
-    AUTOCHECKBOX    "Widescreen &menu backgrounds", IDC_WIDEMENUS, 18, 102, 200, 10, WS_TABSTOP
-    AUTOCHECKBOX    "&Results screen: vehicles to one scale (bugfix)", IDC_RESULTS_SCALE, 18, 116, 200, 10, WS_TABSTOP
+    GROUPBOX        "Graphics", IDC_MENU_3D_GROUP, 12, 76, 300, 62
+    LTEXT           "&Vehicles and characters:", IDC_MENU_HIRES_LABEL, 18, 90, 84, 8
+    COMBOBOX        IDC_MENU_HIRES, 104, 88, 80, 60, CBS_DROPDOWNLIST | WS_TABSTOP
+    AUTOCHECKBOX    "Widescreen &menu backgrounds", IDC_WIDEMENUS, 18, 106, 200, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Results screen: vehicles to one scale (bugfix)", IDC_RESULTS_SCALE, 18, 120, 200, 10, WS_TABSTOP
 
     /* Advanced (launcher.c, layout_advanced: Frames and Drawing threads are the Modern
      * experience's; Troubleshooting always last, Log its last row) */
-    GROUPBOX        "Game", IDC_GAME_GROUP, 12, 24, 300, 30
+    GROUPBOX        "Game", IDC_GAME_GROUP, 12, 24, 300, 34
     LTEXT           "L&anguage:", IDC_LANGUAGE_LABEL, 18, 38, 44, 8
     COMBOBOX        IDC_LANGUAGE, 64, 36, 90, 90, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
-    GROUPBOX        "Clock", IDC_CLOCK_GROUP, 12, 58, 300, 44
-    LTEXT           "&Tick rate:", IDC_RATE_LABEL, 18, 72, 44, 8
-    COMBOBOX        IDC_RATE, 64, 70, 100, 50, CBS_DROPDOWNLIST | WS_TABSTOP
-    LTEXT           "&Catch-up:", IDC_CAP_LABEL, 18, 86, 44, 8
-    COMBOBOX        IDC_CAP, 64, 84, 64, 50, CBS_DROPDOWNLIST | WS_TABSTOP
-    GROUPBOX        "Frames", IDC_FRAME_GROUP, 12, 106, 300, 44
-    LTEXT           "&FPS Counter:", IDC_FRAME_DISPLAY_LABEL, 18, 120, 56, 8
-    COMBOBOX        IDC_FRAME_DISPLAY, 76, 118, 100, 60, CBS_DROPDOWNLIST | WS_TABSTOP
-    LTEXT           "Pac&ing:", IDC_PACE_LABEL, 18, 134, 56, 8
-    COMBOBOX        IDC_PACE, 76, 132, 100, 60, CBS_DROPDOWNLIST | WS_TABSTOP
-    GROUPBOX        "DOS executable", IDC_DOS_GROUP, 12, 154, 300, 34
-    PUSHBUTTON      "Patch the DOS .&EXE", IDC_DOSPATCH, 18, 166, 96, 14, WS_TABSTOP
-    LTEXT           "For DOS PCs and DOSBox: the same fixes in the DOS version's RACING.EXE, the originals kept as .ORI files.", IDC_DOS_NOTE, 120, 166, 186, 16
-    GROUPBOX        "Troubleshooting", IDC_TROUBLE_GROUP, 12, 192, 300, 48
-    LTEXT           "Drawing t&hreads:", IDC_THREADS_LABEL, 18, 206, 60, 8
-    COMBOBOX        IDC_THREADS, 80, 204, 64, 80, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
-    AUTOCHECKBOX    "Lo&g (writes BRRFIX.LOG next to the launcher)", IDC_LOG, 18, 222, 200, 10, WS_TABSTOP
+    GROUPBOX        "Clock", IDC_CLOCK_GROUP, 12, 62, 300, 48
+    LTEXT           "&Tick rate:", IDC_RATE_LABEL, 18, 76, 44, 8
+    COMBOBOX        IDC_RATE, 64, 74, 100, 50, CBS_DROPDOWNLIST | WS_TABSTOP
+    LTEXT           "&Catch-up:", IDC_CAP_LABEL, 18, 90, 44, 8
+    COMBOBOX        IDC_CAP, 64, 88, 64, 50, CBS_DROPDOWNLIST | WS_TABSTOP
+    GROUPBOX        "Frames", IDC_FRAME_GROUP, 12, 114, 300, 48
+    LTEXT           "&FPS Counter:", IDC_FRAME_DISPLAY_LABEL, 18, 128, 56, 8
+    COMBOBOX        IDC_FRAME_DISPLAY, 76, 126, 100, 60, CBS_DROPDOWNLIST | WS_TABSTOP
+    LTEXT           "Pac&ing:", IDC_PACE_LABEL, 18, 142, 56, 8
+    COMBOBOX        IDC_PACE, 76, 140, 100, 60, CBS_DROPDOWNLIST | WS_TABSTOP
+    GROUPBOX        "DOS executable", IDC_DOS_GROUP, 12, 166, 300, 34
+    PUSHBUTTON      "Patch the DOS .&EXE", IDC_DOSPATCH, 18, 178, 96, 14, WS_TABSTOP
+    LTEXT           "For DOS PCs and DOSBox: the same fixes in the DOS version's RACING.EXE, the originals kept as .ORI files.", IDC_DOS_NOTE, 120, 178, 186, 16
+    GROUPBOX        "Troubleshooting", IDC_TROUBLE_GROUP, 12, 204, 300, 48
+    LTEXT           "Drawing t&hreads:", IDC_THREADS_LABEL, 18, 218, 60, 8
+    COMBOBOX        IDC_THREADS, 80, 216, 64, 80, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
+    AUTOCHECKBOX    "Lo&g (writes BRRFIX.LOG next to the launcher)", IDC_LOG, 18, 234, 200, 10, WS_TABSTOP
 
     /* Updates (launcher.c, layout_updates: Check for updates automatically not on Windows 95,
      * 98 and ME) */

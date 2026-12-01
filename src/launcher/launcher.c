@@ -481,8 +481,8 @@ static int shown_here(HWND dialog, int id)
 /* A full-width group's rows, by launcher.rc's rules: cells in two columns (x 18 and 180) or
  * across the whole row, 14 units apart, only those shown here, so each group is as tall as the
  * rows it shows (the director, 2026-12-01). A row starting with a tick box under a row with a
- * box of choices is 4 units lower (BELOW_BOX), so the gaps look even (the box is 12 units tall,
- * a tick box 10). */
+ * box of choices is 4 units lower (BELOW_BOX), and a group whose last row has a box of choices
+ * 4 units taller, so the gaps look even (the box is 12 units tall, a tick box 10). */
 #define BELOW_BOX 4
 struct grid { HWND dialog; int top, y, column, used, row_box, last_row_box; };
 
@@ -545,7 +545,7 @@ static int grid_end(struct grid *g, int group)
         return g->top;
     if (g->column)
         grid_next(g, 1);
-    bottom = g->y - 14 + 10 + 8;
+    bottom = g->y - 14 + 10 + 8 + (g->last_row_box ? BELOW_BOX : 0);  /* a box's row: 4 more */
     place(g->dialog, group, 12, g->top, 300, bottom - g->top);
     return bottom + 4;
 }
@@ -553,9 +553,19 @@ static int grid_end(struct grid *g, int group)
 /* The Display tab: Display (Mode, Resolution and, with the Modern experience, Native
  * widescreen) and Frame rate beside it, as tall as each other, and under them Scaling
  * (cnc-ddraw), which Windows 95, 98 and ME don't show */
+static int under_wine(void);
+
+/* Vsync: only where there's no cnc-ddraw (Windows 95, 98 and ME; not Wine): with it, its own
+ * render thread already waits for the refresh (ddraw.ini maxfps=-1), and a compositor (Windows
+ * 10 and 11, Proton, the Steam Deck) shows no tearing (the director, 2026-12-01: removed) */
+static int vsync_shown(void)
+{
+    return windows_9x && !under_wine();
+}
+
 static void layout_display(HWND dialog)
 {
-    int y = 36, height;
+    int y = 36, height, rate;
 #define ROW(label, box, list) (place(dialog, label, 18, y + 2, 54, 8), place(dialog, box, 74, y, 88, list), y += 14)
     ROW(IDC_MODE_LABEL, IDC_MODE, 60);
     ROW(IDC_RESOLUTION_LABEL, IDC_RESOLUTION, 90);
@@ -563,15 +573,17 @@ static void layout_display(HWND dialog)
     if (new_renderer(dialog)) {
         place(dialog, IDC_WIDESCREEN, 18, y + BELOW_BOX, 144, 10);
         y += 14 + BELOW_BOX;
-    }
-    height = y - 14 + 12 + 6 - 24;  /* down to the last row's 12 units and 6 below them */
-    if (height < 48)  /* Frame rate's: Framerate cap, and Vsync under it */
-        height = 48;
+        height = y - 14 + 10 + 8 - 24;  /* down to the last row's 10 units and 8 below them */
+    } else
+        height = y - 14 + 10 + 8 + BELOW_BOX - 24;  /* a box last: 4 more */
+    rate = vsync_shown() ? 48 : 34;  /* Frame rate: Target, and Vsync under it */
+    if (height < rate)
+        height = rate;
     place(dialog, IDC_DISPLAY_GROUP, 12, 24, 156, height);
     place(dialog, IDC_FRAME_RATE_GROUP, 174, 24, 138, height);
     place(dialog, IDC_VSYNC, 180, 36 + 14 + BELOW_BOX, 126, 10);
     y = 24 + height + 4;
-    place(dialog, IDC_SCALING_GROUP, 12, y, 300, 30);
+    place(dialog, IDC_SCALING_GROUP, 12, y, 300, 34);
     place(dialog, IDC_ASPECT_LABEL, 18, y + 14, 54, 8);
     place(dialog, IDC_ASPECT, 74, y + 12, 88, 60);
     place(dialog, IDC_PRESET_LABEL, 180, y + 14, 40, 8);
@@ -584,7 +596,7 @@ static void layout_renderer(HWND dialog)
 {
     struct grid g;
     int y;
-    grid_start(&g, dialog, 58);
+    grid_start(&g, dialog, 62);
     grid_combo(&g, IDC_DRAWDIST_LABEL, IDC_DRAWDIST, 48, 94, 60);
     grid_combo(&g, IDC_LIGHTING_LABEL, IDC_LIGHTING, 50, 74, 60);
     grid_combo(&g, IDC_TEXTURES_LABEL, IDC_TEXTURES, 48, 94, 60);
@@ -638,7 +650,7 @@ static void layout_data(HWND dialog)
  * the DOS version, and Troubleshooting last, with Log its last row (the director, 2026-12-01) */
 static void layout_advanced(HWND dialog)
 {
-    int fresh = new_renderer(dialog), y = fresh ? 154 : 106, top;
+    int fresh = new_renderer(dialog), y = fresh ? 166 : 114, top;
     place(dialog, IDC_DOS_GROUP, 12, y, 300, 34);
     place(dialog, IDC_DOSPATCH, 18, y + 12, 96, 14);
     place(dialog, IDC_DOS_NOTE, 120, y + 12, 186, 16);
@@ -672,9 +684,52 @@ static void layout_updates(HWND dialog)
     place(dialog, IDC_NEW_GROUP, 12, 58, 300, y + 14 + 6 - 58);
 }
 
+/* A static text's height in dialog units, wrapped at width (units) as the control wraps it */
+static int text_height(HWND dialog, int id, int width)
+{
+    char text[640];
+    RECT units = {0, 0, 0, 8}, box = {0, 0, 0, 0};
+    HWND control = GetDlgItem(dialog, id);
+    HDC dc = GetDC(control);
+    HFONT font = (HFONT)SendMessageA(control, WM_GETFONT, 0, 0), old = NULL;
+    units.right = width;
+    MapDialogRect(dialog, &units);
+    GetDlgItemTextA(dialog, id, text, sizeof text);
+    if (!dc)
+        return 40;
+    if (font)
+        old = (HFONT)SelectObject(dc, font);
+    box.right = units.right;
+    DrawTextA(dc, text, -1, &box, DT_CALCRECT | DT_WORDBREAK | DT_CENTER | DT_NOPREFIX);
+    if (old)
+        SelectObject(dc, old);
+    ReleaseDC(control, dc);
+    return units.bottom > 0 ? (box.bottom * 8 + units.bottom - 1) / units.bottom : 40;
+}
+
+/* The General tab: each experience's button centred, its text under it, and the group round
+ * them, as much room below the last text as above the first button (the director, 2026-12-01) */
+static void layout_general(HWND dialog)
+{
+    int y = 104, h;
+    place(dialog, IDC_PERIOD, 107, y, 110, 20);
+    y += 24;
+    h = text_height(dialog, IDC_PERIOD_TEXT, 288);
+    place(dialog, IDC_PERIOD_TEXT, 18, y, 288, h);
+    y += h + 12;
+    place(dialog, IDC_MODERN, 107, y, 110, 20);
+    y += 24;
+    h = text_height(dialog, IDC_MODERN_TEXT, 288);
+    place(dialog, IDC_MODERN_TEXT, 18, y, 288, h);
+    y += h;
+    /* the frame's line is drawn about 4 units below the group's top, so 10 above the button */
+    place(dialog, IDC_DEFAULTS_GROUP, 12, 94, 300, y + 6 - 94);
+}
+
 /* every tab's places for the chosen experience, then the page shown again */
 static void layout_all(HWND dialog)
 {
+    layout_general(dialog);
     layout_display(dialog);
     layout_renderer(dialog);
     layout_data(dialog);
@@ -755,14 +810,15 @@ static int wide_screen(void)
 }
 
 /* The Modern renderer's window (cnc-ddraw's), the largest that fits 85% of the desktop's work
- * area: 4:3, or with wide (native widescreen) the screen's shape (the director, 2026-12-01: the
- * window's shape follows Native widescreen), a multiple of 16 wide as the races are. A
- * window_scale of 1 to 8 in BRRFIX.INI (set by hand; the launcher no longer offers it) is that
- * multiple of 640x480 instead. */
+ * area, so that races at Full and Half are enlarged by whole numbers (the director, 2026-12-01:
+ * the game first): 4:3, a multiple of 32 wide (1216x912 at 1080p); or with wide (native
+ * widescreen) the screen's shape, as near as a multiple of 32 wide allows, and a multiple of 200
+ * tall, so the menus are whole numbers too (1408x800 at 1080p). A window_scale of 1 to 8 in
+ * BRRFIX.INI (set by hand; the launcher no longer offers it) is that multiple of 640x480. */
 static void modern_window_size(int wide, int *w, int *h)
 {
     char v[16];
-    int sw = wide ? GetSystemMetrics(SM_CXSCREEN) : 4, sh = wide ? GetSystemMetrics(SM_CYSCREEN) : 3, ww, hh;
+    int sw = GetSystemMetrics(SM_CXSCREEN), sh = GetSystemMetrics(SM_CYSCREEN), most_w, most_h, ww, hh;
     RECT work;
     ini_get(brrfix_ini, "display", "window_scale", DEFAULT_DISPLAY_WINDOW_SCALE, v, sizeof v);
     if (v[0] >= '1' && v[0] <= '8' && !v[1]) {
@@ -770,15 +826,21 @@ static void modern_window_size(int wide, int *w, int *h)
         *h = 480 * (v[0] - '0');
         return;
     }
-    if (sw <= 0 || sh <= 0)
-        sw = 4, sh = 3;
     SystemParametersInfoA(SPI_GETWORKAREA, 0, &work, 0);
-    hh = (work.bottom - work.top) * 85 / 100;
-    ww = (work.right - work.left) * 85 / 100;
-    if (hh * sw / sh < ww)
-        ww = hh * sw / sh;
-    ww &= ~15;
-    hh = ww * sh / sw;
+    most_w = (work.right - work.left) * 85 / 100;
+    most_h = (work.bottom - work.top) * 85 / 100;
+    ww = hh = 0;
+    if (wide && sw > 0 && sh > 0)
+        for (hh = most_h / 200 * 200; hh >= 600; hh -= 200) {
+            ww = (hh * sw / sh + 16) & ~31;
+            if (ww <= most_w)
+                break;
+        }
+    if (hh < 600) {  /* 4:3 (or too small for a wide one) */
+        ww = most_h * 4 / 3 < most_w ? most_h * 4 / 3 : most_w;
+        ww &= ~31;
+        hh = ww * 3 / 4;
+    }
     if (ww < 640 || hh < 480) {
         ww = 640;
         hh = 480;
@@ -816,7 +878,7 @@ static void race_size(int area_w, int area_h, int part, int wide, int *w, int *h
  * the screen's (or the window's) own height, then at half, a quarter and an eighth of it, at the
  * screen's shape with Native widescreen ticked or else 4:3 (1920x1080 (Full), 960x540 (Half) on
  * 1080p; 1440x1080, 720x540 in 4:3), while bigger than 640x480 and not 640x480 itself; then the
- * 1996 Low and High, which are all the 1996 experience has. want is chosen, or else the nearest
+ * 1996 High and Low, which are all the 1996 experience has. want is chosen, or else the nearest
  * Max size by its rows, or else High. */
 static void fill_resolutions(HWND dialog, int want)
 {
@@ -848,7 +910,9 @@ static void fill_resolutions(HWND dialog, int want)
             }
         }
     }
-    for (i = 0; resolutions[i].label; i++) {
+    for (i = 0; resolutions[i].label; i++)
+        ;
+    while (i-- > 0) {  /* High above Low: the whole list largest first (the director, 2026-12-01) */
         LRESULT item = SendMessageA(box, CB_ADDSTRING, 0, (LPARAM)resolutions[i].label);
         SendMessageA(box, CB_SETITEMDATA, (WPARAM)item, !lstrcmpiA(resolutions[i].value, "low") ? RES_LOW : RES_HIGH);
         if ((want == RES_LOW) == !lstrcmpiA(resolutions[i].value, "low") && (want <= RES_HIGH || chosen_item < 0))
@@ -873,6 +937,49 @@ static int native_widescreen(HWND dialog)
 {
     return new_renderer(dialog) && checked(dialog, IDC_WIDESCREEN) && chosen_resolution(dialog) > RES_MAX
         && wide_screen();
+}
+
+/* The display's refresh rate now, or 0 if Windows doesn't say (Windows 95 may answer 0 or 1,
+ * "the hardware's default") */
+static int refresh_rate(void)
+{
+    DEVMODEA mode;
+    memset(&mode, 0, sizeof mode);
+    mode.dmSize = sizeof mode;
+    if (!EnumDisplaySettingsA(NULL, ENUM_CURRENT_SETTINGS, &mode) || mode.dmDisplayFrequency <= 1)
+        return 0;
+    return (int)mode.dmDisplayFrequency;
+}
+
+/* The Target box (Framerate cap until 2026-12-01): Display rate, Unlocked and the rates up to the
+ * display's refresh rate, where Windows says what it is (the director: none above it). A rate
+ * not offered shows as Display rate. Each item's data is its place in frame_limits. */
+static void fill_frame_limits(HWND dialog, const char *value)
+{
+    HWND box = GetDlgItem(dialog, IDC_FRAMES);
+    int i, chosen_item = 0, refresh = refresh_rate();
+    SendMessageA(box, CB_RESETCONTENT, 0, 0);
+    for (i = 0; frame_limits[i].label; i++) {
+        const char *v = frame_limits[i].value;
+        int rate = 0;
+        LRESULT item;
+        while (*v >= '0' && *v <= '9')
+            rate = rate * 10 + *v++ - '0';
+        if (refresh && rate > refresh)
+            continue;
+        item = SendMessageA(box, CB_ADDSTRING, 0, (LPARAM)frame_limits[i].label);
+        SendMessageA(box, CB_SETITEMDATA, (WPARAM)item, i);
+        if (!lstrcmpiA(frame_limits[i].value, value))
+            chosen_item = (int)item;
+    }
+    SendMessageA(box, CB_SETCURSEL, (WPARAM)chosen_item, 0);
+}
+
+static const char *chosen_frame_limit(HWND dialog)
+{
+    LRESULT item = SendDlgItemMessageA(dialog, IDC_FRAMES, CB_GETCURSEL, 0, 0);
+    return item >= 0 ? frame_limits[SendDlgItemMessageA(dialog, IDC_FRAMES, CB_GETITEMDATA, (WPARAM)item, 0)].value
+                     : frame_limits[0].value;
 }
 
 /* Grey out what the other choices make irrelevant, and lay the tabs out for the experience */
@@ -908,7 +1015,7 @@ static void update_enabled(HWND dialog)
     enable(dialog, IDC_INTERP_CURVE, checked(dialog, IDC_INTERP));
     /* pacing needs a frame rate to keep to (clock.c: unlocked, frames go as they come) */
     {
-        int capped = lstrcmpiA(chosen(dialog, IDC_FRAMES, frame_limits), "0") != 0;
+        int capped = lstrcmpiA(chosen_frame_limit(dialog), "0") != 0;
         enable(dialog, IDC_PACE_LABEL, capped);
         enable(dialog, IDC_PACE, capped);
     }
@@ -1011,8 +1118,8 @@ static const struct { int id; const char *text; } tips[] = {
     {IDC_INTERP, "Draws the vehicles and the camera between the game's 35 physics steps a second, for smooth motion."},
     {IDC_INTERP_CURVE, "With interpolation: vehicles and the camera follow a smooth curve through the physics steps, so their speed changes gradually instead of 35 times a second."},
     {IDC_SMOOTHING, "Softens the camera's movement further, on top of interpolation. Not needed for the stutter fix."},
-    {IDC_FRAMES, "The most pictures drawn a second: Unlocked, as many as your PC can. The game itself runs at the "
-                 "same speed whatever you choose."},
+    {IDC_FRAMES, "The most pictures drawn a second: Display rate, your screen's refresh rate (the default, and with "
+                 "Pacing the steadiest); Unlocked, as many as your PC can. The game runs at the same speed either way."},
     {IDC_VSYNC, "Waits for the screen's refresh before each picture: no tearing, slightly more input lag."},
     {IDC_DISTANCE_VOL, "Other vehicles' sounds fade with distance, as the game meant (on Windows every sound "
                        "played almost at full volume); also gives the game's effects volume its full range."},
@@ -1060,7 +1167,7 @@ static const struct { int id; const char *text; } tips[] = {
                   "them all (up to 9); 1 turns it off. The picture is the same either way (see Help)."},
     {IDC_FRAME_DISPLAY, "Shows the frame rate in the picture's bottom right corner, or the frame rate and a graph of "
                         "the last frames' times, split into what took them (see Help)."},
-    {IDC_PACE, "With a Framerate cap. Automatic: When shown while your PC keeps up, Frame start while it doesn't. "
+    {IDC_PACE, "With a Target. Automatic: When shown while your PC keeps up, Frame start while it doesn't. "
                "When shown: each picture worked out for the moment it's handed to the screen. Frame start: as before."},
     {IDC_RELEASES, "Opens github.com/reeshub/brrfix/releases in your web browser, to see if there's a newer version."},
     {IDC_CHECK_UPDATES, "Each time this window opens, ask GitHub whether a newer Big Red Launcher is out, and say so "
@@ -1239,6 +1346,7 @@ static void load(HWND dialog, int defaults)
         preset_of[1] = preset_index(GET(f, "display", "modern_scaling", PRESET_MODERN), PRESET_MODERN);
         shown_fresh = -1;  /* update_enabled fills the boxes with the chosen renderer's */
     }
+    fill_frame_limits(dialog, GET(f, "clock", "frame_limit", DEFAULT(CLOCK_FRAME_LIMIT)));
     if (windows_9x || defaults)
         check(dialog, IDC_VSYNC, defaults ? 0 : ini_flag("clock", "vsync", 0));
     else {  /* with cnc-ddraw, vsync is its setting */
@@ -1304,6 +1412,7 @@ static void save(HWND dialog)
     ini_set(brrfix_ini, "music", "folder", text[0] ? text : DEFAULT_MUSIC_FOLDER);
     ini_set(brrfix_ini, "controller", "still_titles", checked(dialog, IDC_MENU_TITLES) ? "1" : "0");
     ini_set(brrfix_ini, "sound", "channels", chosen(dialog, IDC_CHANNELS, channel_counts));
+    ini_set(brrfix_ini, "clock", "frame_limit", chosen_frame_limit(dialog));
     if (windows_9x)
         ini_set(brrfix_ini, "clock", "vsync", checked(dialog, IDC_VSYNC) ? "1" : "0");
     else {
@@ -1579,9 +1688,11 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
                 hide_for_good(dialog, pad_controls[i]);
             /* the note in a group of two rows under Players (menu navigation, which works with a
              * 1996 joystick too, is on the Menus tab) */
-            place(dialog, IDC_PAD_GROUP, 12, 58, 300, 44);
+            place(dialog, IDC_PAD_GROUP, 12, 62, 300, 44);
         } else
             hide_for_good(dialog, IDC_PAD_NOTE);
+        if (!vsync_shown())
+            hide_for_good(dialog, IDC_VSYNC);
         /* under Proton, Steam Input sets up controllers */
         if (GetEnvironmentVariableA("STEAM_COMPAT_DATA_PATH", steam, sizeof steam))
             hide_for_good(dialog, IDC_JOYCPL);

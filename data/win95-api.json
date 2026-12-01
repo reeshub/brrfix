@@ -18,6 +18,7 @@
    "GetObjectA",
    "GetStockObject",
    "PatBlt",
+   "SelectObject",
    "SetDIBitsToDevice",
    "SetStretchBltMode",
    "StretchDIBits"
@@ -130,8 +131,10 @@
    "DestroyWindow",
    "DialogBoxParamA",
    "DispatchMessageA",
+   "DrawTextA",
    "EnableWindow",
    "EndDialog",
+   "EnumDisplaySettingsA",
    "GetAsyncKeyState",
    "GetClassLongA",
    "GetCursorPos",

@@ -54,7 +54,7 @@ and start with its settings):
   optional modern controller support. Did I mention that everything is
   optional? The game is drawn as in 1996, by the original renderer: full screen
   at the game's low resolution (320x200), with interpolation on and the
-  framerate cap at the display rate.
+  Target at the display rate.
 - **Modern experience:** overhauled for the 21st Century. An extensive suite of
   modern quality of life improvements, while still preserving the soul of the
   game. Expands and extends the original menu code and Virtek 3D rendering
@@ -102,8 +102,10 @@ Choices marked **(1996)** are the game's own, as it was in 1996.
 
 - **Full screen** (the default): the game fills the screen, without asking.
 - **Windowed:** with the Modern experience, a plain window (no menu bar) that
-  cnc-ddraw draws, the largest that fits in 85% of your screen: 4:3, or with
-  Native widescreen your screen's own shape (1632x918 on a 1080p screen);
+  cnc-ddraw draws, the largest that fits in 85% of your screen, sized so the
+  races at Full and Half are enlarged by whole numbers: 4:3 (1216x912 on a
+  1080p screen), or with Native widescreen about your screen's shape and a
+  multiple of 200 rows tall, so the menus are whole numbers too (1408x800);
   press **Alt+Enter** to switch it to full screen and back. With the 1996 experience, the game's own 1996 window, with its menu bar
   (About, Modes, Language), as on a Windows 95 desktop, at the game's own size.
 
@@ -131,7 +133,7 @@ are 4:3 at that height (in brackets here, for a 1080p screen):
   (720x540), 1280x720 on 1440p, 1920x1080 on 4K.
 - **Quarter, Eighth:** a quarter (or an eighth) each way, chunkier and quicker
   still: 960x540 on 4K.
-- **Low (320x200) (1996)** and **High (640x480) (1996)**, as below.
+- **High (640x480) (1996)** and **Low (320x200) (1996)**, as below.
 
 Only sizes bigger than 640x480 are listed (and not 640x480 itself, which is
 High), so a 1080p screen offers Full and Half, a 4K screen Full, Half and
@@ -186,20 +188,29 @@ Ticking it sets Scaling aspect (below) to Square, which it needs; unticking it
 sets 4:3, so the menus have the 1996 monitor's shape too (you can still change
 that).
 
+The menus are always enlarged by whole numbers, as large as fits. Where your
+screen's height isn't a multiple of 200 (1080, 1440), that leaves a band above
+and below the menu (40 rows at 1080p); with Widescreen menu backgrounds (Menus
+tab) each menu's background picture fills it, as it fills the sides, so the
+picture is exact and fills the screen.
+
 ### Frame rate
 
-**Framerate cap**
+**Target**
 
-The most pictures drawn each second. "Unlocked" (the Modern experience's
-default) draws as many as your PC can. "Display rate" (the 1996 experience's)
-matches your screen's refresh rate. The game itself runs at the same speed
-whatever you choose.
+The most pictures drawn each second. **Display rate** (the default) matches
+your screen's refresh rate: cnc-ddraw shows at most one picture a refresh, so
+more would be thrown away, and with Pacing (Advanced tab) the pictures come at
+steady moments. **Unlocked** draws as many as your PC can. Fixed rates above
+your screen's refresh rate aren't offered, when Windows says what it is. The
+game itself runs at the same speed whatever you choose.
 
-**Vsync**
+**Vsync** (Windows 95, 98 and ME only)
 
 Waits for the screen to finish each refresh before showing the next picture,
 so there are no horizontal tears when the camera turns. It can add a little
-input lag.
+input lag. Elsewhere cnc-ddraw already waits for each refresh, and the desktop
+prevents tearing, so it isn't shown.
 
 ### Scaling (cnc-ddraw)
 
@@ -973,13 +984,13 @@ A small display in the picture's bottom right corner, in menus and races:
 
 - **Off** (the default).
 - **Frame rate:** the pictures shown each second, worked out twice a second.
-  With the Framerate cap at Display rate it should sit at your screen's
+  With the Target at Display rate it should sit at your screen's
   refresh rate; if it's lower, your PC can't draw the races that fast (a
   smaller Resolution on the Display tab helps most).
 - **Frame rate and graph:** the frame rate, the average time between
   pictures in milliseconds, and a graph of the last 64 pictures. Each is a
   column as tall as the time from the picture before it; the dotted line is
-  the time one picture should take at the Framerate cap (the graph's top is
+  the time one picture should take at the Target (the graph's top is
   twice that, or more when pictures take longer). Each column is split, from
   the bottom, into what took the time:
   - **T** (blue): the game's ticks, its physics and computer drivers (races
@@ -989,12 +1000,12 @@ A small display in the picture's bottom right corner, in menus and races:
     sky, the shading, the race dashboard);
   - **P** (red): presenting, handing the picture to the screen;
   - **-** (grey): everything else (the menus' own work, for one);
-  - **W** (dark grey): waiting, as the Framerate cap holds the game back.
+  - **W** (dark grey): waiting, as the Target holds the game back.
 
   So a column reaching the dotted line with dark grey at its top is a picture
   that was ready in time; a column taller than the line came late.
 
-**Pacing** (with a Framerate cap)
+**Pacing** (with a Target)
 
 When the game works out where everything is for each picture:
 
@@ -1009,12 +1020,11 @@ When the game works out where everything is for each picture:
   rate, the screen's own refresh, measured where Windows can measure it), the
   game works out and draws the picture, and the launcher hands it over at its
   moment. Motion should be steadier, as every picture shows the moment it's
-  seen, while your PC keeps up with the Framerate cap; when it can't, motion
+  seen, while your PC keeps up with the Target; when it can't, motion
   is less steady than with Frame start.
 
-Pacing needs a frame rate to keep to, so with the Framerate cap Unlocked (the
-Modern experience's default) pictures are paced from their start, and Pacing
-is greyed out. The physics, and how fast the game runs, are the same either
+Pacing needs a frame rate to keep to, so with the Target Unlocked pictures
+are paced from their start, and Pacing is greyed out. The physics, and how fast the game runs, are the same either
 way.
 
 ### DOS executable
