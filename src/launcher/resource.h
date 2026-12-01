@@ -66,7 +66,7 @@
 #define IDC_GROUND_LIGHT 1334
 #define IDC_GROUND_SHADOWS 1335
 #define IDC_CONTRAST     1336  /* "Increase colour depth" (the Display tab's Enhanced contrast until 2026-12-01) */
-#define IDC_BILLBOARDS   1337  /* "Plain billboard bases" ([display] billboard_bases) */
+#define IDC_BILLBOARDS   1337  /* "Billboard face lighting" ([display] billboard_bases; "Plain billboard bases" until 2026-12-01) */
 
 /* Audio */
 #define IDC_PAGE_AUDIO   1400

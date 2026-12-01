@@ -251,10 +251,10 @@ each:
 ## Renderer
 
 How the race world and the pictures are drawn. With the 1996 experience (and
-on Windows 95, 98 and ME) only Camera Smoothness and Reinstate colour
+on Windows 95, 98 and ME) only Camera smoothness and Reinstate colour
 animation are here.
 
-### Camera Smoothness
+### Camera smoothness
 
 **Interpolation**
 
@@ -409,16 +409,6 @@ shows in the middle of the screen, in the menus' own shimmering letters, at
 the dashboard's size, with the race darkened behind it (and the same for END
 RACE?: see Pausing and ending a race, under Controller).
 
-**Plain billboard bases** (on by default)
-
-The trackside billboards stand on a grey panel. In 1996 the game never gave
-the billboards' corners a direction to light them from, so close up the panel
-showed a gradient from light to dark that followed nothing in the scene (with
-Smooth object lighting, it shows at every distance). Ticked, the panel is one
-dark grey, as it looks where it faces away from the sun, and the billboards
-are lit by face, as the Arctic's always were. Untick it for the game's own
-look.
-
 ### Engine fixes
 
 The 1996 3D engine's own faults, which show more at today's resolutions and
@@ -487,6 +477,16 @@ Four tracks cycle some of their colours: Hawaii, Italy, Venus and Spain. The
 DOS version does it; the Windows version lost it, as the code that did it was
 left uncalled. Ticked, those colours move again, at the DOS version's speed,
 while the race runs (they stop when you pause, as in DOS).
+
+**Billboard face lighting**
+
+The trackside billboards stand on a grey panel. In 1996 the game never gave
+the billboards' corners a direction to light them from, so close up the panel
+showed a gradient from light to dark that followed nothing in the scene (with
+Smooth object lighting, it shows at every distance). The developers fixed it on
+one track, the Arctic, by lighting its billboards by face. Ticked, every
+track's billboards are lit by face, and the panel is one dark grey, as it looks
+where it faces away from the sun.
 
 ## Data
 

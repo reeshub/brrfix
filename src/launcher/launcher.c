@@ -593,7 +593,7 @@ static void layout_display(HWND dialog)
     place(dialog, IDC_PRESET, 222, y + 12, 84, 80);
 }
 
-/* The Renderer tab: Camera Smoothness (launcher.rc places it), then the Modern experience's
+/* The Renderer tab: Camera smoothness (launcher.rc places it), then the Modern experience's
  * Engine enhancements (its six boxes of choices, then its tick boxes) and Engine fixes (the 1996
  * experience: only its colour animation); in two equal halves (the director, 2026-12-01) */
 #define RENDERER_RIGHT 164
@@ -603,17 +603,18 @@ static void layout_renderer(HWND dialog)
     int y;
     grid_start(&g, dialog, 62);
     g.right = RENDERER_RIGHT;
+    /* the right column's labels as wide as Camera smoothness's Extra smoothing, so its boxes
+     * line up under that one (launcher.rc: 226) */
     grid_combo(&g, IDC_DRAWDIST_LABEL, IDC_DRAWDIST, 48, 92, 60);
-    grid_combo(&g, IDC_LIGHTING_LABEL, IDC_LIGHTING, 50, 90, 60);
+    grid_combo(&g, IDC_LIGHTING_LABEL, IDC_LIGHTING, 60, 80, 60);
     grid_combo(&g, IDC_TEXTURES_LABEL, IDC_TEXTURES, 48, 92, 60);
-    grid_combo(&g, IDC_DETAIL_LABEL, IDC_DETAIL, 50, 90, 60);
+    grid_combo(&g, IDC_DETAIL_LABEL, IDC_DETAIL, 60, 80, 60);
     grid_combo(&g, IDC_FOG_COLOUR_LABEL, IDC_FOG_COLOUR, 48, 92, 60);
-    grid_combo(&g, IDC_HUDSIZE_LABEL, IDC_HUDSIZE, 50, 90, 60);
+    grid_combo(&g, IDC_HUDSIZE_LABEL, IDC_HUDSIZE, 60, 80, 60);
     grid_check(&g, IDC_GROUND_LIGHT, 0);
     grid_check(&g, IDC_GROUND_SHADOWS, 0);
     grid_check(&g, IDC_SORT_FOOT, 0);
     grid_check(&g, IDC_CONTRAST, 0);
-    grid_check(&g, IDC_BILLBOARDS, 0);
     y = grid_end(&g, IDC_WORLD_GROUP);
     grid_start(&g, dialog, y);
     g.right = RENDERER_RIGHT;
@@ -624,6 +625,7 @@ static void layout_renderer(HWND dialog)
     grid_check(&g, IDC_DATA_TUNNEL_JOIN, 0);
     grid_check(&g, IDC_DATA_TUNNEL_ORDER, 0);
     grid_check(&g, IDC_COLOUR_ANIM, 0);
+    grid_check(&g, IDC_BILLBOARDS, 0);
     grid_end(&g, IDC_FIXES_GROUP);
 }
 
@@ -1073,9 +1075,9 @@ static const struct { int id; const char *text; } tips[] = {
                     "its top (or top and bottom) cropped; off: the menus 4:3 with black bars."},
     {IDC_GROUND_PERSP, "Ground textures drawn the same way at every distance: the game switched method 4 squares away, "
                        "so banks beside the road twitched as you came near."},
-    {IDC_BILLBOARDS, "The grey panel under the trackside billboards in one dark grey, as where it faces away from the "
-                     "sun, and the billboards lit by face, as the Arctic's always were. Off: lit from corners the game never "
-                     "gave a light direction, so the panel shows a gradient."},
+    {IDC_BILLBOARDS, "The trackside billboards lit by face, as the developers did on the Arctic's: their grey panel "
+                     "one dark grey, as where it faces away from the sun. Off: lit from corners the game never gave a light "
+                     "direction, so the panel shows a gradient."},
     {IDC_SORT_FOOT, "Objects put in drawing order by their footprint, not their height, so trees and buildings stop "
                     "showing through the hills in front of them."},
     {IDC_CLOSE_GAPS, "Pieces the track designers placed a hair apart (Italy's tunnels, the start's billboards) drawn "

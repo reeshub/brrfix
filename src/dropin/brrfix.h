@@ -219,7 +219,7 @@ void brr_hook_demo_courses(void);          /* thunks.asm: site demo_courses */  
 /* patch.c */
 void brr_patch_all(void);
 void __cdecl brr_content_model(uint8_t *data);  /* content patches on a .3DW model as it loads */
-/* billboard.c: plain billboard bases */
+/* billboard.c: billboard face lighting */
 int brr_billboard_wanted(void);
 void brr_billboard_loaded(const uint8_t *data);    /* a model before model_link */
 void __cdecl brr_billboard_linked(uint8_t *data);  /* and after it */

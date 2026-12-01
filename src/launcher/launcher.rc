@@ -64,11 +64,11 @@ BEGIN
     LTEXT           "Scalin&g:", IDC_PRESET_LABEL, 180, 100, 40, 8
     COMBOBOX        IDC_PRESET, 222, 98, 84, 80, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
 
-    /* Renderer (launcher.c, layout_renderer: the 1996 experience shows Camera Smoothness and
+    /* Renderer (launcher.c, layout_renderer: the 1996 experience shows Camera smoothness and
      * Engine fixes' colour animation) */
-    GROUPBOX        "Camera Smoothness", IDC_SMOOTH_GROUP, 12, 24, 300, 34
-    AUTOCHECKBOX    "&Interpolation", IDC_INTERP, 18, 36, 64, 10, WS_TABSTOP
-    AUTOCHECKBOX    "Cur&ved motion", IDC_INTERP_CURVE, 86, 36, 76, 10, WS_TABSTOP
+    GROUPBOX        "Camera smoothness", IDC_SMOOTH_GROUP, 12, 24, 300, 34
+    AUTOCHECKBOX    "&Interpolation", IDC_INTERP, 18, 37, 64, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Cur&ved motion", IDC_INTERP_CURVE, 86, 37, 76, 10, WS_TABSTOP
     LTEXT           "Extra smoot&hing:", IDC_SMOOTHING_LABEL, 164, 38, 60, 8
     COMBOBOX        IDC_SMOOTHING, 226, 36, 80, 70, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
     GROUPBOX        "Engine enhancements", IDC_WORLD_GROUP, 12, 58, 300, 100
@@ -88,7 +88,6 @@ BEGIN
     AUTOCHECKBOX    "I&ncrease colour depth", IDC_CONTRAST, 180, 126, 126, 10, WS_TABSTOP
     LTEXT           "HUD si&ze:", IDC_HUDSIZE_LABEL, 18, 142, 48, 8
     COMBOBOX        IDC_HUDSIZE, 68, 140, 94, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
-    AUTOCHECKBOX    "&Plain billboard bases", IDC_BILLBOARDS, 180, 142, 126, 10, WS_TABSTOP
     /* one group since 2026-11-30 (the director: the experimental ones playtested; Horizon
      * culling no longer offered, its setting still read from BRRFIX.INI) */
     GROUPBOX        "Engine fixes", IDC_FIXES_GROUP, 12, 162, 300, 72
@@ -99,6 +98,7 @@ BEGIN
     AUTOCHECKBOX    "Join t&unnel sections", IDC_DATA_TUNNEL_JOIN, 18, 202, 144, 10, WS_TABSTOP
     AUTOCHECKBOX    "Tunnel draw o&rder", IDC_DATA_TUNNEL_ORDER, 180, 202, 126, 10, WS_TABSTOP
     AUTOCHECKBOX    "Reinstate colour &animation", IDC_COLOUR_ANIM, 18, 216, 144, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Billboard &face lighting", IDC_BILLBOARDS, 180, 216, 126, 10, WS_TABSTOP
 
     /* Audio */
     GROUPBOX        "Music", IDC_PAGE_AUDIO, 12, 24, 300, 72

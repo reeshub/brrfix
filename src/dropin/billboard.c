@@ -1,5 +1,5 @@
-/* Plain billboard bases ([display] billboard_bases=1, the default; the Modern renderer; the
- * launcher's Renderer tab, Engine enhancements; the director, 2026-12-01: "The gradient
+/* Billboard face lighting ([display] billboard_bases=1, the default; the Modern renderer; the
+ * launcher's Renderer tab, Engine fixes ("Plain billboard bases" under Engine enhancements at first); the director, 2026-12-01: "The gradient
  * underneath the trackside billboards has always looked "off" to me ... replace all of the bottom
  * part underneath these billboards with the dark grey").
  *
