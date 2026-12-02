@@ -101,7 +101,7 @@ Patching on a DOS PC (or a Windows 95/98/ME MS-DOS Prompt)
    seconds in DOSBox at a 486's speed).
 3. BRRPATCH then starts the game for you (later, start it as usual, with
    RACING). The main menu shows the patch at the bottom right, for example
-   "V2.25R F0.1 CIARV": patch 0.1 with the Camera, Interpolation, fine Angles,
+   "V2.25R F1.0 CIARV": patch 1.0 with the Camera, Interpolation, fine Angles,
    Roll and retrace (V) fixes on, and "35" after them if you said N to the
    short catch-up. (The game itself said V2.24 even after the official v2.25
    update; the patch shows V2.25.) Its credits line at the top includes
