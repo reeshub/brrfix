@@ -67,9 +67,10 @@ static int rule(int fix, int *known)
     case FIX_distance_volume: return cfg.distance_volume;  /* both renderers */
     case FIX_stereo_pan: return cfg.stereo_pan;
     case FIX_sound_channels: return cfg.sound_channels > 8;
+    case FIX_quiet_intros: return cfg.quiet_intros;
     case FIX_distance_volume_order: return cfg.distance_volume || cfg.debug_sound_log;  /* the hook carries the sound log too */
     /* its cover assumes close_gaps' exact edges: the game's could fall short by pixels */
-    case FIX_display_list: return brr_horizon_wanted() || brr_fix_on(FIX_fog) == 1 || brr_billboard_wanted();  /* horizon culling, the fog, the billboards */
+    case FIX_display_list: return brr_horizon_wanted() || brr_fix_on(FIX_fog) == 1 || brr_flat_wanted();  /* horizon culling, the fog, the flat objects */
     /* distance fog (fog.c): full colour's */
     case FIX_fog: return (cfg.fog || cfg.ground_lighting) && brr_full_colour;  /* the ground's pass (fog.c): the fog, ground lighting */
     case FIX_object_shading: return cfg.object_shading && brr_renderer_active;
@@ -93,7 +94,7 @@ static int rule(int fix, int *known)
     /* both renderers (and Windows 95, 98 and ME): broken 3D models that can crash the game, corrected
      * as they load ([data] model_fixes, the Data tab, on by default) */
     case FIX_content: return cfg.data_model_fixes;
-    case FIX_model_link: return cfg.data_model_fixes || brr_billboard_wanted();  /* the content patches' and the billboards' hook */
+    case FIX_model_link: return cfg.data_model_fixes || brr_flat_wanted();  /* the content patches' and the flat objects' hook */
     /* the Modern renderer's safety net: polygons the game's near clipper would hang or crash on (nearclip.c) */
     case FIX_near_clip: return brr_renderer_active;
     case FIX_demo_length: return cfg.debug_demo_ticks > 0;  /* tests: a longer attract demo */

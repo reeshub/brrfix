@@ -391,7 +391,7 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_CLOSE_GAPS:
     case IDC_GROUND_LIGHT:
     case IDC_GROUND_SHADOWS:
-    case IDC_BILLBOARDS:
+    case IDC_FLAT_OBJECTS:
     case IDC_DATA_GAPS:
     case IDC_DATA_COLLISION:
     case IDC_DATA_SKIES:
@@ -634,7 +634,7 @@ static void layout_renderer(HWND dialog)
     grid_check(&g, IDC_DATA_TUNNEL_JOIN, 0);
     grid_check(&g, IDC_DATA_TUNNEL_ORDER, 0);
     grid_check(&g, IDC_COLOUR_ANIM, 0);
-    grid_check(&g, IDC_BILLBOARDS, 0);
+    grid_check(&g, IDC_FLAT_OBJECTS, 0);
     grid_end(&g, IDC_FIXES_GROUP);
 }
 
@@ -1084,9 +1084,9 @@ static const struct { int id; const char *text; } tips[] = {
                     "its top (or top and bottom) cropped; off: the menus 4:3 with black bars."},
     {IDC_GROUND_PERSP, "Ground textures drawn the same way at every distance: the game switched method 4 squares away, "
                        "so banks beside the road twitched as you came near."},
-    {IDC_BILLBOARDS, "The trackside billboards lit by face, as the developers did on the Arctic's: their grey panel "
-                     "one dark grey, as where it faces away from the sun. Off: lit from corners the game never gave a light "
-                     "direction, so the panel shows a gradient."},
+    {IDC_FLAT_OBJECTS, "Flat objects drawn from both sides (billboards, fences, signs, flags, banners, leaves) lit by "
+                       "face, as the developers lit the Arctic's billboards, and the billboards' grey panel one dark grey. "
+                       "Off: lit from corners the game never gave a light direction, so they show gradients."},
     {IDC_SORT_FOOT, "Objects put in drawing order by their footprint, not their height, so trees and buildings stop "
                     "showing through the hills in front of them."},
     {IDC_CLOSE_GAPS, "Pieces the track designers placed a hair apart (Italy's tunnels, the start's billboards) drawn "
@@ -1177,6 +1177,8 @@ static const struct { int id; const char *text; } tips[] = {
                      "at the menus' own 320x200."},
     {IDC_RESULTS_SCALE, "The results screen's six vehicles drawn to one scale, so a Beetle is bigger than a Mini, as in "
                         "a race; off: each fills its place, as in 1996."},
+    {IDC_QUIET_INTROS, "While a course's spoken introduction plays (commentary on), the menus' sound effects are held "
+                       "back and any playing fade out; they're back once it ends."},
     {IDC_MENU_ANIM, "Inverted: only the selected item animates. Original-ish: the selected item stops animating, the rest animate."},
     {IDC_MENU_TITLES, "Hold the menus' headings still. Ticked with Inverted, unticked with Original-ish; your choice either way. "
                       "The name, globe, vehicle, driver, logo and recording screens keep theirs animated."},

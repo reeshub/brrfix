@@ -126,3 +126,149 @@ void __cdecl brr_sound_debug(const int32_t *frame)
                 (long)frame[7 + i], (long)right, (long)ahead);
     }
 }
+
+/* ---- Quiet course introductions ([sound] quiet_intros, the director, 2026-12-02: "while it's
+ * playing I think we should stop all other menu audio") ----
+ * With commentary on, the course screen (track_select_enter 0x40B968) asks for a fade to the
+ * course's spoken introduction, a short CD track (12-29, 33-38), then its music:
+ * cd_audio_fade_to (0x40A1C0) sets the next track to the introduction and the loop track to the
+ * music, and cd_audio_poll (0x40A048) plays the loop track once the introduction ends. No other
+ * call makes the two differ (cd_audio_switch_track sets both), so the introduction is under way
+ * from that fade until the music starts: while the fade's next track (state 1) or the track
+ * playing (state 3) isn't the loop track. The game's own state, so it holds with a real CD and
+ * with ripped tracks alike; it ends by itself when the music moves on (the race's start, or
+ * leaving the screen, switch tracks).
+ * Meanwhile, away from races, sound_play_sample (0x415A28: every menu sound, and our click) plays
+ * nothing (site sound_play_entry, thunks.asm brr_hook_sound_play), and whatever effects were
+ * playing as it began (the OK that chose the course, with commentary a voice clip) fade out over
+ * 10 ticks (a seventh of a second) and stop. */
+#define CD_ENABLED     (*(volatile int32_t *)G_cd_audio_enabled)
+#define CD_STATE       (*(volatile int32_t *)G_cd_audio_state)
+#define CD_TRACK       (*(volatile int32_t *)G_cd_audio_track)
+#define CD_NEXT_TRACK  (*(volatile int32_t *)G_cd_audio_next_track)
+#define CD_LOOP_TRACK  (*(volatile int32_t *)G_cd_audio_loop_track)
+#define SOUND_SCREEN   (*(volatile uint16_t *)G_screen_current)
+#define DS_READY_NOW   (*(volatile uint8_t *)G_ds_ready)
+#define FADE_TICKS     10
+#define FADE_DEPTH     4000   /* hundredths of a dB the fade goes down before the stop */
+/* IDirectSoundBuffer's methods, by vtable slot (dsound.h) */
+#define DSB_GET_VOLUME 6
+#define DSB_GET_STATUS 9
+#define DSB_SET_VOLUME 15
+#define DSB_STOP       18
+#define DSB_PLAYING    1u
+typedef HRESULT (WINAPI *dsb_get_fn)(void *self, LONG *value);
+typedef HRESULT (WINAPI *dsb_status_fn)(void *self, DWORD *status);
+typedef HRESULT (WINAPI *dsb_set_fn)(void *self, LONG value);
+typedef HRESULT (WINAPI *dsb_stop_fn)(void *self);
+#define DSB_METHOD(buffer, slot) ((*(void ***)(buffer))[slot])
+
+static int intro_quiet;                        /* the menus are quiet for an introduction */
+static int fade_tick = -1;                     /* the fade's tick, -1 when none */
+static void *fading[SOUND_CHANNELS_MAX];       /* the buffers fading out, and their own volume */
+static LONG fading_volume[SOUND_CHANNELS_MAX];
+static uint32_t held_back;
+static int after_logged = 3;                   /* plays logged since an introduction ended (3: none to log) */
+
+static int intro_playing(void)
+{
+    if (!CD_ENABLED || CD_LOOP_TRACK <= 0)
+        return 0;
+    return CD_STATE == 1 ? CD_NEXT_TRACK != CD_LOOP_TRACK : CD_STATE == 3 && CD_TRACK > 0 && CD_TRACK != CD_LOOP_TRACK;
+}
+
+static void *const *effect_buffers(int *count)
+{
+    *count = cfg.sound_channels > 8 ? cfg.sound_channels : 8;
+    return cfg.sound_channels > 8 ? (void *const *)brr_ds_buffers : (void *const *)G_ds_buffers;
+}
+
+static void fade_start(void)
+{
+    void *const *buffers;
+    int count, i, n = 0;
+    fade_tick = -1;
+    if (!DS_READY_NOW)
+        return;
+    buffers = effect_buffers(&count);
+    for (i = 0; i < count; i++) {
+        void *b = buffers[i];
+        DWORD status = 0;
+        LONG volume = 0;
+        fading[i] = NULL;
+        if (!b || ((dsb_status_fn)DSB_METHOD(b, DSB_GET_STATUS))(b, &status) != 0 || !(status & DSB_PLAYING)
+            || ((dsb_get_fn)DSB_METHOD(b, DSB_GET_VOLUME))(b, &volume) != 0)
+            continue;
+        fading[i] = b;
+        fading_volume[i] = volume;
+        n++;
+    }
+    if (n)
+        fade_tick = 0;
+    brr_log("sound: a course's introduction (CD track %ld, then %ld): menu sounds held back, %d playing faded out",
+            (long)(CD_STATE == 1 ? CD_NEXT_TRACK : CD_TRACK), (long)CD_LOOP_TRACK, n);
+}
+
+/* One tick of the fade: each buffer a step quieter, and at the end stopped and given its own
+ * volume back (the game sets a channel's volume as it plays a sound, but not always) */
+static void fade_step(void)
+{
+    void *const *buffers;
+    int count, i, last;
+    if (fade_tick < 0)
+        return;
+    last = ++fade_tick >= FADE_TICKS;
+    buffers = effect_buffers(&count);
+    for (i = 0; i < count; i++) {
+        void *b = fading[i];
+        if (!b)
+            continue;
+        if (!DS_READY_NOW || buffers[i] != b) {  /* released or reused meanwhile: not ours to touch */
+            fading[i] = NULL;
+            continue;
+        }
+        if (last) {
+            ((dsb_stop_fn)DSB_METHOD(b, DSB_STOP))(b);
+            ((dsb_set_fn)DSB_METHOD(b, DSB_SET_VOLUME))(b, fading_volume[i]);
+            fading[i] = NULL;
+        } else {
+            LONG v = fading_volume[i] - FADE_DEPTH * fade_tick / FADE_TICKS;
+            ((dsb_set_fn)DSB_METHOD(b, DSB_SET_VOLUME))(b, v < -10000 ? -10000 : v);
+        }
+    }
+    if (last)
+        fade_tick = -1;
+}
+
+/* Every menu tick (hooks.c, after menu_hotspots_tick) */
+void brr_intro_tick(void)
+{
+    int quiet = cfg.quiet_intros && intro_playing();
+    if (quiet && !intro_quiet)
+        fade_start();
+    else if (!quiet && intro_quiet) {
+        brr_log("sound: the introduction is over (CD track %ld): menu sounds again (%lu held back)",
+                (long)CD_TRACK, (unsigned long)held_back);
+        held_back = 0;
+        after_logged = 0;
+    }
+    intro_quiet = quiet;
+    fade_step();
+}
+
+/* Site sound_play_entry (thunks.asm, brr_hook_sound_play), with the sample's name: 0 to play
+ * nothing. The first few held back, and played just after an introduction, are logged. */
+int __cdecl brr_sound_play_allowed(const char *name)
+{
+    if (!intro_quiet || SOUND_SCREEN == 0x80 || !intro_playing()) {
+        if (after_logged < 3) {
+            if (name)
+                brr_log("sound: %.8s played after the introduction (screen 0x%02X)", name, (unsigned)SOUND_SCREEN);
+            after_logged++;
+        }
+        return 1;
+    }
+    if (held_back++ < 8 && name)
+        brr_log("sound: %.8s held back (screen 0x%02X)", name, (unsigned)SOUND_SCREEN);
+    return 0;
+}

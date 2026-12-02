@@ -492,15 +492,19 @@ DOS version does it; the Windows version lost it, as the code that did it was
 left uncalled. Ticked, those colours move again, at the DOS version's speed,
 while the race runs (they stop when you pause, as in DOS).
 
-**Billboard face lighting**
+**Flat object face lighting**
 
-The trackside billboards stand on a grey panel. In 1996 the game never gave
-the billboards' corners a direction to light them from, so close up the panel
-showed a gradient from light to dark that followed nothing in the scene (with
-Smooth object lighting, it shows at every distance). The developers fixed it on
-one track, the Arctic, by lighting its billboards by face. Ticked, every
-track's billboards are lit by face, and the panel is one dark grey, as it looks
-where it faces away from the sun.
+Flat objects drawn from both sides, such as the trackside billboards, fences
+(Australia's construction fence), road and direction signs, flags, the start
+banners, and palm and plant leaves, share each corner between a front and a
+back face. In 1996 the game never gave those corners a direction to light them
+from, so close up they showed gradients that followed nothing in the scene
+(with Smooth object lighting, at every distance). The developers fixed it on
+one track, the Arctic, by lighting its billboards by face. Ticked, every such
+object (109 of the tracks' models) is lit by face, one shade per surface, as
+Flat object lighting draws it, and the billboards' grey panel is one dark grey,
+as it looks where it faces away from the sun. The rest of the scenery, and the
+vehicles, keep smooth lighting.
 
 ## Data
 
@@ -923,6 +927,17 @@ The screens' headings (such as SOUND OPTIONS) stay still too. Choosing Inverted
 ticks it and Original-ish unticks it, but you can change it either way. The
 screens that are one choice keep their headings moving: the name, the globe,
 Choose Your Vehicle, the driver, the logo and the recordings.
+
+**Suppress menu sound FX when track intro is playing** (on by default with the
+Modern experience)
+
+With commentary on, a track's screen first plays a spoken introduction to the
+track from the CD (or your ripped tracks), then its music. Ticked, while the
+introduction plays the menus' sound effects (and the selection's click) are
+held back, and any already playing (the sound of choosing the track) fade out
+at once; they're back as soon as it ends, or when you start the race or leave
+the screen. Races are never affected. It needs the music; without it there's no
+introduction.
 
 The last name is kept in BRRNAME.TXT in the Game folder, and the click ("UI
 Click Deep" by SoundShelfStudio, from Pixabay) in Game\SAMPLES\JOYCLICK.WAV.

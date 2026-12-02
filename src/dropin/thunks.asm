@@ -64,6 +64,7 @@
         extrn   _brr_fine_angles_active:dword
         ; trampolines.asm (generated): each runs the instructions its site replaced, then goes on in the game
         extrn   _brr_tramp_present:near, _brr_tramp_set_view:near, _brr_tramp_dd_setup:near
+        extrn   _brr_tramp_sound_play:near, _brr_sound_play_allowed:near
         extrn   _brr_tramp_render_view:near, _brr_tramp_sprite_scaled:near, _brr_tramp_rotation:near
         extrn   _brr_tramp_split_resize:near
         extrn   _brr_before_present_window:near
@@ -129,7 +130,7 @@
         public  _brr_hook_dd_setup, _brr_hook_render_view, _brr_hook_landscape_walk
         public  _brr_hook_sky_draw
         public  _brr_call_landscape_walk, _brr_call_landscape_tables, _brr_call_landscape_far_walk
-        public  _brr_hook_credit_lookup, _brr_hook_set_view
+        public  _brr_hook_credit_lookup, _brr_hook_set_view, _brr_hook_sound_play
         public  _brr_span_gouraud, _brr_span_gouraud_z, _brr_poly_light_smooth
         public  _brr_hook_scn_commit, _brr_hook_scn_end
         public  _brr_hook_sprite_rows, _brr_hook_sprite_columns
@@ -151,11 +152,11 @@
         extrn   _brr_near_clip_check:near
         extrn   _brr_texture_page:dword, _brr_texture_loaded:near
         extrn   _brr_split_resize_skip:near, _brr_split_divider:near
-        extrn   _brr_content_model:near, _brr_billboard_linked:near
+        extrn   _brr_content_model:near, _brr_flat_linked:near
         extrn   _brr_data_sample_path:near
         extrn   _brr_data_courses_added:dword
         extrn   _brr_fog_cell:near, _brr_fog_pass:near, _brr_fog_drawn:near
-        extrn   _brr_billboard_nodes:near
+        extrn   _brr_flat_nodes:near
         extrn   _brr_fog_fade_add:dword
 
         .code
@@ -583,6 +584,24 @@ _brr_hook_set_view:
         and     eax, 0FFFFh
         jmp     _brr_tramp_set_view
 
+; sound_play_sample (0x415A28; the sample's name in EAX; keeps every register but EAX) is entered
+; by a JMP to here (site sound_play_entry, [sound] quiet_intros): while a course's spoken
+; introduction plays, brr_sound_play_allowed (sound.c) says 0 and nothing is played; otherwise
+; sound_play_sample's first instructions (replaced by the JMP) and on, through its trampoline.
+_brr_hook_sound_play:
+        push    ecx
+        push    edx
+        push    eax
+        call    _brr_sound_play_allowed
+        test    eax, eax
+        pop     eax
+        pop     edx
+        pop     ecx
+        jz      sound_play_skip
+        jmp     _brr_tramp_sound_play
+sound_play_skip:
+        ret
+
 ; ---- The 3D engine's maths at any resolution ([display] precise_3d; KNOWLEDGE "Exact 3D maths") ----
 ; The engine was written for 320x200 and 640x480, where its 32-bit products never overflowed.
 ; Projection scales grow with the picture's height (1,536 at 1,440 rows), so they do now.
@@ -981,14 +1000,14 @@ dp_high:
         ret
 
 ; Site display_list_call (render_view 0x417808: CALL display_list_draw) -> here: horizon culling
-; (horizon.c) takes out what nearer ground will paint over, the billboards are lit by face
-; (billboard.c), the ground pass (fog.c), then display_list_draw (0x42B8B4), which returns to
+; (horizon.c) takes out what nearer ground will paint over, the flat objects are lit by face
+; (flatobj.c), the ground pass (fog.c), then display_list_draw (0x42B8B4), which returns to
 ; render_view.
 _brr_hook_display_list:
         pushad
         cld
         call    _brr_horizon_cull
-        call    _brr_billboard_nodes
+        call    _brr_flat_nodes
         call    _brr_fog_pass
         popad
         mov     eax, G_display_list_draw
@@ -1309,7 +1328,7 @@ ssc_done:
 ; Site model_link_hook: the model cache's post-load hook (0x542AA0, model_link 0x445F20; EAX
 ; the .3DW data as loaded, in the game's register convention) -> here: the content patches
 ; (patch.c, brr_content_model) on the data, then model_link, with every register as the cache
-; gave them, then brr_billboard_linked (billboard.c) on the linked model, and back to the cache
+; gave them, then brr_flat_linked (flatobj.c) on the linked model, and back to the cache
 ; with model_link's registers.
 _brr_hook_model_link:
         pushad
@@ -1325,7 +1344,7 @@ ml_linked:
         pushad
         cld
         push    dword ptr [esp + 32]
-        call    _brr_billboard_linked
+        call    _brr_flat_linked
         add     esp, 4
         popad
         add     esp, 4

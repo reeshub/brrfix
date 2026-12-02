@@ -95,8 +95,13 @@
 #define G_name_entry_text 0x44AE68  /* The name being typed (up to 8 characters + NUL) on the name-entry and recording-name screens... */
 #define G_name_entry_length 0x44AE76  /* Number of characters typed into name_entry_text (0-8); the name screen finishes at 8... */
 #define G_name_entry_ask_new 0x44AE7C  /* Set to -1 by name_entry_finish (0x409AF4) when <name>.CFG doesn't exist: the name screen then... */
+#define G_cd_audio_enabled 0x44AE80  /* Nonzero when CD music works: set to -1 by cd_audio_detect (0x409F00) if track 2 played at... */
 #define G_cd_audio_level 0x44AE84  /* Current music level: set to cd_audio_volume when a track starts, lowered by 2 per tick during a... */
 #define G_cd_audio_volume 0x44AE88  /* Music level from the config's first 'vols' value: vol x 255 / 7 (byte; config_load); each track... */
+#define G_cd_audio_state 0x44AE8C  /* Music state: 1 = fading out (cd_audio_fade_tick lowers the level, then switches), 3 = playing... */
+#define G_cd_audio_track 0x44AE94  /* The CD track playing now (set whenever a track is started); cd_audio_switch_track does nothing... */
+#define G_cd_audio_next_track 0x44AE98  /* The CD track to start when the current fade ends (cd_audio_fade_tick) */
+#define G_cd_audio_loop_track 0x44AEA0  /* The CD track to play again whenever the current one finishes (cd_audio_poll); usually the same... */
 #define G_sound_options_anim 0x44AEC0  /* Sound screen: animation frame 0-4 of its buttons, advanced every 7 ticks (sound_options_tick),... */
 #define G_race_order 0x44AEF8  /* Race order: 6 dwords, the vehicle index of each place (bit 0x80 = finished, frozen); sorted by... */
 #define G_game_mode 0x44AF58  /* Game mode (short): 0 normal, 1 split screen, 2 attract demo (also -DEMO), 4 black-box recording... */

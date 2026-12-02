@@ -95,7 +95,7 @@ C_FILES = ["main.c", "clock.c", "patch.c", "interp.c", "camera.c", "debug.c", "a
            "music.c", "decoders.c", "sha256.c", "tracks.c", "controller.c", "keys.c", "render.c", "distance.c",
            "sky.c", "shade.c", "palanim.c", "hud.c", "persp.c", "horizon.c", "sound.c", "menunav.c", "navwin.c",
            "splash.c", "pause.c", "features.c", "hooks.c", "gamesyms.c", "datafix.c", "threads.c",
-           "frametime.c", "joins.c", "menu3d.c", "tunnels.c", "fog.c", "nearclip.c", "billboard.c"]
+           "frametime.c", "joins.c", "menu3d.c", "tunnels.c", "fog.c", "nearclip.c", "flatobj.c"]
 # Third-party code compiled in: pinned, downloaded at build time, checked by SHA-256, never committed
 THIRD_PARTY = ROOT / "tools" / "third-party"
 DECODERS = [
