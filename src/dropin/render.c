@@ -84,7 +84,7 @@ int brr_view_max_w = 640, brr_view_max_h = 480;  /* the engine's buffers' size (
 int brr_widescreen;
 int32_t brr_proj_scale;  /* set_view's horizontal scale for the view being set (0: the game's) */
 static int wide_out_w, wide_out_h;  /* widescreen: the screen's (or window's) shape */
-static void race_view_size(int out_w, int out_h, int *w, int *h);
+static int race_view_size(int out_w, int out_h, int *w, int *h);
 static void widescreen_mode(int w, int h, int *mode_w_out, int *mode_h_out);
 
 /* 2^32 / n, as the engine's own table at 0x54A380 (engine_init_core 0x447950: entry 1 is
@@ -167,17 +167,19 @@ int brr_renderer_decide(int cnc_ddraw)
         brr_log("render: cnc-ddraw's window: %dx%d (ddraw.ini)", window_w, window_h);
     if (cfg.render_max) {  /* Max's view, for the engine's buffers (it can't change later) */
         int windowed = cfg.display_mode == DISPLAY_WINDOWED && window_w > 0 && window_h > 0;
-        int out_w = windowed ? window_w : screen_w, out_h = windowed ? window_h : screen_h;
+        int out_w = windowed ? window_w : screen_w, out_h = windowed ? window_h : screen_h, part;
         brr_widescreen = cfg.widescreen && out_w * 3 > out_h * 4 && keeps_shape();
         wide_out_w = out_w;
         wide_out_h = out_h;
-        race_view_size(out_w, out_h, &race_max_w, &race_max_h);
+        part = race_view_size(out_w, out_h, &race_max_w, &race_max_h);
         /* the engine's buffers: also for the game's own 640x480 pictures (split screen) */
         brr_view_max_w = race_max_w > 640 ? race_max_w : 640;
         brr_view_max_h = race_max_h > 480 ? race_max_h : 480;
-        brr_log("render: Max: races at %dx%d, 1/%d of the %dx%d %s's height%s (Max limit)", race_max_w, race_max_h,
-                cfg.render_max_part, out_w, out_h, windowed ? "window" : "screen",
-                cfg.render_max_rows > 0 ? " or fewer" : "");
+        brr_log("render: Max: races at %dx%d, 1/%d of the %dx%d %s's height%s", race_max_w, race_max_h,
+                part, out_w, out_h, windowed ? "window" : "screen", cfg.render_max_rows > 0 ? " or fewer" : "");
+        if (part != cfg.render_max_part && !cfg.render_max_rows)
+            brr_log("render: 1/%d (render_max_height) would be smaller than 640x480, which the launcher "
+                    "doesn't offer: 1/%d instead", cfg.render_max_part, part);
         if (brr_widescreen)
             brr_log("render: native widescreen: races at %dx%d (the %dx%d %s's shape), the field of view from "
                     "the height; menus 4:3 by whole numbers in the middle of a picture of the screen's shape, "
@@ -1253,10 +1255,13 @@ void brr_render_palette_check(void)
  * the game draws in software, so rows cost frame rate), within RENDER_LIMIT_W x RENDER_LIMIT_H,
  * and never smaller than 320 wide and 200 rows (the game's own low resolution; the HUD's art
  * is 320 wide). A whole part of a common screen is enlarged exactly: 960x540 (half) on
- * 1920x1080, 640x400 on 1280x800, 384x216 (a fifth) on 1920x1080; 4:3: 720x540 on 1920x1080. */
-static void race_view_size(int out_w, int out_h, int *w, int *h)
+ * 1920x1080, 384x216 (a fifth) on 1920x1080; 4:3: 720x540 on 1920x1080. As in the launcher's
+ * Resolution box, a part smaller than 640x480 (or 640x480 itself, the 1996 High) isn't used:
+ * the next bigger one is, so Half is Full on the Steam Deck (1280x800) and 1366x768, as the
+ * launcher shows it before Save (the director, 2026-12-01: "Full is fine on the Steam Deck").
+ * Returns the part used. */
+static void view_at(int out_w, int out_h, int part, int *w, int *h)
 {
-    int part = cfg.render_max_part > 0 ? cfg.render_max_part : 1;
     int sw = brr_widescreen ? out_w : 4, sh = brr_widescreen ? out_h : 3;  /* the shape */
     int hh = out_h / part, ww;
     if (cfg.render_max_rows > 0 && hh > cfg.render_max_rows)
@@ -1280,6 +1285,15 @@ static void race_view_size(int out_w, int out_h, int *w, int *h)
     }
     *w = ww;
     *h = hh;
+}
+
+static int race_view_size(int out_w, int out_h, int *w, int *h)
+{
+    int part = cfg.render_max_part > 0 ? cfg.render_max_part : 1;
+    view_at(out_w, out_h, part, w, h);
+    while (part > 1 && !cfg.render_max_rows && (*w < 640 || *h < 480 || (*w == 640 && *h == 480)))
+        view_at(out_w, out_h, --part, w, h);
+    return part;
 }
 
 /* Site set_view_entry: every call of the game's set_view (0x425F78; width in EAX, height in
