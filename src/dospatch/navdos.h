@@ -17,6 +17,10 @@ extern u8 game_name_entry_text[];
 extern volatile s16 game_name_entry_length;
 extern volatile s16 game_name_entry_ask_new;
 extern volatile u8 game_controls_player1_type;
+extern volatile u8 game_controls_player1[];   /* accelerate, brake, left, right, nitro, respot, type */
+extern volatile u8 game_controls_player2[];
+void brr_dos_tick_before(void);                /* navdos.c: run_screen's tick, before menu_hotspots_tick */
+void brr_dos_tick_after(void);                 /* and after it */
 extern volatile s16 game_menu_mouse_x, game_menu_mouse_y;
 extern volatile s16 game_mouse_buttons_now;
 extern volatile s16 game_mouse_move_x, game_mouse_move_y;  /* the mouse's movement this tick */
@@ -27,6 +31,7 @@ extern volatile s16 game_sound_options_anim;  /* the sound screen's buttons' ste
 extern volatile s16 game_globe_track;         /* the globe cursor's track: -1 until one is picked */
 extern volatile s32 game_series_races;        /* the races chosen on the globe */
 extern volatile s16 game_key_options_slot;    /* the keys screen's row being set */
+extern volatile u8 game_key_options_prev[];   /* the key table as the keys screen's capture last saw it */
 extern void game_sound_play_sample(const char *name);       /* SAMPLES\<name>.WAV, once */
 
 #define NAV_HOTSPOTS  game_menu_hotspots
@@ -53,9 +58,12 @@ extern void game_sound_play_sample(const char *name);       /* SAMPLES\<name>.WA
 #define NAV_GLOBE_TRACK game_globe_track
 #define NAV_GLOBE_RACES game_series_races
 #define NAV_ENABLED   (OPTION(OPT_MENU_PAD))
+#define NAV_AT_START  1               /* the menus start with the navigation */
+/* no NAV_LOCKED: moving the mouse hands them back (Windows' Controller / keyboard ignores it) */
 #define NAV_INVERTED  (OPTION(OPT_MENU_ANIM) == 1)
 #define NAV_STILL_TITLES NAV_INVERTED /* the headings still with Inverted (Windows: a launcher option) */
 #define NAV_KEY_SLOT  game_key_options_slot
+#define NAV_KEY_PREV  game_key_options_prev
 #define nav_pointer(shown)            /* no system pointer: the game's own is the only one */
 #define nav_note(what, value)         /* no notes: their text doesn't fit before object 2 (Windows logs them) */
 

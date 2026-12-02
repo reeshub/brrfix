@@ -16,13 +16,21 @@
  * moving dots) adds its visible pixels to the element's box. When the race picture is
  * composed (render.c), each layer is laid over it enlarged by whole numbers (with
  * [display] hud_size=small, the default, about a 400th of the picture's height; large, a
- * 200th, as the 1996 low resolution filled the screen; with hud_aspect43=1 the columns
- * nearest the 4:3 monitor's shape, pixels 1.2 times taller than wide), and placed by its box:
+ * 200th, as the 1996 low resolution filled the screen; square, as the race picture's pixels
+ * are: the director, 2026-11-28, found the 4:3 monitor's shape, 1.2 times taller than wide,
+ * stretched), and placed by its box:
  * the map at the top left and the place at the top right, the same margin from each edge; the
- * nitro and the laps right-aligned with the place below it, evenly spaced; the messages and
+ * nitro and the laps right-aligned with the place below it, the nitro about halfway between
+ * them (the director, 2026-11-28: it sat too low; 2026-11-29: then too high, 2 back down) and
+ * fixed whatever place is shown; the messages and
  * the ticker centred at the top; the playback icon at the bottom left. The map is the same
  * scale as the rest (the director, 2026-11-24: twice the rest's, from 2026-11-16, was too big).
  * The 3D view itself never holds the HUD.
+ *
+ * Split screen (the director, 2026-11-28: the new HUD there too): each view's hud_draw goes to a
+ * set of layers of its own, laid out the same way in its half of the picture (render.c
+ * brr_split_picture), at the scale of a single race's whole picture, as the game's HUD kept its
+ * size in split screen. The game leaves the map out of the bottom view (view_target 0x44BE94 = 2).
  *
  * A prompt in the middle of the picture, on a layer of its own (the director, 2026-11-24):
  * PAUSED while the race is paused, or END RACE? with YES and NO (pause.c asks), in the menus'
@@ -33,21 +41,24 @@
 #include "brrfix.h"
 #include <string.h>
 
-#define VIEW_W        (*(volatile int16_t *)0x44BE60)
-#define VIEW_H        (*(volatile int16_t *)0x44BE62)
-#define VIEW_HIRES    (*(volatile int32_t *)0x44BE5C)
-#define VIEW_TARGET   (*(uint8_t *volatile *)0x542030)  /* where the 2D routines draw */
-#define SPLIT_SCREEN  (*(volatile int32_t *)0x44BE74)
-#define SCREEN        (*(volatile uint16_t *)0x4B13C0)
-#define RACE_PAUSED   (*(volatile int32_t *)0x44B744)   /* race_paused: Break, or a pad's Start */
-#define FONTS         ((void *const volatile *)0x44B61C) /* fonts: 8 slots (fonts_load) */
-#define FONT_GLYPHS   ((const volatile uint8_t *)0x44B63C) /* character -> glyph + 0x20 */
+#define VIEW_W        (*(volatile int16_t *)G_view_record)
+#define VIEW_H        (*(volatile int16_t *)(G_view_record + GF_view_height))
+#define VIEW_HIRES    (*(volatile int32_t *)G_view_hires)
+#define VIEW_TARGET   (*(uint8_t *volatile *)G_view_picture)  /* where the 2D routines draw */
+#define VIEW_BUFFER   (*(uint8_t *volatile *)G_view_buffer)
+#define VIEW_PART     (*(volatile int16_t *)G_view_target)    /* split screen: 1 the top view, 2 the bottom */
+#define SPLIT_SCREEN  (*(volatile int32_t *)G_view_split)
+#define SCREEN        (*(volatile uint16_t *)G_screen_current)
+#define RACE_PAUSED   (*(volatile int32_t *)G_race_paused)   /* race_paused: Break, or a pad's Start */
+#define FONTS         ((void *const volatile *)G_fonts) /* fonts: 8 slots (fonts_load) */
+#define FONT_GLYPHS   ((const volatile uint8_t *)G_font_heights) /* character -> glyph + 0x20 */
 #define HUD_W 320
 #define HUD_H 200
 #define HUD_PIXELS (HUD_W * HUD_H)
 #define MARGIN 8                   /* HUD pixels from the picture's edges (to the art's light pixels) */
-#define GAP_PLACE 7                /* HUD pixels under the place, before the nitro */
-#define GAP 4                      /* HUD pixels between the nitro and the laps */
+#define GAP_PLACE 6                /* HUD pixels under the tallest place (3rd-5th), before the nitro */
+#define GAP 5                      /* HUD pixels between the nitro and the laps (the director,
+                                    * 2026-11-29: the nitro 2 lower than 2026-11-28's 4 and 7) */
 /* The menus' texts: 'anim 5,5,7, 2,3,4,5,6' in every screen script (menu_animate_text 0x405114) */
 #define PROMPT_FONT 2              /* the first of the shimmering fonts, WIBS1.SPR */
 #define PROMPT_FONTS 5             /* WIBS1-5.SPR in slots 2-6 */
@@ -58,20 +69,22 @@
 #define ANSWER_OFFSET 40           /* YES and NO centred this far left and right of the middle */
 
 enum { MAP, PLACE, NITRO, LAPS, MESSAGE, TICKER, ICON, OTHER, PROMPT, LAYERS };  /* drawn in this order */
+#define SETS 2  /* a set of layers for each of split screen's views (the top one's for a single view) */
 
-int __cdecl brr_call_font_char(int ch, int font, int x, int y);  /* thunks.asm */
 
 struct box { int x0, y0, x1, y1; };  /* HUD pixels, x1 and y1 past the end; empty if x1 <= x0 */
 
 int brr_hud_active;                /* decided at patch time */
 int brr_hud_drawing;               /* inside hud_draw: thunks.asm's sprite hook reads it */
-uint32_t brr_orig_hud_draw = 0x423658, brr_orig_hud_icon = 0x4236F0;
-uint32_t brr_sprite_scaled_continue = 0x426F96;
+uint32_t brr_orig_hud_draw = G_hud_draw, brr_orig_hud_icon = G_hud_draw_playback_icon;
 
-static uint8_t *layers;
-static int touched[LAYERS];
-static struct box boxes[LAYERS];
-static int place_height;           /* the tallest place sprite, so the nitro and laps don't move */
+static uint8_t *layers;            /* SETS x LAYERS layers */
+static int touched[SETS][LAYERS];
+static struct box boxes[SETS][LAYERS];
+static int set_drawn[SETS];        /* the set holds this frame's HUD for its view */
+static int cur;                    /* the set being drawn */
+static int split_view_h;           /* split screen: each view's height in the picture (0: a single view) */
+static int place_height;           /* the tallest place as drawn, so the nitro and laps don't move */
 static int drawing_first;          /* inside hud_draw (not the playback icon's call) */
 static int prompt_key;             /* the prompt up: 0 none, 1 PAUSED, 2 + n the n-th END RACE? */
 static int32_t prompt_since;       /* the tick it first showed */
@@ -89,15 +102,15 @@ static uint8_t *saved_target;
  * WINRACE.EXE v2.25): its element, and whether it defines the element's edges. Anything else
  * goes to OTHER, drawn where the game put it. */
 static const struct { uint32_t ret; uint8_t element, edges; } callers[] = {
-    {0x422F81, PLACE, 1}, {0x422FB7, PLACE, 1},   /* hud_draw_position: the place and its suffix */
-    {0x42307C, NITRO, 1}, {0x4230A7, NITRO, 1},   /* hud_draw_nitro: bottles, or the bar's frame (its bar follows) */
-    {0x423180, MAP, 1}, {0x4231E0, MAP, 0},       /* hud_draw_map: the map, and the vehicles' dots on it */
-    {0x42345A, MESSAGE, 1},                       /* hud_draw_messages: FINAL LAP, MISSED CHECK, WRONG WAY */
-    {0x423497, LAPS, 1}, {0x4234B0, LAPS, 1}, {0x4234D2, LAPS, 1},  /* hud_draw_messages: lap N / laps */
-    {0x423250, MESSAGE, 1}, {0x423276, MESSAGE, 1}, {0x4232B8, MESSAGE, 1}, {0x4232F0, MESSAGE, 1},
-    {0x423320, MESSAGE, 1},                       /* hud_draw_damage: DAMAGE: N% */
-    {0x42361A, TICKER, 1},                        /* credits_tick: the ticker's box (its text follows) */
-    {0x423757, ICON, 1},                          /* hud_draw_playback_icon */
+    {(G_hud_draw_position + 0x35), PLACE, 1}, {(G_hud_draw_position + 0x6B), PLACE, 1},   /* hud_draw_position: the place and its suffix */
+    {(G_hud_draw_nitro + 0xBC), NITRO, 1}, {(G_hud_draw_nitro + 0xE7), NITRO, 1},   /* hud_draw_nitro: bottles, or the bar's frame (its bar follows) */
+    {(G_hud_draw_map + 0x98), MAP, 1}, {(G_hud_draw_map + 0xF8), MAP, 0},       /* hud_draw_map: the map, and the vehicles' dots on it */
+    {(G_hud_draw_messages + 0x12E), MESSAGE, 1},                       /* hud_draw_messages: FINAL LAP, MISSED CHECK, WRONG WAY */
+    {(G_hud_draw_messages + 0x16B), LAPS, 1}, {(G_hud_draw_messages + 0x184), LAPS, 1}, {(G_hud_draw_messages + 0x1A6), LAPS, 1},  /* hud_draw_messages: lap N / laps */
+    {(G_hud_draw_damage + 0x58), MESSAGE, 1}, {(G_hud_draw_damage + 0x7E), MESSAGE, 1}, {(G_hud_draw_damage + 0xC0), MESSAGE, 1}, {(G_hud_draw_damage + 0xF8), MESSAGE, 1},
+    {(G_hud_draw_damage + 0x128), MESSAGE, 1},                       /* hud_draw_damage: DAMAGE: N% */
+    {(G_credits_tick + 0x56), TICKER, 1},                        /* credits_tick: the ticker's box (its text follows) */
+    {(G_hud_draw_playback_icon + 0x67), ICON, 1},                          /* hud_draw_playback_icon */
 };
 
 void brr_hud_setup(void)
@@ -105,7 +118,7 @@ void brr_hud_setup(void)
     brr_hud_active = brr_renderer_active && cfg.hud_lowres;
     if (!brr_hud_active)
         return;
-    layers = (uint8_t *)VirtualAlloc(NULL, LAYERS * HUD_PIXELS, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    layers = (uint8_t *)VirtualAlloc(NULL, SETS * LAYERS * HUD_PIXELS, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     if (!layers) {
         brr_log("hud: out of memory; the game's own HUD");
         brr_hud_active = 0;
@@ -113,12 +126,12 @@ void brr_hud_setup(void)
     }
     brr_log("hud: the race HUD drawn from the game's 320x200 art on layers of its own, enlarged by "
             "whole numbers (%s, %s) and laid out by element ([display] hud=lowres)",
-            cfg.hud_large ? "large" : "small", cfg.hud_aspect43 ? "the 4:3 monitor's shape" : "square pixels");
+            cfg.hud_large ? "large" : "small", "square pixels");
 }
 
-static uint8_t *layer_of(int element)
+static uint8_t *layer_of(int set, int element)
 {
-    return layers + (size_t)element * HUD_PIXELS;
+    return layers + ((size_t)set * LAYERS + (size_t)element) * HUD_PIXELS;
 }
 
 /* How far font_draw_sprite_char moves on after character ch of font slot font (sprite header
@@ -147,7 +160,7 @@ static void draw_text(const char *text, int cx, int y, int font, int *shown)
     int x = cx - text_width(text) / 2;
     for (; *text && *shown > 0; text++, (*shown)--)
         if (glyph_advance(font, *text))
-            x += brr_call_font_char((uint8_t)*text, font, x, y);
+            x += GC_font_draw_sprite_char((uint8_t)*text, font, (int16_t)x, (int16_t)y);
 }
 
 /* Inside hud_draw's view (320x200, our layers): the prompt into its layer, drawn by the game.
@@ -210,8 +223,8 @@ static void prompt_draw(void)
         animated[chosen] = inverted;
         animated[3 - chosen] = !inverted;
     }
-    VIEW_TARGET = layer_of(PROMPT);
-    touched[PROMPT] = 1;
+    VIEW_TARGET = layer_of(0, PROMPT);
+    touched[0][PROMPT] = 1;
     prompt_drawn = 1;
     shown = (int)(now - prompt_since) + 1;  /* letters so far, the texts one after another */
     for (i = 0; i < count && shown > 0; i++) {
@@ -230,7 +243,7 @@ static int dim_ready;
 
 static void dim_map_update(void)
 {
-    const PALETTEENTRY *p = (const PALETTEENTRY *)0x52D758;
+    const PALETTEENTRY *p = (const PALETTEENTRY *)G_dd_palette_entries;
     int i, j;
     if (dim_ready && !memcmp(p, dim_palette, sizeof dim_palette))
         return;
@@ -271,37 +284,57 @@ static void dim_picture(void *out, int out_w, int out_h, int out_pitch, int x, i
     }
 }
 
-/* Before hud_draw (first = 1, a new frame's HUD) or hud_draw_playback_icon (first = 0) in
- * render_view: the 2D routines pointed at our OTHER layer, at 320x200, low resolution.
- * Split screen keeps the game's own HUD. */
+/* Before hud_draw (first = 1, a view's HUD) or hud_draw_playback_icon (first = 0) in
+ * render_view: the 2D routines pointed at our OTHER layer, at 320x200, low resolution. In split
+ * screen each view has its own set of layers, if render.c draws the views as ours; otherwise
+ * split screen keeps the game's own HUD. */
 void __cdecl brr_hud_begin(int first)
 {
-    int i;
+    int i, set = 0, pw, ph, vh;
     if (!brr_hud_active)
         return;
     if (SPLIT_SCREEN) {
-        valid = 0;
-        return;
-    }
-    drawing_first = first;
-    if (first) {
-        for (i = 0; i < LAYERS; i++) {
-            if (touched[i]) {
-                memset(layer_of(i), 0, HUD_PIXELS);
-                touched[i] = 0;
-            }
-            boxes[i].x0 = boxes[i].y0 = HUD_W + HUD_H;
-            boxes[i].x1 = boxes[i].y1 = -1;
+        if (!brr_split_picture(&pw, &ph, &vh)) {
+            valid = 0;
+            return;
         }
-        prompt_drawn = 0;
-        for_picture = VIEW_TARGET;
-        for_w = VIEW_W;
-        for_h = VIEW_H;
-        for_screen = SCREEN;
-        valid = 0;
-    } else if (!valid) {
+        set = VIEW_PART == 2;
+    }
+    if (first) {
+        if (set == 0) {  /* a new frame's HUD */
+            for (i = 0; i < SETS; i++)
+                set_drawn[i] = 0;
+            prompt_drawn = 0;
+            if (SPLIT_SCREEN) {
+                for_picture = VIEW_BUFFER;  /* the views are presented together, from the buffer's start */
+                for_w = pw;
+                for_h = ph;
+                split_view_h = vh;
+            } else {
+                for_picture = VIEW_TARGET;
+                for_w = VIEW_W;
+                for_h = VIEW_H;
+                split_view_h = 0;
+            }
+            for_screen = SCREEN;
+            valid = 0;
+        } else if (!split_view_h) {
+            return;  /* a bottom view without its top one */
+        }
+        for (i = 0; i < LAYERS; i++) {
+            if (touched[set][i]) {
+                memset(layer_of(set, i), 0, HUD_PIXELS);
+                touched[set][i] = 0;
+            }
+            boxes[set][i].x0 = boxes[set][i].y0 = HUD_W + HUD_H;
+            boxes[set][i].x1 = boxes[set][i].y1 = -1;
+        }
+        set_drawn[set] = 1;
+    } else if (!valid || !set_drawn[set]) {
         return;
     }
+    cur = set;
+    drawing_first = first;
     saved_w = VIEW_W;
     saved_h = VIEW_H;
     saved_hires = VIEW_HIRES;
@@ -309,17 +342,24 @@ void __cdecl brr_hud_begin(int first)
     VIEW_W = HUD_W;
     VIEW_H = HUD_H;
     VIEW_HIRES = 0;
-    VIEW_TARGET = layer_of(OTHER);
-    touched[OTHER] = 1;  /* anything drawn before a sprite (text) lands here */
+    VIEW_TARGET = layer_of(cur, OTHER);
+    touched[cur][OTHER] = 1;  /* anything drawn before a sprite (text) lands here */
     brr_hud_drawing = 1;
+}
+
+/* Whether the HUD is ours in split screen (pause.c: then END RACE? can be asked there too) */
+int brr_hud_split(void)
+{
+    int w, h, vh;
+    return brr_hud_active && SPLIT_SCREEN && brr_split_picture(&w, &h, &vh);
 }
 
 void __cdecl brr_hud_end(void)
 {
     if (!brr_hud_drawing)
         return;
-    if (drawing_first)
-        prompt_draw();
+    if (drawing_first && cur == 0)
+        prompt_draw();  /* once a frame, in the middle of the whole picture */
     VIEW_W = saved_w;
     VIEW_H = saved_h;
     VIEW_HIRES = saved_hires;
@@ -338,7 +378,7 @@ void __cdecl brr_hud_end(void)
  * for the sprites seen. */
 static int light_colour(uint8_t v)
 {
-    const uint8_t *entry = (const uint8_t *)0x44A008 + (size_t)v * 3;
+    const uint8_t *entry = (const uint8_t *)G_palette_current + (size_t)v * 3;
     return entry[0] >= 32 || entry[1] >= 32 || entry[2] >= 32;
 }
 
@@ -377,25 +417,30 @@ static struct box sprite_box(const uint8_t *sprite)
     return b;
 }
 
-/* The tallest of the place sprites (1-7, a place each, and the suffixes 10-13: hud_draw_position),
- * so that the nitro and the laps below the place stay put whatever place is shown */
+/* A place sprite's rows in the 320-wide layer */
+static struct box place_sprite_box(const uint8_t *bank, int i)
+{
+    const uint8_t *sprite = bank + *(const int32_t *)(bank + i * 4 + 2);
+    struct box b = sprite_box(sprite);
+    if (sprite[5] & 0x80) {  /* drawn for 640: half its size in the 320-wide layer */
+        b.y0 /= 2;
+        b.y1 = (b.y1 + 1) / 2;
+    }
+    return b;
+}
+
+/* The tallest place as hud_draw_position draws it: its number (sprite place + 1, 1-7) and its
+ * suffix (10 + the place, at most 13) at the same height, so one starting higher and the other
+ * ending lower make it taller than either. The nitro and the laps go below that, so they stay
+ * put whatever place is shown (until 2026-11-29 the tallest single sprite: they could move). */
 static void measure_place(const uint8_t *bank)
 {
-    int i, tallest = 0;
-    for (i = 1; i <= 13; i++) {
-        struct box b;
-        if (i == 8 || i == 9)
-            continue;
-        {
-            const uint8_t *sprite = bank + *(const int32_t *)(bank + i * 4 + 2);
-            b = sprite_box(sprite);
-            if (sprite[5] & 0x80) {  /* drawn for 640: half its size in the 320-wide layer */
-                b.y0 /= 2;
-                b.y1 = (b.y1 + 1) / 2;
-            }
-        }
-        if (b.y1 - b.y0 > tallest)
-            tallest = b.y1 - b.y0;
+    int place, tallest = 0;
+    for (place = 0; place < 7; place++) {
+        struct box number = place_sprite_box(bank, place + 1), suffix = place_sprite_box(bank, 10 + (place < 3 ? place : 3));
+        int y0 = number.y0 < suffix.y0 ? number.y0 : suffix.y0, y1 = number.y1 > suffix.y1 ? number.y1 : suffix.y1;
+        if (y1 - y0 > tallest)
+            tallest = y1 - y0;
     }
     place_height = tallest;
 }
@@ -413,14 +458,14 @@ void __cdecl brr_hud_sprite(uint32_t ret, const uint8_t *bank, int32_t index, in
             edges = callers[i].edges;
             break;
         }
-    VIEW_TARGET = layer_of(element);
-    touched[element] = 1;
+    VIEW_TARGET = layer_of(cur, element);
+    touched[cur][element] = 1;
     if (edges && bank && index >= 0 && index < 256) {
         const uint8_t *sprite = bank + *(const int32_t *)(bank + index * 4 + 2);
         struct box b = sprite_box(sprite);
         int lw = HUD_W, for640 = (sprite[5] & 0x80) != 0;
         int left = x * lw / 640, top = y * lw / 640;  /* as sprite_draw_scaled places it */
-        struct box *e = &boxes[element];
+        struct box *e = &boxes[cur][element];
         /* as sprite_draw_scaled sizes it: x the view's width / 640 if drawn for 640, / 320 if not */
         b.x0 = b.x0 * lw / (for640 ? 640 : 320);
         b.y0 = b.y0 * lw / (for640 ? 640 : 320);
@@ -446,137 +491,263 @@ static void hud_scale(int h, int w, int *kx, int *ky)
     if (y < 1)
         y = 1;
     *ky = y;
-    *kx = cfg.hud_aspect43 ? (y * 5 + 3) / 6 : y;
+    *kx = y;  /* square, as the race picture's pixels */
     if (*kx * HUD_W > w)
         *kx = w / HUD_W;
     if (*kx < 1)
         *kx = 1;
 }
 
-/* Where each element's layer goes: its origin in the picture's pixels */
-static void layout(int w, int h, int kx, int ky, int *ox, int *oy)
+/* Where each element's layer of a set goes: its origin in the picture's pixels. The set's view
+ * is rows top to top + vh of the w x h picture; the prompt goes in the middle of the whole. */
+static void layout(int set, int w, int h, int top, int vh, int kx, int ky, int *ox, int *oy)
 {
     const struct box *b;
     int i, right_top;
     for (i = 0; i < LAYERS; i++) {  /* by default, where the game put it, the layer centred */
         ox[i] = (w - HUD_W * kx) / 2;
-        oy[i] = 0;
+        oy[i] = top;
     }
     oy[PROMPT] = (h - HUD_H * ky) / 2;  /* the prompt in the middle */
-    b = &boxes[MAP];
+    b = &boxes[set][MAP];
     if (b->x1 > b->x0) {
         ox[MAP] = (MARGIN - b->x0) * kx;
-        oy[MAP] = (MARGIN - b->y0) * ky;
+        oy[MAP] = top + (MARGIN - b->y0) * ky;
     }
     right_top = MARGIN;
-    b = &boxes[PLACE];
+    b = &boxes[set][PLACE];
     if (b->x1 > b->x0) {
         ox[PLACE] = w - (MARGIN + b->x1) * kx;
-        oy[PLACE] = (MARGIN - b->y0) * ky;
+        oy[PLACE] = top + (MARGIN - b->y0) * ky;
         right_top = MARGIN + (place_height > b->y1 - b->y0 ? place_height : b->y1 - b->y0) + GAP_PLACE;
     }
-    b = &boxes[NITRO];
+    b = &boxes[set][NITRO];
     if (b->x1 > b->x0) {
         ox[NITRO] = w - (MARGIN + b->x1) * kx;
-        oy[NITRO] = (right_top - b->y0) * ky;
+        oy[NITRO] = top + (right_top - b->y0) * ky;
         right_top += b->y1 - b->y0 + GAP;
     }
-    b = &boxes[LAPS];
+    b = &boxes[set][LAPS];
     if (b->x1 > b->x0) {
         ox[LAPS] = w - (MARGIN + b->x1) * kx;
-        oy[LAPS] = (right_top - b->y0) * ky;
+        oy[LAPS] = top + (right_top - b->y0) * ky;
     }
     for (i = MESSAGE; i <= TICKER; i++) {  /* centred on what's drawn, at the top */
-        b = &boxes[i];
+        b = &boxes[set][i];
         if (b->x1 > b->x0) {
             ox[i] = (w - (b->x1 - b->x0) * kx) / 2 - b->x0 * kx;
-            oy[i] = (MARGIN - b->y0) * ky;
+            oy[i] = top + (MARGIN - b->y0) * ky;
         }
     }
-    b = &boxes[ICON];
+    b = &boxes[set][ICON];
     if (b->x1 > b->x0) {
         ox[ICON] = (MARGIN - b->x0) * kx;
-        oy[ICON] = h - (MARGIN + b->y1) * ky;
+        oy[ICON] = top + vh - (MARGIN + b->y1) * ky;
     }
 }
 
-/* Lay the HUD over a composed race picture. origin, w x h: the game's picture (it must be the
- * one the HUD was drawn for, unless again = 1: a fade's step re-showing the last picture);
- * it was composed into out (rows out_pitch pixels apart, out_w x out_h) at px, py, each of its
- * pixels sx x sy. colours: the palette in 32 bits, or NULL for an 8-bit out. 1 if laid. */
-int brr_hud_overlay(const uint8_t *origin, int w, int h, void *out, int out_w, int out_h, int out_pitch,
+/* The lay-over worked out for the picture being composed (brr_hud_prepare), for brr_hud_rows:
+ * per set, its layers' origins and its view's rows (clip), the game picture's */
+static struct {
+    int out_w, out_h, out_pitch, w, h, px, py, sx, sy, kx, ky, sets;
+    int ox[SETS][LAYERS], oy[SETS][LAYERS], clip0[SETS], clip1[SETS];
+    const uint32_t *colours;
+} lay;
+
+/* Before laying the HUD over a composed race picture. origin, w x h: the game's picture (it must
+ * be the one the HUD was drawn for, unless again = 1: a fade's step re-showing the last picture);
+ * it is composed into a picture of out_w x out_h (rows out_pitch pixels apart) at px, py, each
+ * of its pixels sx x sy. colours: the palette in 32 bits, or NULL for an 8-bit picture. 1 if
+ * there's a HUD to lay: then brr_hud_rows lays it, a band of rows at a time (on any thread). */
+/* [display] hud_colour_fix (the director, 2026-12-01): FINAL LAP, MISSED CHECK and WRONG WAY are
+ * drawn in the palette's grey ramp (32 its brightest, 46 its darkest, 47 the outline), whose shades
+ * each level's palette sets: a light grey at best on most, darker on CHOPPER1, CITY4, RIG3 and RIG4,
+ * tinted on CITY1, WATER1-3, MOON2 and MOON3. DAMAGE uses 16-19, the same in every palette. The
+ * message layer's 32-47 are drawn as neutral greys, each as bright against colour 16 (DAMAGE's
+ * white) as it is against 32 in the palette on screen: 32 is 16, the outline stays dark, and a
+ * fade dims them with everything else. In 8 bits each takes the nearest of 16-19. */
+#define GREY_FIRST 32
+#define GREYS      16
+static uint32_t message_greys[GREYS];   /* 32-bit: the colours; */
+static uint8_t message_indices[GREYS];  /* 8-bit: DAMAGE's colours */
+static int message_fix;
+
+static int luminance(uint32_t c)
+{
+    return (int)(((c >> 16) & 0xFF) * 299 + ((c >> 8) & 0xFF) * 587 + (c & 0xFF) * 114);
+}
+
+static void message_colours(const uint32_t *colours)
+{
+    int i;
+    message_fix = cfg.hud_colour_fix;
+    if (!message_fix)
+        return;
+    if (colours) {
+        int top = luminance(colours[GREY_FIRST]);
+        uint32_t white = colours[16];
+        for (i = 0; i < GREYS; i++) {
+            uint32_t c = colours[GREY_FIRST + i], out = 0;
+            int lum = luminance(c), shift;
+            if (top <= 0) {
+                message_greys[i] = c;
+                continue;
+            }
+            for (shift = 0; shift < 24; shift += 8) {
+                uint32_t v = ((white >> shift) & 0xFF) * (uint32_t)(lum > top ? top : lum) / (uint32_t)top;
+                out |= v << shift;
+            }
+            message_greys[i] = out | (white & 0xFF000000u);
+        }
+    } else {
+        const PALETTEENTRY *p = (const PALETTEENTRY *)G_dd_palette_entries;
+        int top = p[GREY_FIRST].peRed * 299 + p[GREY_FIRST].peGreen * 587 + p[GREY_FIRST].peBlue * 114;
+        for (i = 0; i < GREYS; i++) {
+            const PALETTEENTRY *e = &p[GREY_FIRST + i];
+            int lum = e->peRed * 299 + e->peGreen * 587 + e->peBlue * 114;
+            int k = top <= 0 ? 0 : lum * 6 / top;  /* 16 white, 17 two thirds, 18 a third, 19 black */
+            message_indices[i] = (uint8_t)(k >= 5 ? 16 : k >= 3 ? 17 : k >= 1 ? 18 : 19);
+        }
+    }
+}
+
+int brr_hud_prepare(const uint8_t *origin, int w, int h, int out_w, int out_h, int out_pitch,
                     int px, int py, int sx, int sy, const uint32_t *colours, int again)
 {
-    static int logged_w, logged_h;
-    int kx, ky, i, ox[LAYERS], oy[LAYERS];
+    static int logged_w, logged_h, logged_split;
+    int i, set;
     if (!brr_hud_active || !valid)
         return 0;
     if (!again && (origin != for_picture || w != for_w || h != for_h || SCREEN != for_screen))
         return 0;
-    hud_scale(h, w, &kx, &ky);
-    layout(w, h, kx, ky, ox, oy);
-    if (prompt_drawn) {  /* the race picture and the rest of the HUD darkened behind the prompt */
-        if (!colours)
-            dim_map_update();
-        dim_picture(out, out_w, out_h, out_pitch, px, py, w * sx, h * sy, colours != NULL);
+    hud_scale(h, w, &lay.kx, &lay.ky);
+    lay.sets = split_view_h ? SETS : 1;
+    for (set = 0; set < lay.sets; set++) {
+        int top = split_view_h ? set * split_view_h : 0, vh = split_view_h ? split_view_h : h;
+        layout(set, w, h, top, vh, lay.kx, lay.ky, lay.ox[set], lay.oy[set]);
+        lay.clip0[set] = top;
+        lay.clip1[set] = top + vh < h ? top + vh : h;
     }
-    if (w != logged_w || h != logged_h) {
+    if (prompt_drawn && !colours)
+        dim_map_update();
+    if (w != logged_w || h != logged_h || split_view_h != logged_split) {
         static const char *const names[LAYERS] = {"map", "place", "nitro", "laps", "message", "ticker", "icon", "other",
                                                   "prompt"};
         logged_w = w;
         logged_h = h;
-        brr_log("hud: on the %dx%d race picture: the 320x200 HUD's pixels %dx%d, laid out by element", w, h, kx, ky);
-        for (i = 0; i < LAYERS; i++)
-            if (boxes[i].x1 > boxes[i].x0)
-                brr_log("hud: %s: drawn at %d,%d-%d,%d in the game's layout; placed at %d,%d in the picture", names[i],
-                        boxes[i].x0, boxes[i].y0, boxes[i].x1, boxes[i].y1, ox[i] + boxes[i].x0 * kx,
-                        oy[i] + boxes[i].y0 * ky);
+        logged_split = split_view_h;
+        if (split_view_h)
+            brr_log("hud: on the %dx%d split-screen picture (two views %d rows tall): the 320x200 HUD's pixels %dx%d, "
+                    "each view's laid out by element", w, h, split_view_h, lay.kx, lay.ky);
+        else
+            brr_log("hud: on the %dx%d race picture: the 320x200 HUD's pixels %dx%d, laid out by element", w, h,
+                    lay.kx, lay.ky);
+        for (set = 0; set < lay.sets; set++)
+            for (i = 0; i < LAYERS; i++)
+                if (boxes[set][i].x1 > boxes[set][i].x0)
+                    brr_log("hud: %s%s: drawn at %d,%d-%d,%d in the game's layout; placed at %d,%d in the picture",
+                            split_view_h ? (set ? "bottom view's " : "top view's ") : "", names[i],
+                            boxes[set][i].x0, boxes[set][i].y0, boxes[set][i].x1, boxes[set][i].y1,
+                            lay.ox[set][i] + boxes[set][i].x0 * lay.kx, lay.oy[set][i] + boxes[set][i].y0 * lay.ky);
     }
+    lay.out_w = out_w;
+    lay.out_h = out_h;
+    lay.out_pitch = out_pitch;
+    lay.w = w;
+    lay.h = h;
+    lay.px = px;
+    lay.py = py;
+    lay.sx = sx;
+    lay.sy = sy;
+    lay.colours = colours;
+    message_colours(colours);
+    return 1;
+}
+
+/* The prepared HUD laid over out's rows y0 to y1 - 1, only those (so bands of rows can be done
+ * at the same time): the picture darkened behind a prompt, then each set's layers in turn, each
+ * HUD pixel a block of the race picture's pixels, clipped to its view (the prompt to the whole
+ * picture). */
+void brr_hud_rows(void *out, int y0, int y1)
+{
+    const uint32_t *colours = lay.colours;
+    int w = lay.w, h = lay.h, sx = lay.sx, sy = lay.sy, out_w = lay.out_w, out_pitch = lay.out_pitch, i, set;
+    if (y0 < 0)
+        y0 = 0;
+    if (y1 > lay.out_h)
+        y1 = lay.out_h;
+    if (prompt_drawn) {  /* the race picture and the rest of the HUD darkened behind the prompt */
+        int top = lay.py > y0 ? lay.py : y0, bottom = lay.py + h * sy < y1 ? lay.py + h * sy : y1;
+        if (bottom > top)
+            dim_picture(out, out_w, lay.out_h, out_pitch, lay.px, top, w * sx, bottom - top, colours != NULL);
+    }
+    for (set = 0; set < lay.sets; set++)
     for (i = 0; i < LAYERS; i++) {
-        const uint8_t *layer = layer_of(i);
-        int x, y, bx = kx, by = ky, dim = prompt_drawn && i != PROMPT;
-        if (!touched[i])
+        const uint8_t *layer = layer_of(set, i);
+        int x, y, bx = lay.kx, by = lay.ky, dim = prompt_drawn && i != PROMPT;
+        int lo = i == PROMPT ? 0 : lay.clip0[set], hi = i == PROMPT ? h : lay.clip1[set];
+        if (!touched[set][i] || !set_drawn[set])
             continue;
         for (y = 0; y < HUD_H; y++) {
             const uint8_t *p = layer + (size_t)y * HUD_W;
-            int gy = oy[i] + y * by, rows, fy, r;
-            if (gy >= h || gy + by <= 0)
+            int gy = lay.oy[set][i] + y * by, rows, fy, top, r0, r1, r;
+            if (gy >= hi || gy + by <= lo)
+                continue;
+            /* the row of blocks, clipped to the view, in out's rows; then to the band */
+            top = gy < lo ? lo : gy;
+            rows = (gy + by > hi ? hi : gy + by) - top;
+            if (rows <= 0)
+                continue;
+            fy = lay.py + top * sy;
+            rows *= sy;
+            if (fy + rows > lay.out_h)
+                rows = lay.out_h - fy;
+            r0 = fy > y0 ? fy : y0;
+            r1 = fy + rows < y1 ? fy + rows : y1;
+            if (r1 <= r0)
                 continue;
             for (x = 0; x < HUD_W; x++) {
-                int gx, cols, fx, c, top, left;
+                int gx, cols, fx, c, left;
                 uint8_t v = p[x];
+                int grey;
                 if (!v)
                     continue;
+                grey = message_fix && i == MESSAGE && v >= GREY_FIRST && v < GREY_FIRST + GREYS;
+                if (grey && !colours)
+                    v = message_indices[v - GREY_FIRST];
                 if (dim && !colours)
                     v = dim_map[v];
-                gx = ox[i] + x * bx;
-                /* the block, clipped to the picture, in out's pixels */
+                gx = lay.ox[set][i] + x * bx;
                 left = gx < 0 ? 0 : gx;
                 cols = (gx + bx > w ? w : gx + bx) - left;
-                top = gy < 0 ? 0 : gy;
-                rows = (gy + by > h ? h : gy + by) - top;
-                if (cols <= 0 || rows <= 0)
+                if (cols <= 0)
                     continue;
-                fx = px + left * sx;
-                fy = py + top * sy;
+                fx = lay.px + left * sx;
                 cols *= sx;
-                rows *= sy;
                 if (fx + cols > out_w)
                     cols = out_w - fx;
-                if (fy + rows > out_h)
-                    rows = out_h - fy;
-                for (r = 0; r < rows; r++) {
+                for (r = r0; r < r1; r++) {
                     if (colours) {
-                        uint32_t *o = (uint32_t *)out + (size_t)(fy + r) * (size_t)out_pitch + fx;
-                        uint32_t value = dim ? dim32(colours[v]) : colours[v];
+                        uint32_t *o = (uint32_t *)out + (size_t)r * (size_t)out_pitch + fx;
+                        uint32_t c32 = grey ? message_greys[v - GREY_FIRST] : colours[v];
+                        uint32_t value = dim ? dim32(c32) : c32;
                         for (c = 0; c < cols; c++)
                             o[c] = value;
-                    } else {
-                        memset((uint8_t *)out + (size_t)(fy + r) * (size_t)out_pitch + fx, v, (size_t)cols);
+                    } else if (cols > 0) {
+                        memset((uint8_t *)out + (size_t)r * (size_t)out_pitch + fx, v, (size_t)cols);
                     }
                 }
             }
         }
     }
+}
+
+/* The whole HUD over a composed race picture, on this thread: brr_hud_prepare's arguments */
+int brr_hud_overlay(const uint8_t *origin, int w, int h, void *out, int out_w, int out_h, int out_pitch,
+                    int px, int py, int sx, int sy, const uint32_t *colours, int again)
+{
+    if (!brr_hud_prepare(origin, w, h, out_w, out_h, out_pitch, px, py, sx, sy, colours, again))
+        return 0;
+    brr_hud_rows(out, 0, out_h);
     return 1;
 }

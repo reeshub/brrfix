@@ -67,7 +67,7 @@ static float yaw_at(struct view_state *v, float when)
 
 void __cdecl brr_after_camera_update(uint32_t record)
 {
-    int index = record == 0x4529C0u ? 0 : record == 0x452A27u ? 1 : -1;
+    int index = record == ((uint32_t)G_camera_view1) ? 0 : record == ((uint32_t)G_camera_view2) ? 1 : -1;
     if (index < 0)
         return;
     memcpy(game_pos, CAMERA_POS, sizeof game_pos);  /* the game's own, for after the draw */
@@ -143,6 +143,7 @@ void __cdecl brr_after_camera_update(uint32_t record)
         CAMERA_ANGLES[2] = (int16_t)(int32_t)wrap_angle(v->roll);
         frames_smoothed++;
     }
+    brr_debug_camera_pin();  /* debug.c: [debug] camera_at */
 }
 
 /* After the race is drawn: put back the game's own last camera values. */
@@ -156,3 +157,71 @@ void brr_camera_restore(void)
 }
 
 void brr_camera_before_draw(void) { have_game_values = 0; }
+
+/* ---- The race camera's mouse, gathered per camera tick ([camera] mouse_per_tick; the Modern
+ * renderer) ----
+ * The race draw (race_draw 0x414DBC; the track preview's race_draw_scene 0x414B60) stores the
+ * pointer's movement since the last drawn frame in mouse_move_x/_y, and every camera tick of the
+ * next frame (the even ticks: camera_follow_mouse, camera_mouse_look, camera_control) turns the
+ * camera by it. Above 35 frames a second, the movement of frames that run no even tick is
+ * overwritten unused (at 144 fps about three quarters of it); below, it is used on each of the
+ * frame's camera ticks, two or more times. Here each camera tick gets the movement since the
+ * last camera tick instead, once: the same turn for the same movement at any frame rate, as at
+ * 35 frames a second in 1996, when every frame ran exactly one camera tick. The buttons stay as
+ * the draw reads them. */
+#define MOUSE_POS_X  (*(volatile int16_t *)G_mouse_x)
+#define MOUSE_POS_Y  (*(volatile int16_t *)G_mouse_y)
+#define MOUSE_MOVE_X (*(volatile int16_t *)G_mouse_move_x)
+#define MOUSE_MOVE_Y (*(volatile int16_t *)G_mouse_move_y)
+#define SCREEN       (*(volatile uint16_t *)G_screen_current)
+static int16_t gathered_from[2];  /* the pointer's position at the last camera tick */
+static int32_t gather_last_tick = -1;
+
+static int gather_on(void)
+{
+    return cfg.camera_mouse_per_tick && brr_renderer_active && (SCREEN == 0x80 || SCREEN == 0x10);
+}
+
+/* tests ([debug] log_mouse): the movement each camera tick uses, gathered or the game's own */
+static void log_camera_tick_mouse(int32_t tick)
+{
+    if (cfg.debug_log_mouse && !(tick & 1) && (MOUSE_MOVE_X || MOUSE_MOVE_Y) && (SCREEN == 0x80 || SCREEN == 0x10))
+        brr_log("mouse: camera tick at race tick %ld uses %d,%d%s", (long)tick, MOUSE_MOVE_X, MOUSE_MOVE_Y,
+                gather_on() ? " (gathered)" : "");
+}
+
+/* render.c's brr_mouse_settle, while the race's first second (or a change of picture size)
+ * holds the mouse still: movement up to now doesn't count */
+void brr_mouse_gather_hold(void)
+{
+    gathered_from[0] = MOUSE_POS_X;
+    gathered_from[1] = MOUSE_POS_Y;
+}
+
+/* before each race (and track preview) tick */
+void brr_mouse_before_tick(void)
+{
+    int32_t tick = *GAME_TICK_COUNT;
+    if (!gather_on()) {
+        log_camera_tick_mouse(tick);
+        return;
+    }
+    if (gather_last_tick < 0 || tick < gather_last_tick) {  /* a new screen: from here */
+        brr_mouse_gather_hold();
+        if (gather_last_tick < 0)
+            brr_log("mouse: the race camera's mouse movement gathered and used once per camera tick");
+    }
+    gather_last_tick = tick;
+    if (brr_mouse_held()) {  /* render.c: a race's first second, or cnc-ddraw's new coordinates */
+        MOUSE_MOVE_X = MOUSE_MOVE_Y = 0;
+        return;
+    }
+    if (tick & 1) {  /* no camera tick: nothing reads it */
+        MOUSE_MOVE_X = MOUSE_MOVE_Y = 0;
+        return;
+    }
+    MOUSE_MOVE_X = (int16_t)(MOUSE_POS_X - gathered_from[0]);
+    MOUSE_MOVE_Y = (int16_t)(MOUSE_POS_Y - gathered_from[1]);
+    brr_mouse_gather_hold();
+    log_camera_tick_mouse(tick);
+}

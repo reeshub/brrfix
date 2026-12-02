@@ -5,12 +5,12 @@
 ; Built by "python3 brr.py dos-build" with Open Watcom's assembler. Names follow Watcom's
 ; register convention: C functions end in "_", C variables start with "_".
 
-        public  brr_hook_rotation_, brr_rotation_trampoline_, brr_call_rotation_original_
+        public  brr_hook_rotation_, brr_rotation_trampoline_
         public  brr_cam4_, brr_cap_, brr_approach_
         public  brr_menu_tick_, brr_hook_menu_mouse_, brr_hook_hotspot_draw_, brr_hook_label_draw_
         public  brr_sound_sprite_down_, brr_sound_sprite_up_, brr_sound_sprite_up2_, brr_knob_sprite_
-        extrn   nav_before_tick_ : near
-        extrn   nav_after_tick_ : near
+        extrn   brr_dos_tick_before_ : near
+        extrn   brr_dos_tick_after_ : near
         extrn   nav_before_draw_ : near
         extrn   nav_after_draw_ : near
         extrn   nav_sprite_frame_ : near
@@ -64,34 +64,6 @@ brr_hook_rotation_:
 brr_rotation_trampoline_:
         db      10 dup (0CCh)
 
-; void brr_call_rotation_original(struct rot_args *a): the original routine, for --prove
-brr_call_rotation_original_:
-        push    ebx
-        push    ecx
-        push    edx
-        push    esi
-        push    edi
-        push    ebp
-        mov     esi, eax
-        mov     ebp, [esi + 12]
-        mov     ecx, [esi + 8]
-        mov     ebx, [esi + 4]
-        mov     eax, [esi]
-        push    esi
-        call    brr_rotation_trampoline_
-        pop     esi
-        mov     [esi + 16], eax
-        mov     [esi + 20], ebx
-        mov     [esi + 24], ecx
-        mov     [esi + 28], edx
-        pop     ebp
-        pop     edi
-        pop     esi
-        pop     edx
-        pop     ecx
-        pop     ebx
-        ret
-
 ; camera_mode4 (0x16CB4): the original stores the yaw as "previous" every frame, so the
 ; roll (worked out from the yaw's change per tick) is wrong on frames that ran no tick.
 ; Its three instructions become MOV word [ESI+24h],0 and a call here, which stores it
@@ -129,16 +101,16 @@ brr_cap_:
         pop     eax
         ret
 
-; The joystick menu navigation (../dropin/menunav.c, navdos.c; option menu_pad).
-; run_screen's per-tick CALL menu_hotspots_tick (0x2C64C): the navigation before and after
+; run_screen's per-tick CALL menu_hotspots_tick (0x2C64C): joystick button 2's respot, and the
+; joystick menu navigation (../dropin/menunav.c, navdos.c; option menu_pad), before and after
 ; it. DL is run_screen's tick counter: every register is kept.
 brr_menu_tick_:
         pushad
-        call    nav_before_tick_
+        call    brr_dos_tick_before_
         popad
         call    game_menu_hotspots_tick_
         pushad
-        call    nav_after_tick_
+        call    brr_dos_tick_after_
         popad
         ret
 

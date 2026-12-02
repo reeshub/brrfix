@@ -1,5 +1,5 @@
 /* Big Red Racing DOS patch (Phase 3b): the logging build, for verification only.
- * Patched in only with dos-patch --log (or --input, --seed, --capture, --prove); a
+ * Patched in only with dos-patch --log (or --input, --seed, --capture); a
  * player's build never runs any of this. Files, in the game's folder:
  *  - BRRSTATE.CSV: every active vehicle's physics state after every race tick (the same
  *    columns as Phase 3a's BRRFIX-STATE.CSV, so "brr.py state-compare" reads it);
@@ -21,7 +21,7 @@ struct out {
 };
 
 static struct out log_file, state_file, camera_file;
-static int files_open, input_held[INPUT_MAX], proved, last_mode;  /* last_mode: svga + 1 */
+static int files_open, input_held[INPUT_MAX], last_mode;  /* last_mode: svga + 1 */
 static u8 before_copy[VEHICLE_COUNT][VEHICLE_SIZE];
 static u8 offset_seen[VEHICLE_SIZE];
 static u32 restore_changes, race_frames, capture_count, capture_record;
@@ -231,10 +231,6 @@ void log_after_tick(void)
 void log_before_draw(void)
 {
     int i;
-    if (OPTION(OPT_PROVE) && !proved) {
-        proved = 1;
-        prove_fine_angles();
-    }
     race_frames++;
     if ((game_svga != 0) + 1 != last_mode) {   /* the screen mode changed: its refresh rate */
         last_mode = (game_svga != 0) + 1;
@@ -359,74 +355,4 @@ void log_after_draw(int blended)
                 log_line();
             }
     }
-}
-
-/* --prove: rotation_matrix against brr_rotation_fine for every multiple of 64. The
- * option holds 1 + 2 x the first pitch step + 65536 x (the last pitch step + 1), in
- * steps of 64 units (0-1023), so a long proof can be done in parts. */
-void prove_fine_angles(void)
-{
-    u32 option = OPTION(OPT_PROVE), first = (option >> 1) & 0x7FF, last = option >> 16;
-    static s32 m1[9], m2[9];
-    struct rot_args a1, a2;
-    u32 saved[4], g1[4], g2[4], pitch, yaw, roll, mismatches = 0, combinations = 0;
-    u16 started = game_timer_ticks;
-    int k, bad;
-    saved[0] = game_rot_a; saved[1] = game_rot_b; saved[2] = game_rot_c; saved[3] = (u32)game_rot_sin_a;
-    if (!last || last > 1024)
-        last = 1024;
-    log_text("prove fine angles: comparing multiples of 64 with the original routine, pitch ");
-    log_number((s32)(first * 64));
-    log_text(" to ");
-    log_number((s32)(last * 64 - 64));
-    log_text(", every yaw and roll");
-    log_line();
-    for (pitch = first * 64; pitch < last * 64; pitch += 64) {
-        if (pitch % 4096 == 0) {
-            log_text("prove fine angles: pitch ");
-            log_number((s32)pitch);
-            log_text(" of 65536, mismatches so far ");
-            log_number((s32)mismatches);
-            log_line();
-        }
-        for (yaw = 0; yaw < 65536; yaw += 64)
-            for (roll = 0; roll < 65536; roll += 64) {
-                a1.pitch = a2.pitch = pitch;
-                a1.yaw = a2.yaw = yaw;
-                a1.roll = a2.roll = roll;
-                a1.m = m1;
-                a2.m = m2;
-                brr_call_rotation_original(&a1);
-                g1[0] = game_rot_a; g1[1] = game_rot_b; g1[2] = game_rot_c; g1[3] = (u32)game_rot_sin_a;
-                brr_rotation_fine(&a2);
-                g2[0] = game_rot_a; g2[1] = game_rot_b; g2[2] = game_rot_c; g2[3] = (u32)game_rot_sin_a;
-                combinations++;
-                bad = 0;
-                for (k = 0; k < 9; k++)
-                    bad |= m1[k] != m2[k];
-                for (k = 0; k < 4; k++)
-                    bad |= a1.regs[k] != a2.regs[k] || g1[k] != g2[k];
-                if (bad) {
-                    if (mismatches < 10) {
-                        log_text("prove fine angles: MISMATCH at pitch ");
-                        log_number((s32)pitch);
-                        log_text(" yaw ");
-                        log_number((s32)yaw);
-                        log_text(" roll ");
-                        log_number((s32)roll);
-                        log_line();
-                    }
-                    mismatches++;
-                }
-            }
-    }
-    log_text("prove fine angles: ");
-    log_number((s32)combinations);
-    log_text(" combinations, ");
-    log_number((s32)mismatches);
-    log_text(" mismatches, ");
-    log_number((s32)(u16)(game_timer_ticks - started));
-    log_text(" ticks (the 70 Hz timer wraps every 936 s)");
-    log_line();
-    game_rot_a = saved[0]; game_rot_b = saved[1]; game_rot_c = saved[2]; game_rot_sin_a = (s32)saved[3];
 }

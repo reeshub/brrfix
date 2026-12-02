@@ -3,8 +3,8 @@
  *
  * Every polygon is filled by a span routine picked through a fill descriptor (16 bytes: mode,
  * lighting set-up, edge routine 0x442CE0, span routine): the table fill_descriptors
- * (0x5430E0, 40 descriptors) and 16 more inside engine_draw_polygon's code (polygon types
- * 3-12). The census swaps each descriptor's span routine for a stub that counts the call and
+ * (0x5430E0-0x54337F, 42 descriptors, of which the census counts the first 40) and 16 more
+ * inside engine_draw_polygon's code (polygon types 3-12). The census swaps each descriptor's span routine for a stub that counts the call and
  * jumps on, and logs the counts every 10 seconds. In races nearly every shaded polygon is a
  * flat-coloured one lit per corner: poly_light_smooth (0x446D70) gives each corner the shade
  * table's palette index for its light level (0-255), and span_gouraud_z (0x4438D0; or
@@ -23,34 +23,34 @@
 #include "brrfix.h"
 #include <string.h>
 
-#define VIEW_BUFFER    (*(uint8_t *volatile *)0x44BE68)
-#define VIEW_PICTURE   (*(uint8_t *volatile *)0x542030)
-#define VIEW_WIDTH     (*(volatile int32_t *)0x542014)
-#define VIEW_HEIGHT    (*(volatile int32_t *)0x542024)
-#define VIEW_STRIDE    (*(volatile int32_t *)0x542018)
-#define SHADE_TABLE    (*(const uint8_t *volatile *)0x54A35C)  /* [level x 256 + colour] */
+#define VIEW_BUFFER    (*(uint8_t *volatile *)G_view_buffer)
+#define VIEW_PICTURE   (*(uint8_t *volatile *)G_view_picture)
+#define VIEW_WIDTH     (*(volatile int32_t *)G_view_width)
+#define VIEW_HEIGHT    (*(volatile int32_t *)G_view_height)
+#define VIEW_STRIDE    (*(volatile int32_t *)G_view_stride)
+#define SHADE_TABLE    (*(const uint8_t *volatile *)G_shade_table)  /* [level x 256 + colour] */
 #define SIDE_PIXELS    ((uint32_t)brr_view_max_w * (uint32_t)brr_view_max_h)  /* the engine's buffer */
 
-#define FILL_DESCRIPTORS 0x5430E0u
+#define FILL_DESCRIPTORS ((GT_fill_descriptor *)G_fill_descriptors)
 #define FILL_COUNT       40
 #define SLOTS            (FILL_COUNT + 16)
 
 static const uint32_t inline_spans[16] = {
-    0x44211B, 0x44212B, 0x44223B, 0x44224B, 0x44235B, 0x44236B, 0x44247A, 0x44248A,
-    0x44259D, 0x4425AD, 0x4426CA, 0x4426DA, 0x4427DA, 0x4427EA, 0x4428FB, 0x44290B,
+    (G_engine_draw_polygon + 0x56B), (G_engine_draw_polygon + 0x57B), (G_engine_draw_polygon + 0x68B), (G_engine_draw_polygon + 0x69B), (G_engine_draw_polygon + 0x7AB), (G_engine_draw_polygon + 0x7BB), (G_engine_draw_polygon + 0x8CA), (G_engine_draw_polygon + 0x8DA),
+    (G_engine_draw_polygon + 0x9ED), (G_engine_draw_polygon + 0x9FD), (G_engine_draw_polygon + 0xB1A), (G_engine_draw_polygon + 0xB2A), (G_engine_draw_polygon + 0xC2A), (G_engine_draw_polygon + 0xC3A), (G_engine_draw_polygon + 0xD4B), (G_engine_draw_polygon + 0xD5B),
 };
 
 static const struct { uint32_t address; const char *name; } span_names[] = {
-    {0x443590, "flat"}, {0x443640, "flat_z"}, {0x443710, "gouraud"}, {0x4437C0, "gouraud_lit"},
-    {0x4438D0, "gouraud_z"}, {0x4439C0, "texture"}, {0x443AB0, "texture_z"},
-    {0x443C00, "texture_lit"}, {0x443D10, "texture_lit_z"}, {0x443E70, "texture_gouraud"},
-    {0x443FC0, "texture_gouraud_z"}, {0x444220, "gouraud_lit_dither"},
-    {0x444350, "gouraud_stipple"}, {0x444430, "gouraud_stipple_z"}, {0x4446C0, "persp_z"},
-    {0x444870, "persp"}, {0x4449E0, "persp_lit_z"}, {0x444B70, "persp_lit"},
-    {0x444CE0, "persp_gouraud_z"}, {0x444EA0, "persp_gouraud"},
-    {0x445470, "persp_gouraud_opaque"}, {0x445620, "gouraud_remap"}, {0x4456E0, "table_2d"},
-    {0x445800, "translucent"}, {0x4458B0, "translucent_gouraud"},
-    {0x445970, "texture_gouraud_opaque"}, {0x445AB0, "gouraud_lit_blend"},
+    {G_span_flat, "flat"}, {G_span_flat_z, "flat_z"}, {G_span_gouraud, "gouraud"}, {G_span_gouraud_lit, "gouraud_lit"},
+    {G_span_gouraud_z, "gouraud_z"}, {G_span_texture, "texture"}, {G_span_texture_z, "texture_z"},
+    {G_span_texture_lit, "texture_lit"}, {G_span_texture_lit_z, "texture_lit_z"}, {G_span_texture_gouraud, "texture_gouraud"},
+    {G_span_texture_gouraud_z, "texture_gouraud_z"}, {G_span_gouraud_lit_dither, "gouraud_lit_dither"},
+    {G_span_gouraud_stipple, "gouraud_stipple"}, {G_span_gouraud_stipple_z, "gouraud_stipple_z"}, {G_span_persp_z, "persp_z"},
+    {G_span_persp, "persp"}, {G_span_persp_lit_z, "persp_lit_z"}, {G_span_persp_lit, "persp_lit"},
+    {G_span_persp_gouraud_z, "persp_gouraud_z"}, {G_span_persp_gouraud, "persp_gouraud"},
+    {G_span_persp_gouraud_opaque, "persp_gouraud_opaque"}, {G_span_gouraud_remap, "gouraud_remap"}, {G_span_table_2d, "table_2d"},
+    {G_span_translucent, "translucent"}, {G_span_translucent_gouraud, "translucent_gouraud"},
+    {G_span_texture_gouraud_opaque, "texture_gouraud_opaque"}, {G_span_gouraud_lit_blend, "gouraud_lit_blend"},
 };
 #define NAMES (sizeof span_names / sizeof span_names[0])
 
@@ -80,7 +80,7 @@ void brr_shade_census_setup(void)
     if (!stubs)
         return;
     for (i = 0; i < SLOTS; i++) {
-        uint32_t *field = i < FILL_COUNT ? (uint32_t *)(FILL_DESCRIPTORS + 16 * i + 12)
+        uint32_t *field = i < FILL_COUNT ? (uint32_t *)&FILL_DESCRIPTORS[i].routines.span
                                          : (uint32_t *)inline_spans[i - FILL_COUNT];
         uint8_t *stub = stubs + 16 * slots;
         DWORD old;
@@ -130,7 +130,183 @@ void brr_shade_census_report(void)
     }
     for (i = 0; i < slots; i++)
         slot_reported[i] = slot_calls[i];
-    brr_log("span census: (screen 0x%02X)", (unsigned)*(volatile uint8_t *)0x4B13C0);
+    brr_log("span census: (screen 0x%02X)", (unsigned)*(volatile uint8_t *)G_screen_current);
+}
+
+/* ---- [debug] count_pixels: the pixels the span routines fill, against the picture's ----
+ * A span routine fills a whole polygon, row by row: ESI the left edge's record, EBP the right
+ * edge's (0x34 bytes each: +0x00 the x step a row, +0x18 x in 16.16, +0x30 the rows-left value
+ * below which the next record takes over), EDI the first row, EAX the rows left (16.16); each
+ * row from the left x's whole part to the right's. Every one of the 28 routines steps the edges
+ * this way (the disassembly). Here each counted descriptor's routine is swapped for a stub that
+ * walks the same edges first, reading them only, then calls the routine and times it. So the
+ * count is exact for what the routines visit, including the pixels a depth test or a texture's
+ * colour 0 then leaves as they were; lines (line_draw) aren't counted. The time includes a
+ * QueryPerformanceCounter call per polygon. Pictures other than the race view (the landscape's
+ * 64x64 visible-area grid, drawn by the same routines) are counted apart. */
+#define PIX_STUB 48
+static uint32_t pix_original[SLOTS];
+static const char *pix_name[SLOTS];
+static uint32_t pix_slots;
+static uint64_t pix_slot[SLOTS], pix_race, pix_elsewhere, pix_menus, pix_area;
+static uint32_t pix_views;
+static int64_t pix_time, pix_entered;
+
+void __cdecl brr_span_enter(uint32_t slot, int32_t rows, const uint8_t *left, const uint8_t *row, const uint8_t *right)
+{
+    uint32_t n = 0;
+    int32_t lx = *(const int32_t *)(left + 0x18), rx = *(const int32_t *)(right + 0x18);
+    uint32_t a = (uint32_t)row, base = (uint32_t)VIEW_BUFFER;
+    for (;;) {
+        int32_t w = (rx >> 16) - (lx >> 16);
+        if (w > 0)
+            n += (uint32_t)w;
+        lx += *(const int32_t *)left;
+        rx += *(const int32_t *)right;
+        rows = (int32_t)((uint32_t)rows - 0x10000u);
+        if (rows < 0)
+            break;
+        if ((int32_t)((uint32_t)rows - *(const uint32_t *)(left + 0x30)) < 0) {
+            left += 0x34;
+            lx = *(const int32_t *)(left + 0x18);
+        }
+        if ((int32_t)((uint32_t)rows - *(const uint32_t *)(right + 0x30)) < 0) {
+            right += 0x34;
+            rx = *(const int32_t *)(right + 0x18);
+        }
+    }
+    pix_entered = 0;
+    if (*(volatile uint16_t *)G_screen_current != 0x80) {
+        pix_menus += n;
+        return;
+    }
+    if (a >= base && a < base + SIDE_PIXELS) {
+        pix_race += n;
+        if (slot < SLOTS)
+            pix_slot[slot] += n;
+    } else
+        pix_elsewhere += n;
+    pix_entered = brr_qpc();
+}
+
+void __cdecl brr_span_leave(void)
+{
+    if (pix_entered)
+        pix_time += brr_qpc() - pix_entered;
+}
+
+void brr_count_pixels_view(int pixels)
+{
+    if (pixels > 0) {
+        pix_area += (uint32_t)pixels;
+        pix_views++;
+    }
+}
+
+static void put_call(uint8_t *at, const void *target)
+{
+    at[0] = 0xE8;
+    *(uint32_t *)(at + 1) = (uint32_t)target - ((uint32_t)at + 5);
+}
+
+void brr_count_pixels_setup(void)
+{
+    uint8_t *stubs;
+    int i;
+    if (!cfg.debug_count_pixels || !brr_patched)
+        return;
+    stubs = (uint8_t *)VirtualAlloc(NULL, SLOTS * PIX_STUB, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    if (!stubs)
+        return;
+    for (i = 0; i < SLOTS; i++) {
+        uint32_t *field = i < FILL_COUNT ? (uint32_t *)&FILL_DESCRIPTORS[i].routines.span
+                                         : (uint32_t *)inline_spans[i - FILL_COUNT];
+        uint32_t v = *field, routine = v;
+        const uint8_t *census = (const uint8_t *)v;
+        uint8_t *stub = stubs + PIX_STUB * pix_slots;
+        const char *name;
+        DWORD old;
+        if (!span_name(v) && v && cfg.debug_span_census && census[0] == 0xFF && census[1] == 0x05 && census[6] == 0xFF && census[7] == 0x25)
+            routine = **(const uint32_t *const *)(census + 8);  /* the span census's stub: its routine */
+        name = span_name(routine);
+        if (routine == (uint32_t)brr_span_gouraud)
+            name = "gouraud (smooth)";
+        else if (routine == (uint32_t)brr_span_gouraud_z)
+            name = "gouraud_z (smooth)";
+        if (!name)
+            continue;
+        pix_original[pix_slots] = v;
+        pix_name[pix_slots] = name;
+        stub[0] = 0x60;                       /* pushad */
+        stub[1] = 0x55;                       /* push ebp: the right edge */
+        stub[2] = 0x57;                       /* push edi: the row */
+        stub[3] = 0x56;                       /* push esi: the left edge */
+        stub[4] = 0x50;                       /* push eax: the rows left */
+        stub[5] = 0x68;                       /* push the slot */
+        *(uint32_t *)(stub + 6) = pix_slots;
+        put_call(stub + 10, (const void *)brr_span_enter);
+        stub[15] = 0x83;                      /* add esp, 20 */
+        stub[16] = 0xC4;
+        stub[17] = 0x14;
+        stub[18] = 0x61;                      /* popad */
+        stub[19] = 0xFF;                      /* call dword ptr [the routine] */
+        stub[20] = 0x15;
+        *(uint32_t *)(stub + 21) = (uint32_t)&pix_original[pix_slots];
+        stub[25] = 0x60;                      /* pushad */
+        put_call(stub + 26, (const void *)brr_span_leave);
+        stub[31] = 0x61;                      /* popad */
+        stub[32] = 0xC3;                      /* ret */
+        VirtualProtect(field, 4, PAGE_EXECUTE_READWRITE, &old);
+        *field = (uint32_t)stub;
+        VirtualProtect(field, 4, old, &old);
+        pix_slots++;
+    }
+    FlushInstructionCache(GetCurrentProcess(), NULL, 0);
+    brr_log("pixel count: %lu descriptors' span routines counted ([debug] count_pixels)", (unsigned long)pix_slots);
+}
+
+/* With the clock log's report (frametime.c): per race view, the pixels filled against the
+ * view's own, and by routine */
+void brr_count_pixels_report(void)
+{
+    char line[600];
+    int n = 0;
+    uint32_t i, j;
+    if (!pix_slots)
+        return;
+    if (pix_views && pix_area) {
+        uint64_t per_view = pix_race / pix_views, area = pix_area / pix_views;
+        uint32_t ratio = (uint32_t)(pix_race * 100 / pix_area);
+        brr_log("pixel count: %lu race views of %lu pixels: %lu filled a view (%lu.%02lu times the view's pixels), "
+                "%lu more into other pictures (the visible-area grid); the span routines took %ld us a view",
+                (unsigned long)pix_views, (unsigned long)area, (unsigned long)per_view, (unsigned long)(ratio / 100),
+                (unsigned long)(ratio % 100), (unsigned long)(pix_elsewhere / pix_views),
+                (long)(pix_time * 1000000 / brr_qpc_freq() / pix_views));
+        for (i = 0; i < pix_slots; i++) {
+            uint64_t total = 0;
+            for (j = 0; j < i; j++)
+                if (pix_name[j] == pix_name[i])
+                    break;
+            if (j < i)
+                continue;  /* this routine is already listed */
+            for (j = i; j < pix_slots; j++)
+                if (pix_name[j] == pix_name[i])
+                    total += pix_slot[j];
+            if (total && n < 520)
+                n += wsprintfA(line + n, "%s%s %lu%%", n ? ", " : "", pix_name[i],
+                               (unsigned long)(total * 100 / (pix_race ? pix_race : 1)));
+        }
+        line[n] = 0;
+        if (n)
+            brr_log("pixel count: by span routine: %s", line);
+    }
+    if (pix_menus)
+        brr_log("pixel count: %lu pixels filled outside races (menus)", (unsigned long)pix_menus);
+    pix_race = pix_elsewhere = pix_menus = pix_area = 0;
+    pix_views = 0;
+    pix_time = 0;
+    for (i = 0; i < pix_slots; i++)
+        pix_slot[i] = 0;
 }
 
 /* ---- smooth shading ---- */
@@ -141,7 +317,7 @@ uint32_t brr_shade_lo, brr_shade_hi; /* the picture's memory the side buffer cov
 uint32_t brr_shade_side_off;         /* side word of the pixel at address A: side_off + 2 A */
 uint32_t brr_shade_delta;            /* the same from span_gouraud_z's depth pointer */
 int16_t *brr_shade_vertex_delta;     /* [level x 256 + colour]: the corner's fraction, 16.16 */
-uint32_t brr_light_level_fn = 0x4468E0;  /* light_level, called by brr_poly_light_smooth */
+uint32_t brr_light_level_fn = G_light_level;  /* light_level, called by brr_poly_light_smooth */
 
 static const uint8_t *built_table;
 static uint32_t built_sum;

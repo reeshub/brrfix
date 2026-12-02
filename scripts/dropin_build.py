@@ -9,15 +9,26 @@ import of DDRAW.dll changed to CNCDD.DLL, so Wine and Proton can't put their own
 DirectDraw in its place (winracep() below; src/launcher/winfix.c does the same).
 1. Checks work/game/WINRACE.EXE is the v2.25 file from the game manifest.
 2. Checks every patch site and protected range in data/dropin-patches.json against it
-   by SHA-256 (recording the values the first time), and writes sites.h from them, with
-   the checksums of WINRACEP.EXE (with and without cnc-ddraw), and of WINRACE.EXE as
+   (each site's original bytes; each range by SHA-256, recording values the first time),
+   and each content patch against the player's own game files; writes exe.h with the
+   checksums of WINRACEP.EXE (with and without cnc-ddraw), and of WINRACE.EXE as
    installed and header-corrected in place (as launchers before 2026-11-15 did): the DLL
-   accepts all four.
+   accepts all four; and the sites made into code (dropin_sites.py: fixes.h, sites.h,
+   trampolines.asm, patch-listing.txt). The Data tab's fixes to the game's level files,
+   data/dropin-data.json, checked against the player's archives the same way, made into
+   datafix.h (dropin_data.py).
+   Makes the settings' reader and the launcher's lists and rows from
+   data/dropin-settings.json (dropin_settings.py: settings.h, settings_ui.h), checking
+   src/dropin/BRRFIX.INI lists every setting with its default.
    Writes splashw.h from src/dropin/BRS2.RAW-wide.png: the widescreen version of the start-up
    splash (BRS2.RAW) made for Big Red Launcher, read here without Pillow.
+   Writes padmaps.h from SDL's controller database (SDL_GameControllerDB, pinned below,
+   downloaded into tools/third-party/ and checked by SHA-256): the Windows pads Windows reads
+   itself, by USB vendor and product, and which button, hat or axis is each of A, B, Back,
+   Start, the triggers, the shoulders and the D-pad (controller.c).
 3. Compiles src/dropin/ with Open Watcom v2 (the pinned snapshot in tools/open-watcom/,
-   see docs/KNOWLEDGE.md, Tools; Linux programs in binl64/, or macOS ones built from
-   source in armo64/ or bino64/) for Windows 95 and later: 486 instructions, its own C
+   see docs/KNOWLEDGE.md, Tools; its Linux programs in binl64/, or on macOS armo64/ or
+   bino64/, which the snapshot also holds) for Windows 95 and later: 486 instructions, its own C
    runtime linked in, so the DLL needs only Windows system DLLs (not msvcrt.dll).
 4. Builds the launcher from src/launcher/ with the same compiler: the header corrector
    (winfix.c), and the "Patch the DOS version" button, which compiles in the DOS patcher
@@ -25,18 +36,29 @@ DirectDraw in its place (winracep() below; src/launcher/winfix.c does the same).
    made here from data/dos-patches.json and work/game/RACING.EXE (so run dos-build first
    if it changed that file). brrpatch.c and winfix.c use standard C file functions (for
    DOS and for tests on any machine); here they get Windows' own instead
-   (src/launcher/winfile.h, forced in), because Open Watcom's fread brings console
-   functions Windows 95 doesn't have.
+   (src/launcher/winfile.h, forced in), because Open Watcom's fread would bring the
+   runtime's console code into a Windows program (a size and tidiness choice: the four
+   console functions it imports are in data/win95-api.json's Windows 95 list).
 5. Checks both programs: imports from Windows system DLLs only, every function in
    data/win95-api.json (Windows 95's; dropin-compat --dlls checks against real ones),
    and PE headers marked for Windows 4.0; and the DLL has exactly the original
    TIMER.DLL's exports and ordinals. Copies BRRFIX.INI and ddraw.ini beside them.
    WINRACEP.EXE itself is game content: only the launcher makes it, from the player's file.
+6. Builds PATCHNT.DLL from src/dropin/nt/, the Modern renderer's companion for the Windows NT
+   family (Windows 2000 onwards, Wine, Proton), which PATCH.DLL loads at run time only there:
+   with MinGW-w64's i686 GCC (i686-w64-mingw32-gcc: from PATH, for example Homebrew's
+   mingw-w64 or a Linux distribution's package, or else inside the brr-dev distrobox), -O2,
+   SSE2, no C runtime, libgcc linked in statically. Checks it: PE i386, imports from Windows
+   system DLLs only, exactly its exports. It isn't meant for Windows 95 (dropin-compat skips
+   it). --no-nt leaves it out (PATCH.DLL then does that work on the game's thread).
 Example:
     python3 brr.py dropin-build
+    python3 brr.py dropin-build --no-nt
 """
 
+import contextlib
 import hashlib
+import io
 import json
 import os
 import platform
@@ -48,7 +70,11 @@ import textwrap
 import urllib.request
 import zlib
 
+import dropin_data
+import dropin_settings
+import dropin_sites
 from common import DATA, ROOT, WORK
+from pathlib import Path
 from prepkit import rel
 
 HELP = "build Big Red Launcher (PATCH.DLL and the launcher) into work/build/dropin/"
@@ -56,16 +82,20 @@ HELP = "build Big Red Launcher (PATCH.DLL and the launcher) into work/build/drop
 SOURCE = ROOT / "src" / "dropin"
 OUT = WORK / "build" / "dropin"
 PATCHES = DATA / "dropin-patches.json"
+DATA_FIXES = DATA / "dropin-data.json"
+SETTINGS = DATA / "dropin-settings.json"
 WIN95_API = DATA / "win95-api.json"
 MANIFEST = DATA / "game-manifest.json"
 GAME = WORK / "game"
-# The widescreen start-up splash made for Big Red Launcher: 320x180, BRS2.RAW's palette
-SPLASH_WIDE = ROOT / "src" / "dropin" / "BRS2.RAW-wide.png"
+# The widescreen start-up splash made for Big Red Launcher: 320x180 (square pixels) or W x 200 (the
+# menus' pixel shape), BRS2.RAW's palette; BRR_SPLASH_WIDE (tests) reads another file instead
+SPLASH_WIDE = Path(os.environ.get("BRR_SPLASH_WIDE") or ROOT / "src" / "dropin" / "BRS2.RAW-wide.png")
 SYSTEM_DLLS = {"kernel32.dll", "user32.dll", "gdi32.dll", "winmm.dll", "advapi32.dll"}
 C_FILES = ["main.c", "clock.c", "patch.c", "interp.c", "camera.c", "debug.c", "angles.c", "display.c",
            "music.c", "decoders.c", "sha256.c", "tracks.c", "controller.c", "keys.c", "render.c", "distance.c",
            "sky.c", "shade.c", "palanim.c", "hud.c", "persp.c", "horizon.c", "sound.c", "menunav.c", "navwin.c",
-           "splash.c", "pause.c"]
+           "splash.c", "pause.c", "features.c", "hooks.c", "gamesyms.c", "datafix.c", "threads.c",
+           "frametime.c", "joins.c", "menu3d.c", "tunnels.c", "fog.c", "nearclip.c", "billboard.c"]
 # Third-party code compiled in: pinned, downloaded at build time, checked by SHA-256, never committed
 THIRD_PARTY = ROOT / "tools" / "third-party"
 DECODERS = [
@@ -76,6 +106,13 @@ DECODERS = [
      "https://raw.githubusercontent.com/nothings/stb/4e9b368bfc071e97206ea5c6adba68dd0cbf8897/stb_vorbis.c",
      "4c7cb2ff1f7011e9d67950446b7eb9ca044f2e464d76bfbb0b84dd2e23e65636"),
 ]
+# SDL's controller database (zlib licence; THIRD-PARTY.txt): which button is which on pads
+# without XInput, made into padmaps.h. Pinned like the decoders; to move to a newer commit,
+# change the commit and the SHA-256 (python3 brr.py dropin-build says the new file's)
+CONTROLLER_DB = ("SDL_GameControllerDB-01af257", "gamecontrollerdb.txt",
+                 "https://raw.githubusercontent.com/mdqinc/SDL_GameControllerDB/"
+                 "01af257a606ebec9b932f274129c383873bbda67/gamecontrollerdb.txt",
+                 "70215ee73f266b91e863fe42bd798bd5a1cee471932748c6660d9c9b97b96c7c")
 # their code isn't ours to tidy: compiled with warnings off
 QUIET_FILES = {"decoders.c"}
 ASM_FILES = ["thunks.asm"]
@@ -87,6 +124,22 @@ EXPORTS = [(1, "_TIMER_Count", "_brr_timer_count"), (2, "_TIMER_Handler@20", "_b
 CFLAGS = ["-q", "-bt=nt", "-bd", "-za99", "-ecc", "-4", "-fp3", "-zp8", "-ei", "-s", "-ox",
           "-w4", "-we"]
 WATCOM = ROOT / "tools" / "open-watcom" / "2026-11-01"
+# PATCHNT.DLL (step 6): MinGW-w64 GCC for i686, with no C runtime: it imports KERNEL32.DLL only,
+# and gets any helper routines GCC calls from libgcc, linked in (the GCC Runtime Library Exception)
+NT_SOURCE = SOURCE / "nt"
+NT_DLL = "PATCHNT.DLL"
+NT_FILES = ["patchnt.c"]
+NT_COMPILER = "i686-w64-mingw32-gcc"
+NT_CFLAGS = ["-std=c11", "-O2", "-march=i686", "-mtune=generic", "-msse2", "-mfpmath=sse",
+             "-mincoming-stack-boundary=2",  # callers (Open Watcom code, Windows) keep only 4-byte alignment
+             "-ffreestanding", "-fno-stack-protector", "-fno-asynchronous-unwind-tables",
+             "-fno-tree-loop-distribute-patterns",  # no memset or memcpy calls made up by the compiler
+             "-Wall", "-Wextra", "-Werror"]
+NT_LDFLAGS = ["-shared", "-nostdlib", "-static-libgcc", "-s", "-Wl,-e,_patchnt_entry@12",
+              "-Wl,--subsystem,windows:5.0", "-Wl,--major-os-version,5", "-Wl,--minor-os-version,0",
+              "-Wl,--no-insert-timestamp", "-Wl,--dynamicbase", "-Wl,--nxcompat"]
+NT_LIBRARIES = ["-lkernel32", "-lgcc"]
+NT_EXPORTS = ["patchnt_processors", "patchnt_run", "patchnt_start", "patchnt_version"]
 WATCOM_RELEASE = "https://github.com/open-watcom/open-watcom-v2/releases/tag/2026-11-01-Build"
 
 
@@ -235,29 +288,42 @@ def winracep_sha256(cnc_ddraw=True):
     return sha256(winracep((GAME / "WINRACE.EXE").read_bytes(), cnc_ddraw))
 
 
+def game_file():
+    """A reader of the game's archived files for checking content patches, (archive, name) ->
+    bytes or None; None where the archive reader isn't (the public repository)."""
+    try:
+        import wap
+    except ImportError:
+        return None
+
+    def read(archive, name):
+        path = next(GAME.rglob(archive), None)
+        if path is None:
+            return None
+        for entry, method, size, packed in wap.entries(path.read_bytes()):
+            if entry.upper() == name.upper():
+                return wap.unpack(method, size, packed)
+        return None
+    return read
+
+
 def check_sites(exe):
-    """Check (or record) each site's and range's SHA-256; return the patches document."""
+    """Check (or record) each site's original bytes and each protected range's SHA-256; return
+    the patches document."""
     doc = json.loads(PATCHES.read_text())
-    recorded = 0
-    for kind, entries in (("site", doc["sites"]), ("protected", doc["protected"])):
-        for entry in entries:
-            size = entry.get("length", entry.get("size"))
-            digest = sha256(exe.read(int(entry["address"], 16), size))
-            if "sha256" not in entry:
-                entry["sha256"] = digest
-                recorded += 1
-            elif entry["sha256"] != digest:
-                raise BuildError(f"{kind} {entry['name']} at {entry['address']} doesn't match "
-                                 f"data/dropin-patches.json")
+    try:
+        recorded = dropin_sites.check(doc, exe.read, game_file())
+    except dropin_sites.SiteError as error:
+        raise BuildError(str(error))
     if recorded:
-        PATCHES.write_text(json.dumps(doc, indent=1) + "\n")
-        print(f"  recorded {recorded} checksum(s) in {rel(PATCHES)}")
+        PATCHES.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
+        print(f"  recorded {recorded} value(s) in {rel(PATCHES)}")
     return doc
 
 
 def write_header(doc, exe_sha, exe_size):
-    lines = ["/* Generated by python3 brr.py dropin-build from data/dropin-patches.json. */",
-             "struct site_info { const char *name, *fix; uint32_t address, length; const char *sha256; };",
+    """exe.h: the checksums the DLL accepts and the protected ranges; then the sites (dropin_sites)."""
+    lines = ["/* Generated by python3 brr.py dropin-build from data/dropin-patches.json and the game. */",
              "struct range_info { const char *name; uint32_t address, size; const char *sha256; };",
              f'#define EXPECTED_EXE_SHA256 "{exe_sha}"',
              f'#define EXPECTED_EXE_CORRECTED_SHA256 "{corrected_sha256()}"',
@@ -265,14 +331,53 @@ def write_header(doc, exe_sha, exe_size):
              f'#define EXPECTED_WINRACEP_PLAIN_SHA256 "{winracep_sha256(False)}"',
              f'#define CNC_DDRAW_DLL "{CNC_DDRAW_DLL}"',
              f"#define EXPECTED_EXE_SIZE {exe_size}u",
-             "static const struct site_info SITES[] = {"]
-    for s in doc["sites"]:
-        lines.append(f'    {{"{s["name"]}", "{s["fix"]}", {s["address"]}u, {s["length"]}u, "{s["sha256"]}"}},')
-    lines += ["};", "static const struct range_info PROTECTED[] = {"]
+             "static const struct range_info PROTECTED[] = {"]
     for r in doc["protected"]:
         lines.append(f'    {{"{r["name"]}", {r["address"]}u, {r["size"]}u, "{r["sha256"]}"}},')
     lines.append("};")
-    (OUT / "sites.h").write_text("\n".join(lines) + "\n")
+    (OUT / "exe.h").write_text("\n".join(lines) + "\n")
+    (OUT / "sites.h").unlink(missing_ok=True)
+    env = watcom_env()
+
+    def run_wasm(asm, obj):
+        run_tool([str(watcom_bin() / "wasm"), "-q", "-4", f"-fo={obj}", str(asm)], env, f"assembling {asm.name}")
+    try:
+        count, parts, checked = dropin_sites.write(doc, OUT, dropin_sites.game_names(SOURCE / "gamesyms.h"), run_wasm)
+    except dropin_sites.SiteError as error:
+        raise BuildError(str(error))
+    rules = set(re.findall(r"case FIX_(\w+):", (SOURCE / "features.c").read_text()))
+    groups = {site["fix"] for site in doc["sites"]} | {entry["fix"] for entry in doc.get("content", [])}
+    if groups - rules or rules - groups:
+        raise BuildError("src/dropin/features.c's rules and data/dropin-patches.json's groups differ: "
+                         + ", ".join(sorted(groups ^ rules)))
+    write_data_fixes()
+    print(f"  {count} patch sites made into code ({parts} pieces of assembly assembled); "
+          + (f"{checked} trampolines checked with objdump; listing in {rel(OUT / 'patch-listing.txt')}"
+             if checked is not None else "no objdump here: trampolines unchecked, no listing"))
+
+
+def write_data_fixes():
+    """datafix.h from data/dropin-data.json (the launcher's Data tab), each file checked against
+    the player's archives where they're here."""
+    doc = json.loads(DATA_FIXES.read_text())
+    try:
+        checked = dropin_data.check(doc, game_file())
+        fixes, files, edits = dropin_data.write(doc, OUT)
+    except dropin_data.DataError as error:
+        raise BuildError(str(error))
+    print(f"  {fixes} data fixes ({files} files, {edits} edits) from {rel(DATA_FIXES)}"
+          + (f"; {checked} files checked against the game's archives" if checked else ""))
+
+
+def write_settings():
+    """settings.h and settings_ui.h from data/dropin-settings.json, which BRRFIX.INI must match."""
+    try:
+        total, read, rows = dropin_settings.write(SETTINGS, OUT, (SOURCE / "BRRFIX.INI").read_text(),
+                                                  (LAUNCHER_SOURCE / "resource.h").read_text())
+    except dropin_settings.SettingsError as error:
+        raise BuildError(str(error))
+    print(f"  {total} settings in {rel(SETTINGS)}: {read} read from its table by PATCH.DLL, {rows} "
+          f"launcher rows; {rel(SOURCE / 'BRRFIX.INI')} lists each with its default")
 
 
 def png_indexed(path):
@@ -324,13 +429,17 @@ def write_splash():
     """splashw.h: the widescreen splash's pixels, and its palette in the game's 6 bits a channel
     (the DLL shows it only when the game's BRS2.RAW palette is the same)."""
     width, height, palette, rows = png_indexed(SPLASH_WIDE)
-    if (width, height) != (320, 180) or len(palette) != 768:
-        raise BuildError(f"{rel(SPLASH_WIDE)} must be 320x180 with a 256-colour palette (BRS2.RAW's)")
+    # 320x180 at square pixels (2026-11-24), or 200 rows at the menus' own pixel shape, as wide
+    # as the widest screen it should fill (the director's 4:3 version, 2026-11-27: 480x200)
+    if not ((width, height) == (320, 180) or (height == 200 and 320 < width <= 640 and width % 2 == 0)) \
+            or len(palette) != 768:
+        raise BuildError(f"{rel(SPLASH_WIDE)} must be 320x180, or 200 rows and an even width from 322 to 640, "
+                         "with a 256-colour palette (BRS2.RAW's)")
     def table(values):
         return "\n".join("    " + " ".join(f"{v}," for v in values[i:i + 24]) for i in range(0, len(values), 24))
     pixels = b"".join(rows)
     (OUT / "splashw.h").write_text(
-        f"/* Generated by python3 brr.py dropin-build from {SPLASH_WIDE.relative_to(ROOT).as_posix()}: the\n"
+        f"/* Generated by python3 brr.py dropin-build from {rel(SPLASH_WIDE)}: the\n"
         " * widescreen version of the start-up splash (BRS2.RAW) made for Big Red Launcher, and its\n"
         " * palette (6 bits a channel). render.c only. */\n"
         f"#define SPLASH_WIDE_W {width}\n#define SPLASH_WIDE_H {height}\n"
@@ -339,7 +448,8 @@ def write_splash():
 
 
 def watcom_bin():
-    """Open Watcom's programs: Linux (the release snapshot), or macOS ARM or Intel (built from source).
+    """Open Watcom's programs: Linux, or macOS ARM or Intel (all in the release snapshot; on the
+    director's Mac, armo64/ is replaced by a build from source).
     Chosen by this machine, not by what's there: a copied tools/ folder can hold another's."""
     if platform.system() == "Darwin":
         names = ("armo64", "bino64") if platform.machine() == "arm64" else ("bino64",)
@@ -366,20 +476,80 @@ def run_tool(command, env, what, cwd=None):
         raise BuildError(f"{what} failed:\n" + output[-4000:])
 
 
+def fetch_pinned(folder, name, url, digest):
+    """A pinned third-party file: downloaded if missing, every byte checked."""
+    path = THIRD_PARTY / folder / name
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with urllib.request.urlopen(url, timeout=60) as response:
+            path.write_bytes(response.read())
+        print(f"  downloaded {rel(path)}")
+    if sha256(path.read_bytes()) != digest:
+        raise BuildError(f"{rel(path)} doesn't match its pinned SHA-256 ({sha256(path.read_bytes())}); "
+                         "delete it to download it again")
+    return path
+
+
 def fetch_decoders():
     """Download the pinned decoders if missing, and check every byte."""
-    folders = []
-    for folder, name, url, digest in DECODERS:
-        path = THIRD_PARTY / folder / name
-        if not path.exists():
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with urllib.request.urlopen(url, timeout=60) as response:
-                path.write_bytes(response.read())
-            print(f"  downloaded {rel(path)}")
-        if sha256(path.read_bytes()) != digest:
-            raise BuildError(f"{rel(path)} doesn't match its pinned SHA-256; delete it to download it again")
-        folders.append(path.parent)
-    return folders
+    return [fetch_pinned(*decoder).parent for decoder in DECODERS]
+
+
+# padmaps.h's inputs, in its order; each a byte: 0 none, 1-32 button n-1, 0x40 | mask the hat
+# (SDL's h0.mask: 1 up, 2 right, 4 down, 8 left), 0x80 | axis << 2 | 1 its positive half, | 2
+# its negative half (whole axes, "a5", count as their positive half)
+PAD_INPUTS = ["a", "b", "back", "start", "lefttrigger", "righttrigger", "leftshoulder", "rightshoulder",
+              "dpup", "dpdown", "dpleft", "dpright"]
+
+
+def pad_input(value):
+    match = re.fullmatch(r"b(\d+)", value)
+    if match and int(match[1]) < 32:
+        return int(match[1]) + 1
+    match = re.fullmatch(r"h0\.(\d+)", value)
+    if match and 0 < int(match[1]) < 16:
+        return 0x40 | int(match[1])
+    match = re.fullmatch(r"([+-]?)a(\d+)~?", value)
+    if match and int(match[2]) < 8:
+        return 0x80 | int(match[2]) << 2 | (2 if match[1] == "-" else 1)
+    return 0
+
+
+def write_padmaps():
+    """padmaps.h: the Windows entries of SDL's controller database whose GUID is a USB (03) or
+    Bluetooth (05) device's vendor and product, which joyGetDevCaps gives as wMid and wPid. One
+    entry per pair: USB before Bluetooth, else the later line, as SDL lets a later mapping
+    replace an earlier one."""
+    path = fetch_pinned(*CONTROLLER_DB)
+    found = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("#") or "platform:Windows" not in line:
+            continue
+        fields = line.split(",")
+        guid = re.fullmatch(r"0([35])000000([0-9a-f]{2})([0-9a-f]{2})0000([0-9a-f]{2})([0-9a-f]{2})000000000000",
+                            fields[0])
+        if not guid:
+            continue
+        bus, key = guid[1], (int(guid[3] + guid[2], 16), int(guid[5] + guid[4], 16))
+        if key in found and found[key][0] == "3" and bus == "5":
+            continue
+        mapping = dict(f.split(":", 1) for f in fields[2:] if ":" in f)
+        inputs = [pad_input(mapping.get(name, "")) for name in PAD_INPUTS]
+        name = re.sub(r"[^ -~]", "?", fields[1]).replace("\\", "/").replace('"', "'")[:40]
+        found[key] = (bus, name, inputs)
+    entries = sorted(found.items())
+    rows = [f'    {{0x{v:04X}, 0x{p:04X}, "{name}", {{{", ".join(str(i) for i in inputs)}}}}},'
+            for (v, p), (_, name, inputs) in entries]
+    (OUT / "padmaps.h").write_text(
+        f"/* Generated by python3 brr.py dropin-build from SDL's controller database ({CONTROLLER_DB[2]}):\n"
+        " * the Windows pads by USB vendor and product, sorted, and each input as a byte: 0 none, 1-32\n"
+        " * button n-1, 0x40 | the hat's SDL mask, 0x80 | axis << 2 | 1 positive or 2 negative half.\n"
+        " * The inputs: " + ", ".join(PAD_INPUTS) + ". controller.c only. */\n"
+        f"#define PADMAP_COUNT {len(rows)}\n"
+        "static const struct padmap { unsigned short vendor, product; const char *name;\n"
+        f"                              unsigned char in[{len(PAD_INPUTS)}]; }} padmaps[PADMAP_COUNT] = {{\n"
+        + "\n".join(rows) + "\n};\n")
+    return len(rows)
 
 
 def compile_dll(dll):
@@ -397,16 +567,16 @@ def compile_dll(dll):
         run_tool([str(watcom_bin() / "wcc386"), *flags, f"-i={OUT}", f"-i={SOURCE}", *includes,
                   f"-fo={obj}", str(SOURCE / name)], env, f"compiling {name}", cwd=ROOT)
         files.append(obj)
-    for name in ASM_FILES:
-        obj = objects / (name.rsplit(".", 1)[0] + ".obj")
-        run_tool([str(watcom_bin() / "wasm"), "-q", "-4", f"-fo={obj}", str(SOURCE / name)],
-                 env, f"assembling {name}")
+    for path in [SOURCE / name for name in ASM_FILES] + [OUT / "trampolines.asm"]:
+        obj = objects / (path.stem + ".obj")
+        run_tool([str(watcom_bin() / "wasm"), "-q", "-4", f"-i={SOURCE}", f"-fo={obj}", str(path)],
+                 env, f"assembling {path.name}")
         files.append(obj)
     script = OUT / "patch.lnk"
     script.write_text("\n".join([
         "system nt_dll initinstance terminstance",
         f"name '{dll}'",
-        f"option quiet, caseexact, map='{OUT / 'PATCH.map'}'",
+        f"option quiet, caseexact, statics, map='{OUT / 'PATCH.map'}'",
         "option osversion=4.0",
         "runtime windows=4.0",
         "library winmm.lib",
@@ -420,7 +590,8 @@ LAUNCHER_SOURCE = ROOT / "src" / "launcher"
 LAUNCHER = "Big Red Racing.exe"
 BRRPATCH_SOURCE = ROOT / "src" / "brrpatch"
 LAUNCHER_FILES = [LAUNCHER_SOURCE / "launcher.c", LAUNCHER_SOURCE / "winfix.c", LAUNCHER_SOURCE / "winfile.c",
-                  SOURCE / "sha256.c", SOURCE / "tracks.c", BRRPATCH_SOURCE / "brrpatch.c"]
+                  LAUNCHER_SOURCE / "gamecheck.c", SOURCE / "sha256.c", SOURCE / "tracks.c",
+                  BRRPATCH_SOURCE / "brrpatch.c"]
 # headers forced into a source file: the file patchers get Windows' file functions (winfile.h)
 LAUNCHER_FORCED = {"brrpatch.c": LAUNCHER_SOURCE / "winfile.h", "winfix.c": LAUNCHER_SOURCE / "winfile.h"}
 LAUNCHER_DLLS = SYSTEM_DLLS | {"shell32.dll", "comctl32.dll"}
@@ -540,6 +711,41 @@ def launcher_version():
     return re.search(r'BRRFIX_VERSION "([^"]+)"', (SOURCE / "version.h").read_text()).group(1)
 
 
+# The game's files that the DOS patch (BRRPATCH and the launcher's button) or launchers before
+# 2026-11-15 change in place, keeping the original as NAME.ORI: the game-files check accepts
+# them so (Install Game Files.bat's $DosPatched, plus WINRACE.EXE)
+GAME_FILES_ORI = {"RACING.EXE", "CITY4.LEV", "INGAME.WAP", "TEAMS.TEA", "WINRACE.EXE"}
+
+
+def write_game_files(path):
+    """gamefiles.h, the launcher's list of the v2.25 game's files (gamecheck.c): each one's name
+    in the Game folder, size and SHA-256 (data/game-manifest.json's game tree), and how the check
+    treats it: the 1996 installer's own (origin "installer") only need to be there."""
+    game = json.loads(MANIFEST.read_text())["game"]
+    lines = ["/* Generated by dropin-build from data/game-manifest.json: the v2.25 game's files, each",
+             " * with its size and SHA-256, for the launcher's check of the Game folder (gamecheck.c) */",
+             "#include <stdint.h>",
+             f"#define GAME_FILE_COUNT {len(game)}",
+             "#define GF_INSTALLER 1  /* the 1996 installer's own: only needs to be there */",
+             "#define GF_ORI 2        /* changed by the DOS patch or an earlier launcher: fine if its .ORI is the original */",
+             "static const struct game_file {",
+             "    const char *name;",
+             "    uint32_t size;",
+             "    const char *sha256;  /* 32 bytes */",
+             "    unsigned char flags;",
+             "} game_files[] = {"]
+    for name, entry in sorted(game.items()):
+        if not re.fullmatch(r"[A-Za-z0-9_./ -]+", name):
+            raise BuildError(f"data/game-manifest.json: can't list {name!r}")
+        digest = "".join(f"\\{b:03o}" for b in bytes.fromhex(entry["sha256"]))
+        flags = [flag for flag, on in (("GF_INSTALLER", entry["origin"] == "installer"),
+                                       ("GF_ORI", name.upper() in GAME_FILES_ORI)) if on] or ["0"]
+        lines.append(f'    {{"{name.replace("/", chr(92) * 2)}", {entry["size"]}u, "{digest}", {" | ".join(flags)}}},')
+    lines.append("};")
+    path.write_text("\n".join(lines) + "\n")
+    return len(game)
+
+
 def build_launcher(manifest):
     import brrpatch_build  # it imports this module
     env = watcom_env()
@@ -561,6 +767,7 @@ def build_launcher(manifest):
         f"#define WINRACEP_TIMER_OFFSET 0x{import_offset(data, TIMER_IMPORT[0]):X}u  /* \"timer.dll\" */\n"
         f"#define WINRACEP_DDRAW_OFFSET 0x{import_offset(data, DDRAW_IMPORT[0]):X}u  /* \"DDRAW.dll\" */\n")
     extract_icon((GAME / "WINRACE.EXE").read_bytes(), OUT / "launcher.ico")
+    print(f"  the game's files for the launcher's check: {write_game_files(OUT / 'gamefiles.h')}")
     write_help(OUT / HELP_FILE)
     files = []
     for source in LAUNCHER_FILES:
@@ -617,7 +824,62 @@ def check_windows95(name, pe):
     return sum(len(functions) for functions in imported.values())
 
 
-def build():
+def mingw():
+    """(the command that runs MinGW-w64's i686 GCC, its version), or None: from PATH (Homebrew's
+    mingw-w64 on a Mac, a Linux distribution's package), or else inside the brr-dev distrobox."""
+    found = shutil.which(NT_COMPILER)
+    if found:
+        result = subprocess.run([found, "-dumpfullversion"], capture_output=True, text=True)
+        return [found], result.stdout.strip()
+    try:
+        from common import box_exists, in_box
+    except ImportError:  # the public repository has no distrobox of its own
+        return None
+    if not shutil.which("distrobox") or not box_exists():
+        return None
+    result = subprocess.run(in_box(["sh", "-c", f"command -v {NT_COMPILER} >/dev/null && {NT_COMPILER} -dumpfullversion"]),
+                            capture_output=True, text=True)
+    if result.returncode != 0 or not result.stdout.strip():
+        return None
+    return in_box([NT_COMPILER]), result.stdout.strip().splitlines()[-1]
+
+
+def build_nt():
+    """PATCHNT.DLL from src/dropin/nt/ with MinGW-w64 GCC, checked."""
+    dll = OUT / NT_DLL
+    dll.unlink(missing_ok=True)
+    compiler = mingw()
+    if not compiler:
+        raise BuildError(f"{NT_DLL} needs MinGW-w64's i686 GCC ({NT_COMPILER}), which isn't on PATH or in the "
+                         "brr-dev distrobox: install it (Fedora: sudo dnf install mingw32-gcc; Debian and Ubuntu: "
+                         "gcc-mingw-w64-i686; macOS: brew install mingw-w64), or build without it: dropin-build --no-nt")
+    command, version = compiler
+    link_map = OUT / "PATCHNT.map"
+    result = subprocess.run([*command, *NT_CFLAGS, *NT_LDFLAGS, f"-Wl,-Map,{link_map}", f"-I{NT_SOURCE}", "-o", str(dll),
+                             *[str(NT_SOURCE / name) for name in NT_FILES], *NT_LIBRARIES],
+                            capture_output=True, text=True, cwd=ROOT)
+    if result.returncode != 0 or not dll.exists():
+        raise BuildError(f"building {NT_DLL} failed:\n" + (result.stdout + result.stderr).strip()[-4000:])
+    pe = PE(dll.read_bytes())
+    machine, os_version, subsystem, sub_version = pe.header()
+    if machine != 0x14C:
+        raise BuildError(f"{NT_DLL} isn't for i386 (machine 0x{machine:X})")
+    extra = [name for name in pe.imports() if name.lower() not in SYSTEM_DLLS]
+    if extra:
+        raise BuildError(f"{NT_DLL} imports DLLs that aren't Windows system DLLs: {', '.join(extra)}")
+    exports = sorted(name for _ordinal, name in pe.exports())
+    if exports != NT_EXPORTS:
+        raise BuildError(f"{NT_DLL}'s exports are {exports}, not {NT_EXPORTS}")
+    # which of libgcc's routines went in (THIRD-PARTY.txt names libgcc only if any did)
+    pieces = sorted(set(re.findall(r"libgcc\.a\((\w+)\.o\)", link_map.read_text(errors="replace"))))
+    functions = sum(len(names) for names in pe.imported_functions().values())
+    print(f"  built {rel(dll)} ({dll.stat().st_size:,} bytes) with MinGW-w64 GCC {version}: PE i386, OS version "
+          f"{os_version[0]}.{os_version[1]}, subsystem {subsystem} version {sub_version[0]}.{sub_version[1]}; imports "
+          f"{', '.join(pe.imports())} ({functions} functions); exports {', '.join(exports)}; libgcc routines "
+          f"linked in: {', '.join(pieces) if pieces else 'none'}")
+
+
+def build(nt=True):
     manifest = json.loads(MANIFEST.read_text())["game"]["WINRACE.EXE"]
     exe_path = GAME / "WINRACE.EXE"
     if not exe_path.exists():
@@ -626,11 +888,20 @@ def build():
     if sha256(data) != manifest["sha256"]:
         raise BuildError("work/game/WINRACE.EXE isn't the v2.25 file in data/game-manifest.json")
     OUT.mkdir(parents=True, exist_ok=True)
+    if (ROOT / "symbols" / "WINRACE.EXE.csv").exists():  # not in the public repository
+        import game_symbols
+        with contextlib.redirect_stdout(io.StringIO()) as report:
+            failed = game_symbols.main(["--check"])
+        if failed:
+            raise BuildError("the game's names: " + report.getvalue().strip())
     doc = check_sites(PE(data))
     print(f"  WINRACE.EXE v2.25 checked; {len(doc['sites'])} patch sites and "
           f"{len(doc['protected'])} protected functions match")
     write_header(doc, manifest["sha256"], manifest["size"])
+    write_settings()
     write_splash()
+    pads = write_padmaps()
+    print(f"  padmaps.h: {pads} pads from SDL's controller database")
     dll = OUT / "PATCH.DLL"
     dll.unlink(missing_ok=True)
     (OUT / "TIMER.DLL").unlink(missing_ok=True)  # the DLL's name before 2026-11-15
@@ -641,6 +912,11 @@ def build():
     text = (SOURCE / "ddraw.ini").read_text().replace("\r\n", "\n")
     (OUT / "ddraw.ini").write_bytes(text.replace("\n", "\r\n").encode("ascii"))
     check_dll(dll)
+    if nt:
+        build_nt()
+    else:
+        (OUT / NT_DLL).unlink(missing_ok=True)
+        print(f"  {NT_DLL} left out (--no-nt): PATCH.DLL composes the Modern renderer's pictures on the game's thread")
     build_dplay()
     build_launcher(manifest)
     print(f"  built {rel(dll)} ({dll.stat().st_size:,} bytes) with Open Watcom, "
@@ -702,8 +978,12 @@ def main(args):
     if args and args[0] in ("-h", "--help"):
         print(__doc__)
         return 0
+    unknown = [arg for arg in args if arg != "--no-nt"]
+    if unknown:
+        print(f"dropin-build: unknown option {unknown[0]} (see --help)")
+        return 1
     try:
-        build()
+        build(nt="--no-nt" not in args)
     except (BuildError, FileNotFoundError) as error:
         print(f"dropin-build: FAILED. {error}")
         return 1

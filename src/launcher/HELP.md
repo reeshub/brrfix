@@ -10,70 +10,104 @@ Start the game with **Big Red Racing.exe**. To see the settings window again
 after ticking "Skip this window next time", hold **Shift** while starting it,
 or start it with **-setup**.
 
-The settings are on six tabs: General, Display, Renderer, Audio, Controller
-and Advanced; a seventh, Updates, shows the version and where new ones are.
-Click a tab, or use the arrow keys while the tabs are selected (as they are
-when the window opens). This file follows the same order.
+The settings are on nine tabs: General, Display, Renderer, Data, Audio,
+Controller, Menus and Advanced; the last, Updates, shows the version and where
+new ones are. Click a tab, or use the arrow keys while the tabs are selected
+(as they are when the window opens). This file follows the same order. The
+window follows Windows' display scaling, so it stays sharp at 125% and more;
+it's as tall as the chosen experience's settings need, and on Windows 95, 98
+and ME it fits a 640x480 screen.
+
+## Before the first start
+
+The first time it starts (and after an update of Big Red Launcher), the
+launcher checks the game's files in the Game folder, one by one, against Big
+Red Racing v2.25: press OK to check them, or Cancel to quit. It takes a few
+seconds. If every file is right, it says so, notes it in GAMEFILES.INI and
+goes on; it doesn't check again. Otherwise it doesn't start:
+
+- **No game files** in the Game folder: on Windows 10 and 11 it offers to run
+  Install Game Files.bat, which installs them from the game's two zips (and
+  can download those from myabandonware.com first). Elsewhere it says what's
+  needed: the batch file needs Windows PowerShell, which Windows 95, 98 and ME,
+  Wine and Proton don't have.
+- **Some files missing or not as they should be:** it lists them. Delete the
+  Game folder and install the game's files again.
+
+The check follows Install Game Files.bat's rules: the 1996 installer's own
+DEFAULT.CFG, DIG.INI and VIDEO.BAT only need to be there, and files the DOS
+patch changes (RACING.EXE, CITY4.LEV, INGAME.WAP and TEAMS.TEA) are fine when
+their .ORI copies are the originals. Your own files (saved settings,
+recordings, screenshots) are left alone. Install Game Files.bat notes the
+files as checked itself when it has installed them, so after it the launcher
+starts straight away.
 
 ## General
 
-Who made Big Red Launcher, what it does, and two sets of settings to start
-from:
+Who made Big Red Launcher, what it does, and two experiences to choose from,
+one above the other (not on Windows 95, 98 or ME, which have only the 1996 experience,
+and start with its settings):
 
-- **Period defaults:** for a 1990s PC with Windows 95, 98 or ME, where the
-  game's 640x480 3D is heavy work: full screen at the game's low resolution
-  (320x200), drawn by the original renderer, with interpolation on and the
-  framerate cap at the display rate.
-- **Modern defaults:** for today's Windows, Linux and Steam Deck: full screen
-  at high resolution (640x480), drawn sharp in full colour by the Modern
-  renderer, with modern pads on. Not on Windows 95, 98 or ME, which can't
-  run the Modern renderer or modern pads.
+- **1996 experience:** the original experience patched to add modern Windows /
+  wine / proton support, critical bugfixes, optional camera fixes, optional
+  improved menu navigation, optional support for ripped audio tracks, and
+  optional modern controller support. Did I mention that everything is
+  optional? The game is drawn as in 1996, by the original renderer: full screen
+  at the game's low resolution (320x200), with interpolation on and the
+  Target at the display rate.
+- **Modern experience:** overhauled for the 21st Century. An extensive suite of
+  modern quality of life improvements, while still preserving the soul of the
+  game. Expands and extends the original menu code and Virtek 3D rendering
+  engine to bring it bang up to date - and everything is tweakable! Drawn by the
+  Modern renderer: full screen, races at half your screen's resolution, as far
+  as the engine allows, sharp and in full colour, with modern pads on.
 
-Each button sets every setting on every tab. Press Save or Play to keep them.
+Each button sets every setting on every tab to that experience's, and says so
+("1996 experience loaded." or "Modern experience loaded."); the tabs then show
+that experience's settings, and the window changes size to fit them. Press Save
+or Play to keep them. The experience chosen is also which renderer the game
+uses.
 
 ## Display
 
-The Display tab chooses the renderer (the first setting below) and shows its
-display settings; the Renderer tab, after it, has the rest of its settings.
-Each renderer has its own:
+The Display tab has the display settings; the Renderer tab, after it, has the
+rest of the drawing. Each experience has its own renderer:
 
-- **Original** is the 1996 game's own drawing, as close to what players saw
-  then as possible, with only the smooth-motion fixes and cnc-ddraw's
-  full-screen scaling added. It stays as it is from now on.
-- **Modern** is where the improvements go: sharp at any size, full colour
-  with smoother gradients, further draw distances, more pixels in races.
+- **1996 experience:** the 1996 game's own drawing, as close to what players
+  saw then as possible, with only the smooth-motion fixes and cnc-ddraw's
+  full-screen scaling added. It stays as it is from now on. In full screen
+  cnc-ddraw enlarges it (see Scaling below); the menus are 320x200 pictures
+  doubled into the middle of a 640x480 picture, with black bands above and
+  below. The draw distance is the in-game sliders', and a window is the game's
+  own size.
+- **Modern experience:** where the improvements go. Each picture goes to
+  cnc-ddraw at its own size, crisp and with no black borders of its own: the
+  menus as their 320x200 pictures, races at the size chosen under Resolution.
+  cnc-ddraw then enlarges it to the screen or the window, as Scaling says.
+  Always in full colour (made from the game's own 256, with a smooth sky and
+  smoothly shaded surfaces instead of the game's bands and steps), with further
+  draw distances. Starting and leaving a race changes the picture's size, which
+  cnc-ddraw may show as a brief jump. The race dashboard (map, place, nitro,
+  laps, damage and messages) is the 1996 game's low-resolution art, drawn by the
+  game on a layer of its own and enlarged by whole numbers, so it stays sharp
+  and in its corner at any race size. It needs cnc-ddraw (CNCDD.DLL, next to Big
+  Red Racing.exe), as the game does on modern Windows; without it, the original
+  renderer is used.
 
 Choices marked **(1996)** are the game's own, as it was in 1996.
 
 ### Display
 
-**Renderer** (not on Windows 95, 98 or ME, which always use the original)
-
-- **Modern** (the default): each picture goes to cnc-ddraw at its own size,
-  crisp and with no black borders of its own: the menus as their 320x200
-  pictures, races as 640x480 (or bigger, with Max). cnc-ddraw then enlarges
-  it to the screen or the window, as Scaling (below) says, square and sharp
-  by default. Starting and
-  leaving a race changes the picture's size, which cnc-ddraw may show as a
-  brief jump. The race dashboard (map, place, nitro, laps, damage and
-  messages) is the 1996 game's low-resolution art, drawn by the game on a
-  layer of its own and enlarged by whole numbers, so it stays sharp and in
-  its corner at any race size. It needs cnc-ddraw (CNCDD.DLL, next to Big Red Racing.exe), as
-  the game does on modern Windows; without it, the original is used.
-- **Original:** the game's own drawing, exactly as in 1996. In full screen
-  cnc-ddraw enlarges it (see "Full screen" below); the menus are 320x200
-  pictures doubled into the middle of a 640x480 picture, with black bands
-  above and below. The draw distance is the in-game sliders', and a window
-  is the game's own size.
-
-**Mode**
+**Mode** (both experiences)
 
 - **Full screen** (the default): the game fills the screen, without asking.
-- **Windowed:** with the Modern renderer, a plain window (no menu bar) that
-  cnc-ddraw draws; press **Alt+Enter** to switch it to full screen and back.
-  With the Original renderer, the game's own 1996 window, with its menu bar
-  (About, Modes, Language), as on a Windows 95 desktop, at the game's own
-  size.
+- **Windowed:** with the Modern experience, a plain window (no menu bar) that
+  cnc-ddraw draws, the largest that fits in 85% of your screen, sized so the
+  races at Full and Half are enlarged by whole numbers: 4:3 (1216x912 on a
+  1080p screen), or with Native widescreen about your screen's shape and a
+  multiple of 200 rows tall, so the menus are whole numbers too (1408x800);
+  press **Alt+Enter** to switch it to full screen and back. With the 1996 experience, the game's own 1996 window, with its menu bar
+  (About, Modes, Language), as on a Windows 95 desktop, at the game's own size.
 
 To switch between a window and full screen otherwise, quit and choose the
 other mode here: the game's own switch (the Modes menu's Full screen item, and
@@ -84,70 +118,109 @@ full screen, as it always did).
 
 **Resolution**
 
-- **Low (320x200) (1996):** as the game starts.
-- **High (640x480) (1996)** (the Original renderer's default): the game's own
-  sharper mode, which it only offered through its window's Modes menu or
-  keypad +. It applies from the first screen. Races are drawn at 640x480; the
-  menus are always 320x200 pictures.
-- **Max** (Modern renderer only, and its default): races and the attract-mode
-  demo drawn with a part of your screen's (or window's) height, the Max limit
-  below, at your screen's shape (native widescreen, below) or 4:3: 640x400 on
-  the Steam Deck and 960x540 on a 1080p screen with the default half.
-  cnc-ddraw then enlarges it to fill the screen, as Scaling says. The
-  dashboard (position, laps, map) is laid over it in whole-number blocks (see
-  Modern, above). Menus and split-screen races stay as they are.
+How many pixels races (and the attract-mode demo) are drawn with. The menus are
+always the game's own 320x200 pictures.
 
-**Max limit** (Modern renderer, with Max)
+With the Modern experience, the list starts with races at your screen's own
+height and whole parts of it, each with its numbers, then the 1996 game's two.
+With Native widescreen (below) they have your screen's shape; without it they
+are 4:3 at that height (in brackets here, for a 1080p screen):
 
-How many rows Max draws races with: a part of your screen's (or window's)
-height, which cnc-ddraw then enlarges to fill it.
+- **Full:** your screen's own size, the sharpest: 1920x1080 on a 1080p screen
+  (1440x1080), 1280x800 on the Steam Deck.
+- **Half** (the default; Rees's favourite - retro looks and great performance):
+  half of it each way, enlarged exactly twice: 960x540 on a 1080p screen
+  (720x540), 1280x720 on 1440p, 1920x1080 on 4K.
+- **Quarter, Eighth:** a quarter (or an eighth) each way, chunkier and quicker
+  still: 960x540 on 4K.
+- **High (640x480) (1996)** and **Low (320x200) (1996)**, as below.
 
-- **1/2 screen height** (the default): 960x540 on a 1080p screen, 640x400 on
-  the Steam Deck, 1280x720 on a 1440p screen, 1920x1080 on 4K.
-- **1/3, 1/4 and 1/5 screen height:** chunkier and faster: a fifth of 1080
-  rows is 216, about the game's own low resolution (200). Never fewer than
-  200 rows (and 320 columns), so on the Steam Deck 1/5 is the same as 1/4
-  (320x200).
-- **Screen height:** your screen's (or window's) own height, the sharpest.
+Only sizes bigger than 640x480 are listed (and not 640x480 itself, which is
+High), so a 1080p screen offers Full and Half, a 4K screen Full, Half and
+Quarter, and the Steam Deck only Full (its half, 640x400, is smaller). Where
+Half isn't offered, the nearest size is chosen. In a window, the sizes are
+worked out from the window's size instead of the screen's.
 
-On common screens these parts are enlarged by whole numbers (960x540 exactly
-twice on 1080p), so they stay sharp. The game draws in software, on the
-processor, so every extra row costs frame rate: on a 4K screen even a fast PC
-manages only about 25 frames a second at its full height. With native
-widescreen (below) the race's width follows the screen's shape; otherwise
-it's 4:3. The dashboard is enlarged by whole numbers of the race's own
-pixels, so with fewer rows it's a little bigger on the screen.
+The game draws in software, on the processor, so every extra row costs frame
+rate: on a 4K screen even a fast PC manages only about 25 frames a second at
+Full. The dashboard is laid over it in whole-number blocks (see the Modern
+experience, above), so with fewer rows it's a little bigger on the screen.
+Split-screen races fill the same picture: each player's view is its full width
+and half its height.
 
-**Native widescreen** (Modern renderer, with Max; on by default)
+With the 1996 experience (and on Windows 95, 98 and ME):
 
-In full screen on a screen wider than 4:3 (16:10 like the Steam Deck, 16:9,
-or wider), races are drawn at your screen's own shape: 640x400 on the Steam
-Deck, 960x540 on a 1080p screen (with the default Max limit, half the
-screen's height, enlarged exactly). The game sees as much from top to bottom as in
-4:3 and more at the sides; nothing is stretched, and the dashboard stays in
-the corners. The menus stay 4:3, enlarged by whole numbers in the middle of a
-picture of your screen's shape, which cnc-ddraw enlarges to fill the screen's
-height, with their backgrounds across the whole screen (Widescreen menu
-backgrounds, below) or black bars at the sides. Unless the screen's height is a
-multiple of 200 (800 on the Steam Deck), the picture changes size between the
-menus and a race, which cnc-ddraw may show as a brief flicker.
+- **Low (320x200) (1996)** (the 1996 experience's default): as the game starts.
+- **High (640x480) (1996):** the game's own sharper mode, which it only offered
+  through its window's Modes menu or keypad +. It applies from the first screen.
+
+With the 1996 experience, keypad + and - still switch between high and low
+resolution in the game, as in 1996. The Modern experience keeps the one chosen
+here.
+
+**Native widescreen** (Modern experience, with Full, Half, Quarter or Eighth;
+on by default)
+
+On a screen wider than 4:3 (16:10 like the Steam Deck, 16:9, or wider), races
+are drawn at your screen's own shape, and a window has that shape too: 1280x800 on the Steam
+Deck, 960x540 on a 1080p screen at Half. The game sees as much from top to
+bottom as in 4:3 and more at the sides; nothing is stretched, and the dashboard
+stays in the corners. The menus stay 4:3, enlarged by whole numbers in the
+middle of a picture of your screen's shape, which cnc-ddraw enlarges to fill
+the screen's height, with their backgrounds across the whole screen
+(Widescreen menu backgrounds, Menus tab) or black bars at the sides. What was
+4:3 in 1996 is drawn at a 1996 monitor's shape inside the wide picture: the
+menus' pixels a little taller than wide, and the races with the game's own 20%
+vertical stretch (it drew its 3D that way for 4:3 monitors). Unless the
+screen's height is a multiple of 200 (800 on the Steam Deck), the picture
+changes size between the menus and a race, which cnc-ddraw may show as a brief
+flicker.
 
 The game only works out the ground it needs for a 4:3 view, in a grid of
 limited size; it's widened to match, up to that grid's edge, and the draw
-distances chosen here (Race world) fill in the rest. With the in-game sliders
-on ultrawide screens, the farthest ground at the far left and right may be
-missing. In a window (which is 4:3), on a 4:3 screen and in split-screen
-races the picture stays 4:3.
+distances chosen on the Renderer tab fill in the rest. With the in-game
+sliders on ultrawide screens, the farthest ground at the far left and right
+may be missing. On a 4:3 screen the picture stays 4:3. Split-screen races
+are widescreen too: each player's view shows as much from side to side as a
+one-player race.
 
-With the Original renderer, keypad + and - still switch between high and low
-resolution in the game, as in 1996. The Modern renderer keeps the one chosen
-here.
+Ticking it sets Scaling aspect (below) to Square, which it needs; unticking it
+sets 4:3, so the menus have the 1996 monitor's shape too (you can still change
+that).
 
-**Scaling aspect** and **Scaling** (not on Windows 95, 98 or ME)
+The menus are always enlarged by whole numbers, as large as fits. Where your
+screen's height isn't a multiple of 200 (1080, 1440), that leaves a band above
+and below the menu (40 rows at 1080p); with Widescreen menu backgrounds (Menus
+tab) each menu's background picture fills it, as it fills the sides, so the
+picture is exact and fills the screen.
 
-How cnc-ddraw enlarges the picture: the Original renderer's in full screen,
-the Modern renderer's in full screen and in its window. Each renderer keeps
-its own choice, Square and Sharp by default for both.
+### Frame rate
+
+**Target**
+
+The most pictures drawn each second. **Display rate** (the default) matches
+your screen's refresh rate: cnc-ddraw shows at most one picture a refresh, so
+more would be thrown away, and with Pacing (Advanced tab) the pictures come at
+steady moments. **Unlocked** draws as many as your PC can. Fixed rates above
+your screen's refresh rate aren't offered, when Windows says what it is. The
+game itself runs at the same speed whatever you choose.
+
+**Vsync** (Windows 95, 98 and ME only)
+
+Waits for the screen to finish each refresh before showing the next picture,
+so there are no horizontal tears when the camera turns. It can add a little
+input lag. Elsewhere cnc-ddraw already waits for each refresh, and the desktop
+prevents tearing, so it isn't shown.
+
+### Scaling (cnc-ddraw)
+
+**Scaling aspect** and **Scaling** (not on Windows 95, 98 or ME, which don't
+use cnc-ddraw)
+
+How cnc-ddraw enlarges the picture: the 1996 experience's in full screen, the
+Modern experience's in full screen and in its window. Each experience keeps
+its own choice: Square and Nearest for the Modern experience, Square and Sharp
+for the 1996 one.
 
 Scaling aspect is the shape the picture is shown at:
 
@@ -157,16 +230,16 @@ Scaling aspect is the shape the picture is shown at:
 - **4:3:** the 1996 monitor's shape: the menus' 320x200 pictures a little
   taller, as 1996 monitors showed them.
 
-With native widescreen the pictures already have the screen's shape (the
-menus 4:3 inside them), so the aspect is greyed out: they keep their shape.
+With native widescreen the pictures already have the screen's shape, with the
+1996 4:3 shapes drawn inside them (above), so the aspect is greyed out.
 
 Scaling then offers that aspect's ways of enlarging, with the same names in
 each:
 
-- **Sharp** (the default): as big as fits, kept sharp (very slight halos at
-  edges).
-- **Nearest:** as big as fits, plain pixels; some rows and columns are one
-  screen pixel wider than others.
+- **Sharp** (the 1996 experience's default): as big as fits, kept sharp (very
+  slight halos at edges).
+- **Nearest** (the Modern experience's default): as big as fits, plain pixels;
+  some rows and columns are one screen pixel wider than others.
 - **Smooth:** slightly blurred, as cnc-ddraw does by default.
 - **Integer** (Square only): the largest whole-number size that fits, with
   black borders. 4x on the Steam Deck, which fills its screen. At 640x480 a
@@ -175,69 +248,72 @@ each:
 - **Stretch:** fills the whole screen, whatever its shape (the same under
   either aspect).
 
-**Window size** (Modern renderer, in a window only)
+### HUD (Modern experience)
 
-How big the window is, in whole multiples of 640x480. "Largest that fits"
-picks the biggest that fits on your screen. The picture is enlarged into it
-as Scaling says.
+**HUD size**
 
-**Colour depth** (Modern renderer)
+The race dashboard (map, place, nitro, laps, damage and messages) is the
+game's 320x200 art, enlarged by whole numbers, each of its pixels square, as
+the race picture's are.
 
-- **Full colour** (the default): the picture is made in full colour from the
-  game's own 256, which allows the smoother gradients (Renderer tab, Full
-  colour).
-- **256 colours (1996):** the game's own colours, as it drew them.
+- **Small** (the default): smaller than in 1996: about a 400th of the race
+  picture's height for each of the art's pixels (2 on the Steam Deck, 3 at
+  1080 rows).
+- **Large (1996):** about as big as the game's low resolution showed it (4 on the
+  Steam Deck, 5 at 1080 rows).
 
-### Frame rate
+In split-screen races each player's view has its own dashboard at the same
+size, laid out the same way in its half of the screen; as in 1996, the map is
+in the top view only.
 
-**Framerate cap**
+Either way the dashboard is laid out afresh: the map at the top left and the
+place at the top right sit the same distance from their edges, the nitro and
+the lap counter line up under the place with even gaps, and the messages
+(DAMAGE, FINAL LAP, WRONG WAY) are centred. While the race is paused, PAUSED
+shows in the middle of the screen, in the menus' own shimmering letters, at
+the dashboard's size, with the race darkened behind it (and the same for END
+RACE?: see Pausing and ending a race, under Controller).
 
-The most pictures drawn each second. "Display rate" matches your screen's
-refresh rate, which is usually best. "Unlocked" draws as many as your PC can.
-The game itself runs at the same speed whatever you choose.
+**HUD colour fix** (on by default)
 
-**Vsync**
-
-Waits for the screen to finish each refresh before showing the next picture,
-so there are no horizontal tears when the camera turns. It can add a little
-input lag.
+FINAL LAP, MISSED CHECK and WRONG WAY are drawn in the track's own greys, which
+each track's colours set: a light grey on most, darker on Germany, Italy,
+Ireland and Spain, and tinted on Australia, the water tracks, Venus and the
+Moon. DAMAGE uses a white that's the same everywhere. Ticked, the three
+messages use DAMAGE's white too, on every track. Untick it for the game's own
+look.
 
 ## Renderer
 
-How the race world and the pictures are drawn. With the Original renderer
-(and on Windows 95, 98 and ME) only Smoothness and Colour animation are here.
+How the race world and the pictures are drawn. With the 1996 experience (and
+on Windows 95, 98 and ME) only Camera smoothness and Reinstate colour
+animation are here.
 
-### Smoothness
+### Camera smoothness
 
-**Interpolation (smooth motion)**
+**Interpolation**
 
 The game's physics moves the vehicles 35 times a second. With interpolation,
 the vehicles and the camera are drawn in between those steps, so a modern PC
 shows smooth motion at its full frame rate instead of 35 jerky steps a second.
 The physics itself is exactly the same either way.
 
-**Camera smoothing**
+**Curved motion** (Modern experience; on by default)
 
-Experimental: softens the camera's movement further. The camera stutter is
-already fixed without it, so leave it Off unless you want to experiment.
+With interpolation, the vehicles and the follow camera move along a smooth
+curve through the last three physics steps instead of in a straight line from
+one step to the next, so their speed changes gradually rather than 35 times a
+second. A subtle difference, if any is seen at all, on a fast screen (120 Hz
+and more). The curve never goes beyond either step. Greyed out without
+interpolation.
 
-### Full colour (Modern renderer)
+**Extra smoothing** (Medium by default with the Modern experience, Off with the
+1996 one)
 
-Both need Colour depth: Full colour (Display tab); with 256 colours they're
-greyed out.
+Softens the camera's movement further, on top of interpolation: Light, Medium
+or Strong. The camera stutter is already fixed without it.
 
-**Smoother sky gradients** (full colour; on by default)
-
-The sky as a smooth gradient, worked out for every pixel, instead of the
-game's 16 flat bands of colour.
-
-**Smoother game object gradients** (full colour; on by default)
-
-Lit surfaces (buildings, trees, vehicles, tunnel walls) shaded smoothly. The
-game shades them a whole palette colour at a time, which shows as stripes;
-the shade in between is worked out for every pixel instead.
-
-### Race world (Modern renderer)
+### Engine enhancements (Modern experience)
 
 **Draw distance**
 
@@ -264,11 +340,10 @@ Beyond it the ground is plain shaded colour, which is quicker to draw.
 
 **Object lighting**
 
-How trees, buildings and vehicles are lit by the level's sun:
+How trees, buildings and vehicles are lit by the track's sun:
 
-- **Flat** (the default): by face, everywhere, so an object looks the same
-  near and far.
-- **Smooth:** from their corners, everywhere.
+- **Smooth** (the default): from their corners, everywhere.
+- **Flat:** by face, everywhere, so an object looks the same near and far.
 - **Original (1996):** smooth close up and flat (by face) beyond 8 squares,
   as in 1996. Objects change as they cross that distance, and the smooth look is
   darker on boxy shapes, so they seem to go dark as they come near.
@@ -293,62 +368,65 @@ it at all beyond the last, usually 39 squares.
 - **Original (1996):** by distance, as in 1996: at today's sizes fences and
   barriers visibly change shape close up, and objects stop at 39 squares.
 
-### Miscellaneous
+**Distance fog** (Track haze by default)
 
-**Colour animation (bugfix)** (on by default; both renderers)
+The far ground, scenery and vehicles fade into the background as they near
+the end of the draw distance, so whatever comes into view at the edge fades in
+instead of popping up, and the edge of the drawn ground melts away. The fog
+starts halfway to the edge and thickens as it goes. The game's own darkening
+with distance (objects going dark before they vanish, the ground's colours
+dimming) is moved out of the way, as the fog takes its place. Split-screen
+races have it in both views; the cockpit and on-screen icons are never fogged.
 
-Four levels cycle some of their colours: CHOPPER3, CITY4 (Italy), MOON2 and
-RIG4. The DOS version does it; the Windows version lost it, as the code that
-did it was left uncalled. Ticked, those colours move again, at the DOS
-version's speed, while the race runs (they stop when you pause, as in DOS).
+What the far things fade into above the horizon is always the sky. Below it:
 
-**4:3 HUD correction** (Modern renderer; off by default)
+- **Track haze** (the default): the track's own haze, the band of colour the
+  game draws below the horizon, so each track keeps its own look (dark on
+  most).
+- **Horizon colour:** the sky's colour at the horizon, carried on down, for a
+  misty look where the ground fades into the sky.
+- **Disabled:** no fog, and the game's own darkening with distance, as in 1996.
 
-The race dashboard (map, place, nitro, laps, damage and messages) is the
-game's 320x200 art, enlarged by whole numbers. Ticked, each of its pixels is
-a little taller than wide when the enlargement allows it (3x4 screen pixels
-with the Large size on the Steam Deck, 4x5 at 1080 rows), as the 320x200 art
-looked on a 1996 4:3 monitor. Unticked, square: a little wider, as the art is
-in the files. At the Small size's 2x2 there's no whole-number 4:3 shape, so
-it's square either way.
+**Ground lighting (sun)** (on by default)
 
-**HUD size** (Modern renderer)
+Every track has a sun, which lights the trees, buildings and vehicles, but
+in 1996 the ground ignored it, and the artists didn't paint shading into the
+ground either. Ticked, the ground is lit by the track's own sun too: slopes
+facing it brighter, slopes facing away darker, smoothly across each slope,
+while flat ground in the sun stays as it was painted. It costs about a
+millisecond a picture on a fast PC. The vehicles' shadows lie on the ground
+and are lit with it.
 
-- **Small** (the default): about half the 1996 size: 2 screen pixels for
-  each of the art's on 800 and 900 rows, 3 at 1080, 4 at 1440.
-- **Large (1996):** as big as the game's low resolution showed it (4 on the
-  Steam Deck, 5 at 1080).
+**Hill shadows** (with Ground lighting; on by default)
 
-Either way the dashboard is laid out afresh: the map at the top left and the
-place at the top right sit the same distance from their edges, the nitro and
-the lap counter line up under the place with even gaps, and the messages
-(DAMAGE, FINAL LAP, WRONG WAY) are centred. While the race is paused, PAUSED
-shows in the middle of the screen, in the menus' own shimmering letters, at
-the dashboard's size, with the race darkened behind it (and the same for END
-RACE?: see Pausing and ending a race, under Controller).
+Hills cast shadows on the ground behind them, away from the sun. The sun is
+low on most tracks (22.5 degrees up), so the shadows are long. Only the
+ground is shaded: trees, buildings and vehicles keep the game's own lighting.
 
-**Widescreen menu backgrounds** (Modern renderer, with Max, Native widescreen
-and full screen; on by default)
+**Better draw order** (on by default)
 
-With native widescreen the menus stay 4:3 in the middle of the screen.
-Ticked, each menu's background picture is enlarged to the screen's whole
-width instead of leaving black bars, sharply (each of its pixels repeated),
-with the menu's text, buttons and 3D drawn over it where they always were.
-As the picture is wider than it was, some of it is cropped: the top for
-most menus; the top and bottom on the globe where you choose a race (whose
-globe and lettering are drawn round, with square pixels); and on each
-level's picture whichever part keeps the level's title in view. The mouse
-pointer stays inside the menu, so it's never cut off at its sides. On the
-car screen the car is drawn a little smaller, as its left side used to be cut
-off where the 1996 screen ended. The title picture at the start is a
-widescreen version made for Big Red Launcher, across the whole width (with
-thin bars above and below on a 16:10 screen). Unticked: black bars at the
-sides, and the 1996 title picture.
+The ground is drawn without the engine's depth buffer, so only the order
+things are drawn in keeps an object behind a hill. The game ordered objects
+by a sphere that counts their height, so a tall tree could be drawn as if two
+squares nearer and show through the hill in front of it. Objects are now
+ordered by their footprint.
 
-### Engine fixes (Modern renderer; all on by default)
+**Increase colour depth** (on by default)
 
-Three of the 1996 3D engine's own faults, which show more at today's
-resolutions and draw distances. Untick one to see the game as it was.
+The game's colours use little of the range: its brightest shades stop well
+short of white, so races look flat on today's screens. With this on, each
+colour of a race goes through a curve that brightens the highlights and keeps
+the shadows where they were, so white stays white and nothing is lost. The
+menus and the race dashboard keep their own colours. Untick it for the game's
+own colours.
+
+### Engine fixes
+
+The 1996 3D engine's own faults, which show more at today's resolutions and
+draw distances. Untick one to see the game as it was. All are on by default.
+None of them changes the track files or the races: only what's drawn changes,
+and the trucks hit everything where they always did. All but the colour
+animation are the Modern experience's.
 
 **Steady ground textures**
 
@@ -358,31 +436,208 @@ beside the road twitched as you came near. Every textured square is now
 drawn the first way, more precisely than the engine managed. About 1 ms a
 frame more.
 
-**Better draw order**
-
-The ground is drawn without the engine's depth buffer, so only the order
-things are drawn in keeps an object behind a hill. The game ordered objects
-by a sphere that counts their height, so a tall tree could be drawn as if two
-squares nearer and show through the hill in front of it. Objects are now
-ordered by their footprint.
-
 **Close gaps between polygons**
 
-The level designers' editor placed about half the pieces meant to meet (such
+The track designers' editor placed about half the pieces meant to meet (such
 as Italy's tunnel sections and the billboards at the start) one unit apart, a
 slit of sky at today's resolutions; they're now drawn together. Polygon edges
 are also worked out exactly, where the engine lost a little along long
 edges. Some slits remain where separate pieces meet at an angle.
 
-**Horizon culling (experimental)** (off by default; needs Close gaps)
+**Join barrier and block runs**
 
-The engine paints the scene from far to near, so the ground and objects
-behind a hill are painted and then covered. Ticked, anything nearer ground
-will surely cover is left out: the picture is exactly the same. So far it
-saves about as much time as it takes to work out, because hidden far ground
-is cheap for the engine to paint; it's here to try, and a faster version
-(skipping hidden ground before the engine even prepares it) is planned.
+The crash barriers on Australia, the USA's Excellent Adventure and Ireland, the
+city blocks and the river tracks' platforms (the USA's Wet & Wild, China and
+India) are two world units shorter than the spacing the tracks place them at,
+so a slit of sky shows at every join of a straight run. With this on, each
+piece is drawn a little longer towards its neighbour, by half the gap, so the
+two meet exactly without overlapping; the ends of a run stay as they are.
 
+**Steady object textures**
+
+The game works out where each pixel of a textured object's polygon falls in
+its texture from whole numbers only, so close up a building's texture could
+shift by a texel or two as the camera moved (Italy's shop fronts). With this
+on, buildings, vehicles and other objects get their textures from fuller
+numbers, as Steady ground textures does for the ground. Only part of the
+rounding can go: the rest is the depth the picture is drawn with.
+
+**Join tunnel sections**
+
+The tunnels (Italy's, and those on Hawaii, Mexico and France) are built from
+pieces that meet exactly, but each piece is drawn on its own, so a slit could
+show where two meet. With this on, each piece is drawn a little longer at the
+ends that meet another, so they overlap slightly inside the tunnel, and each
+mouth a unit longer where it meets the ground.
+
+**Tunnel draw order**
+
+The game paints the ground without depth, in order from far to near with the
+objects, and it puts a tunnel in that order by its far end, so that from
+outside the hill it runs through is painted over it. From inside, ground
+beyond the tunnel's end could then be painted over its walls: the grass that
+popped up near the end of Italy's left-hand tunnel. With this on, while the
+camera is inside a tunnel, that tunnel is put in the order by its near end
+instead, so it's painted after the ground around it, as bright as before.
+With Object lighting set to Original (1996), the pieces ahead may be lit from
+their corners rather than by face while you're inside.
+
+**Reinstate colour animation** (both experiences)
+
+Four tracks cycle some of their colours: Hawaii, Italy, Venus and Spain. The
+DOS version does it; the Windows version lost it, as the code that did it was
+left uncalled. Ticked, those colours move again, at the DOS version's speed,
+while the race runs (they stop when you pause, as in DOS).
+
+**Billboard face lighting**
+
+The trackside billboards stand on a grey panel. In 1996 the game never gave
+the billboards' corners a direction to light them from, so close up the panel
+showed a gradient from light to dark that followed nothing in the scene (with
+Smooth object lighting, it shows at every distance). The developers fixed it on
+one track, the Arctic, by lighting its billboards by face. Ticked, every
+track's billboards are lit by face, and the panel is one dark grey, as it looks
+where it faces away from the sun.
+
+## Data
+
+Fixes to the game's own files: slips in the tracks and models as they
+shipped, which the 1996 game kept. The broken 3D models, Japan's hay bales and
+the cut content work with either experience (and on Windows 95, 98 and ME); the
+other fixes are the Modern experience's, and their rows are there only with it.
+Every fix is on to begin with, apart from the less offensive sky colour; the
+cut content is off.
+
+The files in your game's folder are never changed. When the game starts, the
+launcher reads each file a fix needs from the game's own archives, checks it
+is the file the fix was made for (the v2.25 tracks; any other version is left
+as it is, and the log says so), and puts a corrected copy in a folder called
+Data next to Big Red Racing.exe; the game then reads the copies instead. The
+copies are made again if your game's files change, and are only ever made
+from your own game. The broken models are corrected as the game loads them,
+in the same way: each checked first, and left as it is if it isn't the one
+the fix was made for.
+
+The computer trucks drive recorded laps, so they go exactly where they went in
+1996 with these fixes on. Your truck may meet an object a unit away from where
+it did, or hit one it would have passed through: races can differ from the
+1996 experience's, and a recording you saved with one experience may not play
+back the same with the other.
+
+### Every track
+
+**Patch broken 3D models that can cause crashes (bugfix)**
+
+A few of the game's 3D models have faults that can crash it. Italy's statue,
+at the top of the white steps into the town, and the nitro flames have
+polygons that list the same corner twice: the game draws them fine from a
+distance, but when the camera comes right up to one, the engine's clipping
+(cutting away what's behind the camera) can divide by zero or go round in
+circles, and the game stops with "An integer divide by zero was encountered"
+(jumping the steps did it), or freezes. And team 4's driver's mouth, in his
+close-ups in the attract demo, was drawn with whatever texture the engine had
+last used, which could crash it. Ticked, all three are corrected, and look as
+before. Unticking asks first, as it brings the crashes back. With the Modern
+experience, the engine also leaves out any polygon it can't clip, as a safety
+net.
+
+**Close track gaps** (Modern experience)
+
+The track designers' editor placed about half the pieces meant to meet one
+world unit apart: Italy's tunnel sections, the start's billboards, fences,
+bridges and more, a slit of sky at today's resolutions. In the copies each
+piece is moved onto its neighbour where that closes a gap (1,860 places on 24
+tracks), so the trucks also hit it where it's drawn. Pieces that met already
+are left as they are, and so are the few the designers put a unit apart on
+purpose. With it off, the Modern renderer still draws these pieces together
+(Close gaps between polygons, Renderer tab), but they stay where they were for
+the trucks.
+
+**Fix track collision data** (Modern experience)
+
+The game only tests a truck against the objects in the zones around it, and
+on some tracks a zone leaves out part of an object, so a truck could drive
+into its edge: China's two jetties, Ireland's hedges, France's chevrons,
+Scotland's pines and signs, Mars's markers, India's buildings and the river
+tracks' fences (by a little). In the copies those zones cover their objects,
+so a truck meets the whole of each object, as it looks. Checkpoints are left
+as they were.
+
+**Fix trackside camera positions** (Modern experience)
+
+The trackside view (F4) puts the camera on points the tracks set around them.
+A few are inside hills, so the view showed the inside of the hill
+(Germany's hill camera, France's first water jump, and points on the Arctic,
+the USA's Wet & Wild and India), and a few sit a hand's width above the
+ground, which cut into the bottom of the view (England's road-level shots, two
+of Wet & Wild's). In the copies they're raised just clear of the ground; the
+low shots stay low. Only what that view shows changes.
+
+### Track-specific
+
+**Reinstate Japan's missing hay bales**
+
+Seven hay bales and three chevron signs on the outside of a bend on Japan
+were left out of every zone, so the game never drew them and trucks drove
+straight through where they stand. In the copy they're back: drawn, and as
+solid as the bales beside them.
+
+**Less offensive sky colour for Italy, Scotland, Australia, and Russia** (Modern
+experience; off by default)
+
+These four tracks have a deep purple sky. Ticked, Italy and Australia take
+Norway's instead (blue overhead, fading to pale at the horizon), and
+Scotland and Russia, whose snow is pink and lavender, the Arctic's much
+lighter purple. A few things the
+designers coloured from the sky's own colours change with it, as they were
+meant to: the trucks' and helicopters' windows and rotors, Australia's
+office windows, a lightning bolt on a road sign. The distance fog fades
+into the new sky. The dark haze below the horizon stays each track's own.
+
+### Cut content
+
+Two tracks are in every copy of the game, complete, but no menu reaches
+them. Ticked, each is added to the globe for single races (after the Moon),
+made from your own game's files like the fixes above, as close to how it was
+left as the game allows. Both are off to begin with. Their places on the globe
+reuse other tracks' names, as the game has no others; those places, Unfinished
+city's description and their music are the launcher's choices, and everything
+else is the game's own. Neither has spoken commentary of its own: with
+commentary on you hear another track's (England's and Australia's). Neither has
+a map in the corner, or a helicopter flight for the track screen's View: on
+Developer's square it follows one of the recorded jeeps instead, and on
+Unfinished city one of its opponents. The demo the main menu plays when left
+alone never picks them.
+
+As they were left, neither has checkpoints, so no lap is ever counted: drive
+around, and leave with Esc (End Race?, then Yes).
+
+**Developer's square (Test 1)**
+
+The developers' test track: a loop of ramps, decks, tunnels and test pieces,
+"Dirt: Developer's square." in the game's own description. Its own recorded
+opponents drive it as they did in 1996 (one of them circles the start). You can
+race the jeep, the quad bike or the helicopter there. On the globe it's in
+England, and its music is CD track 6, which no track played.
+
+**Unfinished city (City 3)**
+
+A city track that was never finished, with its own buildings and textures.
+Its opponents' recordings were made on the USA's river track, Wet & Wild, so
+they drive that track's path straight across the city. Its START banner stands
+on the road, as it was left. Its picture on the track screen is the 1996
+placeholder. On the globe it's in the USA (it shares the American city
+track's textures), and its music is CD track 8, which no track played.
+
+**Make cut tracks raceable**
+
+Off to begin with. Ticked, the launcher adds what the tracks never had: a
+start line and two checkpoints, placed as the other tracks' are, so laps
+count and races finish. Developer's square is then 3 laps (it was set to 8,
+more than most of its recordings last; the one that never leaves the start is
+taken out). Unfinished city is raced alone, from the front of the grid, as its
+recorded opponents drove another track, and its START banner is lifted over
+the road as on the other city tracks.
 
 ## Audio
 
@@ -436,13 +691,13 @@ and only trucks straight ahead were heard from both. Ticked, a truck's sound
 moves smoothly between the speakers as it moves round you (half way to the
 side: the far speaker 6 dB quieter), as the DOS version did.
 
-**Sound channels** (Modern renderer; 32 by default)
+**Sound channels** (Modern experience; 32 by default)
 
 The game mixes its sound effects on 8 channels and gathers at most 8 sounds
 at a time, and played only 3 trucks' engines: one busy truck (its engine,
 skid, ground and nitro, and its knocks) could take every channel.
 
-- **8 (1996):** as the game. The default with Period defaults.
+- **8 (1996):** as the game.
 - **16:** twice as many, and every truck's engine.
 - **32** (the default): room for every truck's engine, skids, ground noise,
   nitro and knocks at once: the whole field's chaos.
@@ -454,12 +709,27 @@ your own truck's ground noise, and knocks), and nothing from trucks more than
 about 16 squares away. With Log ticked (Advanced tab), BRRFIX.LOG notes each
 new most channels playing at once.
 
-The Original renderer always has the game's 8, as in 1996, so the setting
+The 1996 experience always has the game's 8, as in 1996, so the setting
 isn't shown with it. That includes Windows 95, 98 and ME, which have only the
-Original renderer: there DirectSound mixes every sound playing at once on the
+1996 experience: there DirectSound mixes every sound playing at once on the
 processor, so on a 1990s PC more sounds would cost speed.
 
 ## Controller
+
+### Players
+
+**Player 1, Player 2:** each player's controls in the game: **Controller**
+(player 1 on joystick 1, JS1; player 2 on joystick 2, JS2, or on JS1 when
+player 1 uses the keyboard) or **Keyboard**.
+When the launcher opens, it looks for connected controllers and sets these to
+match: one controller makes player 1 Controller, two make both Controller.
+Change them if that's not what you want. They're set in the game each time you
+enter your name, after your saved settings load, so you can still change them
+for that session in the game's Options, Joysticks. Until the launcher has
+saved them (an older settings file), player 1 uses the controller if one is
+connected.
+
+### Controller
 
 **Configure**
 
@@ -471,7 +741,7 @@ Proton, where Steam sets up controllers.
 The settings below are not on Windows 95, 98 or ME, which have no support
 for modern pads.
 
-**Modern pad (XInput)**
+**Modern XInput controller support**
 
 Xbox-style pads, including the Steam Deck's controls, work as the game's two
 joysticks: the first pad you use becomes joystick 1 (JS1), the next one you use
@@ -479,10 +749,15 @@ joystick 2 (JS2), for two players. The left stick steers (the D-pad too, as the
 keyboard does), and A and B are the joystick's buttons. In the game's controls
 menu, each player chooses JS1 or JS2. While a pad is connected, other joysticks
 (ones without XInput) are left out. Without one, a pad Windows reads itself is
-used the same way: its stick, its D-pad and its first two buttons; an 8BitDo pad
-in its D-input mode (such as the 8BitDo Micro on Windows) also has its L2 and R2
-as the triggers and its Select and Start as Back and Start. Untick this for the
-1996 joystick handling.
+used the same way, its buttons found in SDL's controller database
+(SDL_GameControllerDB, the free, open source community list of hundreds of
+pads, by Sam Lantinga and its contributors; the button at the foot of the tab
+opens it):
+its stick and D-pad, A and B (by position, as an Xbox pad's: the bottom face
+button is A) as the joystick's buttons, its triggers or shoulder buttons as
+the pedals, and its Back (Select) and Start. A pad the list doesn't know uses
+its stick, its D-pad and its first two buttons (an 8BitDo also its L2 and R2
+as the triggers). Untick this for the 1996 joystick handling.
 
 Steering and the pedals are proportional once a pad has shown it has an
 analogue stick or trigger (moved part of the way); a pad with only a D-pad and
@@ -500,15 +775,22 @@ drifts with the stick at rest.
 How much stick movement gives full lock: at 100% you reach full lock at the
 end of the stick's travel; higher values reach it sooner.
 
-**Layout**
+**Accelerate / brake**
 
-- **Triggers:** the right trigger accelerates, the left one brakes and
-  reverses.
-- **Stick:** push the stick up to accelerate and down to brake, as with the
-  original joystick.
+- **Triggers** (the default): the right trigger accelerates, the left one
+  brakes and reverses.
+- **Up / down (1996):** push the stick up to accelerate and down to brake, as
+  with the original joystick.
 
 In a race, Start pauses it and carries on, as the Pause key does, and Back
 (View on newer pads) ends it, as Esc does.
+
+**Joystick buttons in a race** (both experiences, any joystick or pad)
+
+Button 1 (A on a pad) is nitro, as it always was, and button 2 (B) now respots
+your vehicle, as your respot key (right Ctrl, unless you changed it) does; in
+1996 button 2 did nothing in a race. It works for each player on their own
+joystick (JS1, JS2 or the pedals' JS1), and the respot key still works too.
 
 **Pausing and ending a race**
 
@@ -517,7 +799,7 @@ countdown is ignored: the camera's zoom and the countdown carried on through
 it). The sound effects and the commentary pause with the race and carry on
 with it; the music plays on.
 
-With the Modern renderer, PAUSED shows in the middle of the darkened race
+With the Modern experience, PAUSED shows in the middle of the darkened race
 while it's paused, and Esc or Back doesn't end the race straight away: it
 pauses it and asks END RACE?, with YES and NO (NO is chosen at first).
 
@@ -530,7 +812,8 @@ first. While END RACE? is up, Pause and Start do nothing. It animates as the
 menus do: with Original-ish menu animations the chosen answer holds still and
 the rest moves; with Inverted only the chosen answer moves. During the start's
 countdown, Esc and Back end the race at once, as in 1996, as they do with the
-Original renderer and in split screen.
+1996 experience. In split-screen races PAUSED and END RACE? show in the
+middle of the screen, across both views.
 
 ### Vibration
 
@@ -555,13 +838,27 @@ show.
 How strong the damage buzz is, in percent of the pad's power (80% by
 default); the nitro rumble is half as strong.
 
-### Menus
+## Menus
 
-**Controller / keyboard navigation** (on by default; both renderers, any joystick)
+### Navigation
 
-A joystick, a pad or the arrow keys can run the menus, and the menus start
-that way: after the name screen, the main menu's top item is selected and
-there's no mouse pointer. Up and down (the stick, the D-pad or an arrow key)
+**Device** (both experiences, any joystick)
+
+Which runs the game's menus:
+
+- **Controller / keyboard** (the default): a joystick, a pad or the keyboard,
+  as below, from the first screen. There's no mouse pointer, and the mouse is
+  ignored in the menus.
+- **Mouse (1996):** the mouse, as in 1996, with its pointer. A joystick's
+  button 1 and the keys the 1996 menus had (such as Return and Esc) still work,
+  but nothing below.
+- **Auto:** both. The menus start with the mouse; using a joystick, a pad or
+  the keyboard's navigation keys hands them over, and moving the mouse hands
+  them back (more below).
+
+With Controller / keyboard or Auto, a joystick, a pad or the arrow keys can run
+the menus; with Controller / keyboard they start that way: after the name
+screen, the main menu's top item is selected. Up and down (the stick, the D-pad or an arrow key)
 step through every item in reading order (along a row, then the next row),
 with a click, stopping at the top and the bottom; left and right move along a
 row. A slider (vision and texture distance on Display, the CD and effects
@@ -571,28 +868,41 @@ itself (its hat). Button 1 (A) or Return chooses, and ticks or unticks a box;
 button 2 (B) or Esc goes back (on the first screens, as with Esc, it quits the
 game), and button 2 also ends the attract demo and track select's View. Where
 the arrow keys change the race, the logo or the car, left and right still do
-that, and the arrow buttons themselves are skipped. On the globe (level
+that, and the arrow buttons themselves are skipped. On the globe (track
 select), button 1 works as Return: the first press chooses the track the globe
 is showing and the second goes on; the next screen starts with Race selected
-(move left for View or Car). With this ticked, any input on the main menu (the
-mouse, a key or the joystick) holds back the attract demo for another 15
+(move left for View or Car). With Controller / keyboard or Auto, any input on the
+main menu (a key or the joystick, and with Auto the mouse) holds back the attract demo for another 15
 seconds, as if the menu had just appeared (in 1996 it started 15 seconds after
 the menu appeared, however busy you were).
 
 The name screen starts with the last name you entered, so button 1 accepts it;
-if the game asks "Create new file?", button 1 is Y and button 2 is N. Using
-the joystick in the menus also sets player one's controls to it (JS1 in
-Options, Joysticks), unless you change that setting yourself; the arrow keys
-alone don't. Moving the mouse brings back the pointer and hands the menus to
-the mouse (other keys do what they always did and leave this on), until you
-use the stick, the D-pad, a button, an arrow key, Return or Esc again (that
-press also does its usual job, such as left and right changing the vehicle); a
-race keeps the menus as they were, so the results
-come back the same way. On the keys screen every key you press goes to the
-control being set, as in 1996: there the selection only shows which control
-that is. The recording name is left to the keyboard (button 2 still goes back).
+if the game asks "Create new file?", button 1 is Y and button 2 is N. Each
+player's controls come from the Controller tab's Player 1 and Player 2,
+whichever device runs the menus (the game's Options, Joysticks can still
+change them).
 
-**Menu animations** (with menu navigation; Inverted by default)
+With Auto, moving the mouse brings back the pointer and hands the menus to the
+mouse (other keys do what they always did and leave the controller in charge),
+until you use the stick, the D-pad, a button, an arrow key, Return or Esc again
+(that press also does its usual job, such as left and right changing the
+vehicle); a race keeps the menus as they were, so the results come back the
+same way. On the keys screen (Define Controls, and Options, Controls) every key
+you press goes to the control being set, as in 1996: there the selection only
+shows which control that is. Return isn't given to a control: it's OK, and keeps
+the controls you've set. Once Respot (the last) has its key, OK is selected and
+nothing more is taken: Return or button 1 (A) is OK, and Esc or button 2 (B)
+leaves without keeping them. To start again from Accelerate, leave the screen
+and come back. The recording name is left to the keyboard (button 2 still goes
+back).
+
+Whichever the device, the number keys (1 to 0 above the letters) do nothing in
+the menus. In 1996 they were shortcuts: 1 to 5 chose the main menu's rows and
+removed the globe's chosen tracks, and 1 and 2 chose a joystick on the
+Joysticks screen. You can still type them in a name and give them to a
+control.
+
+**Menu animations** (with Controller / keyboard or Auto; Inverted by default)
 
 The menus' texts and buttons shimmer and wobble, as they always have.
 Inverted: only the selected item moves, everything else is still. Original-ish:
@@ -604,7 +914,7 @@ While the joystick or the arrow keys have the menus, the buttons only the
 mouse needs are put away: the globe's Select (button 1 or Return chooses the
 track) and "next" on Choose Your Vehicle (left and right change the vehicle).
 
-**Disable animated titles** (with menu navigation; ticked with Inverted)
+**Disable animated titles** (with Controller / keyboard or Auto; ticked with Inverted)
 
 The screens' headings (such as SOUND OPTIONS) stay still too. Choosing Inverted
 ticks it and Original-ish unticks it, but you can change it either way. The
@@ -613,6 +923,49 @@ Choose Your Vehicle, the driver, the logo and the recordings.
 
 The last name is kept in BRRNAME.TXT in the Game folder, and the click ("UI
 Click Deep" by SoundShelfStudio, from Pixabay) in Game\SAMPLES\JOYCLICK.WAV.
+
+### Graphics
+
+**Vehicles and characters** (Modern experience; Higher by default)
+
+The menus are 320x200 pictures, enlarged to fill your screen, and in 1996 the
+vehicles turning on Choose Your Vehicle, the drivers, the logo screen's jeep
+and the cars on the results were drawn into those small pictures too, so they
+came out blocky on today's screens. Everything drawn over them (the buttons,
+the texts) and the rest of the menus stay the game's own whichever you choose.
+
+- **Original (1996):** drawn into the menus' 320x200 pictures, as in 1996.
+- **Higher** (the default): drawn a second time at half the menus' size on
+  your screen each way, and shown over the menu: 640x400 on the Steam Deck,
+  640x600 on a 1080p screen. Smoother than 1996, but still a little chunky,
+  in keeping with the menus around them (the same idea as Half for races).
+- **Highest:** drawn at the menus' full size on your screen (960x800 on the
+  Steam Deck, 1280x1000 on 1080p), as sharp as the races at Full.
+
+**Widescreen menu backgrounds** (Modern experience, with Full, Half, Quarter or
+Eighth and Native widescreen, in full screen or a window; on by default)
+
+With native widescreen the menus stay 4:3 in the middle of the screen.
+Ticked, each menu's background picture is enlarged to the screen's whole
+width instead of leaving black bars, sharply (each of its pixels repeated),
+with the menu's text, buttons and 3D drawn over it where they always were.
+As the picture is wider than it was, some of it is cropped: the top for
+most menus; the top and bottom on the globe where you choose a race (whose
+globe and lettering are drawn round, with square pixels); and on each
+track's picture whichever part keeps the track's title in view. The mouse
+pointer stays inside the menu, so it's never cut off at its sides. On the
+car screen the car is drawn a little smaller, as its left side used to be cut
+off where the 1996 screen ended. The title picture at the start is a
+widescreen version made for Big Red Launcher, across the whole width (with
+thin bars above and below on a 16:10 screen). Unticked: black bars at the
+sides, and the 1996 title picture.
+
+**Results: vehicles to one scale** (Modern experience; on by default)
+
+The results screen shows each place's vehicle. In 1996 each was framed by its
+own size, so they all looked about as big: a Beetle as small as a Mini. With
+this on, all six are drawn to one scale, the biggest as before, so they're as
+big as each other as they are in a race. Untick it for the 1996 look.
 
 ## Advanced
 
@@ -664,7 +1017,85 @@ Catch-up sets how many ticks it will run at once:
 
 The physics is the same either way; only how a pause is made up changes. If in doubt, pick 8 on modern systems as it will make the game feel smoother.
 
+### Frames (Modern experience)
+
+**FPS Counter**
+
+A small display in the picture's bottom right corner, in menus and races:
+
+- **Off** (the default).
+- **Frame rate:** the pictures shown each second, worked out twice a second.
+  With the Target at Display rate it should sit at your screen's
+  refresh rate; if it's lower, your PC can't draw the races that fast (a
+  smaller Resolution on the Display tab helps most).
+- **Frame rate and graph:** the frame rate, the average time between
+  pictures in milliseconds, and a graph of the last 64 pictures. Each is a
+  column as tall as the time from the picture before it; the dotted line is
+  the time one picture should take at the Target (the graph's top is
+  twice that, or more when pictures take longer). Each column is split, from
+  the bottom, into what took the time:
+  - **T** (blue): the game's ticks, its physics and computer drivers (races
+    only);
+  - **G** (green): the game drawing the race;
+  - **C** (yellow): Big Red Launcher composing the picture (full colour, the
+    sky, the shading, the race dashboard);
+  - **P** (red): presenting, handing the picture to the screen;
+  - **-** (grey): everything else (the menus' own work, for one);
+  - **W** (dark grey): waiting, as the Target holds the game back.
+
+  So a column reaching the dotted line with dark grey at its top is a picture
+  that was ready in time; a column taller than the line came late.
+
+**Pacing** (with a Target)
+
+When the game works out where everything is for each picture:
+
+- **Automatic** (the Modern experience's default): When shown while your PC
+  keeps up, Frame start while it doesn't, chosen as the game runs (a switch at
+  most once a second).
+- **Frame start:** when the game starts each picture. The picture is then
+  shown when it's ready, a little later each time by however long it took to
+  draw.
+- **When shown:** for the moment the picture will be handed to the screen.
+  Big Red Launcher sets those moments a steady distance apart (with Display
+  rate, the screen's own refresh, measured where Windows can measure it), the
+  game works out and draws the picture, and the launcher hands it over at its
+  moment. Motion should be steadier, as every picture shows the moment it's
+  seen, while your PC keeps up with the Target; when it can't, motion
+  is less steady than with Frame start.
+
+Pacing needs a frame rate to keep to, so with the Target Unlocked pictures
+are paced from their start, and Pacing is greyed out. The physics, and how fast the game runs, are the same either
+way.
+
+### DOS executable
+
+**Patch the DOS .EXE** fixes the DOS version's RACING.EXE in the Game
+folder (the same game fixes, for DOS PCs and DOSBox), keeping the original as
+RACING.ORI, and corrects the broken 3D models (Data tab) in CITY4.LEV,
+INGAME.WAP and TEAMS.TEA, keeping those as CITY4.ORI, INGAME.ORI and
+TEAMS.ORI. The Windows version reads the corrected files just as well. Press it
+again on a patched RACING.EXE to put the originals back. On one patched by an
+earlier version, it offers to update it.
+
 ### Troubleshooting
+
+**Drawing threads** (Modern experience)
+
+Each picture the game draws is finished by Big Red Launcher before it goes to
+the screen: turned into full colour, with the smooth sky, the smoother
+shading, the widescreen menu backgrounds and the race dashboard laid on top.
+With several threads, that work is split into strips done by several
+processor cores at once, which is quicker. The picture is exactly the same
+either way.
+
+- **Automatic** (the default): one thread per processor core, up to 9.
+- **1 (off):** all of it on the game's own thread, as before.
+- **2, 4, 8:** that many.
+
+It needs PATCHNT.DLL next to Big Red Racing.exe (it's in the zip), and
+Windows XP or later, Wine or Proton; without it, the game's own thread does
+the work. Try 1 if you suspect a problem with it.
 
 **Log**
 
@@ -674,20 +1105,25 @@ the file with your report.
 
 ## Updates
 
-Shows this Big Red Launcher's version and the day it was built. **Open the
-Releases page** opens github.com/reeshub/brrfix/releases in your web browser,
-where new versions of Big Red Launcher and the DOS patch are published: compare
-the version there with yours.
+Shows this Big Red Launcher's version and the day it was built.
+
+**Check for updates automatically** (on by default; not on Windows 95, 98 or
+ME): each time Big Red Launcher starts with its window, it asks GitHub which
+is the latest release of Big Red Launcher (github.com/reeshub/brrfix). If it's
+newer than yours, the tab is labelled "Updates*" and says so, in bold: "An
+updated version of Big Red Launcher is available. Please visit GitHub to
+download it." It sends nothing about you or your PC; untick it (and Save) to
+stop it asking.
+
+**Open the Releases page** opens github.com/reeshub/brrfix/releases in your web
+browser, where new versions of Big Red Launcher and the DOS patch are
+published.
 
 ## The buttons
 
 - **Skip this window next time:** starts the game straight away from now on.
   Hold Shift while starting, or start with -setup, to see this window again.
-- **Patch the DOS version:** fixes the DOS version's RACING.EXE in the Game
-  folder (the same game fixes, for DOS PCs and DOSBox), keeping the original
-  as RACING.ORI. Press it again on a patched file to put the original back. On
-  one patched by an earlier version, it offers to update it.
-- **Help:** opens this file (or press F1).
+- **Help** (bottom left): opens this file (or press F1).
 - **Play:** saves the settings and starts the game. When the game ends, this
   window comes back (on the same tab), so you can change something and play
   again; Quit leaves. Started with -play, or with this window skipped, the
@@ -711,6 +1147,10 @@ of Windows, and using our PATCH.DLL (the fixes) where the game used its own
 TIMER.DLL. It starts that copy in the Game folder. If the game's WINRACE.EXE
 changes, the copy is made again.
 
+The Data tab's fixes are copies too: corrected copies of a few of the tracks'
+files, in a folder called Data beside Big Red Racing.exe (Data tab).
+Deleting the folder does no harm: it's made again when the game starts.
+
 ## Starting from Steam
 
 Add Big Red Racing.exe to Steam as a non-Steam game. Launch options:
@@ -720,7 +1160,9 @@ options are passed on to the game.
 ## Where the settings are kept
 
 BRRFIX.INI (the fix's settings) and ddraw.ini (cnc-ddraw's, for full screen),
-next to Big Red Racing.exe. Each setting is explained in the files, and some that the
+next to Big Red Racing.exe. GAMEFILES.INI, beside them, notes whether the
+game's files have been checked (Before the first start), and where Install Game
+Files.bat downloads the game's two zips from. Each setting is explained in the files, and some that the
 window doesn't show can be changed there. The launcher changes only the values
 it shows, and keeps everything else in the files as it was.
 

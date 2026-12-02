@@ -545,7 +545,10 @@ char *brr_credit_lookup(char *name)   /* name: "CRED_<n>", in the game's 20-byte
  * (up and down, the pointer, button 1 as the left button) is ../dropin/menunav.c's.
  * scn_load's CALL menu_hotspot_commit (site
  * scn_commit_call) notes them; its last call, menu_background_save (site scn_end_call),
- * adds them after the script's own hotspots, as scripts refer to theirs by number. */
+ * adds them after the script's own hotspots, as scripts refer to theirs by number.
+ * The number keys' hotspots (1-0, codes 0x02-0x0B: the main menu's rows, the globe's chosen
+ * tracks, the joysticks screen's joystick) get code 0 instead, which keyboard_irq never sets
+ * (it stores each key's own code), so they do nothing (the director, 2026-12-01; as Windows). */
 #define HOTSPOT_SIZE 0x24
 #define HOTSPOT_MAX  100
 #define HOTSPOT_ROOM 90
@@ -564,7 +567,7 @@ static void copy_hotspot(u8 *to, const u8 *from)
 void brr_scn_commit(void)
 {
     s32 before = game_menu_hotspot_count;
-    const u8 *h;
+    u8 *h;
     s32 key, twin;
     game_menu_hotspot_commit();
     if (!OPTION(OPT_MENU_PAD) || game_menu_hotspot_count != before + 1 || before < 0 || before >= HOTSPOT_MAX
@@ -574,6 +577,8 @@ void brr_scn_commit(void)
     if (*(const s16 *)(h + 2) != 6)
         return;
     key = *(const s16 *)(h + 4);
+    if (key >= 0x02 && key <= 0x0B)
+        *(s16 *)(h + 4) = 0;
     twin = key == 0x01 ? 0x74 : key == 0x4B || key == 0x6B ? 0x77 : key == 0x4D || key == 0x6D ? 0x78 : 0;
     if (!twin)
         return;

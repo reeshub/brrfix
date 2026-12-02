@@ -50,16 +50,18 @@
 #include "brrfix.h"
 #include <mmsystem.h>
 #include <string.h>
+#include <stdlib.h>
 
-#define JOY_CAPTURED  ((volatile uint8_t *)0x44B9C8)   /* [j]: joystick j+1's messages are stored */
-#define JOY_X(j)      ((volatile uint16_t *)(0x44B9CA + 6 * (j)))
-#define JOY_Y(j)      ((volatile uint16_t *)(0x44B9CC + 6 * (j)))
-#define JOY_BUTTONS   ((volatile uint8_t *)0x44B9D6)   /* [j] */
-#define JOY_CALIBRATE ((volatile uint16_t *)0x44B9E4)  /* axis n: [3n] max, [3n+1] centre, [3n+2] min */
-#define JOY_ANALOGUE  ((volatile uint8_t *)0x44B9D8)   /* per axis: use the position, not just on/off */
-#define PLAYER_TYPE(p) (*(volatile uint8_t *)((p) ? 0x44B028 : 0x44B010))  /* 0 keys, 1 JS1, 2 JS2, 3-4 pedals */
-#define SCREEN        ((volatile uint16_t *)0x4B13C0)  /* screen_current: 0x80 a race */
-#define RACE_PAUSED   ((volatile int32_t *)0x44B744)   /* race_paused: Break; the tick count goes on */
+#define JOY_CAPTURED  ((volatile uint8_t *)G_joystick1_captured)   /* [j]: joystick j+1's messages are stored */
+#define JOY_X(j)      ((volatile uint16_t *)(G_joystick1_x + 6 * (j)))
+#define JOY_Y(j)      ((volatile uint16_t *)(G_joystick1_y + 6 * (j)))
+#define JOY_BUTTONS   ((volatile uint8_t *)G_joystick1_buttons)   /* [j] */
+#define JOY_CALIBRATE ((volatile uint16_t *)G_joystick_calibration)  /* axis n: [3n] max, [3n+1] centre, [3n+2] min */
+#define JOY_ANALOGUE  ((volatile uint8_t *)G_joystick_analogue)   /* per axis: use the position, not just on/off */
+#define PLAYER_TYPE(p) (*(volatile uint8_t *)((p) ? G_controls_player2_type : G_controls_player1_type))  /* 0 keys, 1 JS1, 2 JS2, 3-4 pedals */
+#define PLAYER_KEYS(p) ((volatile uint8_t *)((p) ? G_controls_player2 : G_controls_player1))  /* accelerate, brake, left, right, nitro, respot */
+#define SCREEN        ((volatile uint16_t *)G_screen_current)  /* screen_current: 0x80 a race */
+#define RACE_PAUSED   ((volatile int32_t *)G_race_paused)   /* race_paused: Break; the tick count goes on */
 #define V_MODEL       0x26   /* short: -1 an unused slot */
 #define V_STATE       0x30   /* short: 1 player one, 2 player two */
 #define V_DAMAGE      0x38D  /* int: damage points; -1 at the wreck, then counting down */
@@ -98,7 +100,7 @@ struct rumble {
     DWORD result;          /* the pad's answer: 0 done, else not connected */
 };
 
-uint32_t brr_orig_joystick_to_keys = 0x41A950;
+uint32_t brr_orig_joystick_to_keys = G_joystick_to_keys;
 static void vibration_start(void);
 static xinput_get_state_fn get_state;
 static xinput_set_state_fn set_state;
@@ -410,7 +412,7 @@ static void read_pads(xinput_state states[SLOTS], int ok[SLOTS])
 static void race_buttons(WORD buttons)
 {
     static int held_start, held_back;
-    uint8_t *keys = *(uint8_t **)0x56C648;  /* KEY.DLL's _KEY_pressed */
+    uint8_t *keys = *(uint8_t **)G_imp_KEY_pressed;  /* KEY.DLL's _KEY_pressed */
     int start, back;
     start = *SCREEN == 0x80 && (buttons & PAD_START);
     back = *SCREEN == 0x80 && (buttons & PAD_BACK);
@@ -595,22 +597,85 @@ static void hat_to_stick(void)
  * without XInput, such as an 8BitDo in its D-input mode (the director's Micro, 2026-11-24).
  * Read each tick (joyGetPosEx) and driven as a pad is (drive_joystick): the D-pad (a hat,
  * which the game's joystick messages don't carry) navigates and steers, the stick gets the
- * deadzone, curve and sensitivity, and the Analogue box follows what the pad shows. An
- * 8BitDo (USB vendor 0x2DC8: joyGetDevCaps' wMid) numbers its buttons one way in D-input
- * mode (SDL's controller database: L2 9, R2 10, Select 11, Start 12): its L2 and R2 are the
- * pedals with layout=triggers, its Select and Start a race's Back and Start. Other pads'
- * extra buttons have no fixed numbers, so they're left alone; their stick's up and down stay
- * the pedals. Returns the D-pad's, Back's and Start's buttons (race_buttons). */
+ * deadzone, curve and sensitivity, and the Analogue box follows what the pad shows.
+ * Which button is which comes from SDL's controller database (padmaps.h, made by dropin-build;
+ * the director, 2026-11-27: plug and play on as many pads as possible), found by the pad's USB
+ * vendor and product (joyGetDevCaps' wMid and wPid): its A and B (by position, as an Xbox pad's:
+ * the bottom face button is A) are buttons 1 and 2, its triggers or shoulders the pedals with
+ * layout=triggers, its Back and Start a race's, its D-pad from its hat, buttons or stick. Axes
+ * beyond the stick's X and Y aren't read (Windows' numbering of the others isn't SDL's), so a
+ * pad with analogue triggers only keeps its stick's up and down as the pedals. A pad the
+ * database doesn't know: an 8BitDo (USB vendor 0x2DC8) by the Micro's numbering (SDL's: L2 9,
+ * R2 10, Select 11, Start 12), any other by its first two buttons and its hat, the stick's up and
+ * down the pedals. Returns the D-pad's, Back's and Start's buttons (race_buttons). */
+#include "padmaps.h"
+enum { PM_A, PM_B, PM_BACK, PM_START, PM_LT, PM_RT, PM_LS, PM_RS, PM_UP, PM_DOWN, PM_LEFT, PM_RIGHT };
+
+static const struct padmap *padmap_find(unsigned vendor, unsigned product)
+{
+    int lo = 0, hi = PADMAP_COUNT - 1;
+    while (lo <= hi) {
+        int mid = (lo + hi) / 2;
+        unsigned key = (unsigned)padmaps[mid].vendor << 16 | padmaps[mid].product, want = vendor << 16 | product;
+        if (key == want)
+            return &padmaps[mid];
+        if (key < want)
+            lo = mid + 1;
+        else
+            hi = mid - 1;
+    }
+    return NULL;
+}
+
+/* One of padmaps.h's inputs, now: a button, the hat (SDL's mask: 1 up, 2 right, 4 down, 8
+ * left) or half of the stick's X or Y */
+static int padmap_input(unsigned char in, const JOYINFOEX *info)
+{
+    if (in >= 1 && in <= 32)
+        return (info->dwButtons >> (in - 1)) & 1;
+    if ((in & 0xC0) == 0x40) {
+        WORD d = hat_buttons(info->dwPOV);
+        int mask = (d & PAD_UP ? 1 : 0) | (d & PAD_RIGHT ? 2 : 0) | (d & PAD_DOWN ? 4 : 0) | (d & PAD_LEFT ? 8 : 0);
+        return (mask & in & 0x0F) != 0;
+    }
+    if (in & 0x80) {
+        int axis = (in >> 2) & 7;
+        long v = axis == 0 ? (long)info->dwXpos : axis == 1 ? (long)info->dwYpos : 32768L;
+        return in & 2 ? v < 16384L : v > 49151L;
+    }
+    return 0;
+}
+
+/* whether an input can be read here (not an axis beyond X and Y) */
+static int padmap_readable(unsigned char in)
+{
+    return in && (!(in & 0x80) || ((in >> 2) & 7) <= 1);
+}
+
+static void padmap_describe(char *out, unsigned char in)
+{
+    if (!in)
+        lstrcpyA(out, "-");
+    else if (in <= 32)
+        wsprintfA(out, "b%d", in - 1);
+    else if ((in & 0xC0) == 0x40)
+        wsprintfA(out, "h0.%d", in & 0x0F);
+    else
+        wsprintfA(out, "%sa%d%s", in & 2 ? "-" : "+", (in >> 2) & 7, padmap_readable(in) ? "" : " (not read)");
+}
+
 static WORD drive_windows_joysticks(void)
 {
     static getdevcaps_fn getdevcaps;
     static int known[JOYSTICKS], eightbitdo[JOYSTICKS];
+    static const struct padmap *mapped[JOYSTICKS];
     WORD all = 0;
     int j;
     for (j = 0; j < JOYSTICKS; j++) {
         JOYINFOEX info;
         pad_state pad;
         DWORD b;
+        int triggers;
         if (!JOY_CAPTURED[j]
             || joystick_read(j, JOY_RETURNX | JOY_RETURNY | JOY_RETURNPOV | JOY_RETURNBUTTONS, &info) != JOYERR_NOERROR)
             continue;
@@ -621,24 +686,70 @@ static WORD drive_windows_joysticks(void)
             if (!getdevcaps)
                 getdevcaps = (getdevcaps_fn)GetProcAddress(GetModuleHandleA("winmm.dll"), "joyGetDevCapsA");
             if (getdevcaps && getdevcaps(JOYSTICKID1 + j, &caps, sizeof caps) == JOYERR_NOERROR) {
-                eightbitdo[j] = caps.wMid == 0x2DC8;
+                if (j == 0 && cfg.debug_padmap[0]) {  /* tests: another pad's mapping (a virtual pad's IDs aren't real) */
+                    caps.wMid = (WORD)strtoul(cfg.debug_padmap, NULL, 16);
+                    caps.wPid = (WORD)strtoul(cfg.debug_padmap + 5, NULL, 16);
+                }
+                mapped[j] = padmap_find(caps.wMid, caps.wPid);
+                eightbitdo[j] = !mapped[j] && caps.wMid == 0x2DC8;
                 brr_log("controller: JS%d is a joystick Windows reads itself (USB %04X:%04X, %u axes, %u buttons%s)%s",
                         j + 1, caps.wMid, caps.wPid, caps.wNumAxes, caps.wNumButtons,
                         caps.wCaps & JOYCAPS_HASPOV ? ", a hat" : "",
-                        eightbitdo[j] ? ": an 8BitDo, L2 and R2 its triggers, Select and Start" : "");
+                        mapped[j] ? ": in SDL's controller database"
+                        : eightbitdo[j] ? ": an 8BitDo, L2 and R2 its triggers, Select and Start"
+                        : ": not in SDL's controller database, its first two buttons and its hat");
+                if (mapped[j]) {
+                    static const char *const names[] = {"A", "B", "Back", "Start", "left trigger", "right trigger",
+                                                        "left shoulder", "right shoulder", "up", "down", "left", "right"};
+                    char line[640], one[24];
+                    int i;
+                    wsprintfA(line, "controller: JS%d is \"%s\":", j + 1, mapped[j]->name);
+                    for (i = 0; i < PM_RIGHT + 1; i++) {
+                        padmap_describe(one, mapped[j]->in[i]);
+                        wsprintfA(line + lstrlenA(line), " %s %s%s", names[i], one, i < PM_RIGHT ? "," : "");
+                    }
+                    brr_log("%s", line);
+                }
             }
         }
         memset(&pad, 0, sizeof pad);
         pad.left_x = (SHORT)((long)info.dwXpos - 32768L);
         pad.left_y = (SHORT)(32767L - (long)info.dwYpos);
         b = info.dwButtons;
-        pad.buttons = (WORD)((b & 1 ? 0x1000 : 0) | (b & 2 ? 0x2000 : 0) | hat_buttons(info.dwPOV));
-        if (eightbitdo[j]) {
-            pad.left_trigger = (BYTE)(b & 0x100 ? 255 : 0);
-            pad.right_trigger = (BYTE)(b & 0x200 ? 255 : 0);
-            pad.buttons |= (WORD)((b & 0x400 ? PAD_BACK : 0) | (b & 0x800 ? PAD_START : 0));
+        triggers = 0;
+        if (mapped[j]) {
+            const unsigned char *in = mapped[j]->in;
+            int brake = (padmap_readable(in[PM_LT]) && padmap_input(in[PM_LT], &info))
+                        || (padmap_readable(in[PM_LS]) && padmap_input(in[PM_LS], &info));
+            int accelerate = (padmap_readable(in[PM_RT]) && padmap_input(in[PM_RT], &info))
+                             || (padmap_readable(in[PM_RS]) && padmap_input(in[PM_RS], &info));
+            pad.buttons = (WORD)((padmap_input(in[PM_A], &info) ? 0x1000 : 0) | (padmap_input(in[PM_B], &info) ? 0x2000 : 0)
+                                 | (padmap_input(in[PM_BACK], &info) ? PAD_BACK : 0)
+                                 | (padmap_input(in[PM_START], &info) ? PAD_START : 0));
+            if (in[PM_UP] || in[PM_DOWN] || in[PM_LEFT] || in[PM_RIGHT])
+                pad.buttons |= (WORD)((padmap_input(in[PM_UP], &info) ? PAD_UP : 0)
+                                      | (padmap_input(in[PM_DOWN], &info) ? PAD_DOWN : 0)
+                                      | (padmap_input(in[PM_LEFT], &info) ? PAD_LEFT : 0)
+                                      | (padmap_input(in[PM_RIGHT], &info) ? PAD_RIGHT : 0));
+            else
+                pad.buttons |= hat_buttons(info.dwPOV);
+            /* a D-pad on the stick's axes: the stick itself isn't one */
+            if ((in[PM_UP] & 0x80) || (in[PM_LEFT] & 0x80))
+                pad.left_x = pad.left_y = 0;
+            pad.left_trigger = (BYTE)(brake ? 255 : 0);
+            pad.right_trigger = (BYTE)(accelerate ? 255 : 0);
+            triggers = padmap_readable(in[PM_LT]) || padmap_readable(in[PM_RT])
+                       || padmap_readable(in[PM_LS]) || padmap_readable(in[PM_RS]);
+        } else {
+            pad.buttons = (WORD)((b & 1 ? 0x1000 : 0) | (b & 2 ? 0x2000 : 0) | hat_buttons(info.dwPOV));
+            if (eightbitdo[j]) {
+                pad.left_trigger = (BYTE)(b & 0x100 ? 255 : 0);
+                pad.right_trigger = (BYTE)(b & 0x200 ? 255 : 0);
+                pad.buttons |= (WORD)((b & 0x400 ? PAD_BACK : 0) | (b & 0x800 ? PAD_START : 0));
+                triggers = 1;
+            }
         }
-        drive_joystick(j, &pad, cfg.pad_triggers && eightbitdo[j]);
+        drive_joystick(j, &pad, cfg.pad_triggers && triggers);
         all |= pad.buttons;
     }
     return all;
@@ -669,19 +780,46 @@ int brr_controller_any_button(void)
     return any;
 }
 
-void __cdecl brr_before_joystick(void)
+/* Joystick button 2 respots, in both renderers and in the DOS patch (brrdos.c) (the director's
+ * playtest, 2026-11-26). A joystick player's controls come from a fixed layout
+ * (controls_joystick_layouts 0x44B8E8: JS1 accelerate 0x79, brake 0x7A, left 0x77, right 0x78,
+ * nitro 0x73, its button 1; JS2 0x7D, 0x7E, 0x7B, 0x7C, 0x75; the pedals steer and boost with
+ * JS1), and vehicle_physics (0x4197F8) copies in only the player's own respot key, so button 2
+ * (0x74, JS2's 0x76) did nothing in a race. While it's held, the player's respot key is set in
+ * the key table, as if pressed, and cleared when it's let go, as Start and Break above. */
+static void respot_buttons(void)
+{
+    static uint8_t set_key[2];  /* the respot key each player's button 2 is holding down, or 0 */
+    uint8_t *keys = *(uint8_t **)G_imp_KEY_pressed;
+    int p;
+    for (p = 0; p < 2; p++) {
+        uint8_t type = PLAYER_TYPE(p), key = PLAYER_KEYS(p)[5];
+        int j = type == 2 ? 1 : 0;
+        if (*SCREEN == 0x80 && type >= 1 && type <= 4 && key && (JOY_BUTTONS[j] & 2)) {
+            if (!set_key[p])
+                brr_log("controller: player %d's JS%d button 2: respot (key 0x%02X, tick %ld)", p + 1, j + 1, key,
+                        (long)*GAME_TICK_COUNT);
+            keys[key] = 1;
+            set_key[p] = key;
+        } else if (set_key[p]) {
+            keys[set_key[p]] = 0;
+            set_key[p] = 0;
+        }
+    }
+}
+
+/* The pads' (or Windows' own joysticks') state into the game's joystick variables */
+static void pads_before_joystick(void)
 {
     xinput_state states[SLOTS];
     int ok[SLOTS], j;
     static const pad_state centred;
-    if (cfg.debug_log_joysticks)
-        log_joysticks();
     for (j = 0; j < 2; j++)  /* tests: the players' controls, as chosen in the game's menu */
         if (cfg.debug_player_type[j] >= 0 && *SCREEN == 0x80)
             PLAYER_TYPE(j) = (uint8_t)cfg.debug_player_type[j];
     if (cfg.debug_pad_test) {  /* tests: a pad on JS1 steering right (pad_test=1 half, 2 full lock) with full throttle from race tick 380 */
         int32_t tick = *GAME_TICK_COUNT;
-        uint8_t *map = *(uint8_t **)0x4546BC;
+        uint8_t *map = *(uint8_t **)G_controls_current;
         memset(&states[0], 0, sizeof states[0]);
         if (*SCREEN == 0x80 && map) {
             /* as choosing the joystick in the controls menu: accelerate, brake, left, right */
@@ -698,7 +836,7 @@ void __cdecl brr_before_joystick(void)
             PLAYER_TYPE(0) = 1;
         }
         if (tick == 400) {  /* what the game sees */
-            const uint8_t *keys = *(const uint8_t **)0x56C648;
+            const uint8_t *keys = *(const uint8_t **)G_imp_KEY_pressed;
             char line[160];
             int k, n = 0;
             for (k = 0; k < 12 && map; k++)
@@ -732,4 +870,62 @@ void __cdecl brr_before_joystick(void)
     }
     if (vibration_timer)
         check_vehicles();
+}
+
+/* [controller] player1, player2 (Big Red Launcher's Controller tab; the director, 2026-11-28):
+ * each player's controls, set as the main menu follows the name screen, the player's config (its
+ * saved controls among them) having just been loaded (name_entry_finish 0x409AF4,
+ * name_entry_answer_new 0x409BC4), so the game's own controls menu can still change them for
+ * the session. Controller: the next joystick, player 1 JS1, player 2 JS2 (or JS1 if player 1 is on
+ * the keys: pads become JS1 and JS2 in the order they're first used); keyboard: the keys (type
+ * 0); auto: player 1 on JS1 if a pad or a Windows joystick is connected, player 2 on the keys. */
+static int any_joystick(void)
+{
+    JOYINFOEX info;
+    int i;
+    for (i = 0; i < SLOTS; i++)
+        if (slot_connected[i])
+            return 1;
+    for (i = 0; i < 2; i++)  /* the game's two joysticks, as Windows numbers them */
+        if (joystick_read(i, JOY_RETURNALL, &info) == JOYERR_NOERROR)
+            return 1;
+    return 0;
+}
+
+static void players_preset(void)
+{
+    static uint16_t last = 0xFFFF;
+    uint16_t now = *SCREEN;
+    int p;
+    if (now == last)
+        return;
+    if (last == 0x0F) {
+        int pad = -1, sticks = 0;
+        for (p = 0; p < 2; p++) {
+            int want = cfg.player_controls[p], type;
+            if (want == 2) {
+                if (pad < 0)
+                    pad = any_joystick();
+                want = p == 0 && pad;
+            }
+            type = want ? ++sticks : 0;
+            if (PLAYER_TYPE(p) != type)
+                brr_log("controller: player %d's controls set to %s ([controller] player%d=%s; the game's were type %d)",
+                        p + 1, type == 1 ? "JS1" : type == 2 ? "JS2" : "the keys", p + 1,
+                        cfg.player_controls[p] == 1 ? "controller" : cfg.player_controls[p] == 0 ? "keyboard" : "auto",
+                        PLAYER_TYPE(p));
+            PLAYER_TYPE(p) = (uint8_t)type;
+        }
+    }
+    last = now;
+}
+
+/* run_screen_frame's per-tick call to joystick_to_keys (site joystick_call; thunks.asm), before it */
+void __cdecl brr_before_joystick(void)
+{
+    players_preset();
+    if (cfg.debug_log_joysticks)
+        log_joysticks();
+    pads_before_joystick();
+    respot_buttons();
 }

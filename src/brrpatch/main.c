@@ -1,10 +1,12 @@
 /* BRRPATCH.EXE: the DOS patch for Big Red Racing, for players. A 16-bit DOS program (no
  * extender), so it runs on the DOS PC itself, in a Windows 9x DOS box and in DOSBox.
  *   BRRPATCH [folder]      ask about each fix (Y or N), patch RACING.EXE, keeping the
- *                          original as RACING.ORI, then start the game (the director, 2026-11-22)
+ *                          original as RACING.ORI, and correct the broken 3D models in
+ *                          CITY4.LEV, INGAME.WAP and TEAMS.TEA, keeping them as .ORI files,
+ *                          then start the game (the director, 2026-11-22 and 2026-11-30)
  *   BRRPATCH /Y [folder]   every fix, without asking, and the game isn't started
  *   BRRPATCH /N [folder]   ask, patch, but don't start the game
- *   BRRPATCH /U [folder]   put the original back */
+ *   BRRPATCH /U [folder]   put the originals back */
 #include <ctype.h>
 #include <stdio.h>
 #include <string.h>
@@ -47,15 +49,16 @@ static void wrapped(const char *text)
 
 static void usage(void)
 {
-    printf("Fixes the camera stutter and smooths the picture on fast PCs; the physics is\n"
-           "unchanged. Needs RACING.EXE v2.24, from the official v2.25 update.\n\n"
-           "  BRRPATCH            ask about each fix, patch RACING.EXE, then start the game\n"
+    printf("Fixes the camera stutter and smooths the picture on fast PCs, and corrects three\n"
+           "broken 3D models that can crash the game; the physics is unchanged. Needs\n"
+           "RACING.EXE v2.24, from the official v2.25 update.\n\n"
+           "  BRRPATCH            ask about each fix, patch the game, then start it\n"
            "  BRRPATCH C:\\BIGRED  the same for the game in that folder\n"
            "  BRRPATCH /Y         every fix, without asking; the game isn't started\n"
            "  BRRPATCH /N         ask and patch, but don't start the game\n"
-           "  BRRPATCH /U         undo: put the original RACING.EXE back\n\n"
-           "The original is kept as RACING.ORI. Run BRRPATCH again to change the fixes.\n"
-           "Start the game as usual, with RACING.\n");
+           "  BRRPATCH /U         undo: put the original files back\n\n"
+           "The originals are kept as RACING.ORI, CITY4.ORI, INGAME.ORI and TEAMS.ORI. Run\n"
+           "BRRPATCH again to change the fixes. Start the game as usual, with RACING.\n");
 }
 
 /* One key: Y, N (or the letters given), Return for the first, Esc to stop. On DOS straight
@@ -87,15 +90,20 @@ static int key(const char *letters)
 }
 
 /* question: "Name: one sentence"; 1 yes, 0 no, -1 Esc */
-static int ask(const char *question)
+static int ask_as(const char *question, const char *prompt)
 {
     int c;
     wrapped_from(question, 3);
-    printf("   Apply it? [Y/N] ");
+    printf("   %s [Y/N] ", prompt);
     fflush(stdout);
     c = key("YN");
     printf("%s\n", c == 27 ? "(stopped)" : c == 'Y' ? "Yes" : "No");
     return c == 27 ? -1 : c == 'Y';
+}
+
+static int ask(const char *question)
+{
+    return ask_as(question, "Apply it?");
 }
 
 /* Every question; 0 when answered, -1 when stopped with Esc */
@@ -129,6 +137,17 @@ static int questions(struct brr_dos_choices *c)
             return -1;
         c->menu_inverted = k == 'I';
     }
+    /* a crash fix: a second chance before it's left out (the director, 2026-11-30) */
+    if ((c->models = ask("7. Broken 3D models: Italy's statue and the nitro flames can crash or freeze "
+                         "the game when the camera comes close, and a driver's close-up head can crash "
+                         "it too. Corrected in CITY4.LEV, INGAME.WAP and TEAMS.TEA, keeping the "
+                         "originals as CITY4.ORI, INGAME.ORI and TEAMS.ORI.")) < 0)
+        return -1;
+    if (!c->models
+        && (c->models = ask_as("   Are you sure? Without this fix the game can stop with \"divide by zero\" "
+                               "or freeze, for example jumping the white steps into Italy's town.",
+                               "Apply it after all?")) < 0)
+        return -1;
     printf("\nThe physics is unchanged, and a 486 runs it exactly as before.\n\n");
     return 0;
 }
@@ -178,7 +197,7 @@ static void dot(void)
 int main(int argc, char **argv)
 {
     const char *folder = "";
-    char message[512];
+    char message[1024];
     struct brr_dos_choices choices;
     int undo = 0, all = 0, play = 1, result, i, state;
     printf("Big Red Racing DOS patch %s\n", brr_dos_version());
@@ -236,8 +255,11 @@ int main(int argc, char **argv)
                " - on fast PCs, each picture shown at the screen's refresh: no tearing\n"
                " - on fast PCs, a shorter catch-up after a pause\n"
                " - menu navigation with the joystick and the arrow keys\n"
+               "and corrects three broken 3D models that can crash the game, in CITY4.LEV,\n"
+               "INGAME.WAP and TEAMS.TEA (the originals kept as CITY4.ORI, INGAME.ORI and\n"
+               "TEAMS.ORI).\n"
                "The physics is unchanged, and a 486 runs it exactly as before.\n\n");
-    printf(undo ? "Putting the original back" : "Patching RACING.EXE");
+    printf(undo ? "Putting the originals back" : "Patching the game");
     fflush(stdout);
     result = undo ? brr_dos_restore(folder, message, sizeof message)
                   : brr_dos_patch(folder, all ? NULL : &choices, message, sizeof message);
@@ -247,6 +269,6 @@ int main(int argc, char **argv)
         return result < 0 ? 1 : 0;
     if (play && start_game(folder) == 0)
         return 0;
-    printf("Start the game as usual, with RACING. BRRPATCH /U puts the original back.\n");
+    printf("Start the game as usual, with RACING. BRRPATCH /U puts the originals back.\n");
     return 0;
 }

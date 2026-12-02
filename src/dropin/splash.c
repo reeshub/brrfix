@@ -14,9 +14,9 @@
  * the launcher) counts once it's let go and pressed again. The widescreen version: render.c. */
 #include "brrfix.h"
 
-#define GAME_HWND   (*(HWND *)0x451014)
-#define KEYS        (*(volatile unsigned char **)0x56C648)  /* KEY.DLL's _KEY_pressed, by scan code */
-#define KEY_DOWN    (*(volatile unsigned char **)0x56C644)  /* KEY.DLL's _KEY_down: the last key typed */
+#define GAME_HWND   (*(HWND *)G_main_hwnd)
+#define KEYS        (*(volatile unsigned char **)G_imp_KEY_pressed)  /* KEY.DLL's _KEY_pressed, by scan code */
+#define KEY_DOWN    (*(volatile unsigned char **)G_imp_KEY_down)  /* KEY.DLL's _KEY_down: the last key typed */
 #define KEY_ESC     0x01
 #define KEY_RETURN  0x1C
 #define KEY_SPACE   0x39

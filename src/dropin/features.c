@@ -1,0 +1,110 @@
+/* Which patch groups are on. Every site in data/dropin-patches.json belongs to a group (its
+ * fix; dropin-build makes them FIX_<name> in fixes.h), and its group's rule here says, from the
+ * settings and what patch.c has decided by the time it patches (the renderer, full colour, the
+ * HUD...), whether the site is patched. A group that's off leaves its sites as they were in
+ * 1996. Three groups are hook points that several features share (hooks.c): the race's
+ * tick and draw, the camera's update and the menus' tick; each is installed when any of its
+ * users wants it. dropin-build checks that every group has a rule. */
+#include "brrfix.h"
+#include "fixes.h"
+
+static int rule(int fix, int *known)
+{
+    *known = 1;
+    switch (fix) {
+    case FIX_vga: return cfg.fix_vga;
+    case FIX_clock: return cfg.fix_clock;
+    case FIX_cap: return cfg.fix_cap;
+    case FIX_race_hooks: return brr_race_hooks_wanted();
+    case FIX_camera_hook: return brr_camera_hook_wanted();
+    case FIX_menu_tick_hook: return brr_menu_tick_wanted();
+    case FIX_version: return cfg.show_version;
+    /* always: joystick button 2 respots (controller.c); also the pads, and centring absent joysticks for the menu navigation */
+    case FIX_controller: return 1;
+    case FIX_cd_volume: return cfg.cd_volume;
+    case FIX_display: return cfg.display_mode != DISPLAY_ASK;
+    case FIX_present: return cfg.display_mode != DISPLAY_ASK || brr_renderer_active;  /* our window drawing, and the new renderer */
+    case FIX_renderer: return brr_renderer_active;
+    case FIX_renderer_resolution: return brr_renderer_active;  /* the Modern renderer chooses the size itself */
+    case FIX_vsync: return cfg.vsync;
+    case FIX_fine_angles: return cfg.fine_angles;
+    case FIX_music: return cfg.music;
+    case FIX_camera: return cfg.fix_camera;
+    /* The game's switch between a window and full screen broke cnc-ddraw's window (director,
+     * 2026-11-10); with Windows' own DirectDraw (Windows 95, 98 and ME) it works, so it stays
+     * there, as in 1996 (director, 2026-11-22) */
+    case FIX_mode_switch: return cfg.fix_mode_switch && brr_is_cnc_ddraw(brr_ddraw_module());
+    case FIX_language: return cfg.language >= 1 && cfg.language <= 7;
+    case FIX_resolution: return cfg.resolution_high;
+    case FIX_credits: return 1;
+    case FIX_render_max: return cfg.render_max && brr_renderer_active;
+    case FIX_split_screen: return brr_renderer_active;  /* split screen's views as one picture (render.c) */
+    case FIX_full_colour: return brr_full_colour;
+    case FIX_sky: return brr_sky_active || brr_shade_active;  /* the 3D view's start, for both */
+    case FIX_shading: return brr_shade_active;
+    case FIX_hud: return brr_hud_active;
+    case FIX_precise_3d: return cfg.precise_3d && brr_renderer_active;
+    case FIX_object_lighting: return cfg.object_lighting && brr_renderer_active;
+    case FIX_sort_footprint: return cfg.sort_footprint && brr_renderer_active;
+    case FIX_ground_perspective: return cfg.ground_perspective && brr_renderer_active;
+    /* objects' textures from u/z with its fraction (persp.c; experimental) */
+    case FIX_object_perspective: return cfg.object_perspective && brr_renderer_active;
+    /* texture pages in 64 KB, so a texel index just past a page stays inside it (persp.c) */
+    case FIX_texture_pages: return brr_renderer_active;
+    case FIX_close_gaps: return cfg.close_gaps && brr_renderer_active;
+    /* level pieces drawn on the multiple of 256, unless the Data tab's copies have them there */
+    case FIX_scenery_snap: return cfg.close_gaps && brr_renderer_active && !brr_data_gaps_everywhere;
+    /* barriers and blocks in straight runs, and tunnels, drawn joined (joins.c; experimental, the
+     * Data tab); its hook also lights tunnel_order's near-sorted pieces as before (tunnels.c) */
+    case FIX_join_runs: return (cfg.data_join_runs || cfg.data_tunnel_joins || cfg.data_tunnel_order) && brr_renderer_active;
+    /* the tunnel the camera is in painted after the ground around it (tunnels.c; experimental) */
+    case FIX_tunnel_order: return cfg.data_tunnel_order && brr_renderer_active;
+    /* the menus' models drawn again at the final picture's resolution (menu3d.c) */
+    case FIX_menu_models: return cfg.hires_menu_models && brr_renderer_active;
+    /* the results screen's vehicles to one scale (menu3d.c) */
+    case FIX_results_scale: return cfg.results_same_scale && brr_renderer_active;
+    case FIX_data: return brr_data_active;  /* the game reads the Data tab's copies (datafix.c) */
+    case FIX_distance_volume: return cfg.distance_volume;  /* both renderers */
+    case FIX_stereo_pan: return cfg.stereo_pan;
+    case FIX_sound_channels: return cfg.sound_channels > 8;
+    case FIX_distance_volume_order: return cfg.distance_volume || cfg.debug_sound_log;  /* the hook carries the sound log too */
+    /* its cover assumes close_gaps' exact edges: the game's could fall short by pixels */
+    case FIX_display_list: return brr_horizon_wanted() || brr_fix_on(FIX_fog) == 1 || brr_billboard_wanted();  /* horizon culling, the fog, the billboards */
+    /* distance fog (fog.c): full colour's */
+    case FIX_fog: return (cfg.fog || cfg.ground_lighting) && brr_full_colour;  /* the ground's pass (fog.c): the fog, ground lighting */
+    case FIX_object_shading: return cfg.object_shading && brr_renderer_active;
+    case FIX_object_detail: return (cfg.object_detail != 0 || cfg.debug_lod_log) && brr_renderer_active;
+    case FIX_widescreen: return brr_widescreen && brr_fix_on(FIX_render_max) == 1;
+    case FIX_wide_menus: return brr_fix_on(FIX_widescreen) == 1 && cfg.widescreen_menus;
+    /* the start-up splash held (splash.c), and its widescreen version with the menus' (render.c) */
+    case FIX_splash: return cfg.splash_seconds > 0 || brr_fix_on(FIX_wide_menus) == 1;
+    case FIX_menu_pad: return cfg.menu_navigation;
+    case FIX_menu_nav: return cfg.menu_navigation;  /* the selection (menunav.c) */
+    /* the menu's mouse: the Modern renderer's mapping, or the joystick navigation's pointer */
+    case FIX_menu_mouse: return brr_renderer_active || cfg.menu_navigation;
+    case FIX_no_screenshot: return brr_renderer_active;  /* ours is to come (the director) */
+    case FIX_draw_distance: return cfg.max_draw_distance > 0;  /* on unless max_draw_distance=0 */
+    /* beyond the near pass's grid; also at 25 in widescreen, where the grid can't hold the
+     * wider area (16:9 wants 24 squares either side at 25, it holds 18) and these fill the sides */
+    case FIX_draw_distance_far:
+        return cfg.max_draw_distance > DRAW_DISTANCE_GRID_MAX
+            || (cfg.max_draw_distance == DRAW_DISTANCE_GRID_MAX && brr_widescreen);
+    case FIX_big_lists: return brr_renderer_active;
+    /* both renderers (and Windows 95, 98 and ME): broken 3D models that can crash the game, corrected
+     * as they load ([data] model_fixes, the Data tab, on by default) */
+    case FIX_content: return cfg.data_model_fixes;
+    case FIX_model_link: return cfg.data_model_fixes || brr_billboard_wanted();  /* the content patches' and the billboards' hook */
+    /* the Modern renderer's safety net: polygons the game's near clipper would hang or crash on (nearclip.c) */
+    case FIX_near_clip: return brr_renderer_active;
+    case FIX_demo_length: return cfg.debug_demo_ticks > 0;  /* tests: a longer attract demo */
+    }
+    *known = 0;
+    return 0;
+}
+
+/* 1: patch the group's sites; 0: leave them; -1: no rule (nothing at all is then patched) */
+int brr_fix_on(int fix)
+{
+    int known, on = rule(fix, &known);
+    return known ? on != 0 : -1;
+}

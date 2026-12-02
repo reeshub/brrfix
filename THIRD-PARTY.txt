@@ -169,6 +169,33 @@ ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ------------------------------------------------------------------------------
 
+SDL_GameControllerDB (gamecontrollerdb.txt at commit 01af257a606ebec9b932f274129c383873bbda67)
+  Its Windows entries, read by Big Red Launcher's build into a table of its own (padmaps.h,
+  compiled into PATCH.DLL; an altered form, not the original file): which button, hat or axis
+  is which on pads without XInput.
+  Source: https://github.com/mdqinc/SDL_GameControllerDB (SHA-256
+  70215ee73f266b91e863fe42bd798bd5a1cee471932748c6660d9c9b97b96c7c)
+  Licence (zlib):
+------------------------------------------------------------------------------
+Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
+  
+This software is provided 'as-is', without any express or implied
+warranty.  In no event will the authors be held liable for any damages
+arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it
+freely, subject to the following restrictions:
+  
+1. The origin of this software must not be misrepresented; you must not
+   claim that you wrote the original software. If you use this software
+   in a product, an acknowledgment in the product documentation would be
+   appreciated but is not required. 
+2. Altered source versions must be plainly marked as such, and must not be
+   misrepresented as being the original software.
+3. This notice may not be removed or altered from any source distribution.
+------------------------------------------------------------------------------
+
 The menus' joystick click (JOYCLICK.WAV, built into PATCH.DLL, which writes it into the
 game's SAMPLES folder): "UI Click Deep"
   Sound Effect by SoundShelfStudio from Pixabay

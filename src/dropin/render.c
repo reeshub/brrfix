@@ -1,7 +1,7 @@
 /* Phase 3c, the Modern renderer (SPEC Phase 3c). Since 2026-11-15 (the director: no black
  * borders, "everything handed to cnc-ddraw super crisp and ready for scaling", a deliberate
  * relaxation of the golden rule) DirectDraw's mode is always the size of the game's picture,
- * and cnc-ddraw enlarges it with the launcher's scaling preset (4:3 sharp by default):
+ * and cnc-ddraw enlarges it with the launcher's scaling preset (squaresharp, Square and Sharp, by default):
  *   - the menus: their own 320x200 (the doubling into 640x480, 0x4262B4, is removed: site
  *     menu_double_call), with the menu's mouse 1:1 (site menu_mouse);
  *   - races: the game's 640x480 (or 320x200 at low resolution), or with Max the bigger view
@@ -14,13 +14,15 @@
  * (0x44BFB8) set to it, only for the present. The game itself still runs at its own 320x200
  * or 640x480 display size. In a window the game runs full screen too, and cnc-ddraw shows it
  * in a window of the size the launcher writes into ddraw.ini (Alt+Enter: full screen).
- * Experimental, [display] render_resolution=max ("Max" in the launcher): single-view races
- * and the attract-mode demo drawn bigger than 640x480, at the screen's (or the window's) own
- * height, 4:3 (race_view_size, worked out once at start-up): the recip_* sites point the 3D
+ * [display] render_resolution=max (the default; "Max" in the launcher): single-view races
+ * and the attract-mode demo drawn bigger than 640x480, at [display] render_max_height's part
+ * (1/2 by default) of the screen's (or the window's) height, 4:3 or with widescreen the
+ * screen's shape (race_view_size, worked out once at start-up): the recip_* sites point the 3D
  * engine at a reciprocal table of ours, bigger than its own 1,024 entries; site view_max raises
  * the view record's maximum before the engine allocates its picture, depth buffer and row
- * table from it, and site set_view_entry turns the game's 640x480 race view into ours. The game's display stays 640x480 (menus,
- * the window, DirectDraw, split screen and the menu mouse are unchanged); the HUD is laid over
+ * table from it, and site set_view_entry turns the game's 640x480 race view into ours (and split
+ * screen's two views into halves of a picture that size). The game's display stays 640x480 (menus,
+ * the window, DirectDraw and the menu mouse are unchanged); the HUD is laid over
  * the composed picture by hud.c ([display] hud=lowres), or with hud=game is the game's own,
  * scaled by its own code to the view's width.
  * Full colour ([display] full_colour, 2026-11-15): the final picture is made in 32 bits, each
@@ -36,20 +38,21 @@
  * original renderer stays. Docs: KNOWLEDGE "The renderer (Phase 3c)". */
 #include "brrfix.h"
 #include "menunav.h"
+#include <math.h>
 #include <string.h>
 
-#define VIEW_W         (*(volatile int16_t *)0x44BE60)
-#define VIEW_H         (*(volatile int16_t *)0x44BE62)
-#define VIEW_BUFFER    (*(uint8_t *volatile *)0x44BE68)
-#define DISPLAY_W      (*(volatile int32_t *)0x44A618)
-#define DISPLAY_H      (*(volatile int32_t *)0x44A61C)
-#define FRAME_W        (*(volatile int32_t *)0x44BFB8)
-#define FRAME_H        (*(volatile int32_t *)0x44BFBC)
-#define PRESENT_SOURCE (*(uint8_t *volatile *)0x52D738)
-#define MOUSE_X        (*(volatile int16_t *)0x44BBEC)  /* in the final picture's pixels */
-#define MOUSE_Y        (*(volatile int16_t *)0x44BBEE)
-#define DETAIL_LEVEL   (*(volatile int32_t *)0x44B044)  /* the vision distance */
-#define SPLIT_SCREEN   (*(volatile int32_t *)0x44BE74)  /* -1: two views, one above the other */
+#define VIEW_W         (*(volatile int16_t *)G_view_record)
+#define VIEW_H         (*(volatile int16_t *)(G_view_record + GF_view_height))
+#define VIEW_BUFFER    (*(uint8_t *volatile *)G_view_buffer)
+#define DISPLAY_W      (*(volatile int32_t *)G_display_width)
+#define DISPLAY_H      (*(volatile int32_t *)G_display_height)
+#define FRAME_W        (*(volatile int32_t *)G_frame_width)
+#define FRAME_H        (*(volatile int32_t *)G_frame_height)
+#define PRESENT_SOURCE (*(uint8_t *volatile *)G_present_buffer)
+#define MOUSE_X        (*(volatile int16_t *)G_mouse_x)  /* in the final picture's pixels */
+#define MOUSE_Y        (*(volatile int16_t *)G_mouse_y)
+#define DETAIL_LEVEL   (*(volatile int32_t *)G_detail_level)  /* the vision distance */
+#define SPLIT_SCREEN   (*(volatile int32_t *)G_view_split)  /* -1: two views, one above the other */
 
 #define MENU_W 320
 #define MENU_H 200
@@ -58,7 +61,6 @@
 
 int brr_renderer_active;               /* the new renderer's sites are patched */
 int brr_full_colour;                   /* it presents 32-bit pictures */
-uint32_t brr_dd_setup_continue = 0x42C599;
 static int screen_w, screen_h;         /* the screen's own resolution */
 static int mode_w, mode_h;             /* the mode we gave DirectDraw (0: the game's own window) */
 static int want_w, want_h;             /* the size the next set-up is for (0: the menus') */
@@ -66,8 +68,9 @@ static int switching;                  /* re-creating DirectDraw, from the prese
 static int mode_switches;
 static int window_w, window_h;         /* cnc-ddraw's window (ddraw.ini width, height; 0: the game's size) */
 static int final_w, final_h;           /* the last final picture's size, for the mouse */
-uint32_t brr_set_view_continue = 0x425F7D;  /* set_view after the 5 bytes site set_view_entry replaces */
 static int race_w, race_h;             /* Max: the race view we last gave the game (0: none) */
+static int split_w, split_h, split_pic_h;  /* Max: split screen's two views, each split_w x split_h, in a
+                                            * picture split_w x split_pic_h (0: none) */
 static int race_max_w, race_max_h;     /* Max: the race picture's size for this screen or window */
 
 /* ---- deciding (at patch time) ---- */
@@ -112,8 +115,9 @@ static int find_screen_size(void)
 }
 
 /* Whether cnc-ddraw shows the picture at its own shape, as native widescreen needs: not with
- * a fixed aspect_ratio (the 4:3 presets), which would squeeze it; the launcher writes it
- * empty for widescreen. Logs why not. */
+ * a fixed aspect_ratio (the 4:3 presets but Stretch), which would squeeze it; the launcher
+ * writes it empty for widescreen, so only a hand-edited ddraw.ini keeps 4:3 pictures. Logs why
+ * not. */
 static int keeps_shape(void)
 {
     char path[MAX_PATH], aspect[32], maintas[16], boxing[16];
@@ -240,6 +244,9 @@ static int game_picture(const uint8_t **pixels, int *w, int *h, int *pitch)
     } else if (race_w && source == VIEW_BUFFER && VIEW_W == race_w && VIEW_H == race_h) {
         *w = race_w;  /* Max: our race view (a multiple of 16 wide, so the rows are packed) */
         *h = race_h;
+    } else if (split_w && SPLIT_SCREEN && source == VIEW_BUFFER && VIEW_W == split_w && VIEW_H == split_h) {
+        *w = split_w;  /* Max: split screen's two views, one above the other, as one picture */
+        *h = split_pic_h;
     } else {
         *w = DISPLAY_W;
         *h = DISPLAY_H;
@@ -316,13 +323,19 @@ static void compose(const uint8_t *in, int w, int h, int in_pitch, uint8_t *out,
  * drawn across the whole width instead, nearest pixel (sharp), with the menu's own pixel
  * shape: pinned to the bottom (its top cropped), the globe screen's centred (THIRD3.RAW,
  * cropped top and bottom), each level's picture (VIEW.RAW) placed to keep its title. Inside
- * the menu's 4:3 area, the pixels that differ from the background are the menu's (text,
- * sprites, 3D), drawn where they were; the rest is the widened background. */
-#define MENU_BACKGROUND (*(const uint8_t *volatile *)0x44BDAC)
-#define LEVEL_NAME      ((const char *)0x44AF5A)
-#define MENU_SCREEN     (*(volatile uint16_t *)0x4B13C0)  /* screen_current */
+ * the menu's 4:3 area, the menu's own pixels (text, sprites, 3D) are drawn where they were; the
+ * rest is the widened background. A pixel is the menu's if it differs from the background or
+ * the menu's 3D wrote its depth there: the menus clear the depth buffer with the background
+ * each frame (menu_background_restore 0x412EE4), and a model's pixel the same colour as the
+ * background under it (the jeep's black seats over CARSEL.RAW's black lettering) would
+ * otherwise show the widened background through the model (the director's playtest,
+ * 2026-11-26: "vehicle seats were transparent"). */
+#define MENU_BACKGROUND (*(const uint8_t *volatile *)G_menu_background)
+#define LEVEL_NAME      ((const char *)G_level_name)
+#define MENU_SCREEN     (*(volatile uint16_t *)G_screen_current)  /* screen_current */
 static char raw_name[16], raw_level[16];       /* the last picture loaded, and the level then */
 static uint8_t bg_copy[MENU_W * MENU_H];       /* the background of the menu picture composed */
+static uint8_t menu_own[MENU_W * MENU_H];      /* 1: the menu drew this pixel (menu_pixels_take) */
 static char bg_name[16], bg_level[16];
 static int bg_valid;
 
@@ -360,6 +373,29 @@ static void menu_background_take(void)
     bg_valid = 1;
 }
 
+/* Which pixels of a fresh menu picture (the game's view picture, 320 x 200) the menu drew:
+ * those that differ from the background, and those whose depth the 3D wrote (when the engine's
+ * depth buffer is on and holds this picture's depths) */
+#define VIEW_PICTURE_NOW (*(const uint8_t *volatile *)G_view_picture)
+#define VIEW_STRIDE_NOW  (*(volatile int32_t *)G_view_stride)
+#define DEPTH_OFFSET     (*(volatile int32_t *)G_depth_offset)
+#define DEPTH_CLEAR      ((uint16_t)*(volatile int32_t *)G_depth_clear_value)
+#define RENDER_FLAGS     (*(volatile int32_t *)G_render_flags)
+#define NO_DEPTH_BUFFER  0x10
+static void menu_pixels_take(const uint8_t *pic, int pitch)
+{
+    const uint16_t *depth = NULL;
+    uint16_t clear = DEPTH_CLEAR;
+    int x, y;
+    if (pic == VIEW_PICTURE_NOW && pitch == VIEW_STRIDE_NOW && !(RENDER_FLAGS & NO_DEPTH_BUFFER))
+        depth = (const uint16_t *)((uintptr_t)pic * 2 + (uintptr_t)(intptr_t)DEPTH_OFFSET);
+    for (y = 0; y < MENU_H; y++)
+        for (x = 0; x < MENU_W; x++) {
+            int i = y * MENU_W + x;
+            menu_own[i] = (uint8_t)(pic[y * pitch + x] != bg_copy[i] || (depth && depth[y * pitch + x] != clear));
+        }
+}
+
 static int globe_screen(void)
 {
     return bg_valid && !lstrcmpA(bg_name, "THIRD3.RAW");
@@ -395,50 +431,97 @@ static double background_top(double visible)
     return MENU_H - visible;
 }
 
-/* After a menu picture is composed into out (out_w x out_h, rows out_pitch apart; 32-bit with
- * colours, else 8-bit): the background widened under the menu. pic: the menu picture composed. */
-static void widen_background(const uint8_t *pic, int pitch, void *out, int out_w, int out_h, int out_pitch,
-                             const struct layout *l, const uint32_t *colours)
+/* The widened background worked out for the picture being composed (widen_prepare), for widen_rows */
+static struct {
+    const uint8_t *pic;
+    int pitch, out_w, out_pitch;
+    struct layout l;
+    const uint32_t *colours;
+    double ky, top;
+    int16_t source_x[RENDER_LIMIT_W], menu_x[RENDER_LIMIT_W];
+} widen;
+
+/* Before the background is widened under a menu picture composed into a picture of out_w x out_h
+ * (rows out_pitch apart; 32-bit with colours, else 8-bit). pic: the menu picture composed. 1 if
+ * it is to be: then widen_rows widens it, a band of rows at a time (on any thread). */
+static int widen_prepare(const uint8_t *pic, int pitch, int out_w, int out_h, int out_pitch,
+                         const struct layout *l, const uint32_t *colours)
 {
-    static int16_t source_x[RENDER_LIMIT_W], menu_x[RENDER_LIMIT_W];
     static int logged;
-    double kx, ky, top;
-    int i, n = 0, same = 0, x, y;
+    double kx;
+    int i, n = 0, same = 0, x;
     if (!bg_valid || out_w > RENDER_LIMIT_W || out_w <= MENU_W * l->sx || MENU_SCREEN == 0x12)
-        return;  /* 0x12: the end video, which reads its chunks into the background's buffer */
+        return 0;  /* 0x12: the end video, which reads its chunks into the background's buffer */
     for (i = 0; i < MENU_W * MENU_H; i += 97, n++)  /* this picture is drawn on this background? */
         same += pic[(i / MENU_W) * pitch + i % MENU_W] == bg_copy[i];
     if (same * 5 < n)
-        return;
+        return 0;
     kx = (double)out_w / MENU_W;
-    ky = kx * l->sy / l->sx;
-    top = background_top(out_h / ky);
+    widen.ky = kx * l->sy / l->sx;
+    widen.top = background_top(out_h / widen.ky);
     if (!logged++)
-        brr_log("menu: widescreen backgrounds: %s widened %.2f x %.2f to %dx%d, rows from %.1f shown", bg_name, kx, ky,
-                out_w, out_h, top);
+        brr_log("menu: widescreen backgrounds: %s widened %.2f x %.2f to %dx%d, rows from %.1f shown", bg_name, kx,
+                widen.ky, out_w, out_h, widen.top);
     for (x = 0; x < out_w; x++) {
         int sxp = (int)((x + 0.5) / kx);
-        source_x[x] = (int16_t)(sxp > MENU_W - 1 ? MENU_W - 1 : sxp);
-        menu_x[x] = (int16_t)(x >= l->x && x < l->x + MENU_W * l->sx ? (x - l->x) / l->sx : -1);
+        widen.source_x[x] = (int16_t)(sxp > MENU_W - 1 ? MENU_W - 1 : sxp);
+        widen.menu_x[x] = (int16_t)(x >= l->x && x < l->x + MENU_W * l->sx ? (x - l->x) / l->sx : -1);
     }
-    for (y = 0; y < out_h; y++) {
-        int sy = (int)(top + (y + 0.5) / ky + 1000) - 1000;
+    widen.pic = pic;
+    widen.pitch = pitch;
+    widen.out_w = out_w;
+    widen.out_pitch = out_pitch;
+    widen.l = *l;
+    widen.colours = colours;
+    return 1;
+}
+
+/* The prepared background widened under the menu in out's rows y0 to y1 - 1 */
+static void widen_rows(void *out, int y0, int y1)
+{
+    const struct layout *l = &widen.l;
+    const uint32_t *colours = widen.colours;
+    int x, y, out_w = widen.out_w;
+    for (y = y0; y < y1; y++) {
+        int sy = (int)(widen.top + (y + 0.5) / widen.ky + 1000) - 1000;
         int my = y >= l->y && y < l->y + MENU_H * l->sy ? (y - l->y) / l->sy : -1;
-        const uint8_t *menu_row = my >= 0 ? pic + (size_t)my * pitch : NULL;
-        const uint8_t *bg_row = my >= 0 ? bg_copy + my * MENU_W : NULL;
+        const uint8_t *menu_row = my >= 0 ? widen.pic + (size_t)my * widen.pitch : NULL;
         const uint8_t *src = sy >= 0 && sy < MENU_H ? bg_copy + sy * MENU_W : NULL;
         for (x = 0; x < out_w; x++) {
-            int mx = menu_x[x];
+            int mx = widen.menu_x[x];
             uint8_t v;
-            if (menu_row && mx >= 0 && menu_row[mx] != bg_row[mx])
+            if (menu_row && mx >= 0 && menu_own[my * MENU_W + mx])
                 continue;  /* the menu's own pixel */
-            v = src ? src[source_x[x]] : 0;
+            v = src ? src[widen.source_x[x]] : 0;
             if (colours)
-                ((uint32_t *)out)[(size_t)y * out_pitch + x] = src ? colours[v] : 0;
+                ((uint32_t *)out)[(size_t)y * widen.out_pitch + x] = src ? colours[v] : 0;
             else
-                ((uint8_t *)out)[(size_t)y * out_pitch + x] = v;
+                ((uint8_t *)out)[(size_t)y * widen.out_pitch + x] = v;
         }
     }
+}
+
+/* The menu background's palette index at a menu pixel (menu3d.c) */
+int brr_menu_background_at(int mx, int my)
+{
+    return bg_copy[my * MENU_W + mx];
+}
+
+/* The widened background's palette index at a final pixel, as widen_rows shows it, or -1 */
+static int widen_index(int x, int y)
+{
+    int sy = (int)(widen.top + (y + 0.5) / widen.ky + 1000) - 1000;
+    if (sy < 0 || sy >= MENU_H || x < 0 || x >= widen.out_w)
+        return -1;
+    return bg_copy[sy * MENU_W + widen.source_x[x]];
+}
+
+/* After a menu picture is composed: the background widened under it, on this thread */
+static void widen_background(const uint8_t *pic, int pitch, void *out, int out_w, int out_h, int out_pitch,
+                             const struct layout *l, const uint32_t *colours)
+{
+    if (widen_prepare(pic, pitch, out_w, out_h, out_pitch, l, colours))
+        widen_rows(out, 0, out_h);
 }
 
 static int wide_menus(int w, int h)
@@ -457,7 +540,7 @@ static int wide_menus(int w, int h)
  * uses BRS2.RAW's palette, so the game's fades work on it; if the game's palette then isn't
  * that one, the 1996 picture stays. */
 #include "splashw.h"
-#define SCREEN_PALETTE ((const uint8_t *)0x452660)  /* the palette raw_picture_load read (6 bits a channel) */
+#define SCREEN_PALETTE ((const uint8_t *)G_screen_palette)  /* the palette raw_picture_load read (6 bits a channel) */
 static int splash_shown;  /* the picture last composed (full colour: not a fade's step) is the splash */
 
 static int splash_palette_ok(void)
@@ -472,31 +555,42 @@ static int splash_palette_ok(void)
 }
 
 /* The splash in widescreen into out (32-bit with colours, else 8-bit); 0 when the 1996 picture,
- * as laid out (l), is as wide or wider, so it's kept */
+ * as laid out (l), is as wide or wider, so it's kept. A 320x180 version is drawn at square
+ * pixels, filling the picture; a version 200 rows tall (the director's, 2026-11-27) at the
+ * menus' own pixel shape (l: their whole-number enlargement, so 1.2 times taller than wide
+ * where the menus are), as tall as the picture (by whole numbers where its height is a
+ * multiple of 200; nearest pixel otherwise, as the widened backgrounds), centred and cropped at
+ * the sides as the screen's shape needs */
 static int draw_splash_wide(void *out, int out_w, int out_h, int out_pitch, const struct layout *l,
                             const uint32_t *colours)
 {
     static int16_t source_x[RENDER_LIMIT_W];
     static int logged;
-    int dw, dh, x0, y0, x, y, last = -1;
+    int dw, dh, x0, y0, x, y, last = -1, menu_shape = SPLASH_WIDE_H == MENU_H;
     if (out_w > RENDER_LIMIT_W)
         return 0;
-    if ((long)out_w * SPLASH_WIDE_H <= (long)out_h * SPLASH_WIDE_W) {
+    if (menu_shape) {  /* the menus' pixel shape, as tall as the picture (the menu may be less: 1080 rows) */
+        dh = out_h;
+        dw = (int)((long)SPLASH_WIDE_W * l->sx * out_h / (MENU_H * l->sy));
+    } else if ((long)out_w * SPLASH_WIDE_H <= (long)out_h * SPLASH_WIDE_W) {
         dw = out_w;
         dh = out_w * SPLASH_WIDE_H / SPLASH_WIDE_W;
     } else {
         dh = out_h;
         dw = out_h * SPLASH_WIDE_W / SPLASH_WIDE_H;
     }
-    if (dw <= MENU_W * l->sx || dh < SPLASH_WIDE_H || !splash_palette_ok())
+    if (dw <= MENU_W * l->sx || out_w <= MENU_W * l->sx || dh < SPLASH_WIDE_H || !splash_palette_ok())
         return 0;
-    x0 = (out_w - dw) / 2;
-    y0 = (out_h - dh) / 2;
+    x0 = (out_w - dw) / 2;  /* below 0: cropped at both sides */
+    y0 = menu_shape ? 0 : (out_h - dh) / 2;
     if (!logged++)
-        brr_log("splash: the widescreen version, %dx%d drawn %dx%d at %d,%d in %dx%d (the 1996 one %dx%d)",
-                SPLASH_WIDE_W, SPLASH_WIDE_H, dw, dh, x0, y0, out_w, out_h, MENU_W * l->sx, MENU_H * l->sy);
-    for (x = 0; x < dw; x++)
-        source_x[x] = (int16_t)((2 * x + 1) * SPLASH_WIDE_W / (2 * dw));
+        brr_log("splash: the widescreen version, %dx%d drawn %dx%d at %d,%d in %dx%d (the 1996 one %dx%d)%s",
+                SPLASH_WIDE_W, SPLASH_WIDE_H, dw, dh, x0, y0, out_w, out_h, MENU_W * l->sx, MENU_H * l->sy,
+                menu_shape ? ", at the menus' pixel shape" : ", at square pixels");
+    for (x = 0; x < out_w; x++) {  /* -1: outside it */
+        int at = x - x0;
+        source_x[x] = (int16_t)(at < 0 || at >= dw ? -1 : (2 * at + 1) * SPLASH_WIDE_W / (2 * dw));
+    }
     for (y = 0; y < out_h; y++) {
         int row = y - y0, sy;
         const uint8_t *p;
@@ -516,20 +610,16 @@ static int draw_splash_wide(void *out, int out_w, int out_h, int out_pitch, cons
                 memcpy(o, o - out_pitch, (size_t)out_w * 4);
                 continue;
             }
-            memset(o, 0, (size_t)x0 * 4);
-            for (x = 0; x < dw; x++)
-                o[x0 + x] = colours[p[source_x[x]]];
-            memset(o + x0 + dw, 0, (size_t)(out_w - x0 - dw) * 4);
+            for (x = 0; x < out_w; x++)
+                o[x] = source_x[x] < 0 ? 0 : colours[p[source_x[x]]];
         } else {
             uint8_t *o = (uint8_t *)out + (size_t)y * (size_t)out_pitch;
             if (sy == last) {
                 memcpy(o, o - out_pitch, (size_t)out_w);
                 continue;
             }
-            memset(o, 0, (size_t)x0);
-            for (x = 0; x < dw; x++)
-                o[x0 + x] = p[source_x[x]];
-            memset(o + x0 + dw, 0, (size_t)(out_w - x0 - dw));
+            for (x = 0; x < out_w; x++)
+                o[x] = source_x[x] < 0 ? 0 : p[source_x[x]];
         }
         last = sy;
     }
@@ -570,8 +660,11 @@ const uint8_t *brr_render_compose(int out_w, int out_h, int out_pitch)
             brr_log("render: no memory for a %dx%d picture", out_w, out_h);
         return NULL;
     }
-    if (brr_widescreen && w == MENU_W && h == MENU_H)
+    if (brr_widescreen && w == MENU_W && h == MENU_H) {
         menu_background_take();
+        if (bg_valid)
+            menu_pixels_take(pixels, pitch);
+    }
     menu_square = brr_widescreen && globe_screen();
     fit(w, h, out_w, out_h, &l);
     if (!(wide_menus(w, h) && brr_splash_on && draw_splash_wide(out, out_w, out_h, out_pitch, &l, NULL))) {
@@ -580,6 +673,7 @@ const uint8_t *brr_render_compose(int out_w, int out_h, int out_pitch)
             widen_background(pixels, pitch, out, out_w, out_h, out_pitch, &l, NULL);
     }
     brr_hud_overlay(pixels, w, h, out, out_w, out_h, out_pitch, l.x, l.y, l.sx, l.sy, NULL, 0);
+    brr_frame_display_draw(out, out_w, out_h, out_pitch, NULL);
     final_w = out_w;
     final_h = out_h;
     log_layout(w, h, out_w, out_h, &l);
@@ -593,12 +687,68 @@ static PALETTEENTRY shown_palette[256];  /* the colours of the last full-colour 
 
 static void palette_colours(void)
 {
-    const PALETTEENTRY *p = (const PALETTEENTRY *)0x52D758;
+    const PALETTEENTRY *p = (const PALETTEENTRY *)G_dd_palette_entries;
     int i;
     memcpy(shown_palette, p, sizeof shown_palette);
     for (i = 0; i < 256; i++)
         colours[i] = (uint32_t)p[i].peRed << 16 | (uint32_t)p[i].peGreen << 8 | p[i].peBlue;
 }
+
+/* ---- enhanced contrast ([display] enhanced_contrast; the director's playtest, 2026-11-26) ----
+ * The races' pictures use little of the range: in 24 courses' fault-scan pictures the median
+ * brightness is 72 of 255, 95% of pixels are below 158 and 99.5% below 196, while shadows reach 0
+ * (the levels' shade ramps stop well short of white). With full colour, each channel of a race's
+ * picture (the 3D view and its sky; not the HUD or the menus) goes through a curve: x 1.25 with a
+ * soft shoulder from 0.8, scaled so white stays white, then gamma 1.1, which keeps the shadows
+ * where they were: 16 -> 16, 64 -> 72, 128 -> 156, 192 -> 232, 255 -> 255. The 256 colours are
+ * mapped, not the pixels, so it costs nothing per pixel. */
+#define CONTRAST_GAIN  1.25
+#define CONTRAST_KNEE  0.8
+#define CONTRAST_GAMMA 1.1
+#define SCREEN_RACE    0x80
+#define SCREEN_PREVIEW 0x10
+static uint8_t contrast_curve[256];
+static int contrast_made;
+int brr_contrast_now;  /* this picture's colours go through the curve (sky.c reads it) */
+
+static double contrast_shoulder(double t)
+{
+    double s = t * CONTRAST_GAIN;
+    return s <= CONTRAST_KNEE ? s : CONTRAST_KNEE + (1 - CONTRAST_KNEE) * (1 - exp(-(s - CONTRAST_KNEE) / (1 - CONTRAST_KNEE)));
+}
+
+static void contrast_make(void)
+{
+    double top = contrast_shoulder(1.0);
+    int i;
+    for (i = 0; i < 256; i++) {
+        double v = 255 * pow(contrast_shoulder(i / 255.0) / top, CONTRAST_GAMMA) + 0.5;
+        contrast_curve[i] = (uint8_t)(v > 255 ? 255 : v);
+    }
+    contrast_made = 1;
+    brr_log("render: enhanced contrast: 16 -> %d, 64 -> %d, 128 -> %d, 192 -> %d, 255 -> %d",
+            contrast_curve[16], contrast_curve[64], contrast_curve[128], contrast_curve[192], contrast_curve[255]);
+}
+
+/* A colour (0xRRGGBB) through the curve */
+uint32_t brr_contrast(uint32_t c)
+{
+    return (uint32_t)contrast_curve[(c >> 16) & 0xFF] << 16 | (uint32_t)contrast_curve[(c >> 8) & 0xFF] << 8
+         | contrast_curve[c & 0xFF];
+}
+
+/* Whether the picture being composed gets the curve: a race's (or the course preview's) */
+static int contrast_wanted(void)
+{
+    uint16_t screen = MENU_SCREEN;
+    if (!cfg.enhanced_contrast || (screen != SCREEN_RACE && screen != SCREEN_PREVIEW))
+        return 0;
+    if (!contrast_made)
+        contrast_make();
+    return 1;
+}
+
+static uint32_t race_colours[256];  /* colours through the curve, for a race's picture */
 
 static void fill32(uint32_t *o, uint32_t value, int count)
 {
@@ -613,58 +763,256 @@ static uint32_t blend256(uint32_t a, uint32_t b, uint32_t t)
          | (((a & 0x00FF00u) * (256 - t) + (b & 0x00FF00u) * t) >> 8 & 0x00FF00u);
 }
 
-/* As compose, in 32 bits: each game pixel through the palette, a smoothly shaded one (shade.c)
- * blended between its shade and the next, and the sky's marker pixels (sky.c) coloured per
- * final pixel, so a row with sky in it is worked out afresh each time. origin: where the
- * picture is in the game's memory (in may be a copy of it). */
-static void compose32(const uint8_t *in, const uint8_t *origin, int w, int h, int in_pitch, uint32_t *out,
-                      int out_w, int out_h, int out_pitch, const struct layout *l, int sky)
+/* One full-colour picture being composed, shared by its bands (brr_threads_run): only read
+ * while they run. */
+struct compose_job {
+    const uint8_t *in, *origin;
+    int w, h, in_pitch;
+    uint32_t *out;
+    int out_w, out_h, out_pitch;
+    struct layout l;
+    const uint32_t *palette;  /* the picture's colours: colours, or race_colours with enhanced contrast */
+    int sky;      /* the smooth sky's views are ready (sky.c) */
+    int picture;  /* compose the game's picture (not when the widescreen splash was drawn instead) */
+    int widen;    /* then widen the menu's background under it (prepared: widen_prepare) */
+    int hud;      /* then lay the race HUD over it (prepared: hud.c) */
+    int menu3d;   /* then the menu's models at the final picture's resolution (menu3d.c) */
+    int fog;      /* the distance fog (fog.c): its buffers for this picture */
+    struct brr_fog_view fog_view;
+    uint32_t fog_colour;  /* what it fades into where the sky's colours aren't known */
+};
+
+/* The fog's distance of a pixel (fog.c): the nearer of the ground's and the objects', as 2^24 / z */
+static uint32_t fog_w(const struct brr_fog_view *f, size_t at)
 {
-    int y, row = 0, cols = w, rows = h, view = -1, marked = 0;
-    int left = l->x, width = w * l->sx;
+    uint32_t g = f->ground[at], d = (uint32_t)f->depth[at] << 3;
+    return g > d ? g : d;
+}
+
+/* Ground lighting (fog.c): a colour at a brightness of l / 128 */
+static uint32_t lit(uint32_t c, uint32_t l)
+{
+    uint32_t r = (c >> 16 & 0xFF) * l >> 7, g = (c >> 8 & 0xFF) * l >> 7, b = (c & 0xFF) * l >> 7;
+    return (r > 255 ? 255 : r) << 16 | (g > 255 ? 255 : g) << 8 | (b > 255 ? 255 : b);
+}
+
+/* As compose, in 32 bits, for the final picture's rows y0 to y1 - 1: each game pixel through the
+ * palette, a smoothly shaded one (shade.c) blended between its shade and the next, and the sky's
+ * marker pixels (sky.c) coloured per final pixel, so a row with sky in it is worked out afresh
+ * each time. origin: where the picture is in the game's memory (in may be a copy of it). A row
+ * repeating the one above is copied from it, except at y0, which belongs to another band's. */
+static void compose32_rows(const struct compose_job *j, int y0, int y1)
+{
+    const struct layout *l = &j->l;
+    const uint8_t *in = j->in;
+    uint32_t *out = j->out;
+    int y, cols = j->w, rows = j->h, view = -1, marked = 0, out_w = j->out_w, in_pitch = j->in_pitch;
+    int left = l->x, width = j->w * l->sx;
     if (left + width > out_w) {
         cols = (out_w - left) / l->sx;
         width = cols * l->sx;
     }
-    if (l->y + rows * l->sy > out_h)
-        rows = (out_h - l->y) / l->sy;
-    for (y = 0; y < out_h; y++) {
-        uint32_t *o = out + (size_t)y * (size_t)out_pitch;
-        int first = (y - l->y) % l->sy == 0;
+    if (l->y + rows * l->sy > j->out_h)
+        rows = (j->out_h - l->y) / l->sy;
+    for (y = y0; y < y1; y++) {
+        uint32_t *o = out + (size_t)y * (size_t)j->out_pitch;
+        int row = (y - l->y) / l->sy, first = (y - l->y) % l->sy == 0 || y == y0;
+        int32_t fog_s = 0, fog_ds = 0;
         if (!(y >= l->y && row < rows)) {
             fill32(o, 0, out_w);
             continue;
         }
         if (first) {
-            view = sky ? brr_sky_view_of_row(row) : -1;
+            view = j->sky ? brr_sky_view_of_row(row) : -1;
             marked = view >= 0 && memchr(in + (size_t)row * (size_t)in_pitch, SKY_MARKER, (size_t)cols) != NULL;
         }
         if (!first && !marked) {  /* a repeat of the row above */
-            memcpy(o, o - out_pitch, (size_t)out_w * 4);
+            memcpy(o, o - j->out_pitch, (size_t)out_w * 4);
         } else {
             const uint8_t *p = in + (size_t)row * (size_t)in_pitch;
-            const uint16_t *side = brr_shade_row(origin + (size_t)row * (size_t)in_pitch, cols);
+            const uint16_t *side = brr_shade_row(j->origin + (size_t)row * (size_t)in_pitch, cols);
             uint32_t *q = o + left;
-            int x, k;
+            size_t at = (size_t)row * (size_t)in_pitch;  /* the fog's buffers are laid out as the picture */
+            int x, k, fog_lo = 0, fog_hi = 0, fog_row;
+            if (j->fog) {  /* the fogged rows of the view this row is in (split screen: two views) */
+                for (k = 0; k < 2; k++)
+                    if (row >= j->fog_view.y0[k] && row < j->fog_view.y1[k]) {
+                        fog_lo = j->fog_view.y0[k];
+                        fog_hi = j->fog_view.y1[k];
+                    }
+            }
+            fog_row = fog_hi > fog_lo;
+            if (j->fog && view >= 0) {  /* the sky behind each pixel: its first final pixel's */
+                fog_s = brr_sky_s(view, left, y);
+                fog_ds = brr_sky_ds(view) * l->sx;
+            }
             fill32(o, 0, left);
             for (x = 0; x < cols; x++, q += l->sx) {
                 uint8_t v = p[x];
-                if (v == SKY_MARKER && marked) {
-                    brr_sky_span(q, left + x * l->sx, y, l->sx, view);
+                if (v == SKY_MARKER && marked) {  /* a run of sky at once: the same colours as pixel by pixel */
+                    int run = 1;
+                    while (x + run < cols && p[x + run] == SKY_MARKER)
+                        run++;
+                    brr_sky_span(q, left + x * l->sx, y, run * l->sx, view);
+                    x += run - 1;
+                    q += (run - 1) * l->sx;
                 } else {
-                    uint32_t c = colours[v];
+                    uint32_t c = j->palette[v];
                     if (side && (side[x] & 0xFF) && (side[x] >> 8) == v && v != 255
                         && (!cfg.debug_shade_split || x < cols / 2))
-                        c = blend256(c, colours[v + 1], side[x] & 0xFF);
+                        c = blend256(c, j->palette[v + 1], side[x] & 0xFF);
+                    /* the ground's light, then the fog: by the nearer of the ground's distance and
+                     * the objects', for pixels the list painted (not the cockpit or icons drawn
+                     * after it); the light where the ground is in front, the fog into the sky's
+                     * colour behind them */
+                    if (fog_row && j->fog_view.snap[at + x] == v) {
+                        const struct brr_fog_view *f = &j->fog_view;
+                        size_t here = at + x, from = here;
+                        uint32_t w = fog_w(f, here), t;
+                        if (!w) {  /* no distance (a model's line, an edge pixel): a neighbour's */
+                            uint32_t n;
+                            if (row + 1 < fog_hi && (n = fog_w(f, here + in_pitch)) > w) { w = n; from = here + in_pitch; }
+                            if (x > 0 && (n = fog_w(f, here - 1)) > w) { w = n; from = here - 1; }
+                            if (x + 1 < cols && (n = fog_w(f, here + 1)) > w) { w = n; from = here + 1; }
+                            if (row > fog_lo && (n = fog_w(f, here - in_pitch)) > w) { w = n; from = here - in_pitch; }
+                        }
+                        if (f->light && f->ground[from] && f->ground[from] >= (uint32_t)f->depth[from] << 3)
+                            c = cfg.debug_light_check == 1 ? 0xFF00FFu
+                                : cfg.debug_light_check >= 2 ? lit(0x7F7F7Fu, f->light[from])
+                                : lit(c, f->light[from]);
+                        t = f->fog_on && w < 65536 ? f->table[w] : 0;
+                        if (t)
+                            c = blend256(c, view >= 0 ? brr_sky_lut(view, fog_s + fog_ds * x) : j->fog_colour,
+                                         t + (t >> 7));
+                    }
                     for (k = 0; k < l->sx; k++)
                         q[k] = c;
                 }
             }
             fill32(o + left + width, 0, out_w - left - width);
         }
-        if ((y - l->y) % l->sy == l->sy - 1)
-            row++;
     }
+}
+
+/* Where band b of n starts in the final picture: at the start of a row of the game's picture,
+ * so that a band copies repeated rows only from its own */
+static int band_start(const struct compose_job *j, int b, int n)
+{
+    int y = j->out_h * b / n, sy = j->l.sy, ly = j->l.y;
+    if (b <= 0)
+        return 0;
+    if (b >= n)
+        return j->out_h;
+    if (y > ly)
+        y = ly + (y - ly + sy - 1) / sy * sy;
+    return y < j->out_h ? y : j->out_h;
+}
+
+/* A band of the picture: composed, a menu's background widened under it, then the HUD laid over
+ * it, as the whole picture would be one step after another (on any of the pool's threads) */
+static void __cdecl compose_band(void *ctx, int band, int bands)
+{
+    const struct compose_job *j = (const struct compose_job *)ctx;
+    int y0 = band_start(j, band, bands), y1 = band_start(j, band + 1, bands);
+    if (y1 <= y0)
+        return;
+    if (j->picture)
+        compose32_rows(j, y0, y1);
+    if (j->widen)
+        widen_rows(j->out, y0, y1);
+    if (j->menu3d)
+        brr_menu3d_rows(j->out, j->out_pitch, y0, y1, j->l.x, j->l.y, j->l.sx, j->l.sy, j->palette,
+                        j->widen ? widen_index : NULL);
+    if (j->hud)
+        brr_hud_rows(j->out, y0, y1);
+}
+
+/* [debug] threads_check: each picture composed in bands is composed again, as one band on this
+ * thread, and the two compared (not when the widescreen splash was drawn instead, before the
+ * bands); logged every 10 seconds, with the first few differences, and the time each way */
+static void threads_check(const struct compose_job *j, int bands, int64_t in_bands)
+{
+    static uint32_t *copy;
+    static size_t copy_size;
+    static uint32_t checked, differed, pixels, examples, window;
+    static int64_t time_bands, time_one;
+    static DWORD since;
+    struct compose_job serial = *j;
+    int64_t started;
+    size_t need = (size_t)j->out_pitch * (size_t)j->out_h * 4;
+    uint32_t diff = 0;
+    int x, y, fx = 0, fy = 0;
+    if (need > copy_size) {
+        if (copy)
+            HeapFree(GetProcessHeap(), 0, copy);
+        copy = (uint32_t *)HeapAlloc(GetProcessHeap(), 0, need);
+        copy_size = copy ? need : 0;
+        if (!copy)
+            return;
+    }
+    serial.out = copy;
+    started = brr_qpc();
+    compose_band(&serial, 0, 1);
+    time_one += brr_qpc() - started;
+    time_bands += in_bands;
+    for (y = 0; y < j->out_h; y++) {
+        const uint32_t *a = j->out + (size_t)y * (size_t)j->out_pitch, *b = copy + (size_t)y * (size_t)j->out_pitch;
+        for (x = 0; x < j->out_w; x++)
+            if (a[x] != b[x] && !diff++) {
+                fx = x;
+                fy = y;
+            }
+    }
+    checked++;
+    if (diff) {
+        differed++;
+        pixels += diff;
+        if (examples++ < 5)
+            brr_log("threads check: the %dx%d picture in %d bands differs from one band's in %lu pixels, the first at "
+                    "%d,%d (screen 0x%02X)", j->out_w, j->out_h, bands, (unsigned long)diff, fx, fy,
+                    (unsigned)*(volatile uint16_t *)G_screen_current);
+    }
+    if (!since)
+        since = GetTickCount();
+    if (GetTickCount() - since >= 10000) {
+        int64_t freq = brr_qpc_freq();
+        brr_log("threads check: %lu pictures composed both ways (in %d bands, and in one): %lu differed (%lu pixels); "
+                "the last 10 s, %ld us a picture in the bands, %ld in one", (unsigned long)checked, bands,
+                (unsigned long)differed, (unsigned long)pixels, (long)(time_bands * 1000000 / freq / (checked - window)),
+                (long)(time_one * 1000000 / freq / (checked - window)));
+        since = GetTickCount();
+        window = checked;
+        time_bands = time_one = 0;
+    }
+}
+
+/* The time composing takes, for the log every 10 seconds: in all, and in the bands */
+static int64_t compose_time, compose_worst, compose_since, compose_bands, compose_sky;
+static uint32_t compose_frames;
+
+static void compose_timed(int64_t started, int64_t in_sky, int64_t in_bands, int out_w, int out_h, int bands)
+{
+    int64_t now = brr_qpc(), took = now - started, freq = brr_qpc_freq();
+    compose_time += took;
+    compose_bands += in_bands;
+    compose_sky += in_sky;
+    if (took > compose_worst)
+        compose_worst = took;
+    compose_frames++;
+    if (!compose_since)
+        compose_since = now;
+    if (now - compose_since < freq * 10)
+        return;
+    brr_log("threads: composing: %ld us a picture on average (the sky's tables %ld, the bands %ld), %ld at most, over "
+            "%lu pictures (the last %dx%d, in %d band(s)); the sky's colour tables: %lu made, %lu kept as they were",
+            (long)(compose_time * 1000000 / freq / compose_frames),
+            (long)(compose_sky * 1000000 / freq / compose_frames), (long)(compose_bands * 1000000 / freq / compose_frames),
+            (long)(compose_worst * 1000000 / freq), (unsigned long)compose_frames, out_w, out_h, bands,
+            (unsigned long)sky_luts_built, (unsigned long)sky_luts_kept);
+    sky_luts_built = sky_luts_kept = 0;
+    compose_since = now;
+    compose_time = compose_worst = compose_bands = compose_sky = 0;
+    compose_frames = 0;
 }
 
 /* The game picture last shown, kept for a fade's steps: an 8-bit screen keeps showing the
@@ -674,14 +1022,29 @@ static void compose32(const uint8_t *in, const uint8_t *origin, int w, int h, in
 static uint8_t *shown_pixels;
 static const uint8_t *shown_origin;
 static int shown_w, shown_h, replaying, shown_hud;
+static uint32_t shown_fog;  /* the fog's frame the picture shown had (fog.c), 0 for none */
+
+/* The copy of the game picture last composed (for [debug] shot_every); 0 if there is none */
+int brr_render_shown(const uint8_t **pixels, int *w, int *h)
+{
+    if (!shown_pixels || !shown_origin)
+        return 0;
+    *pixels = shown_pixels;
+    *w = shown_w;
+    *h = shown_h;
+    return 1;
+}
 
 /* The final picture in 32 bits at out_w x out_h into out (rows out_pitch pixels apart);
  * 0 when there's nothing to compose. */
 int brr_render_compose32(uint32_t *out, int out_w, int out_h, int out_pitch)
 {
+    static struct compose_job job;
     const uint8_t *pixels, *origin;
-    int w, h, pitch, sky;
+    int w, h, pitch, bands;
+    int64_t started, in_sky, in_bands, hud_began, in_hud;
     struct layout l;
+    int64_t began = brr_qpc(), sky_began, prepared, filled, laid;  /* the clock log's split of composing */
     if (!brr_full_colour || out_w <= 0 || out_h <= 0)
         return 0;
     if (replaying && shown_origin) {
@@ -693,8 +1056,11 @@ int brr_render_compose32(uint32_t *out, int out_w, int out_h, int out_pitch)
         if (!game_picture(&origin, &w, &h, &pitch))
             return 0;
         pixels = origin;
-        if (brr_widescreen && w == MENU_W && h == MENU_H)
+        if (brr_widescreen && w == MENU_W && h == MENU_H) {
             menu_background_take();
+            if (bg_valid)
+                menu_pixels_take(origin, pitch);
+        }
         if (!shown_pixels)
             shown_pixels = (uint8_t *)HeapAlloc(GetProcessHeap(), 0, (size_t)brr_view_max_w * brr_view_max_h);
         shown_origin = NULL;
@@ -705,22 +1071,74 @@ int brr_render_compose32(uint32_t *out, int out_w, int out_h, int out_pitch)
             shown_h = h;
         }
     }
+    started = brr_qpc();
     menu_square = brr_widescreen && globe_screen();
     fit(w, h, out_w, out_h, &l);
     palette_colours();
-    sky = brr_sky_begin(origin, w, h, pitch, l.sx, l.sy, l.x, l.y) > 0;
+    brr_contrast_now = contrast_wanted();
+    if (brr_contrast_now) {
+        int i;
+        for (i = 0; i < 256; i++)
+            race_colours[i] = brr_contrast(colours[i]);
+    }
+    job.palette = brr_contrast_now ? race_colours : colours;
+    /* the fog, for a race's picture whose distances fog.c has: a fade's steps only if it's
+     * still the frame they were taken for */
+    {
+        uint16_t screen = MENU_SCREEN;
+        int race = brr_fog_active && (screen == SCREEN_RACE || screen == SCREEN_PREVIEW);
+        if (!replaying)
+            shown_fog = race ? brr_fog_serial() : 0;
+        job.fog = race && shown_fog && shown_fog == brr_fog_serial()
+               && brr_fog_frame(origin, w, h, pitch, &job.fog_view);
+        job.fog_colour = job.palette[brr_fog_horizon ? 224 : 223];
+    }
+    /* everything the bands read is made first: the palette, the sky's tables, the HUD's layout */
+    job.in = pixels;
+    job.origin = origin;
+    job.w = w;
+    job.h = h;
+    job.in_pitch = pitch;
+    job.out = out;
+    job.out_w = out_w;
+    job.out_h = out_h;
+    job.out_pitch = out_pitch;
+    job.l = l;
+    sky_began = brr_qpc();
+    job.sky = brr_sky_begin(origin, w, h, pitch, l.sx, l.sy, l.x, l.y) > 0;
+    prepared = brr_qpc();
+    in_sky = prepared - sky_began;
     if (!replaying)  /* a fade's steps keep the splash the picture was shown as */
         splash_shown = brr_splash_on;
-    if (!(wide_menus(w, h) && splash_shown && draw_splash_wide(out, out_w, out_h, out_pitch, &l, colours))) {
-        compose32(pixels, origin, w, h, pitch, out, out_w, out_h, out_pitch, &l, sky);
-        if (wide_menus(w, h))
-            widen_background(pixels, pitch, out, out_w, out_h, out_pitch, &l, colours);
-    }
+    job.picture = !(wide_menus(w, h) && splash_shown && draw_splash_wide(out, out_w, out_h, out_pitch, &l, colours));
+    job.widen = job.picture && wide_menus(w, h)
+             && widen_prepare(pixels, pitch, out_w, out_h, out_pitch, &l, colours);
+    if (!replaying && w == MENU_W && h == MENU_H)
+        brr_menu3d_layout(l.sx, l.sy);
+    job.menu3d = brr_menu3d_compose_begin(origin, replaying) && job.picture && w == MENU_W && h == MENU_H;
     /* the race HUD (hud.c) on top; a fade's steps keep the HUD the picture was shown with */
+    hud_began = brr_qpc();
     if (!replaying)
-        shown_hud = brr_hud_overlay(origin, w, h, out, out_w, out_h, out_pitch, l.x, l.y, l.sx, l.sy, colours, 0);
-    else if (shown_hud)
-        brr_hud_overlay(origin, w, h, out, out_w, out_h, out_pitch, l.x, l.y, l.sx, l.sy, colours, 1);
+        job.hud = shown_hud = brr_hud_prepare(origin, w, h, out_w, out_h, out_pitch, l.x, l.y, l.sx, l.sy, colours, 0);
+    else
+        job.hud = shown_hud && brr_hud_prepare(origin, w, h, out_w, out_h, out_pitch, l.x, l.y, l.sx, l.sy, colours, 1);
+    in_hud = brr_qpc() - hud_began;
+    bands = brr_threads_bands();
+    if (bands > out_h)
+        bands = out_h;
+    in_bands = brr_qpc();
+    brr_threads_run(bands, compose_band, &job);
+    filled = brr_qpc();
+    in_bands = filled - in_bands;
+    if (cfg.debug_threads_check && bands > 1 && job.picture)
+        threads_check(&job, bands, in_bands);
+    compose_timed(started, in_sky, in_bands, out_w, out_h, bands);
+    laid = brr_qpc();
+    brr_frame_display_draw(out, out_w, out_h, out_pitch, colours);
+    /* the clock log's split: the HUD's rows are laid in the same bands as the pixels, so its
+     * share is its preparation only */
+    if (!replaying)
+        brr_frames_compose_split(sky_began - began, in_sky, filled - prepared - in_hud, in_hud, brr_qpc() - laid);
     final_w = out_w;
     final_h = out_h;
     log_layout(w, h, out_w, out_h, &l);
@@ -729,11 +1147,11 @@ int brr_render_compose32(uint32_t *out, int out_w, int out_h, int out_pitch)
 
 /* Full screen in full colour: our picture straight into the back surface, then the flip
  * (as dd_present 0x42CE78 does, without dd_copy_frame's 8-bit copy). 1 when done. */
-#define DD_PRIMARY         (*(void *volatile *)0x52D710)
-#define DD_BACK            (*(void *volatile *)0x52D714)
-#define DD_READY           (*(volatile uint8_t *)0x52D720)
-#define DD_PALETTE_PENDING (*(volatile uint8_t *)0x44BFC4)
-#define DD_CLEAR_PENDING   (*(volatile uint8_t *)0x52D754)
+#define DD_PRIMARY         (*(void *volatile *)G_dd_primary)
+#define DD_BACK            (*(void *volatile *)G_dd_back)
+#define DD_READY           (*(volatile uint8_t *)G_dd_ready)
+#define DD_PALETTE_PENDING (*(volatile uint8_t *)G_dd_palette_pending)
+#define DD_CLEAR_PENDING   (*(volatile uint8_t *)G_dd_clear_pending)
 #define DDERR_LOST         ((HRESULT)0x887601C2L)
 #define METHOD(object, offset) (*(void **)(*(uint8_t **)(object) + (offset)))
 typedef HRESULT (__stdcall *lock_fn)(void *self, RECT *rect, void *desc, DWORD flags, HANDLE event);
@@ -772,7 +1190,11 @@ static int present_full_colour(void)
     surface = *(uint8_t **)(desc + 0x24);
     bits = *(DWORD *)(desc + 0x54);  /* ddpfPixelFormat.dwRGBBitCount */
     if (bits == 32 && surface) {
-        if (brr_render_compose32((uint32_t *)surface, (int)width, (int)height, pitch / 4))
+        int64_t composing = brr_qpc();
+        int composed = brr_render_compose32((uint32_t *)surface, (int)width, (int)height, pitch / 4);
+        if (!replaying)  /* a fade's steps aren't a frame's */
+            brr_frames_add(FT_COMPOSE, brr_qpc() - composing);
+        if (composed)
             brr_debug_frame_shot((const uint32_t *)surface, (int)width, (int)height, pitch / 4);
         else
             for (; height > 0; height--)
@@ -784,6 +1206,7 @@ static int present_full_colour(void)
             brr_log("render: full colour: the surface has %lu bits per pixel, not 32", (unsigned long)bits);
         return 1;
     }
+    brr_frames_handover();  /* pace=present: the wait for the deadline (frametime.c) */
     result = ((flip_fn)METHOD(primary, 0x2C))(primary, NULL, 0);
     if (result == DDERR_LOST)
         ((restore_fn)METHOD(primary, 0x6C))(primary);
@@ -800,7 +1223,7 @@ void brr_render_palette_check(void)
 {
     static int fade_logged;
     if (!brr_full_colour || *GAME_WINDOWED || !mode_w
-        || !memcmp(shown_palette, (const void *)0x52D758, sizeof shown_palette))
+        || !memcmp(shown_palette, (const void *)G_dd_palette_entries, sizeof shown_palette))
         return;
     if (!fade_logged++)
         brr_log("render: full colour: a palette fade, shown a step at a time (on the picture last shown)");
@@ -813,7 +1236,7 @@ void brr_render_palette_check(void)
                 || memcmp(now, shown_pixels, (size_t)w * (size_t)h))) {
             ahead_logged++;
             brr_log("render: full colour: a fade step while the game's buffer already holds a picture not yet "
-                    "shown (screen 0x%02X); the one on screen is used", (unsigned)*(volatile uint16_t *)0x4B13C0);
+                    "shown (screen 0x%02X); the one on screen is used", (unsigned)*(volatile uint16_t *)G_screen_current);
         }
     }
     replaying = 1;
@@ -821,7 +1244,7 @@ void brr_render_palette_check(void)
     replaying = 0;
 }
 
-/* ---- Max: races drawn bigger (experimental) ---- */
+/* ---- Max: races drawn bigger ---- */
 
 /* The race view for a final picture of out_w x out_h, which cnc-ddraw enlarges to the screen:
  * 4:3 (the game's own field of view, and the shape its landscape grid is drawn for) or, with
@@ -866,19 +1289,40 @@ static void race_view_size(int out_w, int out_h, int *w, int *h)
  * (0x426014). Returns height << 16 | width. */
 uint32_t __cdecl brr_view_size(uint32_t width, uint32_t height)
 {
-    static int logged_w, logged_h;
+    static int logged_w, logged_h, split_logged_w, split_logged_h;
     int out_w = screen_w, out_h = screen_h, w, h;  /* races chosen for the screen's height */
+    int split = SPLIT_SCREEN && (width & 0xFFFF) == 640 && ((height & 0xFFFF) == 240 || (height & 0xFFFF) == 238);
     if (brr_modern_window && window_w > 0 && window_h > 0) {  /* or the window's: cnc-ddraw only enlarges */
         out_w = window_w;
         out_h = window_h;
     }
     brr_proj_scale = 0;
-    if ((width & 0xFFFF) != 640 || (height & 0xFFFF) != 480 || SPLIT_SCREEN || out_w <= 0)
+    if (out_w <= 0 || (!split && ((width & 0xFFFF) != 640 || (height & 0xFFFF) != 480 || SPLIT_SCREEN)))
         return (height & 0xFFFF) << 16 | (width & 0xFFFF);
     race_view_size(out_w, out_h, &w, &h);
     if (w > race_max_w || h > race_max_h) {  /* the engine's buffers were made for this */
         w = race_max_w;
         h = race_max_h;
+    }
+    if (split) {
+        /* split screen (view_split_on 0x426404 and WndProc ask for 640x240 at high resolution,
+         * view_resize_split 0x426170 for 640x238): the single race's picture, cut in two across,
+         * each view its full width and half its height, the bottom one straight after the top one
+         * in the buffer (view_select_bottom 0x425DF0); the projection the single view's, as the
+         * game's 640x240 views had 640x480's, so each shows as much across and less from top to
+         * bottom (set_view puts the centre at 6/10 of the view's height) */
+        split_w = w;
+        split_h = h / 2;
+        split_pic_h = h;
+        if (brr_widescreen && w * 3 != h * 4)
+            brr_proj_scale = h * 16 / 15;
+        if (w != split_logged_w || h != split_logged_h) {
+            split_logged_w = w;
+            split_logged_h = h;
+            brr_log("render: Max: split screen drawn as two %dx%d views in a %dx%d picture, instead of 640x%d each",
+                    split_w, split_h, w, h, (int)(height & 0xFFFF));
+        }
+        return (uint32_t)split_h << 16 | (uint32_t)split_w;
     }
     race_w = w;
     race_h = h;
@@ -904,11 +1348,19 @@ uint32_t __cdecl brr_view_size(uint32_t width, uint32_t height)
 int __cdecl brr_landscape_width(int q)
 {
     static int logged_w, logged_d;
-    int d = DETAIL_LEVEL, w, cap;
-    if (!brr_widescreen || !race_w || VIEW_W != race_w || VIEW_H != race_h || race_w * 3 <= race_h * 4
-        || d < 1 || d > 30)
+    int d = DETAIL_LEVEL, w, cap, pw, ph;
+    if (race_w && VIEW_W == race_w && VIEW_H == race_h) {
+        pw = race_w;
+        ph = race_h;
+    } else if (split_w && SPLIT_SCREEN && VIEW_W == split_w && VIEW_H == split_h) {
+        pw = split_w;  /* a split view sees as far across as the whole picture would */
+        ph = split_pic_h;
+    } else {
         return q;
-    w = 7 * d * race_w * 3 / (10 * race_h * 4);
+    }
+    if (!brr_widescreen || pw * 3 <= ph * 4 || d < 1 || d > 30)
+        return q;
+    w = 7 * d * pw * 3 / (10 * ph * 4);
     for (cap = 0; d * d + (cap + 2) * (cap + 2) <= 961; cap++)  /* the largest width - 1 that fits */
         ;
     if (w > cap)
@@ -921,16 +1373,79 @@ int __cdecl brr_landscape_width(int q)
         logged_d = d;
         if (logs++ < 6)
             brr_log("landscape: widescreen: the visible ground %d cells either side at vision %d (4:3: %d)%s",
-                    w + 1, d, q + 1, w == cap && 7 * d * race_w * 3 / (10 * race_h * 4) > cap
+                    w + 1, d, q + 1, w == cap && 7 * d * pw * 3 / (10 * ph * 4) > cap
                     ? ", the most the 64x64 grid holds" : "");
     }
     return w;
 }
 
+/* ---- split screen (fix split_screen, the Modern renderer) ----
+ * The game's two-player race draws two views one above the other in the view buffer and
+ * presents them as one picture (present_split 0x426370). In 1996's Windows version, WndProc
+ * set the views to 640x240 every frame and present_split's view_resize_split (0x426170) then
+ * shrank them to 640x238, clearing their edges and presenting a second time: two presents a
+ * frame, and the divider it clears (the display's middle row) two rows inside the bottom view.
+ * Here the views keep the size set_view gave them (640x240, or at Max brr_view_size's), so
+ * view_resize_split is skipped, and the divider is a black line between them. */
+
+/* The split-screen picture now being drawn: its size, and each view's height (the bottom one
+ * starts that many rows down). 0 when there's no split screen, or it isn't drawn as ours. */
+int brr_split_picture(int *w, int *h, int *view_h)
+{
+    int pw, ph;
+    if (!brr_renderer_active || !SPLIT_SCREEN || VIEW_W <= 0 || VIEW_H <= 0)
+        return 0;
+    if (split_w && VIEW_W == split_w && VIEW_H == split_h) {
+        pw = split_w;
+        ph = split_pic_h;
+    } else if (VIEW_W == DISPLAY_W && VIEW_H * 2 == DISPLAY_H) {
+        pw = DISPLAY_W;  /* the game's own views (Max off): 640x240 at high resolution */
+        ph = DISPLAY_H;
+    } else {
+        return 0;
+    }
+    *w = pw;
+    *h = ph;
+    *view_h = VIEW_H;
+    return 1;
+}
+
+/* Site split_resize (through thunks.asm): 1 to skip view_resize_split, whose resizing would
+ * clear the views' edges and present a second time */
+int __cdecl brr_split_resize_skip(void)
+{
+    int w, h, vh;
+    return brr_split_picture(&w, &h, &vh);
+}
+
+/* Site split_divider (present_split's memset of the display's middle row, through thunks.asm):
+ * a black line between the views, about as thick as 1996's one row at 480 rows, and any row
+ * below the bottom view cleared; or, for views that aren't ours, the game's own row. */
+void __cdecl brr_split_divider(uint8_t *at, uint32_t count)
+{
+    static int logged;
+    int w, h, vh, d, top;
+    uint8_t *buffer = VIEW_BUFFER;
+    if (!buffer || !brr_split_picture(&w, &h, &vh)) {
+        memset(at, 0, count);
+        return;
+    }
+    d = (h + 240) / 480;
+    if (d < 1)
+        d = 1;
+    top = vh - d / 2;
+    memset(buffer + (size_t)top * (size_t)w, 0, (size_t)d * (size_t)w);
+    if (h > 2 * vh)
+        memset(buffer + (size_t)(2 * vh) * (size_t)w, 0, (size_t)(h - 2 * vh) * (size_t)w);
+    if (!logged++)
+        brr_log("render: split screen: two %dx%d views in a %dx%d picture, a %d-row black line between them; "
+                "one present a frame (view_resize_split skipped)", w, vh, w, h, d);
+}
+
 /* ---- DirectDraw at the picture's own size ---- */
 
-/* the game's dd_set_mode (0x42D044; EAX width, EDX height, BL 0: no window swap), thunks.asm */
-void __cdecl brr_call_dd_set_mode(int width, int height);
+/* the game's dd_set_mode (0x42D044; EAX width, EDX height, BL 0: no window swap) is called as
+ * GC_dd_set_mode (gamesyms.c) */
 
 /* Site dd_setup_entry: the DirectDraw set-up's mode, given its windowed flag. Returns the
  * mode as height << 16 | width, or 0 to keep the game's (its own window: the original
@@ -949,18 +1464,21 @@ uint32_t __cdecl brr_render_mode(uint32_t windowed)
     if (logged++ < 12)
         brr_log("render: DirectDraw at %dx%d, the picture's own size%s (screen 0x%02X; the game's display %ldx%ld)",
                 mode_w, mode_h, brr_modern_window ? ", in cnc-ddraw's window" : "",
-                (unsigned)*(volatile uint16_t *)0x4B13C0, (long)DISPLAY_W, (long)DISPLAY_H);
+                (unsigned)*(volatile uint16_t *)G_screen_current, (long)DISPLAY_W, (long)DISPLAY_H);
     return (uint32_t)mode_h << 16 | (uint32_t)mode_w;
 }
 
 /* Widescreen: the DirectDraw mode for a picture of w x h. Races: the race picture (and the
  * game's own pictures that fit in it, such as split screen's 640x480, in its middle; bigger
- * ones get a picture of the screen's shape as tall as theirs). Menus (320x200): as tall as
- * their largest whole-number enlargement that fits the screen's height (whatever Max limit
- * says: below 600 rows there's no 4:3 whole-number shape for them), at the screen's shape, so
- * cnc-ddraw enlarges the whole picture to fill the screen's height (by its sharp scaling, as
- * the 4:3 presets do: 1.125 times at 900 rows), the menu 4:3 in its middle with black bars at
- * the sides. */
+ * ones get a picture of the screen's shape as tall as theirs). Menus (320x200): with the
+ * widescreen backgrounds (the director, 2026-12-01), the screen's (or the window's) own size, so
+ * cnc-ddraw shows it as it is: the menu at its largest whole-number enlargement in the middle
+ * (1280x1000 at 1080 rows, 40 rows above and below), its background widened across the whole
+ * picture, top and bottom too, by widen_rows (pinned as before). Without them: as tall as that
+ * enlargement (whatever the Resolution: below 600 rows there's no 4:3 whole-number shape for
+ * them), at the screen's shape, so cnc-ddraw enlarges the whole picture to fill the screen's
+ * height (1.08 times at 1080 rows, 1.125 at 900), the menu 4:3 in its middle with black bars at
+ * the sides. The two are the same where the height is a multiple of 200. */
 static void widescreen_mode(int w, int h, int *mode_w_out, int *mode_h_out)
 {
     int k, mh, mw, out_w = wide_out_w, out_h = wide_out_h;
@@ -987,7 +1505,7 @@ static void widescreen_mode(int w, int h, int *mode_w_out, int *mode_h_out)
     k = out_h / MENU_H;
     if (k < 1)
         k = 1;
-    mh = MENU_H * k;
+    mh = cfg.widescreen_menus ? out_h : MENU_H * k;
     mw = ((mh * wide_out_w + wide_out_h / 2) / wide_out_h) & ~1;
     if (mw > out_w)
         mw = out_w;
@@ -1013,12 +1531,9 @@ static void follow_picture_size(void)
     want_w = w;
     want_h = h;
     mode_switches++;
-    brr_call_dd_set_mode(w, h);
+    GC_dd_set_mode((int16_t)w, (int16_t)h, 0);  /* no swap between window and full screen */
     switching = 0;
 }
-
-static uint8_t *game_source;
-static int32_t game_frame_w, game_frame_h;
 
 /* Called on entry to the present (0x42CE78), before the game copies its frame. Returns 1
  * when it has presented the frame itself (full colour, full screen). */
@@ -1026,17 +1541,17 @@ static int32_t game_frame_w, game_frame_h;
  * Read after each race frame is drawn (nothing resets them until the next view): the node pool
  * (objects, vehicles, effects: 999 nodes of 17 bytes from 0x5268D1, full at 0x52AB28) and the
  * landscape records (0xBD bytes from 0x4CA430; the walk stops at 0x523980, 1,936 records). */
-#define NODE_NEXT    (*(volatile uint32_t *)0x52D6F0)
-#define RECORD_NEXT  (*(volatile uint32_t *)0x52D6F4)
+#define NODE_NEXT    (*(volatile uint32_t *)G_display_node_next)
+#define RECORD_NEXT  (*(volatile uint32_t *)G_display_list_next)
 static uint32_t list_frames, list_full_frames, nodes_max, records_max, records_sum, nodes_sum;
 
 /* the buffers in use: the game's, or ours (sites node_first and record_rewind, distance.c) */
 static void list_buffers(uint32_t *node_base, uint32_t *node_count, uint32_t *record_base, uint32_t *record_count)
 {
-    int ours = brr_record_limit != 0x523980u;
-    *node_base = ours ? (uint32_t)brr_nodes : 0x5268D1u;
+    int ours = brr_record_limit != ((uint32_t)G_display_records + 1936 * 0xBD);
+    *node_base = ours ? (uint32_t)brr_nodes : ((uint32_t)G_display_nodes);
     *node_count = ours ? BRR_NODES : 999;
-    *record_base = ours ? (uint32_t)brr_records : 0x4CA430u;
+    *record_base = ours ? (uint32_t)brr_records : ((uint32_t)G_display_records);
     *record_count = ours ? BRR_RECORDS - 64 : 1936;
 }
 
@@ -1044,7 +1559,7 @@ static void display_list_sample(void)
 {
     uint32_t nodes, records, node_base, node_count, record_base, record_count;
     list_buffers(&node_base, &node_count, &record_base, &record_count);
-    if (*(volatile uint16_t *)0x4B13C0 != 0x80 || NODE_NEXT < node_base || RECORD_NEXT < record_base)
+    if (*(volatile uint16_t *)G_screen_current != 0x80 || NODE_NEXT < node_base || RECORD_NEXT < record_base)
         return;
     nodes = (NODE_NEXT - node_base) / 17;
     records = (RECORD_NEXT - record_base) / 0xBD;
@@ -1095,7 +1610,7 @@ static void lod_log(const int32_t *table)
  * (site if_distance_depth, through brr_lod_depth), so all three agree. */
 int32_t __cdecl brr_lod_scale(int32_t depth)
 {
-    int32_t scale = *(volatile int32_t *)0x542000;
+    int32_t scale = *(volatile int32_t *)G_proj_scale_x;
     if (cfg.object_detail == 2)
         return depth < 0 ? depth : 0;
     if (cfg.object_detail == 1 && scale > 512)
@@ -1115,12 +1630,12 @@ uint32_t brr_close_ups_skipped;
 
 void __cdecl brr_lod_select(const int32_t *table)
 {
-    int32_t depth = *(volatile int32_t *)0x54B488;
+    int32_t depth = *(volatile int32_t *)(G_object_view_pos + 0x8);
     if (cfg.debug_lod_log)
         lod_log(table);
     brr_lod_depth = brr_lod_scale(depth);
     if (table[0] != -1 && table[0] < CLOSE_UP_VERSION && table[2] != -1 && depth > table[0]
-        && brr_lod_depth <= table[0]) {
+        && brr_lod_depth <= table[0] && !cfg.debug_close_ups) {
         brr_lod_depth = table[0] + 1;  /* past the close-up: the next version, as the game */
         brr_close_ups_skipped++;
     }
@@ -1130,8 +1645,8 @@ void __cdecl brr_lod_select(const int32_t *table)
  * entries of (their size, the data, the name)) keeps for a model's data, or "?" (crash reports) */
 const char *brr_model_name(const void *model)
 {
-    const uint8_t *entry = *(const uint8_t *const *)0x542A98;
-    int32_t left = *(const int32_t *)0x542A94;
+    const uint8_t *entry = *(const uint8_t *const *)(G_model_cache + 0x8);
+    int32_t left = *(const int32_t *)(G_model_cache + 0x4);
     while (entry && left > 0) {
         uint32_t size = *(const uint32_t *)entry;
         if (*(const void *const *)(entry + 4) == model)
@@ -1176,10 +1691,20 @@ void brr_display_list_report(void)
         brr_log("ground perspective: %lu ground polygons set up with the precise perspective",
                 (unsigned long)brr_count_persp);
     brr_count_persp = 0;
+    if (brr_count_persp_objects)
+        brr_log("object perspective: %lu object polygons set up with the precise perspective; %lu with the "
+                "scale held down so the spans' texture index can't wrap (%lu of them would have wrapped)",
+                (unsigned long)brr_count_persp_objects, (unsigned long)brr_count_persp_held,
+                (unsigned long)brr_count_persp_wrapped);
+    brr_count_persp_objects = brr_count_persp_held = brr_count_persp_wrapped = 0;
     if (brr_edge_squares)
         brr_log("draw distance: %lu squares at the screen's sides nearer than 8 squares filled in (the near "
                 "area's 4:3 shape left them out)", (unsigned long)brr_edge_squares);
     brr_edge_squares = 0;
+    brr_far_report();
+    brr_fog_report();
+    brr_billboard_report();
+    brr_near_clip_report();
     if (brr_count_unlit)
         brr_log("object lighting: %lu times the game would have left far objects unlit after an effect",
                 (unsigned long)brr_count_unlit);
@@ -1205,75 +1730,105 @@ void brr_display_list_report(void)
  * frame: the display position (0x44BBEC/EE) less the last one (0x44BF3A/3C). On a race's first
  * frame the last one is the menus' mapped position, and when DirectDraw changes size (the menus'
  * picture to the race's) cnc-ddraw rescales the pointer, so the first differences can be
- * hundreds of pixels: a violent twitch (the director, 2026-11-16, a laptop's touchpad). For a
- * second from a race's first frame and from each change of size, the last position is kept
- * equal to the current one. Called before each race (and playback) draw (interp.c). */
-#define MOUSE_LAST_X (*(volatile int16_t *)0x44BF3A)
-#define MOUSE_LAST_Y (*(volatile int16_t *)0x44BF3C)
-void brr_mouse_settle(void)
+ * hundreds of pixels: a violent twitch (the director, 2026-11-16, a laptop's touchpad). So for
+ * a second from a race's first frame and from each change of size, the last position is kept
+ * equal to the current one. cnc-ddraw gives the new size's coordinates only from the pointer's
+ * next movement, which can come long after that second: so from each change of size, the
+ * pointer's first change of position is taken as the new coordinates, not as a movement (the
+ * director's playtest, 2026-11-27: the twitch back; under Wine, -788,-405 two seconds into a
+ * race, the pointer's first movement since the menus' 1778x1000 became the race's 960x540).
+ * Called before each race (and playback) draw (interp.c), and before each tick by the movement
+ * gathered per camera tick (camera.c, [camera] mouse_per_tick), which since 2026-11-26 is what
+ * the camera ticks read. */
+#define MOUSE_LAST_X (*(volatile int16_t *)G_menu_mouse_x)
+#define MOUSE_LAST_Y (*(volatile int16_t *)G_menu_mouse_y)
+static int64_t settle_last_draw, settle_until;
+static int settle_switches = -1, resync_pending, settle_logged, resync_logged;
+static int16_t resync_x, resync_y;
+
+static int mouse_hold(int64_t now)
 {
-    static int64_t last_call, settle_until;
-    static int last_switches = -1, logged;
-    int64_t now = brr_qpc(), freq = brr_qpc_freq();
-    if (now - last_call > freq / 4 || mode_switches != last_switches) {
+    int64_t freq = brr_qpc_freq();
+    int held;
+    if (mode_switches != settle_switches) {
+        settle_switches = mode_switches;
         settle_until = now + freq;
-        if (logged++ < 4)
-            brr_log("mouse: the race's first second (or a picture size change): the mouse camera's movement held at 0");
+        resync_pending = 1;
+        resync_x = MOUSE_X;
+        resync_y = MOUSE_Y;
     }
-    last_call = now;
-    last_switches = mode_switches;
-    if (now < settle_until) {
+    held = now < settle_until || now - settle_last_draw > freq / 4;  /* or before a race's first draw */
+    if (resync_pending && (MOUSE_X != resync_x || MOUSE_Y != resync_y)) {
+        if (resync_logged++ < 4)
+            brr_log("mouse: the pointer's first change since the picture's size changed (%d,%d to %d,%d) taken as "
+                    "cnc-ddraw's new coordinates, not a movement", resync_x, resync_y, MOUSE_X, MOUSE_Y);
+        resync_pending = 0;
+        held = 1;
+    }
+    if (held) {
         MOUSE_LAST_X = MOUSE_X;
         MOUSE_LAST_Y = MOUSE_Y;
+        brr_mouse_gather_hold();
     }
+    return held;
+}
+
+/* before each tick that gathers the camera's mouse movement: 1 if it's held at 0 now */
+int brr_mouse_held(void)
+{
+    return mouse_hold(brr_qpc());
+}
+
+void brr_mouse_settle(void)
+{
+    int64_t now = brr_qpc();
+    if (now - settle_last_draw > brr_qpc_freq() / 4) {
+        settle_until = now + brr_qpc_freq();
+        if (settle_logged++ < 4)
+            brr_log("mouse: the race's first second (or a picture size change): the mouse camera's movement held at 0");
+    }
+    settle_last_draw = now;
+    mouse_hold(now);
 }
 
 static int64_t present_mark;  /* for the clock log's presenting time */
 extern int64_t brr_prof_present;
 
+static int handed_over(int result)
+{
+    brr_frames_handover();  /* the game's own Flip (or the window's blit) follows */
+    return result;
+}
+
 int __cdecl brr_render_before_present(void)
 {
-    const uint8_t *out;
     present_mark = brr_qpc();
-    game_source = NULL;
+    brr_frames_present_begin();
     display_list_sample();
     brr_shade_census_report();
     brr_debug_every_frame();
     if (!brr_renderer_active || *GAME_WINDOWED || !mode_w || switching)
-        return 0;  /* the game's own window: display.c */
+        return handed_over(0);  /* the game's own window: display.c */
     follow_picture_size();
     if (!DD_READY || !mode_w)
-        return 0;
-    if (brr_full_colour)
-        return present_full_colour();
-    out = brr_render_compose(mode_w, mode_h, mode_w);
-    if (!out)
-        return 0;
-    game_source = PRESENT_SOURCE;
-    game_frame_w = FRAME_W;
-    game_frame_h = FRAME_H;
-    PRESENT_SOURCE = (uint8_t *)out;
-    FRAME_W = mode_w;
-    FRAME_H = mode_h;
-    return 0;
+        return handed_over(0);
+    /* always full colour since 2026-11-27 (the director: no 256 colours in the Modern renderer) */
+    return handed_over(present_full_colour());
 }
 
 void __cdecl brr_render_after_present(void)
 {
-    brr_prof_present += brr_qpc() - present_mark;
-    if (game_source) {
-        PRESENT_SOURCE = game_source;
-        FRAME_W = game_frame_w;
-        FRAME_H = game_frame_h;
-        game_source = NULL;
-    }
+    static int64_t waited;
+    brr_prof_present += brr_qpc() - present_mark - (brr_paced_waited - waited);  /* not pace=present's wait */
+    waited = brr_paced_waited;
+    brr_frames_present_end();
 }
 
 /* The menu pointer's pixels around the mouse (menu_hotspot_draw 0x427C7C draws ALWAYS.SPR's
  * frame 0x44BF47 at x - 4, y - 4; frames 0 to the count at 0x44BF46, pointer_anim), over every
  * frame: x0..x1, y0..y1, inclusive. 0 if the sprites aren't loaded. */
-#define ALWAYS_SPRITES (*(const uint8_t *volatile *)0x44BD88)
-#define POINTER_FRAMES (*(volatile uint8_t *)0x44BF46)
+#define ALWAYS_SPRITES (*(const uint8_t *volatile *)G_always_sprites)
+#define POINTER_FRAMES (*(volatile uint8_t *)(G_pointer_anim + 0x6))
 
 static int pointer_extent(int *x0, int *y0, int *x1, int *y1)
 {
@@ -1322,7 +1877,7 @@ static int pointer_extent(int *x0, int *y0, int *x1, int *y1)
  * original's own mapping, exactly. Then the navigation (menunav.c) has its say: while the
  * joystick has the menus, the pointer is at the selection and button 1 is the left button.
  * Returns x | y << 16. */
-#define BUTTONS_NOW (*(volatile int16_t *)0x4B13B2)  /* mouse_buttons_now, just read from 0x4988B0 */
+#define BUTTONS_NOW (*(volatile int16_t *)G_mouse_buttons_now)  /* mouse_buttons_now, just read from 0x4988B0 */
 uint32_t __cdecl brr_menu_mouse(void)
 {
     static int last_x = -32768, last_y;

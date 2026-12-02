@@ -3,8 +3,9 @@ Big Red Racing DOS patch
 
 BRRPATCH.EXE fixes the DOS version of Big Red Racing (1996), v2.24 (from the
 official v2.25 update), for original PCs and for DOSBox. It patches the game's
-RACING.EXE where it is, and keeps the original as RACING.ORI, so you can put
-it back at any time.
+RACING.EXE where it is, and keeps the original as RACING.ORI, and corrects
+three broken 3D models in CITY4.LEV, INGAME.WAP and TEAMS.TEA, keeping those
+as CITY4.ORI, INGAME.ORI and TEAMS.ORI, so you can put them back at any time.
 
 What it fixes
 -------------
@@ -21,6 +22,10 @@ What it fixes
 - A shorter catch-up after a hiccup on fast machines: at most 8 ticks (about a
   tenth of a second) of game time in one frame, instead of 35.
 - Two camera calculations that depended on the frame rate.
+- Joystick button 2 respots: in a race, button 1 is nitro as it always was, and
+  button 2, which did nothing, now does what your respot key does (right Ctrl,
+  unless you changed it), for each player on their own joystick. The respot
+  key still works too.
 - Menu navigation with the joystick or the arrow keys: the menus start this
   way (the main menu after the name has its top item selected and the mouse
   pointer hidden), and in any menu pushing the stick (or an arrow key) up or
@@ -34,19 +39,32 @@ What it fixes
   selected item stops animating (original-ish): BRRPATCH asks which; an item's
   label (such as "PL1:" beside a slider) and a slider's bar and knob go with
   it, and on the keys screen
-  the row being set is the selected one. The globe's Select and the vehicle
+  the row being set is the selected one. On the keys screen Return is OK (it
+  isn't given to a control), and once Respot has its key OK is selected:
+  Return or button 1 keeps the keys, Esc or button 2 leaves without them (to
+  start again from Accelerate, leave and come back). The globe's Select and the vehicle
   screen's "next" are put away meanwhile (only the mouse needs them). On the
   race, logo and car screens left and right still change them, as the arrow
   keys did. On the globe button 1 works as Return (the first press chooses the
   track, the second goes on), and the next screen starts on Race. The name
   screen starts with the last name entered (kept in BRRNAME.TXT): button 1
-  takes it, and answers Y to "Create new file?" (button 2 is N). Using the
-  joystick in the menus sets player 1's controls to JS1, unless you change
-  them in Options, Joysticks. Moving the mouse hands the menus back to it
-  (other keys don't), until the stick, a button, an arrow key, Return or Esc
-  is used again (also doing its usual job, such as changing the car); a race
-  keeps the menus as they were. Any input on the main menu (mouse, keyboard or
-  joystick) holds back its attract demo for another 15 seconds.
+  takes it, and answers Y to "Create new file?" (button 2 is N). Each
+  player's controls are chosen in Options, Joysticks, as in 1996. Moving the
+  mouse hands the menus back to it (other keys don't), until the stick, a
+  button, an arrow key, Return or Esc is used again (also doing its usual
+  job, such as changing the car); a race keeps the menus as they were. Any
+  input on the main menu (mouse, keyboard or joystick) holds back its attract
+  demo for another 15 seconds. The number keys do nothing in the menus (in
+  1996 they were shortcuts for the main menu's rows and the globe's chosen
+  tracks); you can still type them in a name and give them to a control.
+- Broken 3D models: Italy's statue, at the top of the white steps into the
+  town, and the nitro flames have polygons that list the same corner twice,
+  so when the camera comes right up to one the 3D engine can divide by zero
+  (the game stops with an error; jumping the steps did it) or freeze. And
+  team 4's driver's mouth, in his close-up head, was drawn with whatever
+  texture the engine had last used, which could crash the game. All three are
+  corrected in the game's archives and look as before; the Windows version
+  reads the corrected files just as well.
 - The physics is left exactly as it was: the same game, bit for bit.
 
 "Fast machine" means one that draws a frame in 3 ticks (3/70 s) or less, on
@@ -77,8 +95,10 @@ Patching on a DOS PC (or a Windows 95/98/ME MS-DOS Prompt)
    (Return for Y, Esc to stop with nothing changed). If you say Y to menu
    navigation, it also asks about the menus' animations: I for inverted (only
    the selected item animates, and the headings stay still; Return) or O for
-   original-ish (the selected item stops animating). Checking and patching
-   take a few seconds on a 486.
+   original-ish (the selected item stops animating). The last question is the
+   broken 3D models: if you say N, it explains what can happen and asks once
+   more. Checking and patching take under a minute on a 486 (about 45
+   seconds in DOSBox at a 486's speed).
 3. BRRPATCH then starts the game for you (later, start it as usual, with
    RACING). The main menu shows the patch at the bottom right, for example
    "V2.25R F0.1 CIARV": patch 0.1 with the Camera, Interpolation, fine Angles,
@@ -91,7 +111,8 @@ It needs about 650 KB of free disk space while it works.
 To change the fixes later, run BRRPATCH again: it asks again and changes the
 patched RACING.EXE. If an earlier version of BRRPATCH (or of Big Red Launcher)
 patched it, the new one updates it, rebuilding it from RACING.ORI, the saved
-original. To put the original back:
+original. Saying N to the 3D models when they're already corrected puts the
+original archives back. To put all the originals back:
        BRRPATCH /U
 BRRPATCH /Y patches with every fix without asking (for batch files), and
 doesn't start the game; BRRPATCH /N asks but doesn't start the game.
@@ -111,33 +132,38 @@ On modern Windows
 -----------------
 BRRPATCH.EXE is a DOS program, so 64-bit Windows can't run it. Use Big Red
 Launcher instead (Big Red Racing.exe, from the Big Red Launcher download):
-its "Patch the DOS version" button does the same, and pressed again puts the
-original back. Or run BRRPATCH in DOSBox.
+its "Patch the DOS version" button does the same (every fix, the 3D models
+too), and pressed again puts the originals back. Or run BRRPATCH in DOSBox.
 
 On Linux and macOS (or any PC with Python)
 ------------------------------------------
-The PYTHON folder holds the same patch as a Python 3.8+ script (standard
-library only). It writes a patched copy, BRRFIX.EXE, beside your RACING.EXE,
-which it never changes; start the game with BRRFIX instead of RACING:
-       python3 PYTHON/DOSPATCH.PY ~/bigred/RACING.EXE
-Options such as --no-retrace turn single fixes off, and --menu-original
-gives the menus original-ish animations (python3 PYTHON/DOSPATCH.PY --help lists them);
---verify checks a patched file. To undo, delete BRRFIX.EXE.
+The PYTHON folder holds BRRPATCH as a Python 3.8+ script (standard library
+only), with its data beside it. It does exactly what BRRPATCH.EXE does: the
+same questions, the same fixes made in place in the game's folder, the same
+.ORI copies of the originals, and the same files, byte for byte. Give it the
+folder you mount as C: in DOSBox:
+       python3 PYTHON/BRRPATCH.PY ~/bigred
+       python3 PYTHON/BRRPATCH.PY -y ~/bigred     (every fix, without asking)
+       python3 PYTHON/BRRPATCH.PY -u ~/bigred     (put the originals back)
+(/Y and /U work too.) Then start the game in DOSBox as usual, with RACING.
+File names are found in any case, so a game installed as racing.exe is fine.
+What one of them patched, the other (and Big Red Launcher's button) can
+change or undo.
 
 What's in this zip
 ------------------
 - BRRPATCH.EXE   the patcher (a DOS program; no DOS extender needed). It holds
                  only our own code and the list of changes: no part of the
-                 game. It checks your RACING.EXE before and after patching.
+                 game. It checks your files before and after patching.
 - README.TXT     this file
-- PYTHON\DOSPATCH.PY   the Python patcher (see "On Linux and macOS")
-- PYTHON\DOSPATCH.JSN  its patch data: our own compiled code, where it goes,
-                       and checksums of the places it changes
+- PYTHON\BRRPATCH.PY   the same patcher in Python (see "On Linux and macOS")
+- PYTHON\BRRPATCH.JSN  its data, the same as BRRPATCH.EXE holds: our own
+                       bytes, where they go, and checksums
 - LICENSE.TXT    the patch's licence: the GNU GPL, version 3
 
 About
 -----
-Made for the Big Red Racing preservation project. Patch version @VERSION@.
+Released as part of the Big Red Racing 30th Anniversary preservation project. Patch version @VERSION@.
 
 The DOS patch and BRRPATCH are free software: you can redistribute them
 and/or modify them under the terms of the GNU General Public License as

@@ -3,15 +3,16 @@
 Writes work/release/brr-dos-patch-<version>.zip containing BRRPATCH.EXE (the DOS
 patcher for MS-DOS 6 and later, rebuilt by brrpatch-build), README.TXT
 (src/dospatch/README.txt, with the version and RACING.EXE's checksum filled in), the
-Python patcher for Linux and macOS as PYTHON/DOSPATCH.PY with its data PYTHON/DOSPATCH.JSN
-(scripts/dos_patch.py and data/dos-patches.json), and LICENSE.TXT (the GNU GPL, version 3,
+same patcher in Python for Linux and macOS as PYTHON/BRRPATCH.PY with its data
+PYTHON/BRRPATCH.JSN (src/brrpatch/brrpatch.py, and brrpatch-build's BRRPATCH.JSN, the
+values BRRPATCH.EXE holds), and LICENSE.TXT (the GNU GPL, version 3,
 from LICENSE): 8.3 names throughout, so the files copy straight onto a DOS PC. Text files get
 DOS line endings. On the development PC it first checks that data/dos-patches.json is up
 to date with src/dospatch/ (dos-build --check, which needs the Ghidra exports); elsewhere
 it says so and packages the committed data. Our bytes only: brrpatch-build refuses any 16
 bytes in a row of BRRPATCH.EXE's data that also appear in RACING.EXE, the same check is
-made on the Python patch data's code (plain text of our own matching a common phrase is
-allowed and listed), and every file in the zip is checked against the game manifests
+made on the developers' patch data's code (data/dos-patches.json, from which both are made;
+plain text of our own matching a common phrase is allowed and listed), and every file in the zip is checked against the game manifests
 (data/game-manifest.json). Prints the zip's contents. It doesn't publish anything.
 Example:
     python3 brr.py dos-package
@@ -23,12 +24,12 @@ import zipfile
 
 import brrpatch_build
 import dos_build
-from common import DATA, ROOT, WORK
+from common import DATA, WORK
 from dropin_build import watcom_bin
 from dropin_package import LICENCES, crlf, game_checksums, zip_date
 from prepkit import rel
 
-HELP = "zip the DOS patch for players: BRRPATCH.EXE, README.TXT and the Python patcher"
+HELP = "zip the DOS patch for players: BRRPATCH.EXE, README.TXT and its Python port"
 
 RELEASE = WORK / "release"
 
@@ -81,8 +82,8 @@ def main(args):
     readme = (dos_build.SOURCE / "README.txt").read_text().replace("@VERSION@", version)
     readme = readme.replace("@RACING_SHA256@", spec["input"]["sha256"])
     files = {"BRRPATCH.EXE": brrpatch_build.EXE.read_bytes(), "README.TXT": crlf(readme),
-             "PYTHON/DOSPATCH.PY": (ROOT / "scripts" / "dos_patch.py").read_bytes(),
-             "PYTHON/DOSPATCH.JSN": (DATA / "dos-patches.json").read_bytes()}
+             "PYTHON/BRRPATCH.PY": (brrpatch_build.SOURCE / "brrpatch.py").read_bytes(),
+             "PYTHON/BRRPATCH.JSN": brrpatch_build.PY_DATA.read_bytes()}
     licence = next((path for path in LICENCES if path.exists()), None)
     if licence:
         files["LICENSE.TXT"] = crlf(licence.read_text())
@@ -105,7 +106,7 @@ def main(args):
         print(f"    {name:20} {len(data):>9,} bytes  sha256 {hashlib.sha256(data).hexdigest()[:16]}...")
     phrases = sorted({code[i:i + 16].decode() for i in text})
     print(f"  checked against {len(known):,} game files: no matches"
-          + (f"; the Python patch data's code shares no 16-byte run with RACING.EXE except our own "
+          + (f"; the patch's code shares no 16-byte run with RACING.EXE except our own "
              f"text ({', '.join(repr(p) for p in phrases)})" if phrases else "")
           + ("" if licence else "; no LICENSE yet (the project's licence isn't chosen)"))
     print("dos-package: PASS")

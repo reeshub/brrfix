@@ -29,6 +29,12 @@
  * with an existing player or no name the main menu comes straight after, whose own
  * Return hotspot would otherwise fire on its first tick (two screens for one press).
  *
+ * The number keys (1-0 above the letters, key-table indices 0x02-0x0B) are hidden from
+ * menu_hotspots_tick on every menu screen, whatever the settings (the director, 2026-12-01):
+ * in 1996 they chose the main menu's five rows, removed the globe's chosen tracks and picked
+ * the joysticks screen's joystick. Typing a name (_KEY_down) and giving a control a key (the
+ * keys screen's own tick) don't go through the hotspots, so they still take them.
+ *
  * [debug] log_keys=1 logs, to BRRFIX.LOG, every keyboard event the game's thread sees,
  * and on each tick the key table's changes, _KEY_down, any hotspot action and each
  * screen's key hotspots. Diagnostics only. */
@@ -36,16 +42,16 @@
 #include "menunav.h"
 #include <string.h>
 
-#define KEY_GENERATE_IMPORT 0x56C640u  /* WINRACE.EXE's import slots for KEY.DLL's data */
-#define KEY_DOWN_IMPORT     0x56C644u
-#define KEY_PRESSED_IMPORT  0x56C648u
-#define HOTSPOTS            0x4B03B0u  /* 0x24 bytes each: +2 type, +4 key (type 6), +6 action */
-#define HOTSPOT_COUNT       ((volatile int16_t *)0x44BF38)
-#define HOTSPOT_ACTION      ((volatile int16_t *)0x44BF2C)
-#define HOTSPOT_LATCH       ((volatile int16_t *)0x44BF30)
-#define SCREEN              ((volatile uint16_t *)0x4B13C0)
+#define KEY_GENERATE_IMPORT ((uint32_t)G_imp_KEY_GenerateMessage)  /* WINRACE.EXE's import slots for KEY.DLL's data */
+#define KEY_DOWN_IMPORT     ((uint32_t)G_imp_KEY_down)
+#define KEY_PRESSED_IMPORT  ((uint32_t)G_imp_KEY_pressed)
+#define HOTSPOTS            ((uint32_t)G_menu_hotspots)  /* 0x24 bytes each: +2 type, +4 key (type 6), +6 action */
+#define HOTSPOT_COUNT       ((volatile int16_t *)G_menu_hotspot_count)
+#define HOTSPOT_ACTION      ((volatile int16_t *)G_hotspot_action)
+#define HOTSPOT_LATCH       ((volatile int16_t *)G_hotspot_key_latch)
+#define SCREEN              ((volatile uint16_t *)G_screen_current)
 
-uint32_t brr_orig_menu_hotspots = 0x427E28;
+uint32_t brr_orig_menu_hotspots = G_menu_hotspots_tick;
 static HHOOK hook;
 static int hook_failed, index_mismatch_logged;
 static uint8_t fired[256];   /* fired a menu action during this press */
@@ -54,6 +60,9 @@ static uint8_t hidden[256];  /* hidden from this call of menu_hotspots_tick */
 static uint8_t noted[256];   /* this press's stopped repeat is in the log */
 static uint32_t stopped;     /* repeat firings stopped (for the log) */
 static int fix_screen = -1;  /* the screen at the previous tick */
+#define FIRST_DIGIT 0x02     /* the number keys 1-9 and 0 */
+#define DIGITS      10
+static uint8_t digit_hidden[DIGITS];  /* their key-table entries, hidden from this call */
 
 /* debug logging */
 static uint8_t last_keys[256];
@@ -166,11 +175,11 @@ static int is_hotspot_key(int k)
 }
 
 /* Each tick, just before menu_hotspots_tick (on the game's thread). */
-void __cdecl brr_before_menu_hotspots(void)
+/* The menus' tick (hooks.c), before menu_hotspots_tick: after the joystick navigation */
+void brr_keys_before_tick(void)
 {
     uint8_t *keys = *(uint8_t **)KEY_PRESSED_IMPORT;
     int k, latch;
-    nav_before_tick();  /* the joystick menu navigation first, as the key table really is */
     if (!hook && !hook_failed) {
         /* after KEY_Init_ (WinMain), so ours is called first */
         hook = SetWindowsHookExA(WH_KEYBOARD, keys_hook, NULL, GetCurrentThreadId());
@@ -181,6 +190,11 @@ void __cdecl brr_before_menu_hotspots(void)
     }
     if (cfg.debug_log_keys)
         log_tick(keys);
+    for (k = 0; k < DIGITS; k++) {
+        digit_hidden[k] = *SCREEN < 0x80 ? keys[FIRST_DIGIT + k] : 0;  /* the menus, not a race */
+        if (digit_hidden[k])
+            keys[FIRST_DIGIT + k] = 0;
+    }
     if (!cfg.fix_menu_keys)
         return;
     if (*SCREEN != fix_screen) {
@@ -213,11 +227,17 @@ void __cdecl brr_before_menu_hotspots(void)
 }
 
 /* Each tick, just after menu_hotspots_tick. */
-void __cdecl brr_after_menu_hotspots(void)
+/* After menu_hotspots_tick (hooks.c): before the navigation's answers, the CD volume and the pause */
+void brr_keys_after_tick(void)
 {
     uint8_t *keys = *(uint8_t **)KEY_PRESSED_IMPORT;
     int16_t latch = *HOTSPOT_LATCH;
     int k;
+    for (k = 0; k < DIGITS; k++)
+        if (digit_hidden[k]) {
+            keys[FIRST_DIGIT + k] = digit_hidden[k];
+            digit_hidden[k] = 0;
+        }
     if (cfg.fix_menu_keys) {
         for (k = 0; k < 256; k++)
             if (hidden[k])
@@ -228,9 +248,6 @@ void __cdecl brr_after_menu_hotspots(void)
     if (cfg.debug_log_keys && *HOTSPOT_ACTION != -1)
         brr_log("keys: tick %ld fired action %d (latch 0x%02X)", (long)*GAME_TICK_COUNT, *HOTSPOT_ACTION,
                 (unsigned)(uint16_t)latch);
-    nav_after_tick();  /* the joystick menu navigation's answers, before the screen's tick reads them */
-    brr_sound_cd_action();  /* the sound screen's CD volume, which Windows' tick doesn't take */
-    brr_pause_tick();  /* a race's pause and END RACE? (pause.c) */
 }
 
 /* ---- Controller menu navigation ([controller] menu_navigation; both renderers) ----

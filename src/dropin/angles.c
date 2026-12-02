@@ -14,8 +14,9 @@
  *    of 64 the result is the original's, bit for bit ([debug] prove_fine_angles checks all
  *    1,024^3 combinations against the original routine). The trucks' interpolated angles
  *    go through the same routine.
- *  - brr_fine_camera_angles recomputes the follow camera's (mode 4) pitch and yaw from the
- *    same inputs as FUN_00404778, without rounding to 64.
+ *  - brr_fine_camera_angles recomputes the follow camera's (mode 4) and the trackside
+ *    cameras' (mode 3) pitch and yaw from the same inputs as camera_aim (0x404778), without
+ *    rounding to 64.
  * Outside the race draw, or with the setting off, the original routine itself runs.
  *
  * Plain, portable C (builds with GCC and Open Watcom): no compiler extensions, no maths
@@ -24,15 +25,31 @@
 #include "brrfix.h"
 #include <string.h>
 
-#define SINE_TABLE   ((const int16_t *)0x542080)  /* 1,280 entries */
-#define COSINE_TABLE ((const int16_t *)0x542280)  /* = SINE_TABLE + 256 */
-#define ROT_A        ((volatile uint32_t *)0x54A308)  /* the original's byte offsets */
-#define ROT_B        ((volatile uint32_t *)0x54A30C)
-#define ROT_C        ((volatile uint32_t *)0x54A310)
-#define ROT_SIN_A    ((volatile int32_t *)0x54A304)
+#define SINE_TABLE   ((const int16_t *)G_sine_table)  /* 1,280 entries */
+#define COSINE_TABLE ((const int16_t *)(G_sine_table + 0x200))  /* = SINE_TABLE + 256 */
+#define ROT_A        ((volatile uint32_t *)G_rotation_pitch_index)  /* the original's byte offsets */
+#define ROT_B        ((volatile uint32_t *)G_rotation_yaw_index)
+#define ROT_C        ((volatile uint32_t *)G_rotation_roll_index)
+#define ROT_SIN_A    ((volatile int32_t *)G_rotation_sin_a)
 #define PI 3.14159265358979323846
 
 int brr_fine_angles_active;  /* set by the race draw hook; read by the thunk */
+
+/* The race draw's hook points (hooks.c): the finer rotation for the draw only */
+void brr_fine_angles_before_draw(void)
+{
+    static int proved;
+    if (cfg.debug_prove_fine_angles && !proved) {
+        proved = 1;
+        brr_prove_fine_angles();
+    }
+    brr_fine_angles_active = cfg.fine_angles;
+}
+
+void brr_fine_angles_after_draw(void)
+{
+    brr_fine_angles_active = 0;
+}
 static uint32_t camera_fine_frames, camera_kept_game, camera_like_game, kept_lines, rotations, rotations_fine;
 static int last_kept;
 
@@ -166,10 +183,11 @@ static int16_t clamp_pitch(int32_t pitch)
 static int32_t read32(const uint8_t *p) { int32_t v; memcpy(&v, p, 4); return v; }
 static int16_t read16(const uint8_t *p) { int16_t v; memcpy(&v, p, 2); return v; }
 
-/* After camera_update for a view, during the race draw: the follow camera's (mode 4) pitch
- * and yaw, unrounded, into the drawn camera angles (int16 pitch, yaw, roll at angles).
- * camera_mode4 (0x403b58) aims the camera at the truck with FUN_00404778 (the arctangents
- * above, rounded to 64 units), then calls 0x403ae0, the Elasticam's look-ahead: it turns
+/* After camera_update for a view, during the race draw: the follow camera's (mode 4) and the
+ * trackside cameras' (mode 3) pitch and yaw, unrounded, into the drawn camera angles (int16
+ * pitch, yaw, roll at angles). camera_mode4 (0x403b58) aims the camera at the truck with
+ * camera_aim (0x404778; the arctangents above, rounded to 64 units), then calls 0x403ae0,
+ * the Elasticam's look-ahead: it turns
  * the camera part of the way toward the truck's heading (vehicle +0xE), by a quarter of
  * the difference (folded back beyond a right angle) times speed (vehicle +0x230, at most
  * 4000) / 4000. Both are repeated here without the rounding. */
@@ -194,7 +212,7 @@ void brr_fine_camera_angles(uint32_t record, int16_t *angles)
             offset += (read32(camera + 0x48) - offset) * (int32_t)(camera[0x44] & 0x7F) / 100;
         offset = -offset;
     } else  /* FUN_004046fc: a height per vehicle type, from the table at 0x451230 */
-        offset = (int16_t)(*(const uint32_t *)(0x451230 + (uint32_t)(read32(vehicle + 0x24) >> 16) * 8) >> 16);
+        offset = (int16_t)(*(const uint32_t *)(G_vehicle_model_internal + (uint32_t)(read32(vehicle + 0x24) >> 16) * 8) >> 16);
     dx = (double)(read32(vehicle) - read32(camera + 2));
     dz = (double)(read32(vehicle + 8) - read32(camera + 0x0A));
     dy = (double)(read32(vehicle + 4) + offset - read32(camera + 6));
@@ -315,7 +333,7 @@ void brr_prove_fine_angles(void)
         x = (int32_t)(seed % 40001) - 20000;
         if (y == 0 && x == 0)
             continue;
-        game = (int16_t)brr_call_game_atan(y, x);
+        game = GC_atan2_units(y, x);
         exact = atan2_units((double)y, (double)x);
         fine = to_angle(exact);
         d = (long)(int16_t)(uint16_t)(fine - game);

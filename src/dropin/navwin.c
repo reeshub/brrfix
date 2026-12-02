@@ -7,9 +7,10 @@
 #include "menunav.h"
 #include "joyclick.h"
 
-uint32_t brr_orig_hotspot_draw = 0x427C7C;  /* menu_hotspot_draw */
-uint32_t brr_orig_text_draw = 0x4124A0;     /* text_draw */
-uint32_t brr_orig_sprite_draw = 0x426D48;   /* sprite_draw */
+uint32_t brr_orig_hotspot_draw = G_menu_hotspot_draw;  /* menu_hotspot_draw */
+uint32_t brr_orig_text_draw = G_text_draw;     /* text_draw */
+uint32_t brr_orig_font_char = G_font_draw_sprite_char;  /* font_draw_sprite_char */
+uint32_t brr_orig_sprite_draw = G_sprite_draw;   /* sprite_draw */
 static int click_ready, cursor_hidden;
 
 /* Windows' pointer, in a window with the Original renderer (the game draws its own only full
@@ -55,7 +56,7 @@ void nav_install_click(void)
 void nav_play_click(void)
 {
     if (click_ready)
-        brr_call_play_sample(NAV_CLICK_NAME);
+        GC_sound_play_sample((char *)NAV_CLICK_NAME);
 }
 
 int nav_name_load(char *name, int size)

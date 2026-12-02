@@ -9,18 +9,20 @@
 #include <stdint.h>
 
 #include "version.h"
+#include "nt/patchnt.h"  /* PATCHNT.DLL's interface (threads.c) */
+#include "gamesyms.h"  /* the game's names: G_ addresses, GF_ fields, GS_ sizes (python3 brr.py game-symbols) */
 
 /* Addresses in WINRACE.EXE v2.25 (image base 0x400000, never relocated). */
-#define GAME_FRAME_TICKS   ((volatile uint8_t *)0x44BF80)
-#define GAME_TICK_COUNT    ((volatile int32_t *)0x44BF84)
-#define GAME_WINDOWED      ((volatile uint8_t *)0x52D72C)  /* the present blits into a window */
-#define GAME_VEHICLES      0x452A90u
-#define GAME_VEHICLE_SIZE  0x395u
+#define GAME_FRAME_TICKS   ((volatile uint8_t *)G_frame_ticks)
+#define GAME_TICK_COUNT    ((volatile int32_t *)G_tick_count)
+#define GAME_WINDOWED      ((volatile uint8_t *)G_dd_windowed)  /* the present blits into a window */
+#define GAME_VEHICLES      ((uint32_t)G_vehicles)
+#define GAME_VEHICLE_SIZE  ((uint32_t)GS_vehicle)
 #define GAME_VEHICLE_COUNT 7
-#define GAME_CAMERA_POS    0x451310u
-#define GAME_CAMERA_ANGLES 0x45131Cu
-#define GAME_RACE_TICK     0x415204u
-#define GAME_RACE_DRAW     0x414DBCu
+#define GAME_CAMERA_POS    ((uint32_t)G_camera_pos)
+#define GAME_CAMERA_ANGLES ((uint32_t)G_camera_angles)
+#define GAME_RACE_TICK     ((uint32_t)G_race_tick)
+#define GAME_RACE_DRAW     ((uint32_t)G_race_draw)
 
 struct brr_config {
     int fix_vga, fix_clock, fix_cap, fix_interpolation, fix_camera, fix_mode_switch;
@@ -29,19 +31,22 @@ struct brr_config {
     int quit_confirm;        /* [display] quit_confirm: Esc or Back asks END RACE? (pause.c, hud.c; Modern renderer) */
     int resolution_high;     /* [display] resolution=high: the game's 640x480 mode (keypad +) */
     int renderer_new;        /* [display] renderer=new: Phase 3c's renderer (render.c); original = the game's */
-    int render_max;          /* [display] render_resolution=max: experimental, races drawn at the
-                              * screen's (or window's) own height, 4:3 (render.c; the new renderer only) */
+    int render_max;          /* [display] render_resolution=max (the default): races drawn at
+                              * render_max_height's part of the screen's (or window's) height,
+                              * 4:3 or widescreen (render.c; the Modern renderer only) */
     int render_max_part;     /* [display] render_max_height=1/N: Max's rows are the screen's (or
                               * window's) height / N (2 by default; 1 = all of it): the game draws in
                               * software, so rows cost frame rate */
     int render_max_rows;     /* [display] render_max_height=ROWS (before 2026-11-16): at most ROWS; 0 = no limit */
-    int full_colour;         /* [display] full_colour: the new renderer presents 32-bit pictures */
-    int smooth_sky;          /* [display] smooth_sky: the sky as a smooth gradient (sky.c; full colour) */
-    int smooth_shading;      /* [display] smooth_shading: lit polygons shaded smoothly (shade.c; full colour) */
+    int enhanced_contrast;   /* [display] enhanced_contrast: races' colours through a contrast curve (render.c; full colour) */
+    int hires_menu_models;   /* [display] hires_menu_models: the menus' models at the final picture's resolution (menu3d.c) */
+    int results_same_scale;  /* [display] results_same_scale: the results screen's vehicles to one scale (results.c) */
+    int smooth_sky;          /* [display] smooth_sky (hidden, for tests): the sky as a smooth gradient (sky.c) */
+    int smooth_shading;      /* [display] smooth_shading (hidden, for tests): lit polygons shaded smoothly (shade.c) */
     int hud_lowres;          /* [display] hud=lowres: the race HUD from the 320x200 art on its own layers,
                               * enlarged by whole numbers (hud.c; the new renderer only); game = the game's own */
-    int hud_aspect43;        /* [display] hud_aspect43: the HUD's blocks the 4:3 monitor's shape (1) or square */
     int hud_large;           /* [display] hud_size=large: the 1996 low resolution's size; small (half) the default */
+    int hud_colour_fix;      /* [display] hud_colour_fix: the messages' greys from DAMAGE's white (hud.c) */
     int widescreen;          /* [display] widescreen: Max races at the screen's shape (render.c) */
     int widescreen_menus;    /* [display] widescreen_menus: menu backgrounds across the whole width (render.c) */
     int splash_seconds;      /* [display] splash_seconds: the start-up splash held this long, unless skipped (splash.c) */
@@ -49,14 +54,32 @@ struct brr_config {
     int object_lighting;     /* [display] object_lighting: far objects lit after effects (the game left them unlit) */
     int sort_footprint;      /* [display] sort_footprint: objects drawn in order of their footprint, not their height */
     int ground_perspective;  /* [display] ground_perspective: every textured ground square perspective-correct (persp.c) */
+    int object_perspective;  /* [display] object_perspective: objects' textures from fuller-precision u/z (persp.c) */
     int close_gaps;          /* [display] close_gaps: level pieces one unit apart drawn together; exact edge slopes */
+    int data_model_fixes;    /* [data] model_fixes: broken 3D models patched as they load (patch.c, content) */
+    int data_close_gaps;     /* [data] close_gaps: copies of MAP.DAT with pieces one unit apart moved together (datafix.c) */
+    int data_collision;      /* [data] collision: copies of MAP.GRP whose zones cover their objects' footprints */
+    int data_dirt1_bales;    /* [data] dirt1_bales: DIRT1's MAP.GRP with a zone for its ten lost objects */
+    int data_sky_colours;    /* [data] sky_colours: four levels' purple skies (MAP.COL) made Norway's blue */
+    int data_cameras;        /* [data] cameras: level scripts with trackside cameras raised out of the ground */
+    int data_cut_test1;      /* [data] cut_test1: the cut course TEST1 ("Developer's square") on the globe */
+    int data_cut_city3;      /* [data] cut_city3: the cut course CITY3 (an unfinished city) on the globe */
+    int data_cut_raceable;   /* [data] cut_raceable: the cut courses raceable (checkpoints, laps) */
+    int data_join_runs;      /* [data] join_runs: straight runs of barriers and blocks drawn joined (joins.c) */
+    int data_tunnel_joins;   /* [data] tunnel_joins: tunnel pieces drawn overlapping at their joints (joins.c) */
+    int data_tunnel_order;   /* [data] tunnel_order: the tunnel the camera is in drawn after the ground (tunnels.c) */
     int horizon_culling;     /* [display] horizon_culling: skip what nearer ground will paint over (horizon.c) */
+    int threads;             /* [display] threads: threads composing the Modern renderer's picture (threads.c,
+                              * PATCHNT.DLL); 0 = auto (the processors, up to 9), 1 = the game's thread only */
     int distance_volume;     /* [sound] distance_volume: the effects' full volume range, nearest vehicles first (sound.c) */
     int stereo_pan;          /* [sound] stereo_pan: pans as a balance, not near hard left or right (sound.c) */
     int sound_channels;      /* [sound] channels: 8 (the game's), 16 or 32 (the default; sound.c) */
     int object_shading;      /* [display] object_shading: 0 game (smooth near, flat beyond 8 squares), 1 smooth, 2 flat */
+    int billboard_bases;     /* [display] billboard_bases: the billboards' bases dark grey, the boards lit by face (billboard.c) */
     int texture_distance;    /* [display] texture_distance with max_draw_distance: 0 the slider's, else squares */
     int object_detail;       /* [display] object_detail: 0 original, 1 matched to the resolution, 2 highest */
+    int fog;                 /* [display] fog: distance fog (fog.c) */
+    int fog_colour;          /* [display] fog_colour: 0 the level's haze, 1 the horizon's colour */
     int colour_animation;    /* [display] colour_animation: the levels' palette cycling, as in DOS (palanim.c) */
     int menu_navigation;     /* [controller] menu_navigation: the joystick and arrow keys in menus (menunav.c) */
     int menu_animations;     /* [controller] menu_animations: 0 original (the selection still), 1 inverted */
@@ -69,11 +92,13 @@ struct brr_config {
     int frame_limit;         /* frames per second; FRAME_LIMIT_AUTO = display refresh, 0 = unlocked */
     int window_scale;        /* 0 = auto (largest whole number that fits), else 1..8 */
     int window_aspect43;     /* [display] aspect=4:3: 320x200 pictures at the 4:3 shape (window; new renderer) */
-    int max_draw_distance;   /* [display] max_draw_distance: experimental; 0 = the game's own, 25 = the
-                              * furthest its grid holds, 26-60 = further, with extra passes (distance.c) */
+    int max_draw_distance;   /* [display] max_draw_distance: 0 = the game's own, 25 = the furthest its
+                              * grid holds, 26-60 = further, with extra passes (distance.c); 60 default */
     int debug_log_mouse;     /* log mouse positions in a window (tests) */
     int music, music_volume, music_follow_game;  /* [music] */
     int controller, pad_deadzone, pad_sensitivity, pad_curve, pad_triggers, pad_analogue;  /* [controller] */
+    int player_controls[2];         /* [controller] player1, player2: 0 keyboard, 1 controller, 2 auto */
+    int ground_lighting, ground_shadows;  /* [display]: the ground lit by the level's sun, with hill shadows (fog.c) */
     int pad_vibration, pad_nitro_rumble;        /* [controller] vibration (a buzz on damage), nitro_rumble */
     int pad_damage_strength, pad_nitro_strength; /* % of the motors: vibration_intensity, and half of it */
     int debug_pad_test;      /* tests: a simulated pad (half right, full throttle) */
@@ -84,14 +109,21 @@ struct brr_config {
     int display_mode;        /* DISPLAY_WINDOWED, DISPLAY_FULLSCREEN or DISPLAY_ASK */
     int vsync;               /* wait for the vertical blank before the windowed present */
     int pacing_dropin;       /* 1 = the drop-in paces frames (default); 0 = leave it to cnc-ddraw if present */
+    int pace_present;        /* [clock] pace=present: the Modern renderer's frames worked out for the moment
+                              * they're shown, and handed over then (frametime.c); 0 = start, as before;
+                              * 2 = auto: present while the frames keep up, else start */
+    int frame_display;       /* [display] frame_display: 0 off, 1 the frame rate, 2 with a graph (frametime.c) */
     int interp_delay_milli;  /* display delay in thousandths of a tick (2000) */
     int camera_smoothing;    /* experimental, 0 = off; time constant in tenths of a tick */
-    int camera_roll_fix;     /* experimental, 0 = off: mode-4 roll over 7 ticks */
+    int camera_roll_fix;     /* [camera] roll_fix, 1 by default (0 = off): mode-4 roll over 7 ticks */
+    int camera_mouse_per_tick;  /* [camera] mouse_per_tick: the mouse's movement once per camera tick (camera.c; Modern) */
+    int interp_curve;        /* [interpolation] curve: a curve through three physics steps (interp.c; Modern) */
     int log, log_clock, log_state, log_camera, check_restore;
     int debug_ignore_exe_checksum;  /* tests only: check the patch sites even if the file differs */
     int debug_camera_mode;          /* diagnostics: request this camera mode each tick (-1 = off) */
     int debug_capture_frames, debug_capture_from_tick;  /* stutter meter frame capture */
     char debug_input[256];          /* scheduled keys, e.g. accel:300-1200 */
+    char debug_camera_at[64];       /* tests: the race drawn from X,Y,Z,PITCH,YAW (world units, 16-bit angles) */
     int debug_writeset_frames, debug_writeset_from_tick;  /* tick write-set measurement */
     int debug_dump_tick, debug_dump_count;  /* raw vehicle records after these race ticks */
     int debug_hold_pitch;           /* diagnostic: hold the drawn pitch at its first race value */
@@ -101,12 +133,24 @@ struct brr_config {
     int debug_log_keys;             /* log keyboard events, the key table and menu key hotspots */
     int debug_span_census;          /* log which span routines (polygon fills) are called */
     char debug_level[16];           /* tests: race this level (e.g. CITY1) whatever the menus chose */
+    char debug_padmap[16];          /* tests: JS1, a joystick Windows reads itself, taken as this USB VVVV:PPPP */
     int debug_shade_split;          /* tests: smooth shading on the picture's left half only */
     int debug_lod_log;              /* tests: each model's level-of-detail distances, once (render.c) */
     int debug_sound_log;            /* tests: each vehicle's pan and distance every 2 s (sound.c) */
     int debug_horizon_log;          /* tests: N: the coverage line for N frames from tick 300; 999: no culling, timed (horizon.c) */
+    int debug_light_check;          /* tests: ground lighting's pixels, 1 magenta, 2 grey by their light, 3 a checkerboard fixed on the map (render.c, fog.c) */
+    int debug_fog_log;              /* tests: N: the ground pass's distances at seven pixels for N frames from [debug] shot_tick (fog.c) */
     int debug_shot_tick;            /* tests: save the full-colour picture at this race tick */
+    int debug_threads_check;        /* tests: each picture composed again on one thread and compared (render.c) */
+    int debug_shot_every, debug_shot_count;  /* tests: a series of pictures (and sky models), every N race ticks */
+    int debug_demo_ticks;           /* tests: the attract demo's race lasts this many ticks (0: the game's 2,101) */
     int debug_shade_no_corners;     /* tests: smooth shading without the corners' fractions */
+    int debug_patch_dump;           /* tests: BRRFIX-PATCHES.TXT, every site's bytes after patching (patch-matrix) */
+    int debug_close_ups;            /* tests: with object_detail, the drivers' heads' close-up versions at any distance too */
+    int debug_count_pixels;         /* tests: the pixels the engine's span routines fill, every 10 s (shade.c) */
+    int debug_pace_ab;              /* tests: with the Modern renderer, pace=start and present by turns, 10 s each */
+    int debug_near_clip_time;       /* tests: the near-clip check timed (nearclip.c's report) */
+    int debug_far_check;            /* tests: the far passes' squares chosen again by testing every one, compared (distance.c) */
 };
 
 extern struct brr_config cfg;
@@ -135,23 +179,111 @@ float brr_clock_frame_fraction(void);
 int64_t brr_qpc(void);
 int64_t brr_qpc_freq(void);
 void brr_clock_report(int final);
+
+/* frametime.c: measuring frames (the frame display, the split, present times, the refresh)
+ * and pacing the present ([clock] pace=present) */
+enum { FT_WAIT, FT_TICKS, FT_DRAW, FT_COMPOSE, FT_HANDOVER, FT_PARTS };
+enum { MARK_NONE, MARK_VIEW, MARK_SKY, MARK_GATHER, MARK_WALK, MARK_FAR, MARK_PAINT, MARK_HUD, MARK_AFTER_HUD,
+       MARKS };
+extern int brr_measuring;              /* the marks below are taken (the clock log, or the pixel count) */
+extern int64_t brr_draw_began;         /* the race draw's start (hooks.c sets it) */
+extern int64_t brr_paced_waited;       /* pace=present's waits in presents, in total (QPC counts) */
+void brr_frames_add(int part, int64_t counts);
+void __cdecl brr_mark(int mark);
+void brr_frames_frame_start(void);
+void brr_frames_present_begin(void);
+void brr_frames_compose_split(int64_t preparing, int64_t sky, int64_t pixels, int64_t hud, int64_t display);
+void brr_frames_handover(void);
+void brr_frames_present_end(void);
+void brr_frames_setup(void);
+void brr_frames_pacing(uint32_t frame_limit_hz, uint32_t vrefresh_hz, int pace_present);
+int64_t brr_frames_deadline(int64_t now);
+void brr_frames_report(int final);
+void brr_frames_moment(int64_t moment, int pace_present);  /* clock.c: the moment this frame shows */
+int brr_frames_auto_present(void);  /* frametime.c: pace=auto's choice, 1 present, 0 start */
+void brr_clock_wait_until(int64_t when);  /* clock.c: until brr_qpc() reaches it */
+void brr_frame_display_draw(void *out, int out_w, int out_h, int out_pitch, const uint32_t *colours);
+void brr_count_pixels_setup(void);
+void brr_count_pixels_view(int pixels);
+void brr_count_pixels_report(void);
 void brr_display_list_report(void);
+extern uint32_t sky_luts_built, sky_luts_kept;  /* sky.c: the views' colour tables made and kept */
+void brr_far_report(void);             /* distance.c: the far passes' squares and time, every report */
 void brr_mouse_settle(void);            /* render.c: no mouse-camera jump at a race's start */  /* render.c: the display list's fill, every report */
+int brr_mouse_held(void);
+int __cdecl brr_results_radius(int own);  /* menu3d.c: sites results_* */
+void brr_hook_results_vehicle(void);       /* thunks.asm: site results_vehicle_call */
+void brr_hook_results_radius(void);        /* thunks.asm: site results_radius */
+void brr_hook_sample_path(void);           /* thunks.asm: site sample_folder */
+void brr_hook_demo_courses(void);          /* thunks.asm: site demo_courses */               /* render.c: the mouse camera held still now (and its positions synced) */
 
 /* patch.c */
 void brr_patch_all(void);
+void __cdecl brr_content_model(uint8_t *data);  /* content patches on a .3DW model as it loads */
+/* billboard.c: billboard face lighting */
+int brr_billboard_wanted(void);
+void brr_billboard_loaded(const uint8_t *data);    /* a model before model_link */
+void __cdecl brr_billboard_linked(uint8_t *data);  /* and after it */
+void __cdecl brr_billboard_nodes(void);            /* site display_list_call, before display_list_draw */
+void brr_billboard_report(void);
+void brr_hook_model_link(void);                  /* thunks.asm: site model_link_hook */
 void brr_sha256(const void *data, size_t size, uint8_t out[32]);
 extern uint32_t brr_orig_credit_lookup;
 const char *__cdecl brr_credit_text(char *name);
 void brr_hook_credit_lookup(void);
 
-/* interp.c */
-void brr_interp_setup(void);
-void brr_interp_close(void);
+void brr_debug_camera_pin(void);        /* debug.c: [debug] camera_at, from camera.c's hook */
+
+/* datafix.c: the Data tab's fixes, copies of the game's level files for the Modern renderer */
+void brr_data_prepare(void);
+extern char brr_data_list[MAX_PATH];   /* the patch list the game reads (site data_patch_list) */
+extern int brr_data_active;            /* copies made: the game reads them */
+extern int brr_data_gaps_everywhere;   /* close_gaps' copy of every level's MAP.DAT is read */
+/* fog.c: distance fog (the Modern renderer) */
+struct brr_fog_view {                     /* fog.c's ground pass, for the compose (render.c) */
+    const uint16_t *ground, *depth;
+    const uint8_t *snap, *table;
+    const uint8_t *light;                 /* ground lighting: the ground's brightness x 128, or NULL */
+    int fog_on;
+    int y0[2], y1[2];                     /* each view's rows the buffers hold, y0 to y1 - 1 */
+};
+extern int brr_fog_active, brr_fog_horizon, brr_fog_fade_add;
+void brr_fog_setup(void);
+int brr_horizon_wanted(void);              /* horizon.c: horizon culling is on */
+int32_t brr_sky_s(int i, int fx, int fy);  /* sky.c: the sky behind final pixels, for the fog */
+int32_t brr_sky_ds(int i);
+uint32_t brr_sky_lut(int i, int32_t s);
+void brr_fog_view_begin(void);
+void __cdecl brr_fog_cell(void);
+void __cdecl brr_fog_pass(void);
+void __cdecl brr_fog_drawn(void);
+uint32_t brr_fog_serial(void);
+void brr_fog_report(void);
+void brr_near_clip_report(void);     /* nearclip.c: the polygons checked at the near plane, every report */
+int brr_fog_frame(const uint8_t *origin, int w, int h, int pitch, struct brr_fog_view *out);
+void brr_hook_add_cell(void);              /* thunks.asm: site fog_cell */
+void brr_hook_fade_detail(void);           /* thunks.asm: sites fade_* */
+const char *brr_data_sample_path(const char *path);  /* a sample's path, its level folder sent elsewhere (site sample_folder) */
+extern int brr_data_courses_added;     /* courses the Data tab's cut content adds (site demo_courses) */
+
+/* features.c: whether a patch group (FIX_<name>, fixes.h) is on: 1, 0, or -1 for no rule */
+int brr_fix_on(int fix);
+
+/* hooks.c: the hook points features share (the race's tick and draw, the camera, the menus' tick) */
 void __cdecl brr_before_tick(void);
 void __cdecl brr_after_tick(void);
 void __cdecl brr_before_draw(void);
 void __cdecl brr_after_draw(void);
+int brr_race_hooks_wanted(void);
+int brr_camera_hook_wanted(void);
+int brr_menu_tick_wanted(void);
+
+/* interp.c */
+void brr_interp_setup(void);
+void brr_interp_close(void);
+void brr_interp_after_tick(void);
+void brr_interp_before_draw(void);
+void brr_interp_after_draw(void);
 
 #define FRAME_LIMIT_AUTO (-2)
 #define DISPLAY_WINDOWED 0
@@ -160,7 +292,6 @@ void __cdecl brr_after_draw(void);
 
 /* render.c (Phase 3c) */
 extern int brr_renderer_active;
-extern uint32_t brr_dd_setup_continue;
 int brr_renderer_decide(int cnc_ddraw);
 HMODULE brr_ddraw_module(void);
 int brr_is_cnc_ddraw(HMODULE ddraw);
@@ -168,6 +299,8 @@ const uint8_t *brr_render_compose(int out_w, int out_h, int out_pitch);
 /* full colour (render.c, 2026-11-15): the final picture in 32 bits (0x00RRGGBB), from the
  * game's palette, the sky smooth (sky.c); full screen asks DirectDraw for 32 bits (site dd_mode_bpp) */
 extern int brr_full_colour;
+extern int brr_contrast_now;              /* render.c: this picture gets the enhanced contrast */
+uint32_t brr_contrast(uint32_t rgb);     /* render.c: a colour (0xRRGGBB) through its curve */
 int brr_render_compose32(uint32_t *out, int out_w, int out_h, int out_pitch);
 void brr_render_palette_check(void);
 void brr_shade_census_setup(void);
@@ -185,8 +318,12 @@ void __cdecl brr_poly_light_smooth(void);
 void brr_shade_census_report(void);
 void brr_debug_every_frame(void);
 void brr_debug_frame_shot(const uint32_t *picture, int width, int height, int pitch);
+/* threads.c: work split into bands, on PATCHNT.DLL's threads when it's there (the Modern renderer) */
+int brr_threads_bands(void);
+int brr_threads_run(int bands, patchnt_band_fn fn, void *ctx);
 /* hud.c: the race HUD on layers of its own */
 extern int brr_hud_active;
+int brr_hud_split(void);                    /* the HUD is ours in split screen (hud.c) */
 /* pause.c: the pause's fixes and the END RACE? question, which hud.c draws */
 void brr_pause_tick(void);
 extern int brr_quit_open, brr_quit_choice, brr_quit_serial;  /* choice: 0 YES, 1 NO */
@@ -202,12 +339,31 @@ int __cdecl brr_splash_hold(void);
 extern int brr_splash_on;                  /* the start-up splash is the game's picture (splash.c, render.c) */
 void brr_hook_persp_setup(void);           /* thunks.asm: site persp_setup_hook */
 void brr_hook_scenery_pos(void);           /* thunks.asm: site scenery_snap */
+void brr_hook_object_matrix(void);         /* thunks.asm: site join_runs */
+void brr_hook_menu_object(void);           /* thunks.asm: sites menu_models_* */
+int __cdecl brr_menu3d_prepare(void);     /* menu3d.c, from it */
+void __cdecl brr_menu3d_high_begin(void);
+void __cdecl brr_menu3d_high_end(void);
+void brr_menu3d_layout(int sx, int sy);   /* menu3d.c, from render.c's compose */
+int brr_menu3d_compose_begin(const uint8_t *pic, int replaying);
+void brr_menu3d_rows(uint32_t *out, int out_pitch, int y0, int y1, int lx, int ly, int sx, int sy,
+                     const uint32_t *colours, int (*bg)(int x, int y));
+int brr_menu_background_at(int mx, int my);  /* render.c */
+extern uint32_t brr_menu3d_frame;
+extern int brr_menu3d_go;
+void __cdecl brr_join_stretch(void);      /* joins.c */
+void brr_hook_tunnel_section(void);        /* thunks.asm: sites tunnel_order_section, tunnel_order_mouth */
+void brr_hook_tunnel_mouth(void);
+int __cdecl brr_tunnel_near(const uint8_t *obj);  /* tunnels.c */
+void brr_tunnel_fade(const uint8_t *obj, int index);
+extern volatile uint32_t brr_tunnel_go;
 void brr_hook_display_list(void);          /* thunks.asm: site display_list_call */
 void __cdecl brr_horizon_cull(void);       /* horizon.c */
 void brr_hook_sound_nearest(void);         /* thunks.asm: site sound_nearest_first */
 extern int32_t brr_ds_volumes[128];          /* sound.c: site ds_volume_curve */
 extern int32_t brr_ds_pans[255];             /* sound.c: site ds_pan_curve */
-#define SOUND_CHANNELS_MAX 32  /* sound.c: sites snd@ */
+#define SOUND_CHANNELS_MAX 32  /* sound.c: sites snd_* */
+#define SOUND_N ((long)cfg.sound_channels)  /* [sound] channels, in the sound sites' formulas */
 extern int32_t brr_snd_keep[SOUND_CHANNELS_MAX], brr_snd_data[SOUND_CHANNELS_MAX], brr_snd_busy[SOUND_CHANNELS_MAX];
 extern uint8_t brr_snd_requests[SOUND_CHANNELS_MAX * 0x1B], brr_snd_channels[SOUND_CHANNELS_MAX * 0x1B];
 extern void *brr_ds_buffers[SOUND_CHANNELS_MAX];
@@ -220,9 +376,23 @@ extern int64_t brr_horizon_time, brr_horizon_frames, brr_horizon_draw_time;
 void __cdecl brr_horizon_drawn(void);
 int __cdecl brr_persp_setup(void);         /* persp.c */
 extern uint32_t brr_persp_setup_original, brr_count_persp;
+void brr_hook_persp_objects(void);         /* thunks.asm: site object_persp_setup */
+void brr_hook_setup_read(void);            /* thunks.asm: sites object_persp_reset_* */
+int __cdecl brr_persp_setup_objects(void); /* persp.c */
+extern int32_t brr_persp_bias;             /* persp.c: sites object_persp_bias_* */
+extern uint8_t *brr_texture_page;          /* persp.c: sites texture_alloc_*, texture_loaded */
+void __cdecl brr_texture_loaded(uint8_t *page);
+void brr_hook_texture_alloc(void);             /* sites texture_alloc_file, texture_alloc_entry */
+void brr_hook_texture_loaded(void);            /* site texture_loaded */
+void brr_hook_near_clip(void);                 /* site near_clip_entry */
+int __cdecl brr_near_clip_check(void);         /* nearclip.c */
+extern uint32_t brr_count_persp_objects, brr_count_persp_held, brr_count_persp_wrapped;
 void brr_hook_sprite_scaled(void);
 int brr_hud_overlay(const uint8_t *origin, int w, int h, void *out, int out_w, int out_h, int out_pitch,
                     int px, int py, int sx, int sy, const uint32_t *colours, int again);
+int brr_hud_prepare(const uint8_t *origin, int w, int h, int out_w, int out_h, int out_pitch,
+                    int px, int py, int sx, int sy, const uint32_t *colours, int again);
+void brr_hud_rows(void *out, int y0, int y1);  /* after brr_hud_prepare: the HUD on those rows only (any thread) */
 /* sky.c */
 #define SKY_MARKER 255       /* the colour the game's sky bands are drawn in, with smooth_sky */
 extern int brr_sky_active;
@@ -231,12 +401,17 @@ void brr_hook_sky_draw(void);
 int brr_sky_begin(const uint8_t *picture, int pic_w, int pic_h, int pitch, int sx, int sy, int lx, int ly);
 int brr_sky_view_of_row(int gy);
 void brr_sky_span(uint32_t *out, int fx, int fy, int count, int i);
+struct brr_sky_info {               /* a view's sky model, for [debug] shot_every (80 bytes) */
+    int32_t ox, oy, width, height;  /* the view in the game's picture */
+    double cx, cy, psx, psy, nx, ny, height_d, pitch;
+};
+int brr_sky_views(struct brr_sky_info *out, int max, int *layout);
+int brr_render_shown(const uint8_t **pixels, int *w, int *h);
 uint32_t __cdecl brr_render_mode(uint32_t windowed);
 void brr_hook_dd_setup(void);
-/* Experimental draw distance: site render_view_entry (thunks.asm) draws each view with the
+/* The draw distance: site render_view_entry (thunks.asm) draws each view with the
  * vision distance at 25 (the most the game's 64x64 visible-area grid holds; the game's own
  * limit is 22) and the texture distance at brr_draw_texture, then puts the player's own back */
-extern uint32_t brr_render_view_continue;
 extern uint32_t brr_draw_vision, brr_draw_texture;
 #define DRAW_DISTANCE_GRID_MAX 25
 #define DRAW_DISTANCE_FAR_MAX 60   /* keeps depths under 32,767 and the tables' sums in 32 bits */
@@ -250,17 +425,24 @@ void brr_hook_render_view(void);
 
 /* distance.c: the far passes beyond the grid (site landscape_walk_call) */
 extern int brr_far_distance;
+extern int brr_far_shift_x, brr_far_shift_z;
 extern uint32_t brr_landscape_walk_fn, brr_landscape_walk_loop, brr_landscape_tables_fn;
 uint32_t __cdecl brr_landscape_walk(void);
 void brr_hook_landscape_walk(void);
 uint32_t brr_call_landscape_walk(void);     /* thunks.asm: the game's walk, 0x41D5E4 */
 void brr_call_landscape_tables(void);       /* the game's camera-space tables, 0x41D24C */
 void brr_call_landscape_far_walk(void);     /* the walk's loop (0x41D618) on our grid */
-/* Experimental "Max" render resolution (render.c): site set_view_entry sends the game's
+/* The "Max" render resolution (render.c): site set_view_entry sends the game's
  * set_view (0x425F78) through brr_view_size, which enlarges the single-view 640x480 race view */
-extern uint32_t brr_set_view_continue;
 uint32_t __cdecl brr_view_size(uint32_t width, uint32_t height);
 void brr_hook_set_view(void);
+/* Split screen with the Modern renderer (render.c; sites split_resize, split_divider): the
+ * two views as one picture, w x h, each view_h tall, the bottom one view_h rows down */
+int brr_split_picture(int *w, int *h, int *view_h);
+int __cdecl brr_split_resize_skip(void);
+void __cdecl brr_split_divider(uint8_t *at, uint32_t count);
+void brr_hook_split_resize(void);           /* thunks.asm: sites split_resize, split_divider */
+void brr_hook_split_divider(void);
 /* The 3D engine's reciprocal table (2^32 / n, 0x54A380) has 1,024 entries: spans up to 1,022
  * pixels, edges up to 1,023 rows. Ours has RECIPROCALS, and every reader is pointed at it (the
  * recip_* sites), so Max views can be up to RENDER_LIMIT_W x RENDER_LIMIT_H; a multiple of 16
@@ -304,7 +486,6 @@ void brr_hook_menu_mouse(void);
 void __cdecl brr_sound_cd_draw(void);
 void brr_sound_cd_action(void);
 void brr_hook_sound_draw(void);
-void __cdecl brr_call_sprite_draw(int frame, int x, int y);
 
 /* controller.c */
 extern uint32_t brr_orig_joystick_to_keys;
@@ -314,21 +495,23 @@ void __cdecl brr_before_joystick(void);
 void brr_hook_joystick(void);
 int brr_controller_any_button(void);       /* a button on any pad or joystick, read now (splash.c) */
 
-/* keys.c */
+/* keys.c, and the menus' tick (hooks.c) */
 extern uint32_t brr_orig_menu_hotspots;
 void __cdecl brr_before_menu_hotspots(void);
 void __cdecl brr_after_menu_hotspots(void);
+void brr_keys_before_tick(void);
+void brr_keys_after_tick(void);
 void brr_hook_menu_hotspots(void);
 
 /* navwin.c, thunks.asm: the joystick menu navigation (the core: menunav.h) */
 extern uint32_t brr_orig_hotspot_draw, brr_orig_sprite_draw, brr_orig_text_draw;
 void brr_hook_hotspot_draw(void);              /* site hotspot_draw_call */
 void brr_hook_label_draw(void);                /* site label_draw_call */
+void brr_hook_face_draw(void);                 /* site faces_draw_call */
 void brr_sound_sprite_down(void);              /* sites sound_button_*: frame base - step */
 void brr_sound_sprite_up(void);                /* base + step */
 void brr_sound_sprite_up2(void);               /* base + 2 x step */
 void brr_knob_sprite(void);                    /* sites slider_knob_*: animation 1's frame */
-void __cdecl brr_call_play_sample(const char *name);  /* the game's sound_play_sample */
 
 /* music.c */
 int brr_music_check(void);
@@ -343,7 +526,6 @@ int __cdecl brr_present_gdi(void);
 BOOL WINAPI brr_set_menu(HWND window, HMENU menu);
 void brr_hook_present(void);
 extern int brr_gdi_present;
-extern uint32_t brr_present_continue;
 void brr_hook_display_choice(void);
 
 /* clock.c: frame pacing, decided at the first frame */
@@ -355,14 +537,14 @@ extern uint32_t brr_orig_music_check;
 
 /* angles.c */
 extern int brr_fine_angles_active;
-extern uint32_t brr_rotation_continue, brr_game_atan;
+void brr_fine_angles_before_draw(void);
+void brr_fine_angles_after_draw(void);
 void __cdecl brr_rotation_fine(uint32_t pitch, uint32_t yaw, uint32_t roll, int32_t *m, uint32_t *regs);
 void brr_fine_camera_angles(uint32_t record, int16_t *angles);
 void brr_fine_angles_report(void);
 void brr_prove_fine_angles(void);
 void brr_hook_rotation(void);
 void __cdecl brr_call_rotation_original(uint32_t pitch, uint32_t yaw, uint32_t roll, int32_t *m, uint32_t *regs);
-int __cdecl brr_call_game_atan(int32_t y, int32_t x);
 
 /* debug.c */
 void brr_debug_setup(void);
@@ -383,5 +565,7 @@ void brr_hook_camera_update(void);
 void __cdecl brr_after_camera_update(uint32_t record);
 void brr_camera_before_draw(void);
 void brr_camera_restore(void);
+void brr_mouse_before_tick(void);   /* camera.c: the camera's mouse movement, once per camera tick */
+void brr_mouse_gather_hold(void);   /* camera.c: movement up to now doesn't count */
 
 #endif

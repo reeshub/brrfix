@@ -11,6 +11,17 @@
 3. Writes them, with both files' sizes and SHA-256 (and those of earlier releases' patched
    files, EARLIER, so they can be updated or undone), as brrdata.h (also used by the
    launcher's "Patch the DOS version" button, built by dropin-build).
+   With them, the model fixes: Big Red Launcher's content patches (data/dropin-patches.json,
+   "content": broken 3D models), made in place in the archives that hold the models. For
+   each archive, the original's and the patched one's size and SHA-256, and for each model
+   where its entry is, its size and SHA-256 unpacked, and our edits (the replacement bytes
+   only). BRRPATCH copies the archive, unpacks the model from the player's own file, checks
+   it, makes the edits and writes it back stored (method 0, as the game's archives store
+   some files already), then checks the whole archive against the size and SHA-256 worked
+   out here the same way.
+   The same values go into BRRPATCH.JSN, the data of the Python port of BRRPATCH
+   (src/brrpatch/brrpatch.py, for players on Linux and macOS: PYTHON/BRRPATCH.PY in the
+   DOS zip), so the two patch alike byte for byte.
 4. Compiles src/brrpatch/ with Open Watcom's 16-bit compiler as a real-mode DOS program
    (compact model, 386 instructions; no DOS extender needed), and checks it's an MZ
    program of a sensible size.
@@ -35,6 +46,7 @@ SOURCE = ROOT / "src" / "brrpatch"
 SHA_SOURCE = ROOT / "src" / "dropin"
 OUT = WORK / "build" / "brrpatch"
 HEADER = OUT / "brrdata.h"
+PY_DATA = OUT / "BRRPATCH.JSN"
 EXE = OUT / "BRRPATCH.EXE"
 SPEC = DATA / "dos-patches.json"
 C_FILES = [SOURCE / "main.c", SOURCE / "brrpatch.c", SHA_SOURCE / "sha256.c"]
@@ -51,6 +63,7 @@ MAX_CANDIDATES = 64
 # Launcher 0.1.0 and 0.1.1, which carry the same hash.
 EARLIER = [
     ("0.1.0", 644832, "6336472a3c8de069617215f7333a3d6b0d4414a1c05e2ad2a74d4eeaf473eb2b"),
+    ("0.1.1", 651488, "011f92d58d7943488ec2c0797e48b1027c9b40a19730c6a514311c3a59c6f60d"),
 ]
 
 
@@ -201,16 +214,139 @@ def choice_lines(patched, spec):
 
 def earlier_lines(patched):
     """brrdata.h's list of earlier releases' patched files (EARLIER), apart from this one."""
+    # (one this file's size too: BRRPATCH hashes a file this size as it is as well, when it isn't
+    # this release's whatever was chosen)
     earlier = [(version, size, digest) for version, size, digest in EARLIER if digest != sha256(patched)]
-    for version, size, _ in earlier:
-        if size == len(patched):  # BRRPATCH ignores this build's options block in a file this size
-            raise BuildError(f"patch {version}'s RACING.EXE is the same size as this one's, so BRRPATCH "
-                             "would need that version's options block to recognise it")
     lines = [f"#define BRR_EARLIER_COUNT {len(earlier)}"]
     if earlier:
         lines.append("static const struct { uint32_t size; const char *sha256; } BRR_EARLIER[BRR_EARLIER_COUNT] = {"
                      + ", ".join(f'{{{size}UL, "{digest}"}}' for _, size, digest in earlier) + "};")
     return lines
+
+
+def archive_layout(data):
+    """(name, where its entry starts, where its packed bytes start, packed size, method,
+    unpacked size) for each entry of an archive (wap.py's layout)."""
+    out, pos = [], 0
+    while pos < len(data):
+        end = data.index(b"\0", pos)
+        name = data[pos:end].decode("latin-1")
+        if not name:
+            break
+        packed, unpacked = struct.unpack_from("<II", data, end + 1)
+        out.append((name, pos, end + 10, packed, data[end + 9], unpacked))
+        pos = end + 10 + packed
+    return out
+
+
+def model_patches():
+    """The model fixes as BRRPATCH makes them: for each archive the content patches change, in
+    their order, {archive, backup, original, patched, models: [{name, head, start, packed,
+    method, size, sha256, edits: [(offset, bytes)]}]}, each model's entry stored with the
+    edits made."""
+    import model_check
+    import wap
+    doc = json.loads((DATA / "dropin-patches.json").read_text())
+    wanted = {}
+    for entry in doc.get("content", []):
+        wanted.setdefault(entry["archive"].upper(), {}).setdefault(entry["file"].upper(), []).append(entry)
+    out = []
+    for archive, models in sorted(wanted.items()):
+        path = dos_build.GAME.parent / archive
+        if not path.exists():
+            raise BuildError(f"work/game/{archive} is missing: run python3 brr.py prepare")
+        data = path.read_bytes()
+        layout = {item[0].upper(): item for item in archive_layout(data)}
+        missing = [name for name in models if name not in layout]
+        if missing:
+            raise BuildError(f"{archive} has no {', '.join(missing)}")
+        patched, at, items, fixes = bytearray(), 0, [], {}
+        for name in sorted(models, key=lambda n: layout[n][1]):
+            entry_name, head, start, packed, method, size = layout[name]
+            if method > 5 or packed > 60000 or size > 60000:
+                raise BuildError(f"{archive}'s {name}: method {method}, {packed:,} bytes packed, {size:,} unpacked: "
+                                 "BRRPATCH unpacks methods 0-5 and at most 60,000 bytes (one 16-bit segment)")
+            model = wap.unpack(method, size, data[start:start + packed])
+            fixed = model_check.apply_content(model, models[name])
+            if fixed is None:
+                raise BuildError(f"{archive}'s {name} isn't the model its content patches were made for")
+            patched += data[at:head] + entry_name.encode("latin-1") + b"\0" + struct.pack("<IIB", size, size, 0) + fixed
+            at = start + packed
+            fixes[entry_name] = fixed
+            items.append({"name": entry_name, "head": head, "start": start, "packed": packed, "method": method,
+                          "size": size, "sha256": sha256(model),
+                          "edits": [(int(e["offset"], 16), bytes.fromhex(e["replacement"])) for e in models[name]]})
+        patched += data[at:]
+        before = [(n, wap.unpack(m, s, p)) for n, m, s, p in wap.entries(data)]
+        after = [(n, wap.unpack(m, s, p)) for n, m, s, p in wap.entries(bytes(patched))]
+        if after != [(n, fixes.get(n, d)) for n, d in before]:
+            raise BuildError(f"{archive} with the model fixes doesn't read back as the original with the models fixed")
+        out.append({"archive": archive, "backup": archive.rsplit(".", 1)[0] + ".ORI", "original": data,
+                    "patched": bytes(patched), "models": items})
+    return out
+
+
+def model_lines(archives):
+    """brrdata.h's part for the model fixes (model_patches())."""
+    lines = [f"#define BRR_ARCHIVE_COUNT {len(archives)}",
+             "static const struct brr_archive { const char *name, *backup; uint32_t size; const char *sha256; "
+             "uint32_t patched_size; const char *patched_sha256; } BRR_ARCHIVES[BRR_ARCHIVE_COUNT] = {"]
+    lines += [f'    {{"{a["archive"]}", "{a["backup"]}", {len(a["original"])}UL, "{sha256(a["original"])}", '
+              f'{len(a["patched"])}UL, "{sha256(a["patched"])}"}},' for a in archives]
+    lines.append("};")
+    models = [(i, m) for i, a in enumerate(archives) for m in a["models"]]
+    edits, ours = [], bytearray()
+    rows = []
+    for i, m in models:
+        rows.append(f'    {{{i}, "{m["name"]}", {m["head"]}UL, {m["start"]}UL, {m["packed"]}UL, {m["method"]}, '
+                    f'{m["size"]}UL, "{m["sha256"]}", {len(edits)}, {len(m["edits"])}}},')
+        for offset, replacement in m["edits"]:
+            edits.append(f"    {{{offset}U, {len(replacement)}U, {len(ours)}U}},")
+            ours += replacement
+    lines += [f"#define BRR_MODEL_COUNT {len(models)}",
+              "/* archive, entry name, where its entry starts, where its packed bytes start, packed size, method,",
+              " * unpacked size and SHA-256, first edit, edits */",
+              "static const struct brr_model { unsigned char archive; const char *name; uint32_t head, start, packed; "
+              "unsigned char method; uint32_t size; const char *sha256; unsigned first_edit, edits; } "
+              "BRR_MODELS[BRR_MODEL_COUNT] = {", *rows, "};",
+              f"#define BRR_EDIT_COUNT {len(edits)}",
+              "/* offset in the model, length, where its bytes start in BRR_EDIT_BYTES */",
+              "static const struct brr_edit { unsigned offset, length, at; } BRR_EDITS[BRR_EDIT_COUNT] = {", *edits, "};",
+              f"static const uint8_t BRR_EDIT_BYTES[{len(ours)}] = {{"]
+    for i in range(0, len(ours), 20):
+        lines.append("    " + ",".join(str(b) for b in ours[i:i + 20]) + ",")
+    lines.append("};")
+    return lines, len(ours)
+
+
+def python_data(original, patched, spec, tag, ops, literals, archives):
+    """BRRPATCH.JSN: brrdata.h's values for the Python port (src/brrpatch/brrpatch.py)."""
+    code = spec["code"]
+    options_at, size, tag_at = choice_offsets(patched, spec)
+    earlier = [(s, d) for _, s, d in EARLIER if d != sha256(patched)]
+    return {
+        "about": "Generated by python3 brr.py brrpatch-build: the data of BRRPATCH.PY, the Python port of "
+                 "BRRPATCH.EXE. Steps rebuild the patched RACING.EXE from the player's own (offset and length, "
+                 "or -1 for our own bytes from literals); the model fixes' edits are our replacement bytes.",
+        "version": spec["version"], "tag": tag,
+        "original": [len(original), sha256(original)], "patched": [len(patched), sha256(patched)],
+        "ops": [[-1 if offset == LITERAL else offset, length] for offset, length in ops],
+        "literals": literals.hex(),
+        "options_at": options_at, "options_default": patched[options_at:options_at + size].hex(),
+        "option": {name: spec["options"][name]["offset"] for name in QUESTION_OPTIONS},
+        "cap_default": spec["options"]["cap"]["default"],
+        "tag_at": tag_at, "tag_default": patched[tag_at:tag_at + code["tag_size"]].hex(),
+        "tag_prefix": f'F{".".join(spec["version"].split(".")[:2])} ',
+        "tag_letters": [[spec["options"][name]["offset"], letter] for name, letter in spec["tag_letters"].items()],
+        "earlier": [[s, d] for s, d in earlier],
+        "archives": [{"name": a["archive"], "backup": a["backup"], "size": len(a["original"]),
+                      "sha256": sha256(a["original"]), "patched_size": len(a["patched"]),
+                      "patched_sha256": sha256(a["patched"])} for a in archives],
+        "models": [{"archive": i, "name": m["name"], "head": m["head"], "start": m["start"], "packed": m["packed"],
+                    "method": m["method"], "size": m["size"], "sha256": m["sha256"],
+                    "edits": [[offset, data.hex()] for offset, data in m["edits"]]}
+                   for i, a in enumerate(archives) for m in a["models"]],
+    }
 
 
 def write_data():
@@ -245,9 +381,15 @@ def write_data():
     lines.append("};")
     lines += choice_lines(patched, spec)
     lines += earlier_lines(patched)
+    archives = model_patches()
+    more, edit_bytes = model_lines(archives)
+    lines += more
     HEADER.write_text("\n".join(lines) + "\n")
+    PY_DATA.write_text(json.dumps(python_data(original, patched, spec, tag, ops, literals, archives), indent=1) + "\n")
     return {"ops": len(ops), "literals": len(literals), "copied": len(patched) - len(literals),
-            "patched": len(patched), "tag": tag, "text": sorted({literals[i:i + 16].decode() for i in text})}
+            "patched": len(patched), "tag": tag, "text": sorted({literals[i:i + 16].decode() for i in text}),
+            "archives": [a["archive"] for a in archives], "models": sum(len(a["models"]) for a in archives),
+            "edits": sum(len(m["edits"]) for a in archives for m in a["models"]), "edit_bytes": edit_bytes}
 
 
 def compile_dos():
@@ -287,6 +429,8 @@ def main(args):
               f"RACING.EXE ({summary['tag']}): {summary['copied']:,} bytes copied from the player's file, "
               f"{summary['literals']:,} of ours (none shares 16 bytes in a row with RACING.EXE"
               + (f" except our own text: {', '.join(repr(p) for p in summary['text'])})" if summary["text"] else ")"))
+        print(f"  the model fixes: {summary['models']} models in {', '.join(summary['archives'])}, "
+              f"{summary['edits']} edits ({summary['edit_bytes']:,} bytes of ours)")
         size = compile_dos()
         print(f"  built {rel(EXE)} ({size:,} bytes): 16-bit DOS, no extender")
     except (BuildError, FileNotFoundError) as error:

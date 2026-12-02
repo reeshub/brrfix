@@ -10,7 +10,7 @@
 #include "brrfix.h"
 #include <string.h>
 
-uint32_t brr_display_windowed = 0x40112A, brr_display_fullscreen = 0x401114, brr_display_prompt = 0x4010EE;
+uint32_t brr_display_windowed = (G_WinMain + 0xBA), brr_display_fullscreen = (G_WinMain + 0xA4), brr_display_prompt = (G_WinMain + 0x7E);
 int brr_modern_window;  /* the Modern renderer in a window: full screen to the game, cnc-ddraw's window */
 
 /* 0 = windowed, 1 = full screen, 2 = ask (the original question) */
@@ -42,15 +42,14 @@ int __cdecl brr_display_choice(uint32_t depth)
  * Wine). Instead, the present's entry jumps here (brr_hook_present) and, in a window on a
  * desktop that isn't 256 colours, the frame buffer is drawn with GDI's StretchDIBits as
  * an 8-bit picture with the game's own palette: Windows converts the colours exactly. */
-#define GAME_HWND        (*(HWND *)0x451014)
-#define GAME_DD_ACTIVE   (*(volatile uint8_t *)0x52D720)
-#define GAME_FRAME       (*(uint8_t **)0x52D738)
-#define GAME_FRAME_W     (*(volatile int32_t *)0x44BFB8)
-#define GAME_FRAME_H     (*(volatile int32_t *)0x44BFBC)
-#define GAME_CLEAR_FLAG  (*(volatile uint8_t *)0x52D754)  /* clear the screen this frame, then reset */
-#define GAME_PALETTE     ((const PALETTEENTRY *)0x52D758)
+#define GAME_HWND        (*(HWND *)G_main_hwnd)
+#define GAME_DD_ACTIVE   (*(volatile uint8_t *)G_dd_ready)
+#define GAME_FRAME       (*(uint8_t **)G_present_buffer)
+#define GAME_FRAME_W     (*(volatile int32_t *)G_frame_width)
+#define GAME_FRAME_H     (*(volatile int32_t *)G_frame_height)
+#define GAME_CLEAR_FLAG  (*(volatile uint8_t *)G_dd_clear_pending)  /* clear the screen this frame, then reset */
+#define GAME_PALETTE     ((const PALETTEENTRY *)G_dd_palette_entries)
 
-uint32_t brr_present_continue = 0x42CE82;
 int brr_gdi_present;  /* set when the game runs in a window on a desktop that isn't 256 colours */
 static uint32_t gdi_frames;
 
@@ -136,8 +135,8 @@ static LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LP
         static int logged;
         if (logged++ < 40)
             brr_log("mouse: message 0x%03X at %d,%d in the picture; the game's position (0x44BBE4) %d,%d%s",
-                    message, (short)LOWORD(lparam), (short)HIWORD(lparam), *(volatile short *)0x44BBE4,
-                    *(volatile short *)0x44BBE6, next != game_proc ? " (sent straight to the game)" : "");
+                    message, (short)LOWORD(lparam), (short)HIWORD(lparam), *(volatile short *)G_mouse_client_pos,
+                    *(volatile short *)(G_mouse_client_pos + 0x2), next != game_proc ? " (sent straight to the game)" : "");
     }
     if (message == WM_GETMINMAXINFO && max_w > 0) {
         MINMAXINFO *info = (MINMAXINFO *)lparam;

@@ -25,22 +25,23 @@
  * when drawn. Type 2: a shadow, a polygon copy with three world corners at +0xC. Type 6
  * (effects) and 10 (a car's decal, which writes a shared texture) are never culled. */
 #include "brrfix.h"
+#include "fixes.h"
 #include <math.h>
 #include <string.h>
 
-#define LIST_SENTINEL   ((uint8_t *)0x5268C0)
-#define LIST_LAST       (*(uint8_t *volatile *)0x5268C8)
-#define VIEW_W          (*(volatile int32_t *)0x542014)
-#define VIEW_H          (*(volatile int32_t *)0x542024)
-#define SCALE_X         (*(volatile int32_t *)0x542000)
-#define SCALE_Y         (*(volatile int32_t *)0x542004)
-#define CENTRE_X        (*(volatile int32_t *)0x54201C)
-#define CENTRE_Y        (*(volatile int32_t *)0x542028)
-#define CAMERA_MATRIX   ((volatile int32_t *)0x54A2B0)  /* rows: right, down, forward; 1.15 */
-#define CAMERA_POS      ((volatile int32_t *)0x54A2D4)
-#define LAND_HEIGHTS    ((const uint8_t *)0x487D50)      /* 256 x 256, [z >> 9][x >> 9] */
-#define LAND_PAGES      ((uint8_t *const volatile *)0x44B9FC)
-#define LEVEL_NAME      ((const char *)0x44AF5A)
+#define LIST_SENTINEL   ((uint8_t *)G_display_list)
+#define LIST_LAST       (*(uint8_t *volatile *)G_display_list_last)
+#define VIEW_W          (*(volatile int32_t *)G_view_width)
+#define VIEW_H          (*(volatile int32_t *)G_view_height)
+#define SCALE_X         (*(volatile int32_t *)G_proj_scale_x)
+#define SCALE_Y         (*(volatile int32_t *)G_proj_scale_y)
+#define CENTRE_X        (*(volatile int32_t *)G_view_centre_x)
+#define CENTRE_Y        (*(volatile int32_t *)G_view_centre_y)
+#define CAMERA_MATRIX   ((volatile int32_t *)G_camera_matrix)  /* rows: right, down, forward; 1.15 */
+#define CAMERA_POS      ((volatile int32_t *)G_camera_position)
+#define LAND_HEIGHTS    ((const uint8_t *)G_land_heights)      /* 256 x 256, [z >> 9][x >> 9] */
+#define LAND_PAGES      ((uint8_t *const volatile *)G_land_texture_pages)
+#define LEVEL_NAME      ((const char *)G_level_name)
 
 #define NEAR_Z      64.0
 #define MAX_COLUMNS 8192
@@ -482,7 +483,7 @@ static int object_rect(const uint8_t *object, int fitted, struct rect *out)
 static int in_vehicle(const uint8_t *object)
 {
     const uint8_t *parent = *(const uint8_t *const *)(object + 0x14);
-    return ((uint32_t)object >= 0x452A90u && (uint32_t)object < 0x452A90u + 7 * 0x395u) || parent != NULL;
+    return ((uint32_t)object >= ((uint32_t)G_vehicles) && (uint32_t)object < ((uint32_t)G_vehicles) + 7 * 0x395u) || parent != NULL;
 }
 
 static int shadow_rect(const uint8_t *polygon, struct rect *out)
@@ -518,10 +519,17 @@ static void cull(void);
 static int64_t draw_start;
 int64_t brr_horizon_draw_time;  /* display_list_draw's own time, for the log */
 
+/* its cover assumes close_gaps' exact edges: the game's could fall short by pixels */
+int brr_horizon_wanted(void)
+{
+    return cfg.horizon_culling && brr_fix_on(FIX_close_gaps) == 1;
+}
+
 void __cdecl brr_horizon_cull(void)
 {
     int64_t start = brr_qpc();
-    cull();
+    if (brr_horizon_wanted())
+        cull();
     draw_start = brr_qpc();
     brr_horizon_time += draw_start - start;
     brr_horizon_frames++;

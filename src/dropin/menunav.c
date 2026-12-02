@@ -33,7 +33,12 @@
  *   each, one step a push), and button 1 does nothing there (the director, 2026-11-24; holding
  *   button 1 on a - had stepped it every tick, and display's two distances push each other).
  * - The keys screen gives every key to its blinking row, so the navigation only shows that row
- *   as the selection there (its name animates or stays still, as any selection).
+ *   as the selection there (its name animates or stays still, as any selection). Its OK had no
+ *   key, only the mouse (the director, 2026-12-01): Return (and keypad Enter) is OK there and
+ *   is never given to a row, and once respot (the last row) has its key the selection goes to
+ *   OK, no row blinks and no key is taken: Return or button 1 is OK, Esc or button 2 goes back
+ *   (no way back to the top but leaving and coming back, as games of the time did); a click on
+ *   a row (the mouse, where it isn't ignored) carries on from that row.
  * - Any input on the main menu (the joystick, a key, the mouse moved or clicked) starts its 15
  *   seconds before the attract demo again, as if the screen had just appeared (the 1996 game
  *   counts from the screen's start, whatever the mouse or keyboard do; the director: every
@@ -57,13 +62,19 @@
  *   aren't drawn: the globe's Select and car select's Next (the director, 2026-11-23).
  * - The menus start with it (the director, 2026-11-24): the main menu after the name screen has
  *   its top item selected and no pointer from its first picture. It carries on through every
- *   screen (the top item of each new one is selected), through races (the results come back to
+ *   screen (the top item of each new one is selected; the track screen's Race, and on Windows
+ *   the results screen's OK), through races (the results come back to
  *   it), until the mouse is moved: then the menus are the mouse's again, with the pointer, and
  *   all animating, until the stick, a button or a navigation key is used again. Other keys are
- *   the scripts' own and leave it as it is.
- * - While the joystick has been used for it, player 1's controls are JS1 if they were Keys
- *   (not for the arrow keys alone), until the player changes them by hand on the joysticks
- *   screen (then they're left alone).
+ *   the scripts' own and leave it as it is. That is DOS's way; Windows has three (Big Red
+ *   Launcher's Device, [controller] menu_navigation; the director, 2026-12-01): Controller /
+ *   keyboard (1) has it from the name screen's first picture and keeps it, the mouse ignored
+ *   (NAV_LOCKED: its movement and buttons never reach the menus); Auto (2) starts with the
+ *   mouse's menus and switches both ways, as above; Mouse (1996) (0) is the 1996 menus, with
+ *   none of this.
+ * - Each player's controls are no longer set by using the joystick in the menus (until
+ *   2026-11-28 player 1's became JS1 that way): Big Red Launcher's Player 1 and Player 2
+ *   choices set them (controller.c, [controller] player1 and player2).
  * - The name screen starts with the last name accepted (BRRNAME.TXT); button 1 takes it, and
  *   "CREATE NEW FILE?" takes button 1 as Y and button 2 as N. Not on the keys screen or the
  *   recording name screen (button 2 still goes back).
@@ -71,7 +82,7 @@
  * Which items: the screen's mouse boxes (mbox lines), apart from the 2-pixel "back" boxes
  * in the corners, boxes under 16 pixels (the list cells of the recordings and the globe's
  * chosen tracks), a click anywhere, the sliders' bars (only their - and +), Windows' sound
- * screen's CD volume buttons (never drawn there), the arrows of the globe, logo and car
+ * screen's CD volume buttons when our CD row isn't drawn ([sound] cd_volume=0), the arrows of the globe, logo and car
  * screens (the stick's left and right are theirs), and any whose texts and sprites weren't
  * drawn in the last half second (another mode's buttons). A text, sprite or animated sprite
  * belongs to the box its position is in (texts: the "@Xx,y" that starts them), the smallest
@@ -102,13 +113,15 @@
 #define SCREEN_KEYS   0x0E
 #define SCREEN_NAME   0x0F
 #define SCREEN_VIEW   0x10    /* track select's View: the flyover */
+#define SCREEN_RESULTS 0x11   /* the results */
+#define ACTION_RESULTS_OK 1   /* its OK (RESULSCN: mbox 1; 2 is SAVE Recording) */
 #define SCREEN_RNAME  0x14    /* the recording's name */
 #define SCREEN_LAND   0x16    /* display: vision and texture distances */
 #define SCREEN_STICKS 0x17
 #define SCREEN_GAME   0x18    /* damage */
 #define SCREEN_QUIT   0x7F
 #define SCREEN_RACE   0x80
-#define SCREEN_RECO   0x83    /* "Load Recording" */
+#define SCREEN_RECO   0x83    /* the developers' Black Box Recorder (-REC) */
 #define MODE_DEMO     2       /* game_mode: the attract demo */
 #define ACTION_ESC    10      /* the race's and the flyover's Esc */
 #define MOUSE_GRACE   20      /* ticks after a screen change when the mouse isn't watched */
@@ -119,6 +132,9 @@
 #define LABEL_REACH   110     /* pixels: from a label to the first item of its row */
 #define KEYS_REACH    200     /* the keys screen's: its names at x 10, their keys' boxes at 185 */
 #define KEYS_FIRST    10      /* the keys screen's first row's box (action), then one a row */
+#define KEYS_LAST     5       /* its rows (key_options_slot): accelerate 0 .. respot 5 */
+#define KEYS_DONE     6       /* past respot: OK is the selection, and no key is taken */
+#define ACTION_KEYS_OK 0      /* its OK (KEYSCN: mbox 0, no key of its own) */
 
 enum { B1, B2, LEFT = 4, RIGHT, UP, DOWN, JOY_KEYS };  /* 0x73 + n */
 enum { SAVED_FONT = 1, SAVED_FRAME, SAVED_TYPE };
@@ -144,8 +160,8 @@ static const unsigned char held_keys[] = { KEY_B1, KEY_B2, KEY_RETURN, KEY_PAD_E
 #define HELD_KEYS     (sizeof held_keys)
 
 static int started, joy, screen, ticks_on_screen, selected, have_target, press_button, hid_clicks;
-static int pending_action, manual_type, full_name, owners_screen, owners_count, drawn_any, input_seen;
-static int globe_again, stick_used, arrived;
+static int pending_action, full_name, owners_screen, owners_count, drawn_any, input_seen;
+static int globe_again, stick_used, arrived, keys_slot_seen;
 static int saved_index, saved_value, saved_what, still_set, still_step;
 static unsigned char hid_click[3], held_over[HELD_KEYS], hid_over[HELD_KEYS];
 static short target_x, target_y;
@@ -207,6 +223,10 @@ static void build_click(void)
     }
 }
 
+#ifdef NAV_LOCKED
+static void take(void);
+#endif
+
 static void start(void)
 {
     started = 1;
@@ -215,6 +235,10 @@ static void start(void)
     saved_index = -1;
     forget_screen();
     nav_install_click();
+#ifdef NAV_LOCKED
+    if (NAV_LOCKED)  /* Windows' Controller / keyboard: no pointer from the first picture */
+        take();
+#endif
 }
 
 /* the "@Xx,y" that starts a text: where text_draw puts its first letter */
@@ -371,8 +395,8 @@ static int arrow_key(int action)
 
 /* Boxes that aren't items: all of the globe's (its button 1 is its own OK key: see
  * nav_before_tick), the slider bars between the - and + buttons (and the sound screen's eight
- * steps each), the sound screen's CD volume - and + where the game doesn't draw them
- * (Windows: sound_options_draw draws only the effects volume), and the arrows where the
+ * steps each), the sound screen's CD volume - and + when our CD row isn't drawn
+ * ([sound] cd_volume=0; Windows' sound_options_draw draws only the effects volume), and the arrows where the
  * stick's left and right already do what they do */
 static int left_out(int action)
 {
@@ -432,7 +456,8 @@ static int next_in_order(int from, int forward)
 }
 
 /* The item a screen starts with: the top one, or on the track screen Race, which Return
- * chooses there (the director: as Enter, unless the player moves left) */
+ * chooses there (the director: as Enter, unless the player moves left); on Windows the results
+ * screen's OK, not SAVE Recording above it (the director, 2026-11-27) */
 static int first_item(void)
 {
     int n = count(), m;
@@ -440,6 +465,12 @@ static int first_item(void)
         for (m = 0; m < n; m++)
             if (HS(m)[MB_ACTION] == ACTION_RACE && navigable(m))
                 return m;
+#ifdef NAV_RESULTS_OK
+    if (screen == SCREEN_RESULTS)
+        for (m = 0; m < n; m++)
+            if (HS(m)[MB_ACTION] == ACTION_RESULTS_OK && navigable(m))
+                return m;
+#endif
     return next_in_order(-1, 1);
 }
 
@@ -597,12 +628,15 @@ static void changed_screen(int s)
         nav_name_save((const char *)NAV_NAME);
     /* the menus start with the navigation (the director, 2026-11-24): the main menu after the
      * name has its top item selected and no pointer, from its first picture, until the mouse moves */
-    if (screen == SCREEN_NAME && s == SCREEN_MAIN && !joy) {
+    if (NAV_AT_START && screen == SCREEN_NAME && s == SCREEN_MAIN && !joy) {
         take();
         nav_note("on: the menus' start", s);
     }
     screen = s;
     ticks_on_screen = 0;
+    keys_slot_seen = -1;
+    if (s == SCREEN_KEYS && NAV_KEY_SLOT == KEYS_DONE)  /* the game keeps the row it left on */
+        NAV_KEY_SLOT = 0;
     forget_screen();
     if (s == SCREEN_NAME && !NAV_NAME[0]) {  /* the last name, ready to take */
         char name[16];
@@ -659,7 +693,7 @@ void nav_before_tick(void)
 {
     volatile unsigned char *keys = NAV_KEYS;
     unsigned char now[JOY_KEYS], pressed[JOY_KEYS], stick[JOY_KEYS];
-    int s, i, own, way = -1, chose = 0, keyboard_nav_on, stick_pressed = 0, esc;
+    int s, i, own, way = -1, chose = 0, keyboard_nav_on, stick_pressed = 0, esc, enter = 0;
     unsigned j;
     hid_clicks = input_seen = 0;
     if (!NAV_ENABLED || !keys)
@@ -684,6 +718,8 @@ void nav_before_tick(void)
         unsigned char down = keys[i] != 0, fresh = down && !key_prev[i];
         key_prev[i] = down;
         input_seen |= fresh;
+        if (fresh && (i == KEY_RETURN || i == KEY_PAD_ENTER))
+            enter = 1;
         for (j = 0; keyboard_nav_on && j < KEYBOARD_NAV; j++)
             if (keyboard_nav[j] == i) {
                 int c = j < KEYBOARD_ARROWS ? LEFT + (int)(j / 2) : B1;
@@ -729,11 +765,14 @@ void nav_before_tick(void)
         name_screen(stick);
         return;
     }
+    if (s == SCREEN_KEYS && (enter || (stick[B1] && NAV_KEY_SLOT == KEYS_DONE)))
+        pending_action = ACTION_KEYS_OK;  /* Return, or button 1 after respot: OK (keys_draw) */
     if (s == SCREEN_KEYS && joy && count() > 0) {
         /* every key is the game's here: it gives the blinking row the next key pressed. The
-         * navigation only shows which row that is, as its selection (no pointer, no click) */
+         * navigation only shows which row that is, as its selection (no pointer, no click), or
+         * OK once respot has its key */
         owners();
-        select_item(box_with(KEYS_FIRST + NAV_KEY_SLOT), 0);
+        select_item(box_with(NAV_KEY_SLOT == KEYS_DONE ? ACTION_KEYS_OK : KEYS_FIRST + NAV_KEY_SLOT), 0);
         have_target = 0;
         return;
     }
@@ -756,10 +795,6 @@ void nav_before_tick(void)
         chose = 1;  /* the push that starts it selects the top item */
     }
     stick_used |= stick_pressed;
-    if (stick_used && !manual_type && NAV_PLAYER1 == 0) {  /* the joystick's, not the arrow keys' */
-        NAV_PLAYER1 = 1;
-        nav_note("player 1 set to JS1, screen", s);
-    }
     owners();
     if (!navigable(selected)) {
         if (!drawn_any && ticks_on_screen < 10)  /* the screen's first picture first */
@@ -826,16 +861,26 @@ void nav_after_tick(void)
         NAV_ACTION = (short)pending_action;
         pending_action = -1;
     }
-    if (NAV_SCREEN == SCREEN_STICKS && NAV_ACTION == 3 && !manual_type) {
-        manual_type = 1;
-        nav_note("player 1's controls set by hand (left alone now), type", NAV_PLAYER1);
-    }
+    if (NAV_ACTION != -1)  /* a click on a row, or OK, moves the keys screen's row: not a key taken */
+        keys_slot_seen = -1;
 }
 
 void nav_mouse(int moved, int buttons, short *x, short *y, short *buttons_now)
 {
     if (!NAV_ENABLED || !started || NAV_SCREEN == SCREEN_RACE)
         return;
+#ifdef NAV_LOCKED
+    if (NAV_LOCKED) {
+        /* Windows' Controller / keyboard (the director, 2026-12-01): the mouse is ignored, its
+         * movement and its buttons. The menus' pointer is at the selection, or else parked in the
+         * top right corner, inside no box but the name screens' click-anywhere (the back boxes
+         * are top left) */
+        *x = have_target ? target_x : 319;
+        *y = have_target ? target_y : 0;
+        *buttons_now = (short)(have_target && press_button);
+        return;
+    }
+#endif
     if (joy && moved && ticks_on_screen > MOUSE_GRACE) {  /* moved, not just a button */
         leave();
         nav_note("off: the mouse", NAV_SCREEN);
@@ -849,15 +894,38 @@ void nav_mouse(int moved, int buttons, short *x, short *y, short *buttons_now)
     *buttons_now = (short)(press_button ? 1 : buttons);
 }
 
+/* The keys screen's draw (key_options_draw) gives the blinking row a key newly down since its
+ * last look (key_options_capture_key, between its two groups' draws, which come here): a key
+ * marked as already down in its copy of the key table isn't new. Return and keypad Enter never
+ * are (they're OK, nav_before_tick); nor is any key once respot has had its key, which moves the
+ * row past the last (the game wraps it to the first; no click or OK did it) */
+static void keys_draw(void)
+{
+    volatile unsigned char *prev = NAV_KEY_PREV;
+    int i, slot = NAV_KEY_SLOT;
+    if (keys_slot_seen == KEYS_LAST && slot == 0)
+        NAV_KEY_SLOT = (short)(slot = KEYS_DONE);
+    keys_slot_seen = slot;
+    for (i = 0; i < 128; i++)
+        if (slot == KEYS_DONE || i == KEY_RETURN || i == KEY_PAD_ENTER)
+            prev[i] = 1;
+}
+
 void nav_before_draw(int d)
 {
     short *h;
     saved_index = -1;
+#ifdef NAV_LOCKED
+    if (NAV_LOCKED && NAV_ENABLED && !started)  /* the first picture is drawn before the first tick */
+        start();
+#endif
     if (!NAV_ENABLED || !started || d < 0 || d >= MAX_HOTSPOTS)
         return;
     follow_screen();
     drawn_at[d] = tick_serial;
     drawn_any = 1;
+    if (NAV_SCREEN == SCREEN_KEYS)
+        keys_draw();
     if (!joy)
         return;
     owners();
@@ -898,15 +966,13 @@ void nav_after_draw(int d)
     }
 }
 
-/* A text the screen's own code draws (site label_draw_call: the joysticks screen's "Keys/Custom",
- * "JS1" and so on beside "Pl1:" and "Pl2:"), which takes whatever font the last script text
- * left, "Pl2:"'s: the font of the item it's in, as that item's own text shows this frame */
-void nav_label_font(void)
+/* The font of the item at (x, y), as that item's own text shows this frame: font if there's
+ * none, or the joystick doesn't have the menus */
+static int font_at(int x, int y, int font)
 {
     int n, d, m;
-    short x = NAV_TEXT_X, y = NAV_TEXT_Y;
     if (!NAV_ENABLED || !started || !joy || NAV_SCREEN != screen || owners_screen != screen)
-        return;
+        return font;
     n = count();
     for (m = 0; m < n; m++) {
         short *b = HS(m);
@@ -915,10 +981,27 @@ void nav_label_font(void)
         for (d = 0; d < n; d++)
             if (HS(d)[TYPE] == 2 && part_of(d, m)) {
                 int f = hold(d);
-                NAV_TEXT_FONT = (short)(f >= 0 ? f : HS(d)[TX_FONT]);
-                return;
+                return f >= 0 ? f : HS(d)[TX_FONT];
             }
     }
+    return font;
+}
+
+/* A text the screen's own code draws (site label_draw_call: the joysticks screen's "Keys/Custom",
+ * "JS1" and so on beside "Pl1:" and "Pl2:"), which takes whatever font the last script text
+ * left, "Pl2:"'s: the font of the item it's in */
+void nav_label_font(void)
+{
+    NAV_TEXT_FONT = (short)font_at(NAV_TEXT_X, NAV_TEXT_Y, NAV_TEXT_FONT);
+}
+
+/* A sprite-font character the screen's own code draws at (x, y) in the font the last script
+ * text left (site faces_draw_call: the multi-player screen's player-count faces, drawn after
+ * MODEM's group, so they followed MODEM; the director, 2026-11-28): the font of the item it's in,
+ * the Players row */
+int __cdecl nav_font_at(int x, int y, int font)
+{
+    return font_at(x, y, font);
 }
 
 /* The sound screen's own buttons and levels (sound_options_draw's sprite_draw calls, through

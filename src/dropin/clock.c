@@ -139,9 +139,13 @@ static void wait_until(int64_t target_raw)
     }
 }
 
+void brr_clock_wait_until(int64_t when) { wait_until(load_qpc + when); }
+
 /* ---- frame pacing ---- */
 int brr_cnc_ddraw, brr_vsync_active;
 static void *direct_draw;  /* our own IDirectDraw, only for WaitForVerticalBlank */
+static int pace_present;   /* [clock] pace=present: the deadline from frametime.c, waited for at the present */
+static int pace_auto;      /* [clock] pace=auto: frametime.c chooses present or start as the game runs */
 
 static void *create_direct_draw(void)
 {
@@ -171,6 +175,7 @@ static void choose_pacing(void)
         frame_limit_hz = 0;
         brr_log("pacing: by cnc-ddraw ([clock] pacing=cnc-ddraw): its maxgameticks and vsync in ddraw.ini; "
                 "the drop-in's frame limit and vsync are off");
+        brr_frames_pacing(0, refresh_rate(), 0);
         return;
     }
     if (cfg.vsync && brr_cnc_ddraw)
@@ -187,6 +192,11 @@ static void choose_pacing(void)
     brr_log("pacing: by the drop-in%s; frame limit %s%lu fps; vsync %s", brr_cnc_ddraw ? " (cnc-ddraw present)" : "",
             frame_limit_hz ? "" : "unlocked: ", (unsigned long)frame_limit_hz,
             brr_vsync_active ? "on (before the windowed present; then frame_limit=auto steps aside in a window)" : "off");
+    /* the Modern renderer only: the original's frames stay as they were */
+    pace_present = cfg.pace_present == 1 && brr_renderer_active && frame_limit_hz && !brr_vsync_active;
+    pace_auto = cfg.pace_present == 2 && brr_renderer_active && frame_limit_hz && !brr_vsync_active && !cfg.debug_pace_ab;
+    brr_frames_pacing(frame_limit_hz, refresh_rate(),
+                      brr_renderer_active && !brr_vsync_active ? (cfg.debug_pace_ab && cfg.pace_present == 2 ? 0 : cfg.pace_present) : 0);
 }
 
 /* Before the game blits its frame into its window (0x42CD2C, from the present). */
@@ -250,6 +260,12 @@ void brr_clock_report(int final)
     }
     stats_draw = stats_present = 0;
     stats_draw_frames = 0;
+    brr_frames_report(final);
+    if (cfg.debug_pace_ab && !final && brr_renderer_active && frame_limit_hz) {
+        pace_present = !pace_present;  /* tests: the next 10 s with the other pacing */
+        pace_next = 0;
+        brr_log("pace A/B: the next report's frames with pace=%s", pace_present ? "present" : "start");
+    }
     brr_display_list_report();
     if (cfg.clock_original && cb_count) {
         int64_t mean_us = cb_sum * 1000000 / freq / cb_count;
@@ -274,6 +290,7 @@ void brr_clock_report(int final)
 uint32_t __cdecl brr_clock_read(void)
 {
     static int started;
+    brr_frames_frame_start();
     if (cfg.music)
         brr_music_reassert();
     if (!started) {
@@ -289,15 +306,15 @@ uint32_t __cdecl brr_clock_read(void)
     }
     {   /* log screen changes (screen numbers as in WndProc's dispatch) */
         static int last_screen = -1;
-        int screen = *(volatile uint16_t *)0x4B13C0;
+        int screen = *(volatile uint16_t *)G_screen_current;
         if (screen != last_screen && cfg.log_clock) {
             static int logged;
             if (logged++ < 200) {
                 if (screen == 0x80)  /* level_name: which level the race (or the demo) is on */
-                    brr_log("screen: 0x80 (game mode %d, level %.8s)", *(volatile int16_t *)0x49C5C0,
-                            (const char *)0x44AF5A);
+                    brr_log("screen: 0x80 (game mode %d, level %.8s)", *(volatile int16_t *)G_game_type,
+                            (const char *)G_level_name);
                 else
-                    brr_log("screen: 0x%02X (game mode %d)", screen, *(volatile int16_t *)0x49C5C0);
+                    brr_log("screen: 0x%02X (game mode %d)", screen, *(volatile int16_t *)G_game_type);
             }
             last_screen = screen;
         }
@@ -305,7 +322,15 @@ uint32_t __cdecl brr_clock_read(void)
     int64_t wait_start = qpc_raw();
     /* in a window with vsync on, the vertical-blank wait paces an automatic limit */
     int vsync_paces = brr_vsync_active && cfg.frame_limit == FRAME_LIMIT_AUTO && *GAME_WINDOWED;
-    if (frame_limit_hz && !vsync_paces) {
+    int64_t moment = 0;
+    if (pace_auto && brr_frames_auto_present() != pace_present) {
+        pace_present = brr_frames_auto_present();
+        pace_next = 0;
+    }
+    if (pace_present) {
+        /* the frame is worked out for its deadline, which its present waits for (frametime.c) */
+        moment = load_qpc + brr_frames_deadline(qpc_raw() - load_qpc);
+    } else if (frame_limit_hz && !vsync_paces) {
         int64_t period = freq / frame_limit_hz;
         int64_t now = qpc_raw();
         if (pace_next && now < pace_next)
@@ -317,14 +342,21 @@ uint32_t __cdecl brr_clock_read(void)
     int64_t now = qpc_raw();
     int64_t this_wait = now - wait_start;
     uint32_t fraction;
-    uint32_t count = ticks_at(now, &fraction);
+    uint32_t count;
+    if (!pace_present)
+        moment = now;
+    else
+        this_wait = 0;  /* pace=present: frametime.c counts its own waits */
+    brr_frames_moment(moment - load_qpc, pace_present);
+    count = ticks_at(moment, &fraction);
+    brr_frames_add(FT_WAIT, this_wait);
     frame_fraction_milli = fraction;
     if (started && last_count) {
         stats_clock_advanced += count - last_count;
         if (count - last_count > (uint32_t)(cfg.fix_cap ? cfg.cap : 35))
             brr_log("clock: long frame (screen 0x%02X; usually a screen loading): %lu ticks since the last frame (cap %d); last frame: "
                     "pacing wait %ld us, race ticks %ld us, race draw %ld us (presenting %ld us), everything else %ld us",
-                    *(volatile uint16_t *)0x4B13C0, (unsigned long)(count - last_count), cfg.fix_cap ? cfg.cap : 35,
+                    *(volatile uint16_t *)G_screen_current, (unsigned long)(count - last_count), cfg.fix_cap ? cfg.cap : 35,
                     (long)(prof_wait * 1000000 / freq), (long)(brr_prof_ticks * 1000000 / freq),
                     (long)(brr_prof_draw * 1000000 / freq), (long)(brr_prof_present * 1000000 / freq),
                     (long)((now - prof_read_exit - prof_wait - brr_prof_ticks - brr_prof_draw) * 1000000 / freq));

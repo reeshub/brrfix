@@ -19,8 +19,9 @@
  *    cleared whenever they are released (ds_load_sample, ds_shutdown). The music is ours
  *    (music.c), and plays on.
  *
- * [display] quit_confirm=1 (the Modern renderer's HUD, hud.c; single races and tournaments once
- * the lights are green: not split screen, network play, the demo or recordings): Esc or Back
+ * [display] quit_confirm=1 (the Modern renderer's HUD, hud.c; single races, tournaments and,
+ * since 2026-11-28, split screen once the lights are green: not network play, the demo or
+ * recordings): Esc or Back
  * doesn't end the race but pauses it (through the game's own action 11) with END RACE?, YES and
  * NO on the screen (NO chosen). Left and right (the arrow keys, the keypad's, joystick 1's stick
  * or D-pad: key-table 0x4B/0x6B, 0x4D/0x6D, 0x77/0x78) choose; button 1 (A, Return, keypad Enter:
@@ -30,16 +31,16 @@
  * Each input counts when pressed, so the press that opened it doesn't close it. */
 #include "brrfix.h"
 
-#define SCREEN          (*(volatile uint16_t *)0x4B13C0)
-#define RACE_PAUSED     (*(volatile int32_t *)0x44B744)
-#define RACE_COUNTDOWN  (*(volatile int32_t *)0x44B74C)  /* ticks to the green light; then negative */
-#define HOTSPOT_ACTION  (*(volatile int16_t *)0x44BF2C)
-#define GAME_MODE       (*(volatile int16_t *)0x44AF58)  /* 0 normal, 2 demo, 4 -REC, 5 a recording */
-#define GAME_TYPE       (*(volatile int16_t *)0x49C5C0)  /* 0x1E race, 0x1F tournament, 0x20 split, 0x23 network */
-#define SPLIT_SCREEN    (*(volatile int32_t *)0x44BE74)
-#define DS_READY        (*(volatile uint8_t *)0x52F234)
-#define DS_BUFFERS      ((void *const *)0x52F240)        /* the game's 8 effect channels */
-#define KEY_TABLE       (*(uint8_t *volatile *)0x56C648) /* KEY.DLL's _KEY_pressed */
+#define SCREEN          (*(volatile uint16_t *)G_screen_current)
+#define RACE_PAUSED     (*(volatile int32_t *)G_race_paused)
+#define RACE_COUNTDOWN  (*(volatile int32_t *)G_race_countdown)  /* ticks to the green light; then negative */
+#define HOTSPOT_ACTION  (*(volatile int16_t *)G_hotspot_action)
+#define GAME_MODE       (*(volatile int16_t *)G_game_mode)  /* 0 normal, 1 split screen, 2 demo, 4 -REC, 5 a recording */
+#define GAME_TYPE       (*(volatile int16_t *)G_game_type)  /* 0x1E race, 0x1F tournament, 0x20 split, 0x23 network */
+#define SPLIT_SCREEN    (*(volatile int32_t *)G_view_split)
+#define DS_READY        (*(volatile uint8_t *)G_ds_ready)
+#define DS_BUFFERS      ((void *const *)G_ds_buffers)        /* the game's 8 effect channels */
+#define KEY_TABLE       (*(uint8_t *volatile *)G_imp_KEY_pressed) /* KEY.DLL's _KEY_pressed */
 #define SCREEN_RACE     0x80
 #define ACTION_QUIT     10
 #define ACTION_PAUSE    11
@@ -129,7 +130,7 @@ static void sounds_resume(int again)
 /* The question is for a race of ours to draw it in, under way */
 static int question_allowed(void)
 {
-    return cfg.quit_confirm && brr_hud_active && !SPLIT_SCREEN && GAME_MODE == 0 && GAME_TYPE != 0x20
+    return cfg.quit_confirm && brr_hud_active && (SPLIT_SCREEN ? GAME_MODE == 1 && brr_hud_split() : GAME_MODE == 0)
         && GAME_TYPE != 0x23 && RACE_COUNTDOWN <= 0;
 }
 

@@ -20,6 +20,13 @@
  *  - shot_tick=N: the first full-colour picture presented at or after race tick N, as it
  *    went to the screen, to BRRFIX-SHOT.BMP ("dropin-run" makes it a PNG). With
  *    [fixes] interpolation=0 and a pause (input=k72:T-T), the same frame in every run.
+ *  - camera_at=X,Y,Z,PITCH,YAW: every race picture drawn from there (world units, y down;
+ *    16-bit angles), for pictures of a place no lap passes close to (drawing only; camera.c's
+ *    hook calls brr_debug_camera_pin).
+ *  - shot_every=N, shot_count=M: a series instead: every N race ticks from shot_tick (or the
+ *    race's start), up to M pictures, each with the game's 8-bit picture and its sky model
+ *    (BRRFIX-SHOT-*.BMP, BRRFIX-GAP-*.BIN: "python3 brr.py fault-scan").
+ *  - demo_ticks=N: the attract demo's race lasts N ticks instead of 2,101 (site demo_length).
  *  - span_census=1, shade_split=1, shade_no_corners=1: the 3D engine's fills and smooth
  *    shading (shade.c, render.c).
  * None of this changes how the game runs: input is what a player would press. */
@@ -28,12 +35,12 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define KEY_TABLE_IMPORT 0x56C648u   /* WINRACE.EXE's import slot for KEY.DLL's _KEY_pressed */
-#define CONTROL_SET      0x44B00Au   /* player 1's six key-table indices */
-#define FRAME_BUFFER_PTR 0x52D738u   /* the buffer the present copies */
-#define FRAME_WIDTH      0x44BFB8u
-#define FRAME_HEIGHT     0x44BFBCu
-#define PALETTE          0x52D758u   /* 256 PALETTEENTRY (r, g, b, flags) */
+#define KEY_TABLE_IMPORT ((uint32_t)G_imp_KEY_pressed)   /* WINRACE.EXE's import slot for KEY.DLL's _KEY_pressed */
+#define CONTROL_SET      ((uint32_t)G_controls_player1)   /* player 1's six key-table indices */
+#define FRAME_BUFFER_PTR ((uint32_t)G_present_buffer)   /* the buffer the present copies */
+#define FRAME_WIDTH      ((uint32_t)G_frame_width)
+#define FRAME_HEIGHT     ((uint32_t)G_frame_height)
+#define PALETTE          ((uint32_t)G_dd_palette_entries)   /* 256 PALETTEENTRY (r, g, b, flags) */
 #define MAX_INPUTS 16
 
 struct capture_header {             /* 64 bytes, little-endian */
@@ -58,8 +65,8 @@ static uint8_t *capture;
 static uint32_t capture_record, capture_count, capture_width, capture_height, capture_done;
 static uint32_t draw_start_us;
 
-#define WS_START 0x44A000u
-#define WS_END   0x56C000u
+#define WS_START ((uint32_t)G_section_DGROUP)
+#define WS_END   ((uint32_t)G_section_idata)
 static uint8_t *ws_snap;
 static uint16_t *ws_tick, *ws_notick, *ws_draw;
 static uint32_t ws_frames, ws_tick_frames, ws_done;
@@ -169,6 +176,23 @@ static void ws_write(void)
             (unsigned long)ws_tick_frames, path);
 }
 
+/* [debug] camera_at: the drawn camera put there (camera.c's hook, after the game's camera_update;
+ * camera.c puts the game's own values back after the draw) */
+void brr_debug_camera_pin(void)
+{
+    long x, y, z, pitch, yaw;
+    int32_t *pos = (int32_t *)GAME_CAMERA_POS;
+    int16_t *angles = (int16_t *)GAME_CAMERA_ANGLES;
+    if (!cfg.debug_camera_at[0] || sscanf(cfg.debug_camera_at, "%ld,%ld,%ld,%ld,%ld", &x, &y, &z, &pitch, &yaw) != 5)
+        return;
+    pos[0] = (int32_t)x;
+    pos[1] = (int32_t)y;
+    pos[2] = (int32_t)z;
+    angles[0] = (int16_t)pitch;
+    angles[1] = (int16_t)yaw;
+    angles[2] = 0;
+}
+
 void brr_debug_before_draw(void)
 {
     draw_start_us = (uint32_t)(brr_qpc() * 1000000 / brr_qpc_freq());
@@ -273,7 +297,7 @@ void brr_debug_after_draw(void)
     h.interpolation = (uint8_t)cfg.fix_interpolation;
     h.frame_ticks = *GAME_FRAME_TICKS;
     {   /* spare bytes: view 1's camera "nearly still" flag (+0x45), mode, and its pitch and yaw */
-        const uint8_t *camera = (const uint8_t *)0x4529C0;
+        const uint8_t *camera = (const uint8_t *)G_camera_view1;
         h.reserved[0] = camera[0x45];
         h.reserved[1] = camera[0];
         memcpy(&h.reserved[2], camera + 0x0E, 2);
@@ -293,32 +317,25 @@ void brr_debug_after_draw(void)
 void brr_debug_every_frame(void)
 {
     static int logged;
-    if (!cfg.debug_level[0] || *(volatile uint16_t *)0x4B13C0 == 0x80)
+    if (!cfg.debug_level[0] || *(volatile uint16_t *)G_screen_current == 0x80)
         return;
-    lstrcpynA((char *)0x44AF5A, cfg.debug_level, 9);
+    lstrcpynA((char *)G_level_name, cfg.debug_level, 9);
     if (!logged++)
         brr_log("debug level: races will be on %s", cfg.debug_level);
 }
 
-/* [debug] shot_tick=N (tests): the first full-colour picture presented at or after race tick
- * N, as it went to the screen, to BRRFIX-SHOT.BMP beside the DLL (32 bits, top-down) */
-void brr_debug_frame_shot(const uint32_t *picture, int width, int height, int pitch)
+static int write_bmp(const char *name, const uint32_t *picture, int width, int height, int pitch)
 {
-    static int done;
     char path[MAX_PATH];
     BITMAPFILEHEADER file_header;
     BITMAPINFOHEADER header;
     DWORD written;
     HANDLE file;
     int row;
-    if (cfg.debug_shot_tick <= 0 || done || *(volatile uint16_t *)0x4B13C0 != 0x80
-        || *GAME_TICK_COUNT < cfg.debug_shot_tick || width <= 0 || height <= 0)
-        return;
-    done = 1;
-    brr_path_beside_dll(path, sizeof path, "BRRFIX-SHOT.BMP");
+    brr_path_beside_dll(path, sizeof path, name);
     file = CreateFileA(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
     if (file == INVALID_HANDLE_VALUE)
-        return;
+        return 0;
     memset(&file_header, 0, sizeof file_header);
     memset(&header, 0, sizeof header);
     file_header.bfType = 0x4D42;
@@ -335,5 +352,116 @@ void brr_debug_frame_shot(const uint32_t *picture, int width, int height, int pi
     for (row = 0; row < height; row++)
         WriteFile(file, picture + (size_t)row * (size_t)pitch, (DWORD)width * 4, &written, NULL);
     CloseHandle(file);
-    brr_log("debug shot: race tick %ld, %dx%d, BRRFIX-SHOT.BMP", (long)*GAME_TICK_COUNT, width, height);
+    return 1;
+}
+
+struct gap_header {                 /* 128 bytes, little-endian */
+    char magic[4];                  /* "BRRG" */
+    uint32_t version, tick, width, height, final_width, final_height, views;
+    int32_t cam_pos[3];             /* the race camera (camera_pos) and its angles */
+    int16_t cam_angles[3];
+    char level[8];
+    int8_t sx, sy;                  /* the game's picture enlarged sx by sy ... */
+    int16_t lx, ly;                 /* ... at (lx, ly) in the final one */
+    int32_t view_matrix[9];         /* the engine's camera matrix (rows right, down, forward; 1.15) */
+    int32_t view_pos[3];            /* and its position: world to view as horizon.c's view_space */
+    uint32_t number;                /* the picture's number in the series */
+    uint8_t reserved[12];
+};
+typedef char gap_header_is_128_bytes[sizeof(struct gap_header) == 128 ? 1 : -1];
+typedef char sky_info_is_80_bytes[sizeof(struct brr_sky_info) == 80 ? 1 : -1];
+
+/* The game's 8-bit picture as composed, with what a gap finder needs: the palette, the camera
+ * and each view's sky model (sky.c). The sky is drawn in the marker colour (SKY_MARKER) with
+ * smooth_sky, so a marker pixel whose direction is below the horizon is sky seen through the
+ * ground or between pieces of scenery. */
+static int write_gap(const char *name, int final_w, int final_h, int number)
+{
+    char path[MAX_PATH];
+    struct gap_header h;
+    struct brr_sky_info views[2];
+    const uint8_t *pixels;
+    int w, h_rows, layout[4], n;
+    DWORD written;
+    HANDLE file;
+    if (!brr_render_shown(&pixels, &w, &h_rows))
+        return 0;
+    n = brr_sky_views(views, 2, layout);
+    memset(&h, 0, sizeof h);
+    memcpy(h.magic, "BRRG", 4);
+    h.version = 1;
+    h.tick = (uint32_t)*GAME_TICK_COUNT;
+    h.width = (uint32_t)w;
+    h.height = (uint32_t)h_rows;
+    h.final_width = (uint32_t)final_w;
+    h.final_height = (uint32_t)final_h;
+    h.views = (uint32_t)n;
+    memcpy(h.cam_pos, (void *)GAME_CAMERA_POS, 12);
+    memcpy(h.cam_angles, (void *)GAME_CAMERA_ANGLES, 6);
+    memcpy(h.level, (void *)G_level_name, 8);
+    h.sx = (int8_t)layout[0];
+    h.sy = (int8_t)layout[1];
+    h.lx = (int16_t)layout[2];
+    h.ly = (int16_t)layout[3];
+    memcpy(h.view_matrix, (void *)G_camera_matrix, sizeof h.view_matrix);
+    memcpy(h.view_pos, (void *)G_camera_position, sizeof h.view_pos);
+    h.number = (uint32_t)number;
+    brr_path_beside_dll(path, sizeof path, name);
+    file = CreateFileA(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
+    if (file == INVALID_HANDLE_VALUE)
+        return 0;
+    WriteFile(file, &h, sizeof h, &written, NULL);
+    if (n)
+        WriteFile(file, views, (DWORD)(n * sizeof views[0]), &written, NULL);
+    WriteFile(file, (void *)PALETTE, 1024, &written, NULL);
+    WriteFile(file, pixels, (DWORD)w * (DWORD)h_rows, &written, NULL);
+    CloseHandle(file);
+    return 1;
+}
+
+/* After each full-colour present of a race picture:
+ *  - [debug] shot_tick=N (tests): the first picture presented at or after race tick N, as it
+ *    went to the screen, to BRRFIX-SHOT.BMP beside the DLL (32 bits, top-down);
+ *  - [debug] shot_every=N (tests, the fault catalogue): instead, from race tick shot_tick (or
+ *    the race's start), the first picture at or after every Nth race tick, up to shot_count of
+ *    them, to BRRFIX-SHOT-<number>-<tick>.BMP, each with BRRFIX-GAP-<number>-<tick>.BIN (write_gap
+ *    above), numbered from 0. A new race (the tick going back) starts the ticks again; the count
+ *    and the numbers are for the whole run. */
+void brr_debug_frame_shot(const uint32_t *picture, int width, int height, int pitch)
+{
+    static int done, series_count;
+    static int32_t next_tick, last_tick;
+    int32_t tick = *GAME_TICK_COUNT;
+    char name[32];
+    if (*(volatile uint16_t *)G_screen_current != 0x80 || width <= 0 || height <= 0)
+        return;
+    if (cfg.debug_shot_every > 0) {
+        int32_t first = cfg.debug_shot_tick > 0 ? cfg.debug_shot_tick : 1;
+        if (series_count >= cfg.debug_shot_count)
+            return;
+        if (tick < last_tick || !next_tick)
+            next_tick = first;
+        last_tick = tick;
+        if (tick < next_tick)
+            return;
+        while (next_tick <= tick)
+            next_tick += cfg.debug_shot_every;
+        wsprintfA(name, "BRRFIX-SHOT-%03d-%05ld.BMP", series_count, (long)tick);
+        if (!write_bmp(name, picture, width, height, pitch))
+            return;
+        wsprintfA(name, "BRRFIX-GAP-%03d-%05ld.BIN", series_count, (long)tick);
+        if (!write_gap(name, width, height, series_count))
+            brr_log("debug shot: race tick %ld: no 8-bit picture to keep", (long)tick);
+        if (!series_count++)
+            brr_log("debug shot: every %d race ticks from tick %ld, up to %d pictures (%dx%d)",
+                    cfg.debug_shot_every, (long)tick, cfg.debug_shot_count, width, height);
+        if (series_count == cfg.debug_shot_count)
+            brr_log("debug shot: the last of %d pictures, race tick %ld", series_count, (long)tick);
+        return;
+    }
+    if (cfg.debug_shot_tick <= 0 || done || tick < cfg.debug_shot_tick)
+        return;
+    done = 1;
+    if (write_bmp("BRRFIX-SHOT.BMP", picture, width, height, pitch))
+        brr_log("debug shot: race tick %ld, %dx%d, BRRFIX-SHOT.BMP", (long)tick, width, height);
 }
