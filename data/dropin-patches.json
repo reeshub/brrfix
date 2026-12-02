@@ -3844,6 +3844,19 @@
     }
    ],
    "patch": "[debug] demo_ticks (tests: python3 brr.py fault-scan films more of each course). race_check_end (0x414BD4, from race_draw), in the attract demo only (game mode 2, without -DEMO): CMP dword [race_clock],0x834; JLE (the demo ends once the race clock passes 2,100 ticks, about 30 s) -> demo_ticks - 1"
+  },
+  {
+   "name": "sound_play_entry",
+   "fix": "quiet_intros",
+   "address": "0x415A28",
+   "original": "53 51 52 56 57",
+   "code": [
+    {
+     "jmp": "brr_hook_sound_play"
+    }
+   ],
+   "trampoline": "brr_tramp_sound_play",
+   "patch": "[sound] quiet_intros=1 (both renderers). sound_play_sample's first instructions (PUSH EBX; PUSH ECX; PUSH EDX; PUSH ESI; PUSH EDI) -> JMP brr_hook_sound_play (thunks.asm): while a course's spoken introduction plays, away from races, brr_sound_play_allowed (sound.c) says no and the sample isn't played (every menu sound, and the selection's click, goes through here); otherwise sound_play_sample runs as before from 0x415A2D"
   }
  ],
  "protected_about": "Game functions reachable from the race tick (direct calls, Phase 3 call graph) except approach_clamped and menu_mouse_update (0x4274FC, the menus' mouse position, skipped in a race), which are patched on purpose, and (2026-11-16, [sound] distance_volume) ds_set_volume, ds_set_pan ([sound] stereo_pan) and sound_update_vehicles: the volume and pan DirectSound is given, and the order the vehicles' sounds are gathered in (each still once, so as many rand() calls); neither changes the game's state. The DLL hashes them before and after patching. With [sound] channels=16 the sound channel layer is patched throughout (ds_is_playing, ds_load_sample, ds_play, ds_set_frequency, ds_shutdown, ds_stop, sound_channel_find, sound_channel_find_free, sound_channel_mark_oneshot, sound_channel_play, sound_channel_stop, sound_channels_shutdown, sound_request_add, sound_update_channels, vehicle_sounds): its tables move to 16 channels and requests of our own, with the same layout, and its loops and limits follow; vehicle_sounds still calls rand() once per vehicle, so the game's state is unchanged.",
@@ -5273,6 +5286,989 @@
    "replacement": "06 00 00 00 03 00 00 00 00 00 00 00 04 00 00 00 01 00 00 00 03 00 00 00 06 00 00 00 03 00 00 00 01 00 00 00 04 00 00 00 03 00 00 00 01 00 00 00 06 00 00 00 03 00 00 00 02 00 00 00 04 00 00 00 02 00 00 00 00 00 00 00 06 00 00 00 03 00 00 00 03 00 00 00 04 00 00 00 00 00 00 00 02 00 00 00 07 00 00 00 0C 00 00 00 07 00 00 00 04 00 00 00",
    "made_by": "model-check --write-content",
    "patch": "FLAMES.3DW (INGAME.WAP): version 0's 4 textured polygons, [4, 4, 1, 3], [4, 4, 3, 1], [4, 4, 2, 0], [4, 4, 0, 2]: each its first corner once (3 corners), then a jump to +0x528. A polygon listing a corner twice breaks the ring its op links and the count of corners behind the near plane, so clip_poly_near (0x443330) could walk round one corner forever or divide by zero (0x44343B) when the camera came that close (KNOWLEDGE \"Polygons the near clipper can't clip\")"
+  }
+ ],
+ "flat_objects": [
+  {
+   "file": "BARRIER.3DW",
+   "archive": "CITY1.LEV",
+   "archives": 4,
+   "size": 2632,
+   "sha256": "4724baef9a78cca9a0f4db2428f3f2e17fc7551005856649a6671f5af6aa8ca6",
+   "head": "0D 01 00 00 28 00 00 00 18 00 00 00 00 00 00 00 3C 00 00 00 40 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "26 of 74 corners without a usable normal, on 24 of 46 polygons"
+  },
+  {
+   "file": "BAYWATCH.3DW",
+   "archive": "WATER1.LEV",
+   "archives": 1,
+   "size": 3776,
+   "sha256": "61625ea67cc1e8958019efed36f7661203811d5298308f4fa3384ca53f34bc30",
+   "head": "FE 01 00 00 58 00 00 00 3C 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "10 of 73 corners without a usable normal, on 23 of 60 polygons"
+  },
+  {
+   "file": "BAY_ROOF.3DW",
+   "archive": "DIRT1.LEV",
+   "archives": 4,
+   "size": 996,
+   "sha256": "681309dd28371492fcca99025c230b2140730761923e6bec9499b655eceebb60",
+   "head": "73 04 00 00 14 00 00 00 11 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "8 of 20 corners without a usable normal, on 8 of 17 polygons"
+  },
+  {
+   "file": "BILBORD1.3DW",
+   "archive": "CITY1.LEV",
+   "archives": 13,
+   "size": 1020,
+   "sha256": "00ac075272732c65f9b222b0e1da110044109634d4a9c8576b169b51c35f2d1c",
+   "head": "2D 01 00 00 06 00 00 00 04 00 00 00 00 00 00 00 34 00 00 00 4C 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "6 of 6 corners without a usable normal, on 4 of 4 polygons"
+  },
+  {
+   "file": "BILBORD1.3DW",
+   "archive": "SNOW1.LEV",
+   "archives": 3,
+   "size": 1204,
+   "sha256": "731170f022c9b4667ba69e1962dcae53a0177774fe7834235c396c768dbd592b",
+   "head": "2D 01 00 00 06 00 00 00 0C 00 00 00 00 00 00 00 34 00 00 00 4C 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "2 of 6 corners without a usable normal, on 2 of 12 polygons"
+  },
+  {
+   "file": "BILBORD2.3DW",
+   "archive": "CITY2.LEV",
+   "archives": 12,
+   "size": 672,
+   "sha256": "4ad15c6bd0e1e2cd3390ad56eabafabfb32c33ad4d3a5d1cdeb8b11e8114de8c",
+   "head": "81 01 00 00 06 00 00 00 04 00 00 00 00 00 00 00 34 00 00 00 4C 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "6 of 6 corners without a usable normal, on 4 of 4 polygons"
+  },
+  {
+   "file": "BILBORD2.3DW",
+   "archive": "CHOPPER1.LEV",
+   "archives": 1,
+   "size": 784,
+   "sha256": "5a41f5449f7bcb32e53144cab5a5303aba2d9f0760aa12278ef728d1f609f5dc",
+   "head": "81 01 00 00 06 00 00 00 04 00 00 00 00 00 00 00 34 00 00 00 4C 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "6 of 6 corners without a usable normal, on 4 of 4 polygons"
+  },
+  {
+   "file": "BILBORD2.3DW",
+   "archive": "SNOW1.LEV",
+   "archives": 3,
+   "size": 744,
+   "sha256": "79c266b3b206f9537574379545fecc41b7a8654c09e6f9224e7c4ab428627cf4",
+   "head": "81 01 00 00 06 00 00 00 07 00 00 00 00 00 00 00 34 00 00 00 4C 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "2 of 6 corners without a usable normal, on 2 of 7 polygons"
+  },
+  {
+   "file": "BILBORD3.3DW",
+   "archive": "CITY1.LEV",
+   "archives": 14,
+   "size": 796,
+   "sha256": "13be175bd2628135d4448256ee088da10f6d38b8f4960dd9c1d6a90a18a7142c",
+   "head": "54 01 00 00 06 00 00 00 04 00 00 00 00 00 00 00 34 00 00 00 4C 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "6 of 6 corners without a usable normal, on 4 of 4 polygons"
+  },
+  {
+   "file": "BILBORD3.3DW",
+   "archive": "SNOW1.LEV",
+   "archives": 3,
+   "size": 916,
+   "sha256": "16141129d62136877b5c97d0bf16c29dfa576e91203d88799f10d244ee34d09d",
+   "head": "54 01 00 00 06 00 00 00 09 00 00 00 00 00 00 00 34 00 00 00 4C 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "2 of 6 corners without a usable normal, on 2 of 9 polygons"
+  },
+  {
+   "file": "BIN_LID.3DW",
+   "archive": "MOON3.LEV",
+   "archives": 1,
+   "size": 1756,
+   "sha256": "53e7fc7333fa1a6182e47768c1a70162ff13d5de6aa0809a3155de5282085100",
+   "head": "F0 00 00 00 29 00 00 00 26 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "8 of 41 corners without a usable normal, on 6 of 38 polygons"
+  },
+  {
+   "file": "BRIDGE.3DW",
+   "archive": "MOON1.LEV",
+   "archives": 1,
+   "size": 1800,
+   "sha256": "ed8a7445f003db669b5b8659c2b19f1520598ca2bd5fc062b14adc0726e04132",
+   "head": "23 02 00 00 28 00 00 00 27 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "20 of 39 corners without a usable normal, on 24 of 39 polygons"
+  },
+  {
+   "file": "BSIGN.3DW",
+   "archive": "CITY4.LEV",
+   "archives": 1,
+   "size": 540,
+   "sha256": "8ea247b3e21197e33ce0dda5068498fae173e98e23364e3a4aa4826317699c85",
+   "head": "93 01 00 00 0C 00 00 00 07 00 00 00 00 00 00 00 2C 00 00 00 44 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "4 of 12 corners without a usable normal, on 2 of 7 polygons"
+  },
+  {
+   "file": "BUOY.3DW",
+   "archive": "WATER1.LEV",
+   "archives": 2,
+   "size": 2124,
+   "sha256": "c1d9262d8aa8763eff62a8bc25daa387d5c47415accc307c8f1c4b741c2c3ac7",
+   "head": "3E 00 00 00 1F 00 00 00 36 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "6 of 31 corners without a usable normal, on 6 of 54 polygons"
+  },
+  {
+   "file": "CHEVRONS.3DW",
+   "archive": "CHOPPER1.LEV",
+   "archives": 3,
+   "size": 1908,
+   "sha256": "ac9651bd9bbb42b98983876588d126d74ab7fc2c50f1969a420f4ecdfc38bac3",
+   "head": "06 01 00 00 3A 00 00 00 17 00 00 00 00 00 00 00 34 00 00 00 50 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "8 of 62 corners without a usable normal, on 4 of 25 polygons"
+  },
+  {
+   "file": "CHEVRONS.3DW",
+   "archive": "RUF1.LEV",
+   "archives": 6,
+   "size": 1908,
+   "sha256": "3931d4fb691ac728ea2f37b8cd585bdc938e10766d0793a5dcc6b707cf7e1691",
+   "head": "06 01 00 00 3A 00 00 00 17 00 00 00 00 00 00 00 34 00 00 00 50 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "8 of 62 corners without a usable normal, on 4 of 25 polygons"
+  },
+  {
+   "file": "CHEVRONS.3DW",
+   "archive": "DIRT1.LEV",
+   "archives": 2,
+   "size": 1932,
+   "sha256": "ec916a2c62b6731b6ab77d1c527e1402f7c51c4f6746f248bf8a8bc9ac47978f",
+   "head": "06 01 00 00 3A 00 00 00 17 00 00 00 00 00 00 00 34 00 00 00 50 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "8 of 62 corners without a usable normal, on 4 of 25 polygons"
+  },
+  {
+   "file": "CHPOST.3DW",
+   "archive": "WATER3.LEV",
+   "archives": 1,
+   "size": 1808,
+   "sha256": "328bd7adbd78761939eb00783fd3c7f3bf38b6c902f89872984f7d4e3f7d1ba8",
+   "head": "3C 01 00 00 11 00 00 00 0C 00 00 00 00 00 00 00 34 00 00 00 60 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "8 of 20 corners without a usable normal, on 4 of 14 polygons"
+  },
+  {
+   "file": "CHTREE.3DW",
+   "archive": "RIG3.LEV",
+   "archives": 2,
+   "size": 3292,
+   "sha256": "e2d6803be27bf52f52ddbcaefa9d21c29be3df05898fe8a18c4574fde33df181",
+   "head": "BF 04 00 00 41 00 00 00 50 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "1 of 65 corners without a usable normal, on 8 of 80 polygons"
+  },
+  {
+   "file": "CHTREE.3DW",
+   "archive": "CHOPPER1.LEV",
+   "archives": 2,
+   "size": 3292,
+   "sha256": "6756bf2dbf1e98527fc7e6933b8f3df80d26d7aabafef3f32c4023bf5d78adc9",
+   "head": "BF 04 00 00 41 00 00 00 50 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "1 of 65 corners without a usable normal, on 8 of 80 polygons"
+  },
+  {
+   "file": "CLOUD2.3DW",
+   "archive": "WATER2.LEV",
+   "archives": 2,
+   "size": 324,
+   "sha256": "95966b64a74b9b88e954745b52ad35e6e5cad3496c3d5dcedd88a3a6437e831a",
+   "head": "CF 01 00 00 04 00 00 00 02 00 00 00 00 00 00 00 2C 00 00 00 44 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "4 of 4 corners without a usable normal, on 2 of 2 polygons"
+  },
+  {
+   "file": "CLOUDS.3DW",
+   "archive": "CHOPPER1.LEV",
+   "archives": 2,
+   "size": 484,
+   "sha256": "eb401857377036acfead7f6016db0f63ab88cac48e48b05d5316f60aab2f9568",
+   "head": "60 08 00 00 04 00 00 00 02 00 00 00 00 00 00 00 2C 00 00 00 44 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "4 of 4 corners without a usable normal, on 2 of 2 polygons"
+  },
+  {
+   "file": "CLOUDSLO.3DW",
+   "archive": "CHOPPER1.LEV",
+   "archives": 2,
+   "size": 484,
+   "sha256": "86d81c07f6d6d5b7c28081139d4b5f48a27f08f146902d5e3f7d7b3c9aa7e472",
+   "head": "75 06 00 00 04 00 00 00 02 00 00 00 00 00 00 00 2C 00 00 00 44 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "4 of 4 corners without a usable normal, on 2 of 2 polygons"
+  },
+  {
+   "file": "CRANE.3DW",
+   "archive": "CITY1.LEV",
+   "archives": 1,
+   "size": 4620,
+   "sha256": "ab41d0dd04c24601fcad46674600a2759ffacc64866f2af104d4013ff8425c7a",
+   "head": "2A 02 00 00 5D 00 00 00 47 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "12 of 68 corners without a usable normal, on 29 of 71 polygons"
+  },
+  {
+   "file": "CRYSTAL.3DW",
+   "archive": "MOON1.LEV",
+   "archives": 1,
+   "size": 1060,
+   "sha256": "291321b555e7f1c0e240ae0544ac354c1fb9eef561a1a65b25854f1e78485b0d",
+   "head": "03 01 00 00 13 00 00 00 19 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "3 of 15 corners without a usable normal, on 23 of 25 polygons"
+  },
+  {
+   "file": "CRYSTAL2.3DW",
+   "archive": "MOON1.LEV",
+   "archives": 1,
+   "size": 1060,
+   "sha256": "dbad513748ffd5a0294c2eb6c81040d2463eab948a02ba19e5fbf1809f853430",
+   "head": "81 00 00 00 13 00 00 00 19 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "3 of 15 corners without a usable normal, on 23 of 25 polygons"
+  },
+  {
+   "file": "DIR1.3DW",
+   "archive": "CITY1.LEV",
+   "archives": 4,
+   "size": 1048,
+   "sha256": "0d3508c32b5e25ffaa3892287aa2fabf264c2a7c6f6269484ad2194ab06bce48",
+   "head": "12 01 00 00 08 00 00 00 0C 00 00 00 00 00 00 00 34 00 00 00 38 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "16 of 16 corners without a usable normal, on 24 of 24 polygons"
+  },
+  {
+   "file": "DIR1.3DW",
+   "archive": "CHOPPER1.LEV",
+   "archives": 6,
+   "size": 1272,
+   "sha256": "d1a400433c0c1b58fdbc0605c6d1fca2f37c86826facdba02470cfaa000a9a9d",
+   "head": "12 01 00 00 10 00 00 00 10 00 00 00 00 00 00 00 34 00 00 00 38 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "8 of 24 corners without a usable normal, on 12 of 28 polygons"
+  },
+  {
+   "file": "DIR2.3DW",
+   "archive": "CITY1.LEV",
+   "archives": 3,
+   "size": 1048,
+   "sha256": "ace89e86af2ff36fc820809be17e9fe21c2dcdff395347a81eebdb6c5b3d9040",
+   "head": "77 01 00 00 08 00 00 00 0C 00 00 00 00 00 00 00 34 00 00 00 38 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "16 of 16 corners without a usable normal, on 24 of 24 polygons"
+  },
+  {
+   "file": "FENCE.3DW",
+   "archive": "CITY1.LEV",
+   "archives": 7,
+   "size": 4240,
+   "sha256": "a41126a813d90c8f3ee4911cd31d74374da0c87b2030311d25c56f03d325b39d",
+   "head": "11 01 00 00 38 00 00 00 1F 00 00 00 00 00 00 00 54 00 00 00 58 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "16 of 96 corners without a usable normal, on 8 of 54 polygons"
+  },
+  {
+   "file": "FENCE.3DW",
+   "archive": "CHOPPER1.LEV",
+   "archives": 9,
+   "size": 4212,
+   "sha256": "26d7d84e1ccf2cc00a74b5c684014ccfaae642de092306b736973415b03a2273",
+   "head": "11 01 00 00 38 00 00 00 1F 00 00 00 00 00 00 00 54 00 00 00 58 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "16 of 96 corners without a usable normal, on 8 of 54 polygons"
+  },
+  {
+   "file": "FLAG.3DW",
+   "archive": "CHOPPER1.LEV",
+   "archives": 10,
+   "size": 4280,
+   "sha256": "4e2e865e4f39c07695e52d3f1e3483e17f4643d67356bc9bb93c1a21f90db231",
+   "head": "B9 01 00 00 40 00 00 00 65 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "56 of 64 corners without a usable normal, on 96 of 101 polygons"
+  },
+  {
+   "file": "FLAG.3DW",
+   "archive": "DIRT1.LEV",
+   "archives": 3,
+   "size": 6448,
+   "sha256": "685e01e2a02a01e593f42266932053667de8aaa52c98051a9c395490a7b0a0ea",
+   "head": "B9 01 00 00 40 00 00 00 65 00 00 00 00 00 00 00 34 00 00 00 38 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "88 of 96 corners without a usable normal, on 144 of 149 polygons"
+  },
+  {
+   "file": "FLAG2.3DW",
+   "archive": "CHOPPER1.LEV",
+   "archives": 1,
+   "size": 4280,
+   "sha256": "19187143ca103d50c69c517ba3690107f774b74dc7a5fa5fd6cfdd7fba69a547",
+   "head": "C6 03 00 00 40 00 00 00 65 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "56 of 64 corners without a usable normal, on 96 of 101 polygons"
+  },
+  {
+   "file": "FONEBOX.3DW",
+   "archive": "DIRT2.LEV",
+   "archives": 1,
+   "size": 824,
+   "sha256": "4df6afddfa17fa1df5b87542e1c58d02fb9e372ef80d2d842093c9735da78289",
+   "head": "A8 00 00 00 09 00 00 00 0E 00 00 00 00 00 00 00 2C 00 00 00 48 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "8 of 9 corners without a usable normal, on 14 of 14 polygons"
+  },
+  {
+   "file": "FOOT_BR.3DW",
+   "archive": "CHOPPER1.LEV",
+   "archives": 1,
+   "size": 1732,
+   "sha256": "e5c02b26ea189fe77b1577750306b0129381daec639f7d30be72259449866c83",
+   "head": "25 05 00 00 1C 00 00 00 27 00 00 00 00 00 00 00 2C 00 00 00 44 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "2 of 28 corners without a usable normal, on 18 of 39 polygons"
+  },
+  {
+   "file": "GANTRY.3DW",
+   "archive": "TEST1.LEV",
+   "archives": 1,
+   "size": 8552,
+   "sha256": "d834c46ab9bbd7bb46eff03545df754830d84013e1bc7e14e0b35c2045ce90cc",
+   "head": "34 01 00 00 54 00 00 00 78 00 00 00 00 00 00 00 34 00 00 00 38 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "60 of 156 corners without a usable normal, on 108 of 192 polygons"
+  },
+  {
+   "file": "GRASS.3DW",
+   "archive": "DIRT1.LEV",
+   "archives": 2,
+   "size": 424,
+   "sha256": "29a7ae169f862ea9513ec106a87ce9c11587e16a74f041318034174a0dfaa064",
+   "head": "1E 01 00 00 04 00 00 00 04 00 00 00 00 00 00 00 2C 00 00 00 44 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "4 of 4 corners without a usable normal, on 4 of 4 polygons"
+  },
+  {
+   "file": "ICEBRIJ2.3DW",
+   "archive": "SNOW1.LEV",
+   "archives": 2,
+   "size": 1008,
+   "sha256": "987987d79d508f39a2d44436f8a0c09e67850e47924dc67e24515fd6a05ebe9b",
+   "head": "91 05 00 00 12 00 00 00 18 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "2 of 18 corners without a usable normal, on 6 of 24 polygons"
+  },
+  {
+   "file": "INDTREE.3DW",
+   "archive": "WATER2.LEV",
+   "archives": 1,
+   "size": 1516,
+   "sha256": "ef09eec3fd7a49c2b945acd7da1bcd3ed654020d4cf4cdf7be3555519f1eb1ce",
+   "head": "72 01 00 00 1B 00 00 00 24 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "1 of 27 corners without a usable normal, on 6 of 36 polygons"
+  },
+  {
+   "file": "JAPTREE.3DW",
+   "archive": "DIRT1.LEV",
+   "archives": 1,
+   "size": 9512,
+   "sha256": "3ca2b4660a569b37ecd36ad3e6675bddde85337e41799c3c171d18c881c0ffad",
+   "head": "21 01 00 00 3E 00 00 00 82 00 00 00 00 00 00 00 34 00 00 00 38 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "2 of 98 corners without a usable normal, on 8 of 248 polygons"
+  },
+  {
+   "file": "JETTY.3DW",
+   "archive": "WATER2.LEV",
+   "archives": 2,
+   "size": 5012,
+   "sha256": "26e9bf7f8e2835f5dd3ff6de330d0db65d1e906fceac3ce7a022208262b737e4",
+   "head": "3C 03 00 00 5F 00 00 00 22 00 00 00 00 00 00 00 3C 00 00 00 54 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "4 of 121 corners without a usable normal, on 2 of 65 polygons"
+  },
+  {
+   "file": "JOIN.3DW",
+   "archive": "CITY3.LEV",
+   "archives": 1,
+   "size": 224,
+   "sha256": "5cfe158318fafb80b37abb0a06ee8bd29b5682c2e8f030e1879a5a10e60b7921",
+   "head": "44 01 00 00 04 00 00 00 02 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "4 of 4 corners without a usable normal, on 2 of 2 polygons"
+  },
+  {
+   "file": "JOINL.3DW",
+   "archive": "CITY3.LEV",
+   "archives": 1,
+   "size": 224,
+   "sha256": "7896fa8f495154a0e7909431348b2a31a5fca55f7651bf767a9627667f48a672",
+   "head": "25 02 00 00 04 00 00 00 02 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "4 of 4 corners without a usable normal, on 2 of 2 polygons"
+  },
+  {
+   "file": "LONGBAR.3DW",
+   "archive": "RIG3.LEV",
+   "archives": 1,
+   "size": 2632,
+   "sha256": "4724baef9a78cca9a0f4db2428f3f2e17fc7551005856649a6671f5af6aa8ca6",
+   "head": "0D 01 00 00 28 00 00 00 18 00 00 00 00 00 00 00 3C 00 00 00 40 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "26 of 74 corners without a usable normal, on 24 of 46 polygons"
+  },
+  {
+   "file": "LUNAPOD.3DW",
+   "archive": "MOON3.LEV",
+   "archives": 1,
+   "size": 2172,
+   "sha256": "b1c81031c93d9cd305c050652385a020e9749a1de75bcd1bb02be1a6278d5a70",
+   "head": "85 04 00 00 25 00 00 00 34 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "14 of 37 corners without a usable normal, on 42 of 52 polygons"
+  },
+  {
+   "file": "MARSPLA3.3DW",
+   "archive": "MOON1.LEV",
+   "archives": 1,
+   "size": 5188,
+   "sha256": "9e07265b4dc064804f6c5ed097e85331e4181e16b7e92ecda895923689056b9e",
+   "head": "F4 02 00 00 58 00 00 00 74 00 00 00 00 00 00 00 34 00 00 00 38 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "21 of 88 corners without a usable normal, on 78 of 116 polygons"
+  },
+  {
+   "file": "MARSPLAT.3DW",
+   "archive": "MOON1.LEV",
+   "archives": 1,
+   "size": 2376,
+   "sha256": "4aed822b16507453072a3a4a73e6cb2a1620b7830140344f7ee807a114bcedfc",
+   "head": "C0 01 00 00 26 00 00 00 30 00 00 00 00 00 00 00 34 00 00 00 38 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "7 of 38 corners without a usable normal, on 18 of 48 polygons"
+  },
+  {
+   "file": "MOONPOLE.3DW",
+   "archive": "MOON1.LEV",
+   "archives": 3,
+   "size": 1320,
+   "sha256": "b40750061456a2331c8e25e15ed03432ad1e67c9057665d7a33935771d7919b8",
+   "head": "68 02 00 00 1C 00 00 00 18 00 00 00 00 00 00 00 34 00 00 00 38 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "1 of 25 corners without a usable normal, on 8 of 24 polygons"
+  },
+  {
+   "file": "MSIGN1.3DW",
+   "archive": "CITY1.LEV",
+   "archives": 4,
+   "size": 2680,
+   "sha256": "a5e71e1edb7f92418e9733ab1011d3dcc6ff1a4b6db027a71ef534f030e414a9",
+   "head": "39 01 00 00 1C 00 00 00 15 00 00 00 00 00 00 00 34 00 00 00 64 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "4 of 27 corners without a usable normal, on 2 of 23 polygons"
+  },
+  {
+   "file": "MSIGN2.3DW",
+   "archive": "CITY1.LEV",
+   "archives": 5,
+   "size": 2680,
+   "sha256": "c56db0219f98cae1e90c2a1b5fb43dced8731d1b71a6bdc7d4a89f8467f6f927",
+   "head": "39 01 00 00 1C 00 00 00 15 00 00 00 00 00 00 00 34 00 00 00 64 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "4 of 27 corners without a usable normal, on 2 of 23 polygons"
+  },
+  {
+   "file": "MSIGN3.3DW",
+   "archive": "CITY4.LEV",
+   "archives": 1,
+   "size": 684,
+   "sha256": "cbf70912840f0790e3768de7d0f94cb6caf1622eee4db23838a473a9b02f9261",
+   "head": "A7 00 00 00 0C 00 00 00 07 00 00 00 00 00 00 00 2C 00 00 00 44 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "4 of 12 corners without a usable normal, on 2 of 7 polygons"
+  },
+  {
+   "file": "MUDHUT.3DW",
+   "archive": "RIG1.LEV",
+   "archives": 1,
+   "size": 1808,
+   "sha256": "c027bc70d50b34737f87d8e664e8c5117d441042f97bb8a41ceef996e8dde30d",
+   "head": "95 01 00 00 2A 00 00 00 25 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "12 of 39 corners without a usable normal, on 24 of 37 polygons"
+  },
+  {
+   "file": "MWALL.3DW",
+   "archive": "MOON3.LEV",
+   "archives": 1,
+   "size": 2128,
+   "sha256": "51bc60256b037bcc3828759cfab334af592bdaba9d48bc6bd433ecd13066d4bb",
+   "head": "4D 01 00 00 38 00 00 00 2A 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "8 of 56 corners without a usable normal, on 10 of 42 polygons"
+  },
+  {
+   "file": "MWALL_L.3DW",
+   "archive": "MOON3.LEV",
+   "archives": 1,
+   "size": 2128,
+   "sha256": "a51ffcf74851747a6ebc06d1f8f1e293df0b13546cf07c0ed207ea88853543cb",
+   "head": "A3 01 00 00 38 00 00 00 2A 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "8 of 56 corners without a usable normal, on 10 of 42 polygons"
+  },
+  {
+   "file": "NEWBRIJ1.3DW",
+   "archive": "RUF3.LEV",
+   "archives": 1,
+   "size": 1020,
+   "sha256": "74a7b900eea5f58c78d2740300d8c4490b5064565e8ad2a0ad1842c354004085",
+   "head": "C6 07 00 00 0C 00 00 00 0C 00 00 00 00 00 00 00 34 00 00 00 50 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "8 of 12 corners without a usable normal, on 12 of 12 polygons"
+  },
+  {
+   "file": "NEWBRIJ2.3DW",
+   "archive": "RUF3.LEV",
+   "archives": 1,
+   "size": 960,
+   "sha256": "19567c91edd9a4b20a1713e2356ce86d478fee2b662d4e1496930fb67d89866f",
+   "head": "8D 03 00 00 0A 00 00 00 0D 00 00 00 00 00 00 00 2C 00 00 00 48 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "8 of 10 corners without a usable normal, on 13 of 13 polygons"
+  },
+  {
+   "file": "NODE.3DW",
+   "archive": "MOON1.LEV",
+   "archives": 1,
+   "size": 4572,
+   "sha256": "cd577515c5869516551a4c8744d64cfab587a845d7f3b0d24af1e2953d008e69",
+   "head": "1B 04 00 00 46 00 00 00 66 00 00 00 00 00 00 00 2C 00 00 00 44 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "16 of 69 corners without a usable normal, on 34 of 102 polygons"
+  },
+  {
+   "file": "PAGODA2.3DW",
+   "archive": "DIRT1.LEV",
+   "archives": 1,
+   "size": 2900,
+   "sha256": "80bec4256819a5ff639c780663c4b600d959947ffcf8d5e085ab6eea1114ccb2",
+   "head": "5C 03 00 00 30 00 00 00 27 00 00 00 00 00 00 00 34 00 00 00 4C 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "4 of 72 corners without a usable normal, on 2 of 57 polygons"
+  },
+  {
+   "file": "PALM.3DW",
+   "archive": "RUF2.LEV",
+   "archives": 1,
+   "size": 5928,
+   "sha256": "2e32c8498f053b3765147b2e460d90a7417f8d9b5ba0ae2503c278965466f53f",
+   "head": "4D 01 00 00 68 00 00 00 96 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "56 of 104 corners without a usable normal, on 72 of 150 polygons"
+  },
+  {
+   "file": "PALM_0.3DW",
+   "archive": "RUF2.LEV",
+   "archives": 1,
+   "size": 1700,
+   "sha256": "29299aa684e743bf5ea46b3ed75ce9baa7877ea591ba3e828b20921faffd2d19",
+   "head": "4D 01 00 00 27 00 00 00 26 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "19 of 39 corners without a usable normal, on 24 of 38 polygons"
+  },
+  {
+   "file": "PALM_0.3DW",
+   "archive": "CHOPPER3.LEV",
+   "archives": 3,
+   "size": 1700,
+   "sha256": "656448038d21c01f74a524a259455f8e65d8b39a2b49624ecf636efb0ddee604",
+   "head": "4D 01 00 00 27 00 00 00 26 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "19 of 39 corners without a usable normal, on 24 of 38 polygons"
+  },
+  {
+   "file": "PALM_1.3DW",
+   "archive": "RUF2.LEV",
+   "archives": 1,
+   "size": 1700,
+   "sha256": "1640cf3d49e2aff01389b752f0d7b29b1691327faa0f08014174e695b6787f05",
+   "head": "F9 00 00 00 27 00 00 00 26 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "19 of 39 corners without a usable normal, on 24 of 38 polygons"
+  },
+  {
+   "file": "PALM_1.3DW",
+   "archive": "CHOPPER3.LEV",
+   "archives": 3,
+   "size": 1700,
+   "sha256": "420698e9822bd89998906f1bec657621a6cd095a5e79a7528a727c625b76e1ca",
+   "head": "F9 00 00 00 27 00 00 00 26 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "19 of 39 corners without a usable normal, on 24 of 38 polygons"
+  },
+  {
+   "file": "PALM_2.3DW",
+   "archive": "RUF2.LEV",
+   "archives": 1,
+   "size": 1700,
+   "sha256": "9ce1b93fe874183e59afdb6b99a67cb8b17dfe6a1473e39a116ea609c8e24b2c",
+   "head": "2F 01 00 00 27 00 00 00 26 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "19 of 39 corners without a usable normal, on 24 of 38 polygons"
+  },
+  {
+   "file": "PALM_2.3DW",
+   "archive": "CHOPPER3.LEV",
+   "archives": 3,
+   "size": 1700,
+   "sha256": "a0026325ef6fc77d829b628d235caf7956c5ed30c2f72e3e22740f4982e9ab96",
+   "head": "2F 01 00 00 27 00 00 00 26 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "19 of 39 corners without a usable normal, on 24 of 38 polygons"
+  },
+  {
+   "file": "PINE.3DW",
+   "archive": "DIRT2.LEV",
+   "archives": 1,
+   "size": 5384,
+   "sha256": "6147b6ddd8dd0feff2d59fa776b3f013a3fc4a485da0a869b8464e321bfe71bc",
+   "head": "45 02 00 00 1E 00 00 00 AC 00 00 00 00 00 00 00 2C 00 00 00 48 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "1 of 30 corners without a usable normal, on 36 of 172 polygons"
+  },
+  {
+   "file": "PINE.3DW",
+   "archive": "CITY3.LEV",
+   "archives": 1,
+   "size": 9348,
+   "sha256": "73d97230e6f3003851fb1b82dac6002f4435b68698ae398b02bdd86c1b9d87ba",
+   "head": "75 02 00 00 29 00 00 00 B0 00 00 00 00 00 00 00 3C 00 00 00 40 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "5 of 70 corners without a usable normal, on 204 of 288 polygons"
+  },
+  {
+   "file": "PINE_0.3DW",
+   "archive": "WATER1.LEV",
+   "archives": 1,
+   "size": 4084,
+   "sha256": "1a3944af3c1856ea2ab5f709e3c8d715897195a148c210d8d25e2c0c0ea9cec5",
+   "head": "75 02 00 00 29 00 00 00 44 00 00 00 00 00 00 00 3C 00 00 00 40 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "55 of 70 corners without a usable normal, on 100 of 108 polygons"
+  },
+  {
+   "file": "PINE_1.3DW",
+   "archive": "WATER1.LEV",
+   "archives": 1,
+   "size": 4084,
+   "sha256": "471cacef91e4496d615ad731290dc98c338593bd95cff999bda59a165c1d189b",
+   "head": "75 02 00 00 29 00 00 00 44 00 00 00 00 00 00 00 3C 00 00 00 40 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "55 of 70 corners without a usable normal, on 100 of 108 polygons"
+  },
+  {
+   "file": "PINE_2.3DW",
+   "archive": "WATER1.LEV",
+   "archives": 1,
+   "size": 4088,
+   "sha256": "4ab9ff374634488f78112b18eb6bcd68ce6a28e60db60c8af28fc21364f64412",
+   "head": "75 02 00 00 29 00 00 00 44 00 00 00 00 00 00 00 3C 00 00 00 40 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "55 of 70 corners without a usable normal, on 100 of 108 polygons"
+  },
+  {
+   "file": "PINE_3.3DW",
+   "archive": "WATER1.LEV",
+   "archives": 1,
+   "size": 4084,
+   "sha256": "51fddeb311525954c11235e660c9a2cd764a89f24751d448f5406a5a97d84808",
+   "head": "75 02 00 00 29 00 00 00 44 00 00 00 00 00 00 00 3C 00 00 00 40 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "55 of 70 corners without a usable normal, on 100 of 108 polygons"
+  },
+  {
+   "file": "PINE_BLU.3DW",
+   "archive": "DIRT2.LEV",
+   "archives": 1,
+   "size": 1928,
+   "sha256": "3913533a762dfa3f654a8854430e44cef7030f2991d82bce83ae2eccc3b31eba",
+   "head": "45 02 00 00 1E 00 00 00 34 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "1 of 30 corners without a usable normal, on 12 of 52 polygons"
+  },
+  {
+   "file": "PINE_BRO.3DW",
+   "archive": "CHOPPER1.LEV",
+   "archives": 2,
+   "size": 1928,
+   "sha256": "d82274e040bf813496069b2dea584be439dfadcc91a198393a613f192ec50692",
+   "head": "45 02 00 00 1E 00 00 00 34 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "1 of 30 corners without a usable normal, on 12 of 52 polygons"
+  },
+  {
+   "file": "PINE_GRN.3DW",
+   "archive": "CHOPPER1.LEV",
+   "archives": 5,
+   "size": 1928,
+   "sha256": "790bf9db80434fb1cf3ca3c04d0112092ead7f443316ce5b96cc74744eb1b793",
+   "head": "45 02 00 00 1E 00 00 00 34 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "1 of 30 corners without a usable normal, on 12 of 52 polygons"
+  },
+  {
+   "file": "PINE_YEL.3DW",
+   "archive": "CHOPPER1.LEV",
+   "archives": 3,
+   "size": 1928,
+   "sha256": "d26d203c0a1e5ac5c7fe6e477040afa352b541a436294c6a0faad2e8774ed7a1",
+   "head": "45 02 00 00 1E 00 00 00 34 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "1 of 30 corners without a usable normal, on 12 of 52 polygons"
+  },
+  {
+   "file": "PLANT.3DW",
+   "archive": "CHOPPER3.LEV",
+   "archives": 4,
+   "size": 2352,
+   "sha256": "55d530414c51c504e58277bf64aedcd434b3ad8d54582238359725866099df74",
+   "head": "C9 00 00 00 38 00 00 00 36 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "28 of 56 corners without a usable normal, on 36 of 54 polygons"
+  },
+  {
+   "file": "PLANT2.3DW",
+   "archive": "CHOPPER3.LEV",
+   "archives": 4,
+   "size": 2352,
+   "sha256": "47f274a7b0e1691642a9295378667c7e7de66b0af3afbcc996a27157fa8a7e84",
+   "head": "64 00 00 00 38 00 00 00 36 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "28 of 56 corners without a usable normal, on 36 of 54 polygons"
+  },
+  {
+   "file": "REEDS.3DW",
+   "archive": "WATER1.LEV",
+   "archives": 1,
+   "size": 432,
+   "sha256": "9e546d9d436943f00ad32696065986635125f01798d3dba0b9347011cbec319a",
+   "head": "28 00 00 00 0A 00 00 00 06 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "6 of 6 corners without a usable normal, on 6 of 6 polygons"
+  },
+  {
+   "file": "ROADSIGN.3DW",
+   "archive": "DIRT1.LEV",
+   "archives": 9,
+   "size": 4340,
+   "sha256": "86f423f8d0223073d84621b514103770575f5d7a5ca36530aac17828e46a6d22",
+   "head": "20 01 00 00 11 00 00 00 0C 00 00 00 00 00 00 00 3C 00 00 00 6C 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "12 of 24 corners without a usable normal, on 6 of 16 polygons"
+  },
+  {
+   "file": "ROADSIGN.3DW",
+   "archive": "CHOPPER1.LEV",
+   "archives": 1,
+   "size": 2312,
+   "sha256": "5caf8e72d41f9d18cae261a9b31cadd1c9612a36490bbadbfd4c9b96cd3abed5",
+   "head": "45 01 00 00 11 00 00 00 0C 00 00 00 00 00 00 00 2C 00 00 00 5C 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "4 of 16 corners without a usable normal, on 2 of 12 polygons"
+  },
+  {
+   "file": "ROCKET0.3DW",
+   "archive": "MOON3.LEV",
+   "archives": 1,
+   "size": 3532,
+   "sha256": "bedcd5505ff767fd2d185661937eabb188317262ef7a1a2981d9cdeeb6b27929",
+   "head": "7C 03 00 00 3F 00 00 00 58 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "20 of 62 corners without a usable normal, on 40 of 88 polygons"
+  },
+  {
+   "file": "ROCKET1.3DW",
+   "archive": "MOON3.LEV",
+   "archives": 1,
+   "size": 3492,
+   "sha256": "e96e239ce8e267982a9bddab07398effb1d59b4a3c34fc7966cd100a464672ad",
+   "head": "7C 03 00 00 3F 00 00 00 58 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "20 of 62 corners without a usable normal, on 40 of 88 polygons"
+  },
+  {
+   "file": "ROCKET2.3DW",
+   "archive": "MOON3.LEV",
+   "archives": 1,
+   "size": 3492,
+   "sha256": "fbdf937bb35778f310350e1336c5356c75a44f09542ae09f2ff6fbe8f91c85e2",
+   "head": "7C 03 00 00 3F 00 00 00 58 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "20 of 62 corners without a usable normal, on 40 of 88 polygons"
+  },
+  {
+   "file": "SHEEP.3DW",
+   "archive": "CITY4.LEV",
+   "archives": 2,
+   "size": 3628,
+   "sha256": "811ce840788516b19b26e7dca2ae986ac2510a82ca2900b11a49ed8105202e2c",
+   "head": "40 00 00 00 62 00 00 00 49 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "4 of 98 corners without a usable normal, on 4 of 73 polygons"
+  },
+  {
+   "file": "SIGN1.3DW",
+   "archive": "WATER1.LEV",
+   "archives": 3,
+   "size": 1212,
+   "sha256": "e38a9fc149dbae261d8565ea529897eed138da5687817bfffb8868c856aa586b",
+   "head": "B8 00 00 00 10 00 00 00 0B 00 00 00 00 00 00 00 3C 00 00 00 58 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "8 of 28 corners without a usable normal, on 4 of 16 polygons"
+  },
+  {
+   "file": "SIGNPOST.3DW",
+   "archive": "MOON1.LEV",
+   "archives": 2,
+   "size": 1540,
+   "sha256": "0cc2c90f225b09181adf99167fccc333fc7cb3c61c08db4e9c7b8a5ad2efeb81",
+   "head": "44 01 00 00 1D 00 00 00 1D 00 00 00 00 00 00 00 34 00 00 00 38 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "2 of 27 corners without a usable normal, on 4 of 29 polygons"
+  },
+  {
+   "file": "SLATS.3DW",
+   "archive": "CITY1.LEV",
+   "archives": 1,
+   "size": 1856,
+   "sha256": "4331b6b5af9033ad6206a793469b28d600128eb33de9340f4ffc2a86056c426c",
+   "head": "51 01 00 00 1C 00 00 00 12 00 00 00 00 00 00 00 3C 00 00 00 40 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "20 of 52 corners without a usable normal, on 14 of 28 polygons"
+  },
+  {
+   "file": "SPIRE.3DW",
+   "archive": "MOON1.LEV",
+   "archives": 1,
+   "size": 2208,
+   "sha256": "6298a6bcc24b7eb3834e3fa6ff031fd380f46175bc6ee92230ebccbf0d28dab8",
+   "head": "EA 05 00 00 3B 00 00 00 23 00 00 00 00 00 00 00 2C 00 00 00 44 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "1 of 57 corners without a usable normal, on 8 of 35 polygons"
+  },
+  {
+   "file": "START.3DW",
+   "archive": "CITY1.LEV",
+   "archives": 10,
+   "size": 484,
+   "sha256": "e16293f26d1b853b40d4eafeab68313b97c0417c0a9c15dbbaf6c56a6d1fd3ee",
+   "head": "96 03 00 00 04 00 00 00 02 00 00 00 00 00 00 00 2C 00 00 00 44 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "4 of 4 corners without a usable normal, on 2 of 2 polygons"
+  },
+  {
+   "file": "START.3DW",
+   "archive": "WATER1.LEV",
+   "archives": 3,
+   "size": 508,
+   "sha256": "9ccdcc732f5458be8a2c6d4bfd4dccd65b0d81b231133c3c17f616326ef0b2ea",
+   "head": "96 03 00 00 06 00 00 00 02 00 00 00 00 00 00 00 2C 00 00 00 44 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "4 of 4 corners without a usable normal, on 2 of 2 polygons"
+  },
+  {
+   "file": "START.3DW",
+   "archive": "SNOW1.LEV",
+   "archives": 3,
+   "size": 660,
+   "sha256": "35411aad5cbf8449fdbdff4ba25a4a03e077fe8dc6df3a66139e5203d8dcdf21",
+   "head": "96 03 00 00 06 00 00 00 06 00 00 00 00 00 00 00 2C 00 00 00 44 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "4 of 6 corners without a usable normal, on 6 of 6 polygons"
+  },
+  {
+   "file": "START.3DW",
+   "archive": "CHOPPER1.LEV",
+   "archives": 3,
+   "size": 492,
+   "sha256": "d92cebeb85e8c9cfbfb661d8adda2b8c9265cda2bd4dcc2c167f3bce6dec8bbb",
+   "head": "A2 03 00 00 04 00 00 00 04 00 00 00 00 00 00 00 2C 00 00 00 44 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "4 of 4 corners without a usable normal, on 4 of 4 polygons"
+  },
+  {
+   "file": "START2.3DW",
+   "archive": "RIG3.LEV",
+   "archives": 1,
+   "size": 484,
+   "sha256": "4a0f29f66c550f97b6bb2dd9f9cb67157285d05495aa794d915d0086c811d8e6",
+   "head": "09 02 00 00 04 00 00 00 02 00 00 00 00 00 00 00 2C 00 00 00 44 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "4 of 4 corners without a usable normal, on 2 of 2 polygons"
+  },
+  {
+   "file": "START2.3DW",
+   "archive": "RUF1.LEV",
+   "archives": 3,
+   "size": 484,
+   "sha256": "bc13bda784fc1c8aa31f71150eaa66c11582ea753339c9847b6a08a61c1b6659",
+   "head": "96 03 00 00 04 00 00 00 02 00 00 00 00 00 00 00 2C 00 00 00 44 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "4 of 4 corners without a usable normal, on 2 of 2 polygons"
+  },
+  {
+   "file": "STEPS.3DW",
+   "archive": "WATER2.LEV",
+   "archives": 1,
+   "size": 2112,
+   "sha256": "4b50ff99924e96ed944e8bbe980849f14b3ec072fe56ea86d1895b5c6d43fc29",
+   "head": "89 00 00 00 2C 00 00 00 2B 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "40 of 40 corners without a usable normal, on 43 of 43 polygons"
+  },
+  {
+   "file": "TOWER3.3DW",
+   "archive": "MOON1.LEV",
+   "archives": 1,
+   "size": 5032,
+   "sha256": "22c1f66b83ed31fd316bb38e5efb80c7ebe2b2616ec3a2f68c2718f6cc870bc9",
+   "head": "B5 04 00 00 56 00 00 00 74 00 00 00 00 00 00 00 34 00 00 00 38 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "16 of 85 corners without a usable normal, on 34 of 116 polygons"
+  },
+  {
+   "file": "TUBE.3DW",
+   "archive": "MOON1.LEV",
+   "archives": 1,
+   "size": 3388,
+   "sha256": "c6ca671702a710c45456c2aea1d33d27c1416e34a5890e4cf571ac30a3655f48",
+   "head": "1A 01 00 00 39 00 00 00 44 00 00 00 00 00 00 00 2C 00 00 00 44 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "44 of 48 corners without a usable normal, on 68 of 68 polygons"
+  },
+  {
+   "file": "VBRIDGE.3DW",
+   "archive": "MOON2.LEV",
+   "archives": 1,
+   "size": 1800,
+   "sha256": "2493d537e5d956f1a0e3fab1a5904d7f019b2d5a70da9d9e324061ae87ca3b2f",
+   "head": "23 02 00 00 28 00 00 00 27 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "20 of 39 corners without a usable normal, on 24 of 39 polygons"
+  },
+  {
+   "file": "VNODE.3DW",
+   "archive": "MOON2.LEV",
+   "archives": 1,
+   "size": 4444,
+   "sha256": "0f60266be9a0bdd5eb120f8309c9dc21f2c05b812c9dd7f3420025e3bcdd0b76",
+   "head": "1B 04 00 00 46 00 00 00 66 00 00 00 00 00 00 00 2C 00 00 00 44 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "16 of 69 corners without a usable normal, on 34 of 102 polygons"
+  },
+  {
+   "file": "VSIGNPOS.3DW",
+   "archive": "MOON2.LEV",
+   "archives": 1,
+   "size": 1460,
+   "sha256": "8d13363056b9ac934c89cce1abc7e624085bf5e36da2b6eb47fa1447f3364896",
+   "head": "44 01 00 00 1D 00 00 00 1B 00 00 00 00 00 00 00 34 00 00 00 38 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "2 of 27 corners without a usable normal, on 4 of 27 polygons"
+  },
+  {
+   "file": "VSPIRE.3DW",
+   "archive": "MOON2.LEV",
+   "archives": 1,
+   "size": 2196,
+   "sha256": "d8c9be93bae0e8515dbb9155462e3fd348dee3de8087902e15b7863f70ecb739",
+   "head": "EA 05 00 00 3A 00 00 00 23 00 00 00 00 00 00 00 2C 00 00 00 44 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "1 of 57 corners without a usable normal, on 8 of 35 polygons"
+  },
+  {
+   "file": "VTOWER3.3DW",
+   "archive": "MOON2.LEV",
+   "archives": 1,
+   "size": 4896,
+   "sha256": "b5918cdc2be29f41443915107a9653034590b944aec3fb275b1d967ede0f424b",
+   "head": "B5 04 00 00 56 00 00 00 74 00 00 00 00 00 00 00 34 00 00 00 38 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "16 of 85 corners without a usable normal, on 34 of 116 polygons"
+  },
+  {
+   "file": "VTUBE.3DW",
+   "archive": "MOON2.LEV",
+   "archives": 1,
+   "size": 3388,
+   "sha256": "d332e1b3835e85514df2815ae4caa30080281c8637458c0b045932d3d6ab92e4",
+   "head": "1A 01 00 00 39 00 00 00 44 00 00 00 00 00 00 00 2C 00 00 00 44 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "44 of 48 corners without a usable normal, on 68 of 68 polygons"
+  },
+  {
+   "file": "VWALL.3DW",
+   "archive": "MOON2.LEV",
+   "archives": 1,
+   "size": 2032,
+   "sha256": "5ae6f80bfcb267b4b59d83dc36edd56a48041a6e52117c60301a434e6daa128b",
+   "head": "4D 01 00 00 30 00 00 00 2A 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "16 of 48 corners without a usable normal, on 14 of 42 polygons"
+  },
+  {
+   "file": "VWALL_L.3DW",
+   "archive": "MOON2.LEV",
+   "archives": 1,
+   "size": 2032,
+   "sha256": "e06eff106652fad45babe584a69660d8f0e75431d1005ea74dfdf52000ccaec1",
+   "head": "A3 01 00 00 30 00 00 00 2A 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "16 of 48 corners without a usable normal, on 14 of 42 polygons"
+  },
+  {
+   "file": "WBUOY.3DW",
+   "archive": "WATER1.LEV",
+   "archives": 2,
+   "size": 2124,
+   "sha256": "602c62bb66f4e6b9362bd2e7334acc8c351ce7c326dca4c736a7374ce4fae092",
+   "head": "3E 00 00 00 1F 00 00 00 36 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "6 of 31 corners without a usable normal, on 6 of 54 polygons"
+  },
+  {
+   "file": "WOODBRIJ.3DW",
+   "archive": "RIG1.LEV",
+   "archives": 1,
+   "size": 496,
+   "sha256": "4cebb4f8d4f02c4295c9af8d75ea4c0027faa8b7f39793770becef9301e01294",
+   "head": "80 02 00 00 06 00 00 00 04 00 00 00 00 00 00 00 2C 00 00 00 48 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "6 of 6 corners without a usable normal, on 4 of 4 polygons"
+  },
+  {
+   "file": "W_PLANT.3DW",
+   "archive": "WATER1.LEV",
+   "archives": 1,
+   "size": 2352,
+   "sha256": "909d257e1e4a1f7d3917282d0b51729b61d920bb7381dc77e04b04871e1286e5",
+   "head": "84 00 00 00 38 00 00 00 36 00 00 00 00 00 00 00 2C 00 00 00 30 00 00 00 00 00 00 00 00 00 00 00",
+   "about": "28 of 56 corners without a usable normal, on 36 of 54 polygons"
   }
  ]
 }

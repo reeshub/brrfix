@@ -68,7 +68,7 @@
 #define IDC_GROUND_LIGHT 1334
 #define IDC_GROUND_SHADOWS 1335
 #define IDC_CONTRAST     1336  /* "Increase colour depth" (the Display tab's Enhanced contrast until 2026-12-01) */
-#define IDC_BILLBOARDS   1337  /* "Billboard face lighting" ([display] billboard_bases; "Plain billboard bases" until 2026-12-01) */
+#define IDC_FLAT_OBJECTS 1337  /* "Flat object face lighting" ([display] flat_objects; "Plain billboard bases" until 2026-12-01, "Billboard face lighting" until 2026-12-02) */
 
 /* Audio */
 #define IDC_PAGE_AUDIO   1400
@@ -168,6 +168,7 @@
 #define IDC_RESULTS_SCALE 2109
 #define IDC_MENU_NAV_LABEL 2110
 #define IDC_MENU_HIRES_LABEL 2111
+#define IDC_QUIET_INTROS 2112  /* [sound] quiet_intros (the director, 2026-12-02) */
 
 /* Updates */
 #define IDC_PAGE_UPDATES 1700

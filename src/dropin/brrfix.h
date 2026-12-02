@@ -75,7 +75,7 @@ struct brr_config {
     int stereo_pan;          /* [sound] stereo_pan: pans as a balance, not near hard left or right (sound.c) */
     int sound_channels;      /* [sound] channels: 8 (the game's), 16 or 32 (the default; sound.c) */
     int object_shading;      /* [display] object_shading: 0 game (smooth near, flat beyond 8 squares), 1 smooth, 2 flat */
-    int billboard_bases;     /* [display] billboard_bases: the billboards' bases dark grey, the boards lit by face (billboard.c) */
+    int flat_objects;        /* [display] flat_objects: flat objects lit by face, the billboards' bases dark grey (flatobj.c) */
     int texture_distance;    /* [display] texture_distance with max_draw_distance: 0 the slider's, else squares */
     int object_detail;       /* [display] object_detail: 0 original, 1 matched to the resolution, 2 highest */
     int fog;                 /* [display] fog: distance fog (fog.c) */
@@ -85,6 +85,7 @@ struct brr_config {
     int menu_animations;     /* [controller] menu_animations: 0 original (the selection still), 1 inverted */
     int menu_still_titles;   /* [controller] still_titles: menu headings held still in the navigation */
     int cd_volume;           /* [sound] cd_volume: the sound screen's CD volume, as in DOS (music.c) */
+    int quiet_intros;        /* [sound] quiet_intros: no menu sounds while a course's spoken introduction plays (sound.c) */
     int language;            /* [display] language: 1-7 (ENG, USA, FRE, GER, ITA, SPA, JAP) */
     int clock_original;      /* emulate the original 14 ms callback timer instead */
     uint32_t rate_milli;     /* ticks per 1000 s: 70000 = 70.0 Hz */
@@ -220,12 +221,12 @@ void brr_hook_demo_courses(void);          /* thunks.asm: site demo_courses */  
 /* patch.c */
 void brr_patch_all(void);
 void __cdecl brr_content_model(uint8_t *data);  /* content patches on a .3DW model as it loads */
-/* billboard.c: billboard face lighting */
-int brr_billboard_wanted(void);
-void brr_billboard_loaded(const uint8_t *data);    /* a model before model_link */
-void __cdecl brr_billboard_linked(uint8_t *data);  /* and after it */
-void __cdecl brr_billboard_nodes(void);            /* site display_list_call, before display_list_draw */
-void brr_billboard_report(void);
+/* flatobj.c: flat object face lighting */
+int brr_flat_wanted(void);
+void brr_flat_loaded(const uint8_t *data, const char *listed);  /* a model before model_link */
+void __cdecl brr_flat_linked(uint8_t *data);                    /* and after it */
+void __cdecl brr_flat_nodes(void);            /* site display_list_call, before display_list_draw */
+void brr_flat_report(void);
 void brr_hook_model_link(void);                  /* thunks.asm: site model_link_hook */
 void brr_sha256(const void *data, size_t size, uint8_t out[32]);
 extern uint32_t brr_orig_credit_lookup;
@@ -371,6 +372,8 @@ extern int brr_sound_debug_on;
 void __cdecl brr_sound_debug(const int32_t *frame);
 void brr_hook_ds_pan(void);                 /* thunks.asm: site ds_pan_curve */
 void brr_sound_setup(void);
+void brr_intro_tick(void);              /* sound.c: [sound] quiet_intros, each menu tick */
+int __cdecl brr_sound_play_allowed(const char *name);  /* site sound_play_entry */
 extern uint32_t brr_horizon_records, brr_horizon_records_culled, brr_horizon_objects, brr_horizon_objects_culled;
 extern int64_t brr_horizon_time, brr_horizon_frames, brr_horizon_draw_time;
 void __cdecl brr_horizon_drawn(void);
@@ -436,6 +439,7 @@ void brr_call_landscape_far_walk(void);     /* the walk's loop (0x41D618) on our
  * set_view (0x425F78) through brr_view_size, which enlarges the single-view 640x480 race view */
 uint32_t __cdecl brr_view_size(uint32_t width, uint32_t height);
 void brr_hook_set_view(void);
+void brr_hook_sound_play(void);   /* site sound_play_entry: [sound] quiet_intros */
 /* Split screen with the Modern renderer (render.c; sites split_resize, split_divider): the
  * two views as one picture, w x h, each view_h tall, the bottom one view_h rows down */
 int brr_split_picture(int *w, int *h, int *view_h);

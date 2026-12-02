@@ -55,7 +55,7 @@
    "choices": [{"value": "flat", "number": 2, "label": "Flat"}, {"value": "smooth", "number": 1, "label": "Smooth"},
                {"value": "game", "number": 0, "label": "Original (1996)"}], "other": 0,
    "launcher": {"control": "IDC_LIGHTING", "list": "lightings"}},
-  {"section": "display", "key": "billboard_bases", "type": "int", "default": 1, "launcher": {"control": "IDC_BILLBOARDS", "period": "0"}},
+  {"section": "display", "key": "flat_objects", "type": "int", "default": 1, "launcher": {"control": "IDC_FLAT_OBJECTS", "period": "0"}},
   {"section": "display", "key": "object_detail", "type": "choice", "default": "highest",
    "choices": [{"value": "highest", "number": 2, "label": "Highest"}, {"value": "matched", "number": 1, "label": "Matched"},
                {"value": "original", "number": 0, "label": "Original (1996)"}], "other": 1,
@@ -159,6 +159,7 @@
    "launcher": {"control": "IDC_CHANNELS", "list": "channel_counts", "period": "8", "custom": true,
                 "choices": [["8 (1996)", "8"], ["16", "16"], ["32", "32"]]}},
   {"section": "sound", "key": "cd_volume", "type": "int", "default": 1},
+  {"section": "sound", "key": "quiet_intros", "type": "int", "default": 1, "launcher": {"control": "IDC_QUIET_INTROS", "period": "0"}},
 
   {"section": "controller", "key": "enabled", "type": "int", "default": 1, "field": "controller", "launcher": {"control": "IDC_PAD"}},
   {"section": "controller", "key": "deadzone", "type": "int", "default": 15, "field": "pad_deadzone", "min": 0, "max": 60,

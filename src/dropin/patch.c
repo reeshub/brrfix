@@ -47,6 +47,7 @@ struct content_info {
     const char *name; uint8_t fix; const char *file; uint32_t size; const char *sha256;
     uint32_t offset, length; const uint8_t *original, *replacement;
 };
+struct flat_info { const char *file; uint32_t size; const char *sha256; const uint8_t *head; };
 #include "sites.h"
 
 static void hash_hex(const void *data, size_t size, char out[65])
@@ -175,6 +176,31 @@ static void bytes_hex(const uint8_t *data, size_t size, char *out)
  * A file may have several (STATUE.3DW five, FLAMES.3DW fifteen): each is checked against the file
  * as loaded, and only then are they made. */
 #define CONTENT_COUNT (sizeof CONTENT / sizeof CONTENT[0])
+#define FLAT_COUNT (sizeof FLAT / sizeof FLAT[0])
+
+/* A flat object's file name (data/dropin-patches.json, flat_objects; flatobj.c), or NULL: the
+ * model's first 32 bytes first (cheap), then its size and SHA-256, as the game's file has them */
+static const char *flat_listed(const uint8_t *data)
+{
+    char hex[65];
+    uint32_t hashed = 0;
+    size_t i;
+    if (!readable((uint32_t)data, 32))
+        return NULL;
+    for (i = 0; i < FLAT_COUNT; i++) {
+        const struct flat_info *f = &FLAT[i];
+        if (!f->size || memcmp(data, f->head, 32) != 0 || !readable((uint32_t)data, f->size))
+            continue;
+        if (hashed != f->size) {
+            hash_hex(data, f->size, hex);
+            hashed = f->size;
+        }
+        if (strcmp(hex, f->sha256) == 0)
+            return f->file;
+    }
+    return NULL;
+}
+
 void __cdecl brr_content_model(uint8_t *data)
 {
     static uint8_t logged[CONTENT_COUNT];
@@ -182,7 +208,7 @@ void __cdecl brr_content_model(uint8_t *data)
     char hex[65];
     uint32_t hashed = 0;  /* the size the hash in hex is of (0: none yet) */
     size_t i, first = CONTENT_COUNT, count = 0;
-    brr_billboard_loaded(data);
+    brr_flat_loaded(data, brr_flat_wanted() ? flat_listed(data) : NULL);
     for (i = 0; i < CONTENT_COUNT; i++) {
         const struct content_info *c = &CONTENT[i];
         apply[i] = 0;

@@ -115,6 +115,7 @@ static void (*const MENU_AFTER[])(void) = {
     nav_after_tick,             /* menunav.c: its answers, before the screen's tick reads them */
     brr_sound_cd_action,        /* music.c: the sound screen's CD volume, which Windows' tick doesn't take */
     brr_pause_tick,             /* pause.c: a race's pause and END RACE? */
+    brr_intro_tick,             /* sound.c: menu sounds held back while a course's introduction plays */
 };
 
 /* Always: keys.c hides the number keys from the menus (the director, 2026-12-01) */

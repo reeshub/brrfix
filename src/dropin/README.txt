@@ -224,6 +224,11 @@ with every truck's engine heard instead of 3 ([sound] channels). The 1996
 experience, and so Windows 95, 98 and ME, keeps the game's 8: there each sound
 playing at once costs a 1990s PC some speed.
 
+With commentary on, a track's screen plays a spoken introduction from the CD.
+With the Modern experience the menus' sound effects wait while it plays, and
+any already playing fade out ("Suppress menu sound FX when track intro is
+playing", Menus tab; [sound] quiet_intros).
+
 Display and scaling
 -------------------
 Two renderers, chosen with the launcher's experiences ([display] renderer in
@@ -238,9 +243,10 @@ the Original renderer; ours are to come). In full
 colour (32 bits) the sky is a smooth gradient instead of the game's 16 flat
 bands, and lit surfaces (buildings, trees, vehicles, tunnel walls) are shaded
 smoothly instead of a palette shade at a time ([display] full_colour,
-smooth_sky, smooth_shading). The trackside billboards' grey bases are one dark
-grey instead of a gradient, and the billboards lit by face ("Billboard face
-lighting", [display] billboard_bases). The race dashboard (map, place, nitro, laps,
+smooth_sky, smooth_shading). Flat objects drawn from both sides (billboards,
+fences, signs, flags, banners, leaves) are lit by face instead of showing
+gradients, and the billboards' grey bases are one dark grey ("Flat object face
+lighting", [display] flat_objects). The race dashboard (map, place, nitro, laps,
 damage, messages) is the game's 320x200 art, drawn by the game on layers of
 its own and enlarged by whole numbers into the race picture's corners
 ([display] hud=lowres; hud=game gives the game's own, as before; "4:3 HUD

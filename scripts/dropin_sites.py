@@ -15,6 +15,8 @@ replaced and goes on in the game after them (they must be ones that can run anyw
 jumps or calls, which objdump checks where it's installed).
 Content patches ("content") correct the game's own files as they load: a file (and its archive),
 its size and SHA-256, and the bytes at an offset before (original) and after (replacement).
+Flat objects ("flat_objects", made by model-check --write-flat) are the scenery models lit by face
+([display] flat_objects, flatobj.c): each model's file, size, SHA-256 and first 32 bytes.
 Writes into work/build/dropin/:
   fixes.h           the patch groups (fix), FIX_<name>, for features.c and patch.c
   sites.h           the sites, their original bytes, and site_bytes(): each site's new bytes
@@ -61,6 +63,14 @@ def check(doc, read, game_file=None):
         if (len(data) != entry["size"] or hashlib.sha256(data).hexdigest() != entry["sha256"]
                 or data[offset:offset + len(original)] != original):
             raise SiteError(f"content {entry['name']}: {entry['archive']}'s {entry['file']} isn't as "
+                            f"data/dropin-patches.json describes it")
+    for entry in doc.get("flat_objects", []):
+        data = game_file(entry["archive"], entry["file"]) if game_file else None
+        if data is None:
+            continue
+        if (len(data) != entry["size"] or hashlib.sha256(data).hexdigest() != entry["sha256"]
+                or data[:32] != bytes.fromhex(entry["head"])):
+            raise SiteError(f"flat object {entry['file']}: {entry['archive']}'s copy isn't as "
                             f"data/dropin-patches.json describes it")
     for site in doc["sites"]:
         address = int(site["address"], 16)
@@ -200,6 +210,13 @@ def render_c(doc, fixes, built):
                      f'(const uint8_t *)"{c_bytes(before)}", (const uint8_t *)"{c_bytes(after)}"}},')
     if not doc.get("content"):
         sites.append('    {"", 0, "", 0, "", 0, 0, NULL, NULL}')
+    sites += ["};", "", "/* the flat objects lit by face (flatobj.c): file, size, SHA-256, first 32 bytes */",
+              "static const struct flat_info FLAT[] = {"]
+    for entry in doc.get("flat_objects", []):
+        sites.append(f'    {{"{entry["file"]}", {entry["size"]}u, "{entry["sha256"]}", '
+                     f'(const uint8_t *)"{c_bytes(bytes.fromhex(entry["head"]))}"}},')
+    if not doc.get("flat_objects"):
+        sites.append('    {"", 0, "", NULL}')
     sites += ["};", "",
               "/* The new bytes for site i into out; 0 if a value is out of its range (nothing is then patched). */",
               "static int site_bytes(size_t i, uint8_t *out)", "{", "    long v = 0;", "    switch (i) {"]
