@@ -344,9 +344,9 @@ void brr_hook_menu_object(void);           /* thunks.asm: sites menu_models_* */
 int __cdecl brr_menu3d_prepare(void);     /* menu3d.c, from it */
 void __cdecl brr_menu3d_high_begin(void);
 void __cdecl brr_menu3d_high_end(void);
-void brr_menu3d_layout(int sx, int sy);   /* menu3d.c, from render.c's compose */
+void brr_menu3d_layout(int cw, int sy);   /* menu3d.c, from render.c's compose */
 int brr_menu3d_compose_begin(const uint8_t *pic, int replaying);
-void brr_menu3d_rows(uint32_t *out, int out_pitch, int y0, int y1, int lx, int ly, int sx, int sy,
+void brr_menu3d_rows(uint32_t *out, int out_pitch, int y0, int y1, int lx, int ly, int cw, int sy,
                      const uint32_t *colours, int (*bg)(int x, int y));
 int brr_menu_background_at(int mx, int my);  /* render.c */
 extern uint32_t brr_menu3d_frame;

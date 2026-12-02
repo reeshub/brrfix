@@ -105,7 +105,7 @@ Choices marked **(1996)** are the game's own, as it was in 1996.
   cnc-ddraw draws, the largest that fits in 85% of your screen, sized so the
   races at Full and Half are enlarged by whole numbers: 4:3 (1216x912 on a
   1080p screen), or with Native widescreen about your screen's shape and a
-  multiple of 200 rows tall, so the menus are whole numbers too (1408x800);
+  multiple of 200 rows tall, so the menus fill its height (1408x800);
   press **Alt+Enter** to switch it to full screen and back. With the 1996 experience, the game's own 1996 window, with its menu bar
   (About, Modes, Language), as on a Windows 95 desktop, at the game's own size.
 
@@ -165,9 +165,8 @@ On a screen wider than 4:3 (16:10 like the Steam Deck, 16:9, or wider), races
 are drawn at your screen's own shape, and a window has that shape too: 1280x800 on the Steam
 Deck, 960x540 on a 1080p screen at Half. The game sees as much from top to
 bottom as in 4:3 and more at the sides; nothing is stretched, and the dashboard
-stays in the corners. The menus stay 4:3, enlarged by whole numbers in the
-middle of a picture of your screen's shape, which cnc-ddraw enlarges to fill
-the screen's height, with their backgrounds across the whole screen
+stays in the corners. The menus stay 4:3, in the middle of a picture of your
+screen's shape, which cnc-ddraw enlarges to fill the screen's height, with their backgrounds across the whole screen
 (Widescreen menu backgrounds, Menus tab) or black bars at the sides. What was
 4:3 in 1996 is drawn at a 1996 monitor's shape inside the wide picture: the
 menus' pixels a little taller than wide, and the races with the game's own 20%
@@ -188,11 +187,15 @@ Ticking it sets Scaling aspect (below) to Square, which it needs; unticking it
 sets 4:3, so the menus have the 1996 monitor's shape too (you can still change
 that).
 
-The menus are always enlarged by whole numbers, as large as fits. Where your
-screen's height isn't a multiple of 200 (1080, 1440), that leaves a band above
-and below the menu (40 rows at 1080p); with Widescreen menu backgrounds (Menus
-tab) each menu's background picture fills it, as it fills the sides, so the
-picture is exact and fills the screen.
+The menus are as tall as whole numbers allow (each of their 200 rows 4 of the
+screen's at 800 and 900 rows, 5 at 1080) and exactly as wide as a 1996 monitor
+showed them, so the text and pictures have their 1996 shape: at 900 rows each
+menu pixel is 3 or 4 screen pixels wide, as the 4:3 shape needs 3 and a third.
+The race-choosing globe's screen is the exception: its pixels are square, so the
+globe is round. Where your screen's height isn't a multiple of 200 (1080,
+1440), that leaves a band above and below the menu (40 rows at 1080p); with
+Widescreen menu backgrounds (Menus tab) each menu's background picture fills
+it, as it fills the sides, so the picture fills the screen.
 
 ### Frame rate
 

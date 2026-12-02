@@ -831,7 +831,7 @@ static int wide_screen(void)
  * area, so that races at Full and Half are enlarged by whole numbers (the director, 2026-12-01:
  * the game first): 4:3, a multiple of 32 wide (1216x912 at 1080p); or with wide (native
  * widescreen) the screen's shape, as near as a multiple of 32 wide allows, and a multiple of 200
- * tall, so the menus are whole numbers too (1408x800 at 1080p). A window_scale of 1 to 8 in
+ * tall, so the menus fill its height in whole rows (1408x800 at 1080p). A window_scale of 1 to 8 in
  * BRRFIX.INI (set by hand; the launcher no longer offers it) is that multiple of 640x480. */
 static void modern_window_size(int wide, int *w, int *h)
 {
