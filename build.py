@@ -13,7 +13,9 @@ GAME_FOLDER is your own copy of Big Red Racing, patched to v2.25: the Game folde
 WINRACE.EXE and RACING.EXE and take the launcher's icon from WINRACE.EXE; nothing of the
 game goes into what they make (the packaging checks every file). They also download three
 open-source parts, pinned and checked by SHA-256: dr_flac and stb_vorbis (compiled into
-PATCH.DLL) and cnc-ddraw (in the launcher's zip). See BUILDING.md.
+PATCH.DLL) and cnc-ddraw (in the launcher's zip). PATCHNT.DLL is built with MinGW-w64's
+i686 GCC, which must be on PATH as i686-w64-mingw32-gcc (Fedora: mingw32-gcc; Debian and
+Ubuntu: gcc-mingw-w64-i686; macOS: Homebrew's mingw-w64). See BUILDING.md.
 """
 
 import hashlib
@@ -33,7 +35,7 @@ WATCOM_SHA256 = "89e90b7544cf3ea4a38124ec4c104a5027f31101405d7115c3f833daa465bb4
 WATCOM = ROOT / "tools" / "open-watcom" / "2026-11-01"
 GAME = ROOT / "work" / "game"
 CHECKED = ["WINRACE.EXE", "RACING.EXE", "TIMER.DLL"]
-STEPS = [("dropin_build", "Big Red Launcher: PATCH.DLL, DPLAY.DLL and Big Red Racing.exe"),
+STEPS = [("dropin_build", "Big Red Launcher: PATCH.DLL, PATCHNT.DLL, DPLAY.DLL and Big Red Racing.exe"),
          ("brrpatch_build", "BRRPATCH.EXE, the DOS patcher"),
          ("dropin_package", "the Big Red Launcher zip"),
          ("dos_package", "the DOS patch zip")]
