@@ -193,11 +193,30 @@ int brr_renderer_decide(int cnc_ddraw)
 }
 
 /* ---- the layout: a picture enlarged by whole numbers, centred ---- */
-struct layout { int sx, sy, x, y; };
+/* sx x sy: the enlargement; cw: the enlarged picture's width in final pixels, w x sx, except for
+ * the widescreen menus at 4:3 (fit), whose columns aren't a whole number each */
+struct layout { int sx, sy, x, y, cw; };
+
+/* Where picture column x (of w) starts in the enlarged picture, and which picture column an
+ * enlarged picture's column o shows: each other's inverse, nearest pixel (x * sx and o / sx
+ * when whole) */
+static int col_start(const struct layout *l, int w, int x)
+{
+    return (x * l->cw + w - 1) / w;
+}
+
+static int col_of(const struct layout *l, int w, int o)
+{
+    return o * w / l->cw;
+}
 
 /* All the game's pictures were made for a 4:3 screen: 640x480 has square pixels, 320x200
  * pixels 1.2 times taller than wide. With aspect=4:3: as many rows as fit, then the whole
- * number across nearest that shape; with square: the same whole number both ways. */
+ * number across nearest that shape; with square: the same whole number both ways. The
+ * widescreen menus (320x200 at 4:3) take whole rows and exactly the 1996 shape across (the
+ * director, 2026-12-02: the nearest whole number, 3 x 4 at 800 and 900 rows, left them 10%
+ * too narrow, 4 x 5 at 1080 4%): each menu pixel 3 or 4 final columns at 900 rows, the 320
+ * columns 1067 wide, nearest pixel. */
 static int menu_square;  /* widescreen: the globe screen's menu picture with square pixels */
 
 static void fit(int w, int h, int out_w, int out_h, struct layout *l)
@@ -208,6 +227,22 @@ static void fit(int w, int h, int out_w, int out_h, struct layout *l)
     sy = out_h / h;
     if (sy < 1)
         sy = 1;
+    if (aspect43 && w == MENU_W && h == MENU_H) {
+        int cw = (sy * h * 8 + 3) / 6;  /* sy * h * 4 / 3, rounded */
+        while (cw > out_w && sy > 1) {
+            sy--;
+            cw = (sy * h * 8 + 3) / 6;
+        }
+        if (cw > out_w)
+            cw = out_w;
+        l->cw = cw;
+        l->sx = (cw + w - 1) / w;
+        l->sy = sy;
+        l->x = (out_w - cw) / 2;
+        l->y = (out_h - sy * h) / 2;
+        if (l->y < 0) l->y = 0;
+        return;
+    }
     if (aspect43)  /* sx / sy = 4h / 3w, rounded to the nearest */
         sx = (sy * 8 * h + 3 * w) / (6 * w);
     else
@@ -226,6 +261,7 @@ static void fit(int w, int h, int out_w, int out_h, struct layout *l)
     }
     l->sx = sx;
     l->sy = sy;
+    l->cw = sx * w;
     l->x = (out_w - sx * w) / 2;
     l->y = (out_h - sy * h) / 2;
     if (l->x < 0) l->x = 0;
@@ -272,19 +308,24 @@ static void log_layout(int w, int h, int out_w, int out_h, const struct layout *
         return;
     seen[count].w = w; seen[count].h = h; seen[count].out_w = out_w; seen[count].out_h = out_h;
     count++;
-    brr_log("render: %dx%d picture enlarged %dx%d to %dx%d, at %d,%d in the %dx%d final picture", w, h, l->sx,
-            l->sy, w * l->sx, h * l->sy, l->x, l->y, out_w, out_h);
+    if (l->cw != l->sx * w)
+        brr_log("render: %dx%d picture enlarged to %dx%d (each pixel %d.%02d x %d final pixels, the 1996 4:3 shape), "
+                "at %d,%d in the %dx%d final picture", w, h, l->cw, h * l->sy, l->cw / w, l->cw * 100 / w % 100,
+                l->sy, l->x, l->y, out_w, out_h);
+    else
+        brr_log("render: %dx%d picture enlarged %dx%d to %dx%d, at %d,%d in the %dx%d final picture", w, h, l->sx,
+                l->sy, w * l->sx, h * l->sy, l->x, l->y, out_w, out_h);
 }
 
-/* Compose the final picture: the game's picture enlarged by whole numbers, centred, on black. */
+/* Compose the final picture: the game's picture enlarged as laid out (fit), centred, on black. */
 static void compose(const uint8_t *in, int w, int h, int in_pitch, uint8_t *out, int out_w, int out_h,
                     int out_pitch, const struct layout *l)
 {
-    int y, row = 0, cols = w, rows = h;
-    int left = l->x, width = w * l->sx;
+    int y, row = 0, cols = w, rows = h, whole = l->cw == l->sx * w;
+    int left = l->x, width = l->cw;
     if (left + width > out_w) {  /* never more than fits (smaller than the picture: cropped) */
-        cols = (out_w - left) / l->sx;
-        width = cols * l->sx;
+        cols = col_of(l, w, out_w - left);
+        width = col_start(l, w, cols);
     }
     if (l->y + rows * l->sy > out_h)
         rows = (out_h - l->y) / l->sy;
@@ -302,13 +343,19 @@ static void compose(const uint8_t *in, int w, int h, int in_pitch, uint8_t *out,
             uint8_t *q = o + left;
             int x, k;
             memset(o, 0, (size_t)left);
-            if (l->sx == 1)
+            if (l->sx == 1 && whole)
                 memcpy(q, p, (size_t)cols);
-            else
+            else if (whole)
                 for (x = 0; x < cols; x++) {
                     uint8_t v = p[x];
                     for (k = 0; k < l->sx; k++)
                         *q++ = v;
+                }
+            else
+                for (x = 0, k = 0; x < cols; x++) {
+                    int end = col_start(l, w, x + 1);
+                    for (; k < end; k++)
+                        q[k] = p[x];
                 }
             memset(o + left + width, 0, (size_t)(out_w - left - width));
         }
@@ -452,14 +499,14 @@ static int widen_prepare(const uint8_t *pic, int pitch, int out_w, int out_h, in
     static int logged;
     double kx;
     int i, n = 0, same = 0, x;
-    if (!bg_valid || out_w > RENDER_LIMIT_W || out_w <= MENU_W * l->sx || MENU_SCREEN == 0x12)
+    if (!bg_valid || out_w > RENDER_LIMIT_W || out_w <= l->cw || MENU_SCREEN == 0x12)
         return 0;  /* 0x12: the end video, which reads its chunks into the background's buffer */
     for (i = 0; i < MENU_W * MENU_H; i += 97, n++)  /* this picture is drawn on this background? */
         same += pic[(i / MENU_W) * pitch + i % MENU_W] == bg_copy[i];
     if (same * 5 < n)
         return 0;
     kx = (double)out_w / MENU_W;
-    widen.ky = kx * l->sy / l->sx;
+    widen.ky = kx * l->sy * MENU_W / l->cw;  /* the menu's pixel shape */
     widen.top = background_top(out_h / widen.ky);
     if (!logged++)
         brr_log("menu: widescreen backgrounds: %s widened %.2f x %.2f to %dx%d, rows from %.1f shown", bg_name, kx,
@@ -467,7 +514,7 @@ static int widen_prepare(const uint8_t *pic, int pitch, int out_w, int out_h, in
     for (x = 0; x < out_w; x++) {
         int sxp = (int)((x + 0.5) / kx);
         widen.source_x[x] = (int16_t)(sxp > MENU_W - 1 ? MENU_W - 1 : sxp);
-        widen.menu_x[x] = (int16_t)(x >= l->x && x < l->x + MENU_W * l->sx ? (x - l->x) / l->sx : -1);
+        widen.menu_x[x] = (int16_t)(x >= l->x && x < l->x + l->cw ? col_of(l, MENU_W, x - l->x) : -1);
     }
     widen.pic = pic;
     widen.pitch = pitch;
@@ -559,8 +606,8 @@ static int splash_palette_ok(void)
 /* The splash in widescreen into out (32-bit with colours, else 8-bit); 0 when the 1996 picture,
  * as laid out (l), is as wide or wider, so it's kept. A 320x180 version is drawn at square
  * pixels, filling the picture; a version 200 rows tall (the director's, 2026-11-27) at the
- * menus' own pixel shape (l: their whole-number enlargement, so 1.2 times taller than wide
- * where the menus are), as tall as the picture (by whole numbers where its height is a
+ * menus' own pixel shape (l: their enlargement, 1.2 times taller than wide), as tall as the
+ * picture (by whole numbers where its height is a
  * multiple of 200; nearest pixel otherwise, as the widened backgrounds), centred and cropped at
  * the sides as the screen's shape needs */
 static int draw_splash_wide(void *out, int out_w, int out_h, int out_pitch, const struct layout *l,
@@ -573,7 +620,7 @@ static int draw_splash_wide(void *out, int out_w, int out_h, int out_pitch, cons
         return 0;
     if (menu_shape) {  /* the menus' pixel shape, as tall as the picture (the menu may be less: 1080 rows) */
         dh = out_h;
-        dw = (int)((long)SPLASH_WIDE_W * l->sx * out_h / (MENU_H * l->sy));
+        dw = (int)((double)SPLASH_WIDE_W * l->cw * out_h / ((double)MENU_W * MENU_H * l->sy));
     } else if ((long)out_w * SPLASH_WIDE_H <= (long)out_h * SPLASH_WIDE_W) {
         dw = out_w;
         dh = out_w * SPLASH_WIDE_H / SPLASH_WIDE_W;
@@ -581,13 +628,13 @@ static int draw_splash_wide(void *out, int out_w, int out_h, int out_pitch, cons
         dh = out_h;
         dw = out_h * SPLASH_WIDE_W / SPLASH_WIDE_H;
     }
-    if (dw <= MENU_W * l->sx || out_w <= MENU_W * l->sx || dh < SPLASH_WIDE_H || !splash_palette_ok())
+    if (dw <= l->cw || out_w <= l->cw || dh < SPLASH_WIDE_H || !splash_palette_ok())
         return 0;
     x0 = (out_w - dw) / 2;  /* below 0: cropped at both sides */
     y0 = menu_shape ? 0 : (out_h - dh) / 2;
     if (!logged++)
         brr_log("splash: the widescreen version, %dx%d drawn %dx%d at %d,%d in %dx%d (the 1996 one %dx%d)%s",
-                SPLASH_WIDE_W, SPLASH_WIDE_H, dw, dh, x0, y0, out_w, out_h, MENU_W * l->sx, MENU_H * l->sy,
+                SPLASH_WIDE_W, SPLASH_WIDE_H, dw, dh, x0, y0, out_w, out_h, l->cw, MENU_H * l->sy,
                 menu_shape ? ", at the menus' pixel shape" : ", at square pixels");
     for (x = 0; x < out_w; x++) {  /* -1: outside it */
         int at = x - x0;
@@ -809,10 +856,10 @@ static void compose32_rows(const struct compose_job *j, int y0, int y1)
     const uint8_t *in = j->in;
     uint32_t *out = j->out;
     int y, cols = j->w, rows = j->h, view = -1, marked = 0, out_w = j->out_w, in_pitch = j->in_pitch;
-    int left = l->x, width = j->w * l->sx;
+    int left = l->x, width = l->cw, whole = l->cw == j->w * l->sx;
     if (left + width > out_w) {
-        cols = (out_w - left) / l->sx;
-        width = cols * l->sx;
+        cols = col_of(l, j->w, out_w - left);
+        width = col_start(l, j->w, cols);
     }
     if (l->y + rows * l->sy > j->out_h)
         rows = (j->out_h - l->y) / l->sy;
@@ -833,9 +880,9 @@ static void compose32_rows(const struct compose_job *j, int y0, int y1)
         } else {
             const uint8_t *p = in + (size_t)row * (size_t)in_pitch;
             const uint16_t *side = brr_shade_row(j->origin + (size_t)row * (size_t)in_pitch, cols);
-            uint32_t *q = o + left;
+            uint32_t *q;
             size_t at = (size_t)row * (size_t)in_pitch;  /* the fog's buffers are laid out as the picture */
-            int x, k, fog_lo = 0, fog_hi = 0, fog_row;
+            int x, k, fog_lo = 0, fog_hi = 0, fog_row, a = 0, b;  /* picture column x: final columns a to b - 1 */
             if (j->fog) {  /* the fogged rows of the view this row is in (split screen: two views) */
                 for (k = 0; k < 2; k++)
                     if (row >= j->fog_view.y0[k] && row < j->fog_view.y1[k]) {
@@ -846,18 +893,20 @@ static void compose32_rows(const struct compose_job *j, int y0, int y1)
             fog_row = fog_hi > fog_lo;
             if (j->fog && view >= 0) {  /* the sky behind each pixel: its first final pixel's */
                 fog_s = brr_sky_s(view, left, y);
-                fog_ds = brr_sky_ds(view) * l->sx;
+                fog_ds = brr_sky_ds(view);
             }
             fill32(o, 0, left);
-            for (x = 0; x < cols; x++, q += l->sx) {
+            for (x = 0; x < cols; x++, a = b) {
                 uint8_t v = p[x];
+                b = whole ? a + l->sx : col_start(l, j->w, x + 1);
+                q = o + left + a;
                 if (v == SKY_MARKER && marked) {  /* a run of sky at once: the same colours as pixel by pixel */
                     int run = 1;
                     while (x + run < cols && p[x + run] == SKY_MARKER)
                         run++;
-                    brr_sky_span(q, left + x * l->sx, y, run * l->sx, view);
+                    b = whole ? a + run * l->sx : col_start(l, j->w, x + run);
+                    brr_sky_span(q, left + a, y, b - a, view);
                     x += run - 1;
-                    q += (run - 1) * l->sx;
                 } else {
                     uint32_t c = j->palette[v];
                     if (side && (side[x] & 0xFF) && (side[x] >> 8) == v && v != 255
@@ -884,10 +933,10 @@ static void compose32_rows(const struct compose_job *j, int y0, int y1)
                                 : lit(c, f->light[from]);
                         t = f->fog_on && w < 65536 ? f->table[w] : 0;
                         if (t)
-                            c = blend256(c, view >= 0 ? brr_sky_lut(view, fog_s + fog_ds * x) : j->fog_colour,
+                            c = blend256(c, view >= 0 ? brr_sky_lut(view, fog_s + fog_ds * a) : j->fog_colour,
                                          t + (t >> 7));
                     }
-                    for (k = 0; k < l->sx; k++)
+                    for (k = 0; k < b - a; k++)
                         q[k] = c;
                 }
             }
@@ -923,7 +972,7 @@ static void __cdecl compose_band(void *ctx, int band, int bands)
     if (j->widen)
         widen_rows(j->out, y0, y1);
     if (j->menu3d)
-        brr_menu3d_rows(j->out, j->out_pitch, y0, y1, j->l.x, j->l.y, j->l.sx, j->l.sy, j->palette,
+        brr_menu3d_rows(j->out, j->out_pitch, y0, y1, j->l.x, j->l.y, j->l.cw, j->l.sy, j->palette,
                         j->widen ? widen_index : NULL);
     if (j->hud)
         brr_hud_rows(j->out, y0, y1);
@@ -1116,7 +1165,7 @@ int brr_render_compose32(uint32_t *out, int out_w, int out_h, int out_pitch)
     job.widen = job.picture && wide_menus(w, h)
              && widen_prepare(pixels, pitch, out_w, out_h, out_pitch, &l, colours);
     if (!replaying && w == MENU_W && h == MENU_H)
-        brr_menu3d_layout(l.sx, l.sy);
+        brr_menu3d_layout(l.cw, l.sy);
     job.menu3d = brr_menu3d_compose_begin(origin, replaying) && job.picture && w == MENU_W && h == MENU_H;
     /* the race HUD (hud.c) on top; a fade's steps keep the HUD the picture was shown with */
     hud_began = brr_qpc();
@@ -1908,7 +1957,7 @@ uint32_t __cdecl brr_menu_mouse(void)
         if (final_w > 0 && final_h > 0) {
             struct layout l;
             fit(MENU_W, MENU_H, final_w, final_h, &l);
-            x = x >= l.x ? (x - l.x) / l.sx : -1;
+            x = x >= l.x ? col_of(&l, MENU_W, x - l.x) : -1;
             y = y >= l.y ? (y - l.y) / l.sy : -1;
         }
         if (x < 0) x = 0;
