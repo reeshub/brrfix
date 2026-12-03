@@ -335,8 +335,8 @@ name, so A accepts it. Each player's controls (keyboard, controller or auto)
 are the launcher's Input tab's Player 1 and Player 2 ([controller]
 player1 and player2), whichever device runs the menus; the game's Options,
 Joysticks can still change them. In split screen, player 2's controller (on
-JS2) also works on player 2's turn to choose a character or a vehicle, and
-answers END RACE?. Keys for keyboards without a numeric keypad
+JS2) takes over on player 2's turn to choose a character or a vehicle (player
+1's is ignored until it ends), and answers END RACE?. Keys for keyboards without a numeric keypad
 ("Modern TKL keyboard mappings", Modern experience, on by default; [controller]
 player1_tkl and player2_tkl): player 1 the arrow keys, Space for nitro and Tab
 to respot; player 2 W, S, A, D, Ctrl for nitro and Alt to respot (left or right

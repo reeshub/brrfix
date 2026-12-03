@@ -822,6 +822,9 @@ Button 1 (A on a pad) is nitro, as it always was, and button 2 (B) now respots
 your vehicle, as your respot key (right Ctrl, unless you changed it) does; in
 1996 button 2 did nothing in a race. It works for each player on their own
 joystick (JS1, JS2 or the pedals' JS1), and the respot key still works too.
+A press of button 2 that starts while the race is paused, such as the one
+that answers END RACE? with "carry on", doesn't respot, even if you're still
+holding it when the race carries on.
 
 **Pausing and ending a race**
 
@@ -923,8 +926,9 @@ whichever device runs the menus (the game's Options, Joysticks can still
 change them).
 
 In a split-screen game, player 1 runs the menus, but when it's player 2's turn
-to choose a character and colour, or a vehicle, player 2's controller works
-there too (when player 2 is on joystick 2).
+to choose a character and colour, or a vehicle, player 2's controller takes
+over (when player 2 is on joystick 2): player 1's controller is ignored until
+player 2 chooses OK or backs out.
 
 With Auto, moving the mouse brings back the pointer and hands the menus to the
 mouse (other keys do what they always did and leave the controller in charge),
