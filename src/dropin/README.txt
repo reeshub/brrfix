@@ -250,7 +250,7 @@ bands, and lit surfaces (buildings, trees, vehicles, tunnel walls) are shaded
 smoothly instead of a palette shade at a time ([display] full_colour,
 smooth_sky, smooth_shading). Flat objects drawn from both sides (billboards,
 fences, signs, flags, banners, leaves) are lit by face instead of showing
-gradients, and the billboards' grey bases are one dark grey ("Flat object face
+gradients, the billboards' grey bases among them ("Flat object face
 lighting", [display] flat_objects). The race dashboard (map, place, nitro, laps,
 damage, messages) is the game's 320x200 art, drawn by the game on layers of
 its own and enlarged by whole numbers into the race picture's corners
@@ -335,7 +335,9 @@ keeps the keys, Esc or B leaves without them. The name screen starts with your l
 name, so A accepts it. Each player's controls (keyboard, controller or auto)
 are the launcher's Input tab's Player 1 and Player 2 ([controller]
 player1 and player2), whichever device runs the menus; the game's Options,
-Joysticks can still change them. Keys for keyboards without a numeric keypad
+Joysticks can still change them. In split screen, player 2's controller (on
+JS2) also works on player 2's turn to choose a character or a vehicle, and
+answers END RACE?. Keys for keyboards without a numeric keypad
 ("Modern TKL keyboard mappings", Modern experience, on by default; [controller]
 player1_tkl and player2_tkl): player 1 the arrow keys, Space for nitro and Tab
 to respot; player 2 W, S, A, D, Ctrl for nitro and Alt to respot (left or right

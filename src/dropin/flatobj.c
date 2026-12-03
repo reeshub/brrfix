@@ -24,13 +24,13 @@
  * in the greys 46 and 45 (faces 1 and 2, on corners 0, 1, 4 and 5) and the picture (face 3, on
  * 2, 3, 4 and 5). Every corner belongs to a front and a back face. Lit by face the panel is a
  * light grey where it faces the sun and a dark grey (its own colour, light level 0: there is no
- * ambient light) where it doesn't; the director chose the dark grey throughout.
+ * ambient light) where it doesn't. From 2026-12-01 its faces had no normal, so the dark grey
+ * throughout; since 2026-12-03 (the director: "too dark - use the later lighting fix that we came
+ * up with for the other flat-faced objects") they're lit by face like the rest.
  *
- * So, with the setting on:
- *  - the billboards' panel faces get no normal (zero, so light level 0, the model's own dark
- *    grey), just after model_link has worked the normals out (site model_link_hook; the models are
- *    recognised before it by their first three polygons, the same 96 bytes at +0xCC in all seven
- *    distinct copies and in no other model: model-check);
+ * So, with the setting on (the billboards recognised before model_link by their first three
+ * polygons, the same 96 bytes at +0xCC in all seven distinct copies and in no other model:
+ * model-check; listed or not, site model_link_hook keeps them):
  *  - a flat object (the billboards among them) is lit by face, as SNOW1's billboards already are
  *    (their class, 36, is the game's own "always lit by face", levels.md): just before the list is
  *    drawn (site display_list_call), its node goes from type 0 or 3 to the game's mode-1 types 4
@@ -96,9 +96,8 @@ void brr_flat_loaded(const uint8_t *data, const char *listed)
     }
 }
 
-/* Just after model_link (thunks.asm, brr_hook_model_link): a billboard's panel faces without a
- * normal, and the model kept as a flat object. Any other model at an address a flat object had
- * (a new level's cache) is forgotten. */
+/* Just after model_link (thunks.asm, brr_hook_model_link): the model kept as a flat object. Any
+ * other model at an address a flat object had (a new level's cache) is forgotten. */
 void __cdecl brr_flat_linked(uint8_t *data)
 {
     int i = known(data);
@@ -110,13 +109,6 @@ void __cdecl brr_flat_linked(uint8_t *data)
         return;
     }
     pending = NULL;
-    if (pending_billboard) {
-        uint8_t *block = data + 0x20 + *(const int32_t *)(data + 0x24);
-        uint8_t *normals = *(uint8_t **)(block + 8);  /* the face normals, 8 bytes each (light_level) */
-        if (!readable(normals + 8, 16))
-            return;
-        memset(normals + 8, 0, 16);  /* faces 1 and 2 */
-    }
     if (i < 0) {
         for (i = 0; i < MAX_MODELS && models[i]; i++)
             ;
@@ -128,8 +120,8 @@ void __cdecl brr_flat_linked(uint8_t *data)
     {
         static int logged;
         if (logged++ < 40)
-            brr_log("flat objects: %s at 0x%08lX lit by face%s", pending_name ? pending_name : "a billboard",
-                    (unsigned long)(uintptr_t)data, pending_billboard ? ", its base without a normal (dark grey)" : "");
+            brr_log("flat objects: %s at 0x%08lX lit by face", pending_name ? pending_name : "a billboard",
+                    (unsigned long)(uintptr_t)data);
     }
 }
 

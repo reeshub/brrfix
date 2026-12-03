@@ -61,6 +61,12 @@
 #define KEY_JS_B2       0x74
 #define KEY_JS_LEFT     0x77
 #define KEY_JS_RIGHT    0x78
+#define KEY_JS2_B1      0x75  /* joystick 2 (joystick_to_keys) */
+#define KEY_JS2_B2      0x76
+#define KEY_JS2_LEFT    0x7B
+#define KEY_JS2_RIGHT   0x7C
+#define PLAYER1_TYPE    (*(volatile uint8_t *)G_controls_player1_type)  /* 0 keys, 1 JS1, 2 JS2, 3-4 pedals */
+#define PLAYER2_TYPE    (*(volatile uint8_t *)G_controls_player2_type)
 /* IDirectSoundBuffer's methods, by vtable slot (dsound.h) */
 #define DS_GET_STATUS   9
 #define DS_PLAY         12
@@ -153,10 +159,14 @@ static void question_close(const char *how, int action, int *out)
     brr_log("quit: %s (tick %ld)", how, (long)*GAME_TICK_COUNT);
 }
 
-static int button1(const uint8_t *k) { return k[KEY_JS_B1] || k[KEY_RETURN] || k[KEY_PAD_ENTER]; }
-static int button2(const uint8_t *k) { return k[KEY_JS_B2] || k[KEY_ESC]; }
-static int go_left(const uint8_t *k) { return k[KEY_JS_LEFT] || k[0x4B] || k[0x6B]; }
-static int go_right(const uint8_t *k) { return k[KEY_JS_RIGHT] || k[0x4D] || k[0x6D]; }
+/* Joystick 2 answers too when a player is on it (split screen's player 2: the director, 2026-12-03,
+ * "Make it so that P2 can end the race or cancel the prompt by selecting "No" if they so wish,
+ * exactly the same as P1"); not otherwise, as the pedals' layouts use its axes */
+static int js2;
+static int button1(const uint8_t *k) { return k[KEY_JS_B1] || k[KEY_RETURN] || k[KEY_PAD_ENTER] || (js2 && k[KEY_JS2_B1]); }
+static int button2(const uint8_t *k) { return k[KEY_JS_B2] || k[KEY_ESC] || (js2 && k[KEY_JS2_B2]); }
+static int go_left(const uint8_t *k) { return k[KEY_JS_LEFT] || k[0x4B] || k[0x6B] || (js2 && k[KEY_JS2_LEFT]); }
+static int go_right(const uint8_t *k) { return k[KEY_JS_RIGHT] || k[0x4D] || k[0x6D] || (js2 && k[KEY_JS2_RIGHT]); }
 
 /* With the question up, this tick's inputs; returns the action for the race tick */
 static int question_tick(const uint8_t *keys)
@@ -248,6 +258,7 @@ void brr_pause_tick(void)
             brr_quit_open = 1;
             brr_quit_choice = 1;
             brr_quit_serial++;
+            js2 = PLAYER1_TYPE == 2 || PLAYER2_TYPE == 2;
             /* the inputs down now (Esc or Back among them) count when pressed again */
             held_b1 = button1(keys);
             held_b2 = button2(keys);

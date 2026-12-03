@@ -107,6 +107,7 @@ int brr_camera_hook_wanted(void)
 /* The menus' tick (site menu_hotspots_call: run_screen_frame's per-tick call of
  * menu_hotspots_tick, with the game's own routine between these) */
 static void (*const MENU_BEFORE[])(void) = {
+    brr_player2_menu_pad,       /* controller.c: split screen's player 2 choosing with their own pad */
     nav_before_tick,            /* menunav.c: the joystick and arrow keys' navigation, as the key table really is */
     brr_keys_before_tick,       /* keys.c: our keyboard hook, one action per key press, the key log */
 };
