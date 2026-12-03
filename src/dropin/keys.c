@@ -226,6 +226,11 @@ void brr_keys_before_tick(void)
     }
 }
 
+int brr_key_held(int k)
+{
+    return hook ? held[k & 0xFF] : -1;
+}
+
 /* Each tick, just after menu_hotspots_tick. */
 /* After menu_hotspots_tick (hooks.c): before the navigation's answers, the CD volume and the pause */
 void brr_keys_after_tick(void)

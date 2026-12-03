@@ -117,31 +117,33 @@ BEGIN
     LTEXT           "Sound &channels:", IDC_CHANNELS_LABEL, 180, 114, 56, 8
     COMBOBOX        IDC_CHANNELS, 238, 112, 50, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
 
-    /* Controller (on Windows 95, 98 and ME a note instead of the pad's settings: launcher.c,
-     * layout_controller) */
-    GROUPBOX        "Players", IDC_PLAYERS_GROUP, 12, 24, 300, 34
+    /* Input (the Controller tab until 2026-12-03; on Windows 95, 98 and ME a note instead of
+     * the pad's settings: launcher.c, settings_proc) */
+    GROUPBOX        "Players", IDC_PLAYERS_GROUP, 12, 24, 300, 48
     LTEXT           "Player &1:", IDC_PLAYER1_LABEL, 18, 38, 44, 8
     COMBOBOX        IDC_PLAYER1, 64, 36, 70, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
-    LTEXT           "Player &2:", IDC_PLAYER2_LABEL, 180, 38, 44, 8
-    COMBOBOX        IDC_PLAYER2, 226, 36, 70, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
-    GROUPBOX        "Controller", IDC_PAD_GROUP, 12, 62, 300, 76
-    AUTOCHECKBOX    "Modern &XInput controller support", IDC_PAD, 18, 74, 160, 10, WS_TABSTOP
-    PUSHBUTTON      "Configure...", IDC_JOYCPL, 256, 73, 50, 14, WS_TABSTOP
-    LTEXT           "&Deadzone:", IDC_PAD_L1, 18, 90, 70, 8
-    COMBOBOX        IDC_DEADZONE, 90, 88, 50, 90, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
-    LTEXT           "Sensiti&vity:", IDC_PAD_L2, 18, 104, 70, 8
-    COMBOBOX        IDC_SENSITIVITY, 90, 102, 50, 90, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
-    LTEXT           "Accelerate / &brake:", IDC_PAD_L3, 18, 118, 70, 8
-    COMBOBOX        IDC_LAYOUT, 90, 116, 80, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
-    GROUPBOX        "Vibration", IDC_VIB_GROUP, 12, 142, 300, 62
-    AUTOCHECKBOX    "Enable vehicle damage vibration", IDC_VIBRATION, 18, 154, 200, 10, WS_TABSTOP
-    AUTOCHECKBOX    "Enable nitro boost vibration", IDC_NITRO_RUMBLE, 18, 168, 200, 10, WS_TABSTOP
-    LTEXT           "Intensity:", IDC_INTENSITY_LABEL, 18, 184, 70, 8
-    COMBOBOX        IDC_INTENSITY, 90, 182, 50, 90, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
+    AUTOCHECKBOX    "Modern TKL keyboard mappings", IDC_PLAYER1_TKL, 180, 37, 126, 10, WS_TABSTOP
+    LTEXT           "Player &2:", IDC_PLAYER2_LABEL, 18, 52, 44, 8
+    COMBOBOX        IDC_PLAYER2, 64, 50, 70, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
+    AUTOCHECKBOX    "Modern TKL keyboard mappings", IDC_PLAYER2_TKL, 180, 51, 126, 10, WS_TABSTOP
+    GROUPBOX        "Controller", IDC_PAD_GROUP, 12, 76, 300, 76
+    AUTOCHECKBOX    "Modern &XInput controller support", IDC_PAD, 18, 88, 160, 10, WS_TABSTOP
+    PUSHBUTTON      "Configure...", IDC_JOYCPL, 256, 87, 50, 14, WS_TABSTOP
+    LTEXT           "&Deadzone:", IDC_PAD_L1, 18, 104, 70, 8
+    COMBOBOX        IDC_DEADZONE, 90, 102, 50, 90, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
+    LTEXT           "Sensiti&vity:", IDC_PAD_L2, 18, 118, 70, 8
+    COMBOBOX        IDC_SENSITIVITY, 90, 116, 50, 90, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
+    LTEXT           "Accelerate / &brake:", IDC_PAD_L3, 18, 132, 70, 8
+    COMBOBOX        IDC_LAYOUT, 90, 130, 80, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
+    GROUPBOX        "Vibration", IDC_VIB_GROUP, 12, 156, 300, 62
+    AUTOCHECKBOX    "Enable vehicle damage vibration", IDC_VIBRATION, 18, 168, 200, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Enable nitro boost vibration", IDC_NITRO_RUMBLE, 18, 182, 200, 10, WS_TABSTOP
+    LTEXT           "Intensity:", IDC_INTENSITY_LABEL, 18, 198, 70, 8
+    COMBOBOX        IDC_INTENSITY, 90, 196, 50, 90, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
     /* at the bottom of the tab (launcher.c, fit_window) */
-    LTEXT           "Big Red Launcher uses the free, open source SDL_GameControllerDB for button mappings on non-XInput controllers.", IDC_PADDB_NOTE, 18, 212, 196, 24
-    PUSHBUTTON      "SDL_GameControllerDB", IDC_PADDB, 222, 217, 84, 14, WS_TABSTOP
-    LTEXT           "Modern pads (XInput) need a newer version of Windows. Configure opens Windows' own joystick settings.", IDC_PAD_NOTE, 18, 74, 230, 24
+    LTEXT           "With thanks: the FOSS SDL_GameControllerDB project is used for mappings on non-XInput controllers", IDC_PADDB_NOTE, 18, 226, 196, 16
+    PUSHBUTTON      "SDL_GameControllerDB", IDC_PADDB, 222, 227, 84, 14, WS_TABSTOP
+    LTEXT           "Modern pads (XInput) need a newer version of Windows. Configure opens Windows' own joystick settings.", IDC_PAD_NOTE, 18, 88, 230, 24
 
     /* Menus (the Navigation group was the Controller tab's until 2026-11-26) */
     GROUPBOX        "Navigation", IDC_MENU_GROUP, 12, 24, 300, 62

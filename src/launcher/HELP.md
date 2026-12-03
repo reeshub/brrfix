@@ -11,7 +11,7 @@ after ticking "Skip this window next time", hold **Shift** while starting it,
 or start it with **-setup**.
 
 The settings are on nine tabs: General, Display, Renderer, Data, Audio,
-Controller, Menus and Advanced; the last, Updates, shows the version and where
+Input, Menus and Advanced; the last, Updates, shows the version and where
 new ones are. Click a tab, or use the arrow keys while the tabs are selected
 (as they are when the window opens). This file follows the same order. The
 window follows Windows' display scaling, so it stays sharp at 125% and more;
@@ -222,8 +222,7 @@ use cnc-ddraw)
 
 How cnc-ddraw enlarges the picture: the 1996 experience's in full screen, the
 Modern experience's in full screen and in its window. Each experience keeps
-its own choice: Square and Nearest for the Modern experience, Square and Sharp
-for the 1996 one.
+its own choice, Square and Nearest by default for both.
 
 Scaling aspect is the shape the picture is shown at:
 
@@ -239,10 +238,9 @@ With native widescreen the pictures already have the screen's shape, with the
 Scaling then offers that aspect's ways of enlarging, with the same names in
 each:
 
-- **Sharp** (the 1996 experience's default): as big as fits, kept sharp (very
-  slight halos at edges).
-- **Nearest** (the Modern experience's default): as big as fits, plain pixels;
-  some rows and columns are one screen pixel wider than others.
+- **Sharp:** as big as fits, kept sharp (very slight halos at edges).
+- **Nearest** (the default): as big as fits, plain pixels; some rows and
+  columns are one screen pixel wider than others.
 - **Smooth:** slightly blurred, as cnc-ddraw does by default.
 - **Integer** (Square only): the largest whole-number size that fits, with
   black borders. 4x on the Steam Deck, which fills its screen. At 640x480 a
@@ -275,7 +273,7 @@ the lap counter line up under the place with even gaps, and the messages
 (DAMAGE, FINAL LAP, WRONG WAY) are centred. While the race is paused, PAUSED
 shows in the middle of the screen, in the menus' own shimmering letters, at
 the dashboard's size, with the race darkened behind it (and the same for END
-RACE?: see Pausing and ending a race, under Controller).
+RACE?: see Pausing and ending a race, under Input).
 
 **HUD colour fix** (on by default)
 
@@ -721,7 +719,7 @@ isn't shown with it. That includes Windows 95, 98 and ME, which have only the
 1996 experience: there DirectSound mixes every sound playing at once on the
 processor, so on a 1990s PC more sounds would cost speed.
 
-## Controller
+## Input
 
 ### Players
 
@@ -735,6 +733,32 @@ enter your name, after your saved settings load, so you can still change them
 for that session in the game's Options, Joysticks. Until the launcher has
 saved them (an older settings file), player 1 uses the controller if one is
 connected.
+
+**Modern TKL keyboard mappings** (Modern experience; both ticked by default)
+
+The game's 1996 keys expect a numeric keypad, which most keyboards today
+don't have ("tenkeyless", or TKL). With these ticked, each player gets keys
+that every keyboard has:
+
+| | Player 1 | Player 2 |
+|---|---|---|
+| Accelerate | Up arrow | W |
+| Brake | Down arrow | S |
+| Left | Left arrow | A |
+| Right | Right arrow | D |
+| Nitro | Space | Ctrl |
+| Respot | Tab | Alt |
+
+Left and right Ctrl, and left and right Alt, both work (in 1996 each was a key
+of its own). Unticked, a player has the 1996 keys: player 1 the arrow keys,
+keypad 0 for nitro and right Ctrl to respot; player 2 Q (accelerate), A
+(brake), R (left), T (right), left Alt for nitro and left Ctrl to respot.
+
+They're set with each player's controls when you enter your name. Keys you've
+chosen yourself in the game's Options, Define Controls stay yours: only the
+1996 keys become the TKL ones (and back, if you untick the box). Two players
+on one keyboard are close together with these keys; if that doesn't suit you,
+change them in the game. The 1996 experience keeps the game's own keys.
 
 ### Controller
 
@@ -885,7 +909,7 @@ the menu appeared, however busy you were).
 
 The name screen starts with the last name you entered, so button 1 accepts it;
 if the game asks "Create new file?", button 1 is Y and button 2 is N. Each
-player's controls come from the Controller tab's Player 1 and Player 2,
+player's controls come from the Input tab's Player 1 and Player 2,
 whichever device runs the menus (the game's Options, Joysticks can still
 change them).
 
@@ -947,7 +971,9 @@ The multi-player screen's Network Play and Modem need DirectPlay's network and
 modem services, which today's Windows, Wine and Proton don't have. With the
 Modern experience, choosing either (with the mouse, its key or a controller)
 plays an error sound ("UI Error Pop") and stays on the screen; Split Screen
-works as ever. The 1996 experience leaves them as they were.
+works as ever. Its Players count (how many play a network game; split screen
+is always two) stays at 2: choosing it plays the same sound. The 1996
+experience leaves them all as they were.
 
 The last name is kept in BRRNAME.TXT in the Game folder, and the sounds ("UI
 Click Deep", "UI Click Soft" and "UI Error Pop" by SoundShelfStudio, from

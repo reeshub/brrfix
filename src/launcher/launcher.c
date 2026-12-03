@@ -97,7 +97,7 @@ static const struct preset {
     {1, "Integer", "integer", {"true", "true", "", SHADER_NEAREST, "0"}},
     {1, "Stretch", "stretch", {"false", "false", "", SHADER_NEAREST, "0"}}};
 #define PRESET_COUNT ((int)(sizeof presets / sizeof presets[0]))
-#define PRESET_ORIGINAL DEFAULT_DISPLAY_FULLSCREEN_SCALING /* the Original renderer's (director, 2026-11-17) */
+#define PRESET_ORIGINAL DEFAULT_DISPLAY_FULLSCREEN_SCALING /* the Original renderer's (Nearest: director, 2026-12-03) */
 #define PRESET_MODERN DEFAULT_DISPLAY_MODERN_SCALING      /* the Modern renderer's (Nearest: director, 2026-12-01) */
 #define PRESET_WINDOW "stretch"       /* the Original renderer's own window: no letterbox */
 static const struct choice aspects[] = {{"4:3", "4:3"}, {"Square", "square"}, {0, 0}};
@@ -215,7 +215,7 @@ static void enable(HWND dialog, int id, int on) { EnableWindow(GetDlgItem(dialog
  * resource.h numbers each tab's controls in its own hundred (tab_pages, in the tabs' order).
  * Every tab is there with either experience; Updates is always the last tab (the director,
  * 2026-11-25), with a "*" when a newer version is out. */
-static const char *const tab_names[] = {"General", "Display", "Renderer", "Data", "Audio", "Controller",
+static const char *const tab_names[] = {"General", "Display", "Renderer", "Data", "Audio", "Input",
                                         "Menus", "Advanced", "Updates"};
 static const int tab_pages[] = {IDC_PAGE_GENERAL, IDC_PAGE_DISPLAY, IDC_PAGE_RENDERER, IDC_PAGE_DATA,
                                 IDC_PAGE_AUDIO, IDC_PAGE_PAD, IDC_PAGE_MENUS, IDC_PAGE_ADVANCED, IDC_PAGE_UPDATES};
@@ -413,12 +413,14 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_PACE:
     case IDC_PACE_LABEL:
     case IDC_INTERP_CURVE:
+    case IDC_PLAYER1_TKL:
+    case IDC_PLAYER2_TKL:
         return !fresh;
     }
     return 0;
 }
 
-/* The controllers connected now, for the Controller tab's Player 1 and Player 2 (the director,
+/* The controllers connected now, for the Input tab's Player 1 and Player 2 (the director,
  * 2026-11-28: detected as the launcher opens): Windows' joysticks (every XInput pad is one
  * too), or failing those the XInput pads (Proton lists each pad twice there, so they're only
  * the fallback). Looked up at run time, so the imports stay Windows 95's. */
@@ -779,7 +781,7 @@ static void fit_window(HWND dialog)
 {
     static const int below[] = {IDC_SKIP, IDC_HELPFILE, IDOK, IDC_SAVE, IDCANCEL};
     HWND tabs = GetDlgItem(dialog, IDC_TABS), child;
-    RECT r, units = {TABS_X, TABS_Y, 0, 6}, work, credit = {0, 0, 0, 8 + 24};
+    RECT r, units = {TABS_X, TABS_Y, 0, 6}, work, credit = {0, 0, 0, 8 + 16};
     int lowest = 0, shift, i, origin_x, origin_y, top, pinned = shown_here(dialog, IDC_PADDB);
     layout_all(dialog);
     MapDialogRect(dialog, &units);
@@ -798,10 +800,10 @@ static void fit_window(HWND dialog)
     shift = r.bottom - (lowest + units.bottom);
     origin_x = r.left - units.left;
     origin_y = r.top - units.top;
-    /* the Controller tab's SDL_GameControllerDB credit and button at the foot of the tab (the
+    /* the Input tab's SDL_GameControllerDB credit and button at the foot of the tab (the
      * director, 2026-12-01), the credit's last line 6 units above the tabs' bottom */
     if (pinned) {
-        RECT note = {18, 0, 18 + 196, 24}, button = {222, 0, 222 + 84, 14};
+        RECT note = {18, 0, 18 + 196, 16}, button = {222, 0, 222 + 84, 14};
         int foot = r.bottom - shift - origin_y - units.bottom;
         MapDialogRect(dialog, &note);
         MapDialogRect(dialog, &button);
@@ -1167,6 +1169,10 @@ static const struct { int id; const char *text; } tips[] = {
                   "connected when the launcher opens; you can still change them in the game's Options, Joysticks."},
     {IDC_PLAYER2, "Player 2's controls in the game (split screen): Controller (joystick 2) or Keyboard. Set from the "
                   "controllers connected when the launcher opens; you can still change them in the game."},
+    {IDC_PLAYER1_TKL, "Player 1's keys for a keyboard without a numeric keypad: the arrow keys, Space for nitro, Tab "
+                      "to respot. Off: the 1996 keys (keypad 0 for nitro, right Ctrl to respot)."},
+    {IDC_PLAYER2_TKL, "Player 2's keys for a keyboard without a numeric keypad: W, S, A and D, Ctrl for nitro, Alt to "
+                      "respot (left or right). Off: the 1996 keys (Q, A, R, T, Alt for nitro, Ctrl to respot)."},
     {IDC_PADDB, "Opens github.com/mdqinc/SDL_GameControllerDB, the community's list of which button is which on "
                 "hundreds of pads, which the launcher uses for pads without XInput."},
     {IDC_LANGUAGE, "The game's language, as in its window's Language menu."},
@@ -1374,7 +1380,7 @@ static void load(HWND dialog, int defaults)
                     found = i;
         }
         preset_of[0] = found;
-        /* Square, Sharp: the Modern renderer's default (director, 2026-11-16) */
+        /* Square, Nearest: the Modern renderer's default (director, 2026-12-01) */
         preset_of[1] = preset_index(GET(f, "display", "modern_scaling", PRESET_MODERN), PRESET_MODERN);
         shown_fresh = -1;  /* update_enabled fills the boxes with the chosen renderer's */
     }
@@ -1733,7 +1739,7 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
                 hide_for_good(dialog, pad_controls[i]);
             /* the note in a group of two rows under Players (menu navigation, which works with a
              * 1996 joystick too, is on the Menus tab) */
-            place(dialog, IDC_PAD_GROUP, 12, 62, 300, 44);
+            place(dialog, IDC_PAD_GROUP, 12, 76, 300, 44);
         } else
             hide_for_good(dialog, IDC_PAD_NOTE);
         if (!vsync_shown())

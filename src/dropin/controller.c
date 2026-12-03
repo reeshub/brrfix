@@ -872,7 +872,7 @@ static void pads_before_joystick(void)
         check_vehicles();
 }
 
-/* [controller] player1, player2 (Big Red Launcher's Controller tab; the director, 2026-11-28):
+/* [controller] player1, player2 (Big Red Launcher's Input tab; the director, 2026-11-28):
  * each player's controls, set as the main menu follows the name screen, the player's config (its
  * saved controls among them) having just been loaded (name_entry_finish 0x409AF4,
  * name_entry_answer_new 0x409BC4), so the game's own controls menu can still change them for
@@ -890,6 +890,76 @@ static int any_joystick(void)
         if (joystick_read(i, JOY_RETURNALL, &info) == JOYERR_NOERROR)
             return 1;
     return 0;
+}
+
+/* [controller] player1_tkl, player2_tkl (the director, 2026-12-03; the Modern experience): keys
+ * for a keyboard without a numeric keypad ("tenkeyless"), set with each player's controls in
+ * place of the 1996 keys (the game's own, controls_player1/2: key-table indices for accelerate,
+ * brake, left, right, nitro, respot). Only a player whose keys are still the ones being replaced
+ * changes: keys chosen in the game's own menu (saved in the player's .CFG) are kept; off, or in
+ * the 1996 experience, the TKL keys go back to the 1996 ones. */
+static const uint8_t keys_1996[2][6] = {{0x68, 0x64, 0x6B, 0x6D, 0x52, 0x59},  /* arrows, keypad 0, right Ctrl */
+                                        {0x10, 0x1E, 0x13, 0x14, 0x38, 0x1D}}; /* Q A R T, left Alt, left Ctrl */
+static const uint8_t keys_tkl[2][6] = {{0x68, 0x64, 0x6B, 0x6D, 0x39, 0x0F},   /* arrows, Space, Tab */
+                                       {0x11, 0x1F, 0x1E, 0x20, 0x1D, 0x38}};  /* W S A D, Ctrl, Alt */
+
+static int tkl_on(int p)
+{
+    return brr_renderer_active && cfg.player_tkl[p];
+}
+
+static void tkl_keys(int p)
+{
+    volatile uint8_t *keys = PLAYER_KEYS(p);
+    int on = tkl_on(p), i;
+    const uint8_t *from = on ? keys_1996[p] : keys_tkl[p], *to = on ? keys_tkl[p] : keys_1996[p];
+    for (i = 0; i < 6; i++)
+        if (keys[i] != from[i]) {
+            if (on && memcmp((const void *)keys, keys_tkl[p], 6))
+                brr_log("controller: player %d's own keys kept (not the 1996 ones, so not the TKL keys)", p + 1);
+            return;
+        }
+    for (i = 0; i < 6; i++)
+        keys[i] = to[i];
+    brr_log("controller: player %d's keys: %s ([controller] player%d_tkl=%d%s)", p + 1,
+            on ? "the TKL keys" : "the 1996 keys again", p + 1, cfg.player_tkl[p],
+            brr_renderer_active ? "" : ", the 1996 experience");
+}
+
+/* In a race, a TKL player's Ctrl or Alt is either one, left or right (the game's key table has
+ * each on its own: left 0x1D and 0x38, right 0x59 and 0x5A), unless another control has the
+ * other one. Before joystick_to_keys and respot_buttons (which may hold a respot key down). */
+static void tkl_either_side(void)
+{
+    static const uint8_t sides[2][2] = {{0x1D, 0x59}, {0x38, 0x5A}};
+    static int noted[2];
+    uint8_t *table = *(uint8_t **)G_imp_KEY_pressed;
+    int s, p, c;
+    if (*SCREEN != 0x80 || brr_key_held(0) < 0)
+        return;
+    for (s = 0; s < 2; s++) {
+        int used = -1, tkl = 0, both = 0;
+        uint8_t down;
+        for (p = 0; p < 2; p++)
+            for (c = 0; c < 6; c++) {
+                int k = PLAYER_KEYS(p)[c];
+                if (k != sides[s][0] && k != sides[s][1])
+                    continue;
+                both |= used >= 0 && used != k;
+                used = k;
+                tkl |= tkl_on(p);
+            }
+        if (used < 0 || !tkl || both)
+            continue;
+        down = (uint8_t)(brr_key_held(sides[s][0]) | brr_key_held(sides[s][1]));
+        if (down && !table[used] && !noted[s]) {
+            noted[s] = 1;
+            brr_log("controller: the %s %s down: the game's %s %s too (TKL keys, tick %ld)",
+                    used == sides[s][0] ? "right" : "left", s ? "Alt" : "Ctrl",
+                    used == sides[s][0] ? "left" : "right", s ? "Alt" : "Ctrl", (long)*GAME_TICK_COUNT);
+        }
+        table[used] = down;
+    }
 }
 
 static void players_preset(void)
@@ -915,6 +985,7 @@ static void players_preset(void)
                         cfg.player_controls[p] == 1 ? "controller" : cfg.player_controls[p] == 0 ? "keyboard" : "auto",
                         PLAYER_TYPE(p));
             PLAYER_TYPE(p) = (uint8_t)type;
+            tkl_keys(p);
         }
     }
     last = now;
@@ -927,5 +998,6 @@ void __cdecl brr_before_joystick(void)
     if (cfg.debug_log_joysticks)
         log_joysticks();
     pads_before_joystick();
+    tkl_either_side();
     respot_buttons();
 }
