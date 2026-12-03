@@ -1097,7 +1097,7 @@ static const struct { int id; const char *text; } tips[] = {
     {IDC_GROUND_PERSP, "Ground textures drawn the same way at every distance: the game switched method 4 squares away, "
                        "so banks beside the road twitched as you came near."},
     {IDC_FLAT_OBJECTS, "Flat objects drawn from both sides (billboards, fences, signs, flags, banners, leaves) lit by "
-                       "face, as the developers lit the Arctic's billboards, and the billboards' grey panel one dark grey. "
+                       "face, one shade per surface, as the developers lit the Arctic's billboards. "
                        "Off: lit from corners the game never gave a light direction, so they show gradients."},
     {IDC_SORT_FOOT, "Objects put in drawing order by their footprint, not their height, so trees and buildings stop "
                     "showing through the hills in front of them."},
