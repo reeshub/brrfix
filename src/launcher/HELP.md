@@ -1039,7 +1039,9 @@ Big Red Racing's title picture stays for 5 seconds before "Enter your name":
 on a 1996 PC it stayed while the game loaded, which today takes a moment.
 Esc, Space, Enter, a mouse click or any controller button skips it, and the
 game carries on as in 1996, fading it out. With Widescreen menu backgrounds
-it's a widescreen version of the picture. There's no setting here: [display]
+it's a widescreen version of the picture on a 16:9 (or wider) screen; on a
+16:10 screen, such as the Steam Deck's, the 1996 picture fills the screen
+itself. There's no setting here: [display]
 splash_seconds in BRRFIX.INI sets the time (0 for 1996's moment).
 
 ### Clock
