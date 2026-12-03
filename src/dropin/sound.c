@@ -154,7 +154,9 @@ void __cdecl brr_sound_debug(const int32_t *frame)
  * (Network) or 3 (Modem: net_session_open, network_tick 0x409CDC), neither of which works on
  * today's systems; brr_menu_sounds_tick (each menu tick, after the navigation's answers and
  * before the screen's tick reads them) drops the action and plays "UI Error Pop" (ERRORPOP),
- * so the screen stays as it is, whether the mouse, a key or the pad chose it.
+ * so the screen stays as it is, whether the mouse, a key or the pad chose it. The same goes for
+ * action 4, the Players count (net_players_wanted 0x44B03C, 2 to 6, for network games only: the
+ * split screen is two players; the director, 2026-12-03): it's shown as ever, and stays at 2.
  * SOFTCLIK.WAV and ERRORPOP.WAV (uisounds.h, sound-convert ui) are written into SAMPLES\ in the
  * game's folder when they aren't there, as JOYCLICK.WAV is (navwin.c). The Modern renderer
  * running stands for the Modern experience (never on Windows 95, 98 and ME). */
@@ -228,9 +230,9 @@ void brr_menu_sounds_tick(void)
         ui_ready = install_sample(soft_click, softclik_wav, SOFTCLIK_WAV_SIZE)
                  & install_sample(error_pop, errorpop_wav, ERRORPOP_WAV_SIZE);
     }
-    if (SOUND_SCREEN == SCREEN_NETWORK && (MENU_ACTION == 2 || MENU_ACTION == 3)) {
+    if (SOUND_SCREEN == SCREEN_NETWORK && MENU_ACTION >= 2 && MENU_ACTION <= 4) {
         brr_log("menus: %s isn't available with the Modern experience: the error pop instead",
-                MENU_ACTION == 2 ? "Network" : "Modem");
+                MENU_ACTION == 2 ? "Network" : MENU_ACTION == 3 ? "Modem" : "the Players count");
         MENU_ACTION = -1;
         if (ui_ready)
             GC_sound_play_sample((char *)error_pop);

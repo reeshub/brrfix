@@ -3859,7 +3859,7 @@
    "patch": "[sound] quiet_intros=1 (both renderers). sound_play_sample's first instructions (PUSH EBX; PUSH ECX; PUSH EDX; PUSH ESI; PUSH EDI) -> JMP brr_hook_sound_play (thunks.asm): while a course's spoken introduction plays, away from races, brr_sound_play_allowed (sound.c) says no and the sample isn't played (every menu sound, and the selection's click, goes through here); otherwise sound_play_sample runs as before from 0x415A2D"
   }
  ],
- "protected_about": "Game functions reachable from the race tick (direct calls, Phase 3 call graph) except approach_clamped and menu_mouse_update (0x4274FC, the menus' mouse position, skipped in a race), which are patched on purpose, and (2026-11-16, [sound] distance_volume) ds_set_volume, ds_set_pan ([sound] stereo_pan) and sound_update_vehicles: the volume and pan DirectSound is given, and the order the vehicles' sounds are gathered in (each still once, so as many rand() calls); neither changes the game's state. The DLL hashes them before and after patching. With [sound] channels=16 the sound channel layer is patched throughout (ds_is_playing, ds_load_sample, ds_play, ds_set_frequency, ds_shutdown, ds_stop, sound_channel_find, sound_channel_find_free, sound_channel_mark_oneshot, sound_channel_play, sound_channel_stop, sound_channels_shutdown, sound_request_add, sound_update_channels, vehicle_sounds): its tables move to 16 channels and requests of our own, with the same layout, and its loops and limits follow; vehicle_sounds still calls rand() once per vehicle, so the game's state is unchanged.",
+ "protected_about": "Game functions reachable from the race tick (direct calls, Phase 3 call graph) except approach_clamped and menu_mouse_update (0x4274FC, the menus' mouse position, skipped in a race), which are patched on purpose, and (2026-11-16, [sound] distance_volume) ds_set_volume, ds_set_pan ([sound] stereo_pan) and sound_update_vehicles: the volume and pan DirectSound is given, and the order the vehicles' sounds are gathered in (each still once, so as many rand() calls); neither changes the game's state. Nor do sound_sample_load (2026-11-29, site sample_folder: the path of a sample in a course folder the game doesn't have, the Data tab's cut courses) and sound_play_sample (2026-12-02, site sound_play_entry, [sound] quiet_intros: which menu sound plays; a race's pass through unchanged). The DLL hashes them before and after patching. With [sound] channels=16 the sound channel layer is patched throughout (ds_is_playing, ds_load_sample, ds_play, ds_set_frequency, ds_shutdown, ds_stop, sound_channel_find, sound_channel_find_free, sound_channel_mark_oneshot, sound_channel_play, sound_channel_stop, sound_channels_shutdown, sound_request_add, sound_update_channels, vehicle_sounds): its tables move to 16 channels and requests of our own, with the same layout, and its loops and limits follow; vehicle_sounds still calls rand() once per vehicle, so the game's state is unchanged.",
  "protected": [
   {
    "name": "fixed_mul15",
@@ -4432,12 +4432,6 @@
    "sha256": "5be3472f4b7244bd3cd0597446d0d2de9f102b92781fd78395619fcc4335ef0f"
   },
   {
-   "name": "sound_sample_load",
-   "address": "0x415690",
-   "size": 384,
-   "sha256": "5768efc27cbfb8cda26e63ed8f3ddc9751dd78d1dc1088d6c687d8dd032e13f5"
-  },
-  {
    "name": "sound_free_queue_flush",
    "address": "0x415854",
    "size": 76,
@@ -4448,12 +4442,6 @@
    "address": "0x415904",
    "size": 87,
    "sha256": "0b21d5cf3acb10d4a8f3d6decace25f2e21a090ebff8cc6cf877df9567e7465d"
-  },
-  {
-   "name": "sound_play_sample",
-   "address": "0x415A28",
-   "size": 114,
-   "sha256": "d64352460f4ef3d009d76b454cce7f69d47903cfe1a4515d470448cabbecaa11"
   },
   {
    "name": "sound_commentary_play_loaded",

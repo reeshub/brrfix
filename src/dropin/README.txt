@@ -230,7 +230,8 @@ while it plays, starting with the globe's OK that leads there; the navigation's
 click still plays ("Suppress menu sound FX when track intro is playing", Menus
 tab; [sound] quiet_intros). The multi-player screen's Network Play and Modem,
 which need services today's systems don't have, play an error sound and stay
-put with the Modern experience.
+put with the Modern experience, as does its Players count (network games only:
+split screen is two players), which stays at 2.
 
 Display and scaling
 -------------------
@@ -285,7 +286,7 @@ so they don't show through hills, and gaps between level pieces closed
 Original (the 1996 experience, renderer=original; the only one on Windows 95,
 98 and ME): the 1996 game's own drawing, as players saw it, with only the
 smooth-motion fixes and cnc-ddraw's full-screen scaling presets (Square and
-Sharp by default).
+Nearest by default).
 Windowed, it's the game's own window with its
 1996 menu bar (About, Modes, Language) at the game's own size. Keypad + and -
 switch between 640x480 and 320x200 as in 1996; the draw distance is the
@@ -328,9 +329,15 @@ menus (in 1996 they were shortcuts). On the keys screen Return is OK (it isn't
 given to a control), and once Respot has its key OK is selected: Return or A
 keeps the keys, Esc or B leaves without them. The name screen starts with your last
 name, so A accepts it. Each player's controls (keyboard, controller or auto)
-are the launcher's Controller tab's Player 1 and Player 2 ([controller]
+are the launcher's Input tab's Player 1 and Player 2 ([controller]
 player1 and player2), whichever device runs the menus; the game's Options,
-Joysticks can still change them. Deadzone,
+Joysticks can still change them. Keys for keyboards without a numeric keypad
+("Modern TKL keyboard mappings", Modern experience, on by default; [controller]
+player1_tkl and player2_tkl): player 1 the arrow keys, Space for nitro and Tab
+to respot; player 2 W, S, A, D, Ctrl for nitro and Alt to respot (left or right
+alike). They replace only the 1996 keys (player 1 keypad 0 and right Ctrl;
+player 2 Q, A, R, T, left Alt and left Ctrl); keys chosen in the game's Define
+Controls are kept. Deadzone,
 sensitivity, the response curve and how to accelerate and brake (triggers, or
 the stick up and down) are in the launcher and in BRRFIX.INI. The pad buzzes when your vehicle takes damage and
 rumbles while its nitro flames show (the launcher's Vibration settings: either

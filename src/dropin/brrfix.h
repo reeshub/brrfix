@@ -99,6 +99,7 @@ struct brr_config {
     int music, music_volume, music_follow_game;  /* [music] */
     int controller, pad_deadzone, pad_sensitivity, pad_curve, pad_triggers, pad_analogue;  /* [controller] */
     int player_controls[2];         /* [controller] player1, player2: 0 keyboard, 1 controller, 2 auto */
+    int player_tkl[2];              /* [controller] player1_tkl, player2_tkl: the TKL keys (Modern experience) */
     int ground_lighting, ground_shadows;  /* [display]: the ground lit by the level's sun, with hill shadows (fog.c) */
     int pad_vibration, pad_nitro_rumble;        /* [controller] vibration (a buzz on damage), nitro_rumble */
     int pad_damage_strength, pad_nitro_strength; /* % of the motors: vibration_intensity, and half of it */
@@ -505,6 +506,7 @@ void __cdecl brr_before_menu_hotspots(void);
 void __cdecl brr_after_menu_hotspots(void);
 void brr_keys_before_tick(void);
 void brr_keys_after_tick(void);
+int brr_key_held(int k);                   /* key-table index k down, as our hook saw it; -1 without it */
 void brr_hook_menu_hotspots(void);
 
 /* navwin.c, thunks.asm: the joystick menu navigation (the core: menunav.h) */

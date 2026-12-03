@@ -93,6 +93,16 @@ def check(doc, read, game_file=None):
     names = [s["name"] for s in doc["sites"]]
     if len(set(names)) != len(names):
         raise SiteError("two sites with one name")
+    # a function patched on purpose leaves the protected list (protected_about says why), or the
+    # DLL's check after patching would find it changed
+    for site in doc["sites"]:
+        start = int(site["address"], 16)
+        end = start + len(bytes.fromhex(site["original"]))
+        for entry in doc["protected"]:
+            low = int(entry["address"], 16)
+            if start < low + entry["size"] and low < end:
+                raise SiteError(f"site {site['name']} at {site['address']} is inside protected {entry['name']}: "
+                                f"take it off the protected list and say why in protected_about")
     return recorded
 
 

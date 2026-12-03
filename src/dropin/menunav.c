@@ -520,8 +520,10 @@ static int shown_now(int d)
  * labels of its row */
 static int part_of(int d, int m)
 {
-    int o = owner[d];
-    return m >= 0 && (o == m || (o >= 0 && slider_of[o] == m) || (row_of[d] >= 0 && same_row(HS(row_of[d]), HS(m))));
+    int o = owner[d], r = row_of[d];
+    /* the keys screen's OK is on respot's row: a label there goes with its own row's box alone */
+    return m >= 0 && (o == m || (o >= 0 && slider_of[o] == m)
+                      || (r >= 0 && (screen == SCREEN_KEYS ? r == m : same_row(HS(r), HS(m)))));
 }
 
 /* A heading, or another of the screen's own pictures: part of no item */

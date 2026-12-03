@@ -85,7 +85,7 @@
 #define IDC_CHANNELS     1411
 #define IDC_CHANNELS_LABEL 1412
 
-/* Controller */
+/* Input (the Controller tab until 2026-12-03) */
 #define IDC_PAGE_PAD     1500
 #define IDC_PAD          1501
 #define IDC_DEADZONE     1502
@@ -109,6 +109,8 @@
 #define IDC_PLAYER1      1520
 #define IDC_PLAYER2_LABEL 1521
 #define IDC_PLAYER2      1522
+#define IDC_PLAYER1_TKL  1523
+#define IDC_PLAYER2_TKL  1524
 
 /* Advanced */
 #define IDC_PAGE_ADVANCED 1600

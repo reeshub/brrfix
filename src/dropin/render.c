@@ -1,7 +1,7 @@
 /* Phase 3c, the Modern renderer (SPEC Phase 3c). Since 2026-11-15 (the director: no black
  * borders, "everything handed to cnc-ddraw super crisp and ready for scaling", a deliberate
  * relaxation of the golden rule) DirectDraw's mode is always the size of the game's picture,
- * and cnc-ddraw enlarges it with the launcher's scaling preset (squaresharp, Square and Sharp, by default):
+ * and cnc-ddraw enlarges it with the launcher's scaling preset (squarenearest, Square and Nearest, by default):
  *   - the menus: their own 320x200 (the doubling into 640x480, 0x4262B4, is removed: site
  *     menu_double_call), with the menu's mouse 1:1 (site menu_mouse);
  *   - races: the game's 640x480 (or 320x200 at low resolution), or with Max the bigger view
