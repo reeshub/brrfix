@@ -372,8 +372,8 @@ extern int brr_sound_debug_on;
 void __cdecl brr_sound_debug(const int32_t *frame);
 void brr_hook_ds_pan(void);                 /* thunks.asm: site ds_pan_curve */
 void brr_sound_setup(void);
-void brr_intro_tick(void);              /* sound.c: [sound] quiet_intros, each menu tick */
-int __cdecl brr_sound_play_allowed(const char *name);  /* site sound_play_entry */
+void brr_menu_sounds_tick(void);        /* sound.c: the Modern experience's menu sounds, each menu tick */
+const char *__cdecl brr_sound_play_filter(const char *name);  /* site sound_play_entry */
 extern uint32_t brr_horizon_records, brr_horizon_records_culled, brr_horizon_objects, brr_horizon_objects_culled;
 extern int64_t brr_horizon_time, brr_horizon_frames, brr_horizon_draw_time;
 void __cdecl brr_horizon_drawn(void);

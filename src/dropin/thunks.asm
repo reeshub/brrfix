@@ -64,7 +64,7 @@
         extrn   _brr_fine_angles_active:dword
         ; trampolines.asm (generated): each runs the instructions its site replaced, then goes on in the game
         extrn   _brr_tramp_present:near, _brr_tramp_set_view:near, _brr_tramp_dd_setup:near
-        extrn   _brr_tramp_sound_play:near, _brr_sound_play_allowed:near
+        extrn   _brr_tramp_sound_play:near, _brr_sound_play_filter:near
         extrn   _brr_tramp_render_view:near, _brr_tramp_sprite_scaled:near, _brr_tramp_rotation:near
         extrn   _brr_tramp_split_resize:near
         extrn   _brr_before_present_window:near
@@ -585,18 +585,19 @@ _brr_hook_set_view:
         jmp     _brr_tramp_set_view
 
 ; sound_play_sample (0x415A28; the sample's name in EAX; keeps every register but EAX) is entered
-; by a JMP to here (site sound_play_entry, [sound] quiet_intros): while a course's spoken
-; introduction plays, brr_sound_play_allowed (sound.c) says 0 and nothing is played; otherwise
-; sound_play_sample's first instructions (replaced by the JMP) and on, through its trampoline.
+; by a JMP to here (site sound_play_entry, [sound] quiet_intros, the Modern experience):
+; brr_sound_play_filter (sound.c) gives the name to play (the soft click in place of the game's
+; own sounds around a course's spoken introduction), or 0 for nothing; then sound_play_sample's
+; first instructions (replaced by the JMP) and on, through its trampoline, with that name.
 _brr_hook_sound_play:
         push    ecx
         push    edx
         push    eax
-        call    _brr_sound_play_allowed
-        test    eax, eax
-        pop     eax
+        call    _brr_sound_play_filter
+        add     esp, 4
         pop     edx
         pop     ecx
+        test    eax, eax
         jz      sound_play_skip
         jmp     _brr_tramp_sound_play
 sound_play_skip:

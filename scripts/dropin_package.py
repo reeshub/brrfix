@@ -161,13 +161,14 @@ def third_party_text(cnc_licence, shaders):
                   "  Licence: the GNU General Public License, version 3, with the GCC Runtime Library",
                   "  Exception, version 3.1, which allows them in any program GCC compiles:",
                   "  https://www.gnu.org/licenses/gcc-exception-3.1.html", ""]
-    parts += ["The menus' joystick click (JOYCLICK.WAV, built into PATCH.DLL, which writes it into the",
-              "game's SAMPLES folder): \"UI Click Deep\"",
-              "  Sound Effect by SoundShelfStudio from Pixabay",
+    parts += ["The menus' sounds (built into PATCH.DLL, which writes them into the game's SAMPLES",
+              "folder): \"UI Click Deep\" (the joystick click, JOYCLICK.WAV), \"UI Click Soft\"",
+              "(SOFTCLIK.WAV) and \"UI Error Pop\" (ERRORPOP.WAV)",
+              "  Sound Effects by SoundShelfStudio from Pixabay",
               "  https://pixabay.com/users/soundshelfstudio-46480698/",
               "  https://pixabay.com/sound-effects/",
               "  Under the Pixabay Content License; converted to the game's own sample format",
-              "  (11,025 Hz, 8-bit, mono) and trimmed to the click.", ""]
+              "  (11,025 Hz, 8-bit, mono) and trimmed to the sounds.", ""]
     parts += ["Downloaded by Install Game Files.bat, only if you choose that music format",
               "(not in this package; each from its own source, checked by SHA-256):",
               f"  {setup_build.FLAC['Label']} for FLAC: {setup_build.FLAC['Url']}",

@@ -127,48 +127,58 @@ void __cdecl brr_sound_debug(const int32_t *frame)
     }
 }
 
-/* ---- Quiet course introductions ([sound] quiet_intros, the director, 2026-12-02: "while it's
- * playing I think we should stop all other menu audio") ----
- * With commentary on, the course screen (track_select_enter 0x40B968) asks for a fade to the
- * course's spoken introduction, a short CD track (12-29, 33-38), then its music:
- * cd_audio_fade_to (0x40A1C0) sets the next track to the introduction and the loop track to the
- * music, and cd_audio_poll (0x40A048) plays the loop track once the introduction ends. No other
- * call makes the two differ (cd_audio_switch_track sets both), so the introduction is under way
- * from that fade until the music starts: while the fade's next track (state 1) or the track
- * playing (state 3) isn't the loop track. The game's own state, so it holds with a real CD and
- * with ripped tracks alike; it ends by itself when the music moves on (the race's start, or
- * leaving the screen, switch tracks).
- * Meanwhile, away from races, sound_play_sample (0x415A28: every menu sound, and our click) plays
- * nothing (site sound_play_entry, thunks.asm brr_hook_sound_play), and whatever effects were
- * playing as it began (the OK that chose the course, with commentary a voice clip) fade out over
- * 10 ticks (a seventh of a second) and stop. */
+/* ---- The Modern experience's menu sounds ----
+ * Quiet track introductions ([sound] quiet_intros; the director, 2026-12-02: "while it's playing
+ * I think we should stop all other menu audio"; refined 2026-12-03). With commentary on, the
+ * course screen (track_select_enter 0x40B968, from the globe) asks for a fade to the course's
+ * spoken introduction, a short CD track (12-29, 33-38), then its music: cd_audio_fade_to
+ * (0x40A1C0) sets the next track to the introduction and the loop track to the music, and
+ * cd_audio_poll (0x40A048) plays the loop track once the introduction ends. No other call makes
+ * the two differ (cd_audio_switch_track sets both), so the introduction is under way from that
+ * fade until the music starts: while the fade's next track (state 1) or the track playing
+ * (state 3) isn't the loop track. The game's own state, so it holds with a real CD and with
+ * ripped tracks alike; it ends by itself when the music moves on (the race's start, or leaving
+ * the screen, switch tracks).
+ * Every menu sound goes through sound_play_sample (0x415A28; site sound_play_entry, thunks.asm
+ * brr_hook_sound_play, which plays the name brr_sound_play_filter gives, or nothing):
+ *  - the globe's OK that leads to the course screen (globe_tick sets screen_next to 1, then
+ *    calls menu_sound_ok: BEEP3, or LAUGH with commentary) plays "UI Click Soft" (SOFTCLIK)
+ *    instead when an introduction will follow (commentary and the music on), as a longer sound
+ *    would only talk over it;
+ *  - while the introduction plays, away from races, the game's own menu sounds (choosing,
+ *    OK, back: with commentary, voice clips) become SOFTCLIK too;
+ *  - ours always play: the navigation's click (JOYCLICK, "UI Click Deep"), SOFTCLIK and
+ *    ERRORPOP; and whatever was already playing plays on.
+ * Network and Modem (the director, 2026-12-03, the Modern experience whatever quiet_intros
+ * says): the multi-player screen (0x0C, NETSCN) opens a DirectPlay session with action 2
+ * (Network) or 3 (Modem: net_session_open, network_tick 0x409CDC), neither of which works on
+ * today's systems; brr_menu_sounds_tick (each menu tick, after the navigation's answers and
+ * before the screen's tick reads them) drops the action and plays "UI Error Pop" (ERRORPOP),
+ * so the screen stays as it is, whether the mouse, a key or the pad chose it.
+ * SOFTCLIK.WAV and ERRORPOP.WAV (uisounds.h, sound-convert ui) are written into SAMPLES\ in the
+ * game's folder when they aren't there, as JOYCLICK.WAV is (navwin.c). The Modern renderer
+ * running stands for the Modern experience (never on Windows 95, 98 and ME). */
+#define UISOUNDS_DATA
+#include "uisounds.h"
 #define CD_ENABLED     (*(volatile int32_t *)G_cd_audio_enabled)
 #define CD_STATE       (*(volatile int32_t *)G_cd_audio_state)
 #define CD_TRACK       (*(volatile int32_t *)G_cd_audio_track)
 #define CD_NEXT_TRACK  (*(volatile int32_t *)G_cd_audio_next_track)
 #define CD_LOOP_TRACK  (*(volatile int32_t *)G_cd_audio_loop_track)
+#define COMMENTARY_ON  (*(volatile int16_t *)G_commentary_on)
 #define SOUND_SCREEN   (*(volatile uint16_t *)G_screen_current)
-#define DS_READY_NOW   (*(volatile uint8_t *)G_ds_ready)
-#define FADE_TICKS     10
-#define FADE_DEPTH     4000   /* hundredths of a dB the fade goes down before the stop */
-/* IDirectSoundBuffer's methods, by vtable slot (dsound.h) */
-#define DSB_GET_VOLUME 6
-#define DSB_GET_STATUS 9
-#define DSB_SET_VOLUME 15
-#define DSB_STOP       18
-#define DSB_PLAYING    1u
-typedef HRESULT (WINAPI *dsb_get_fn)(void *self, LONG *value);
-typedef HRESULT (WINAPI *dsb_status_fn)(void *self, DWORD *status);
-typedef HRESULT (WINAPI *dsb_set_fn)(void *self, LONG value);
-typedef HRESULT (WINAPI *dsb_stop_fn)(void *self);
-#define DSB_METHOD(buffer, slot) ((*(void ***)(buffer))[slot])
+#define SCREEN_NEXT    (*(volatile int16_t *)G_screen_next)
+#define MENU_ACTION    (*(volatile int16_t *)G_hotspot_action)
+#define SCREEN_GLOBE   0x00
+#define SCREEN_COURSE  0x01
+#define SCREEN_NETWORK 0x0C
+#define SCREEN_RACE    0x80
+static const char soft_click[] = "SOFTCLIK", error_pop[] = "ERRORPOP";
 
-static int intro_quiet;                        /* the menus are quiet for an introduction */
-static int fade_tick = -1;                     /* the fade's tick, -1 when none */
-static void *fading[SOUND_CHANNELS_MAX];       /* the buffers fading out, and their own volume */
-static LONG fading_volume[SOUND_CHANNELS_MAX];
-static uint32_t held_back;
+static int intro_quiet;                        /* an introduction is under way (for the log) */
+static uint32_t replaced;                      /* the game's sounds made SOFTCLIK during it */
 static int after_logged = 3;                   /* plays logged since an introduction ended (3: none to log) */
+static int ui_tried, ui_ready;                 /* SOFTCLIK.WAV and ERRORPOP.WAV are in SAMPLES\ */
 
 static int intro_playing(void)
 {
@@ -177,98 +187,90 @@ static int intro_playing(void)
     return CD_STATE == 1 ? CD_NEXT_TRACK != CD_LOOP_TRACK : CD_STATE == 3 && CD_TRACK > 0 && CD_TRACK != CD_LOOP_TRACK;
 }
 
-static void *const *effect_buffers(int *count)
+/* SAMPLES\<name>.WAV from our copy, unless it's there at its size already; 1 if it is now */
+static int install_sample(const char *name, const unsigned char *wav, DWORD size)
 {
-    *count = cfg.sound_channels > 8 ? cfg.sound_channels : 8;
-    return cfg.sound_channels > 8 ? (void *const *)brr_ds_buffers : (void *const *)G_ds_buffers;
-}
-
-static void fade_start(void)
-{
-    void *const *buffers;
-    int count, i, n = 0;
-    fade_tick = -1;
-    if (!DS_READY_NOW)
-        return;
-    buffers = effect_buffers(&count);
-    for (i = 0; i < count; i++) {
-        void *b = buffers[i];
-        DWORD status = 0;
-        LONG volume = 0;
-        fading[i] = NULL;
-        if (!b || ((dsb_status_fn)DSB_METHOD(b, DSB_GET_STATUS))(b, &status) != 0 || !(status & DSB_PLAYING)
-            || ((dsb_get_fn)DSB_METHOD(b, DSB_GET_VOLUME))(b, &volume) != 0)
-            continue;
-        fading[i] = b;
-        fading_volume[i] = volume;
-        n++;
+    char path[32];
+    HANDLE f;
+    DWORD written = 0;
+    wsprintfA(path, "SAMPLES\\%s.WAV", name);
+    f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (f != INVALID_HANDLE_VALUE) {
+        DWORD now = GetFileSize(f, NULL);
+        CloseHandle(f);
+        if (now == size)
+            return 1;
     }
-    if (n)
-        fade_tick = 0;
-    brr_log("sound: a course's introduction (CD track %ld, then %ld): menu sounds held back, %d playing faded out",
-            (long)(CD_STATE == 1 ? CD_NEXT_TRACK : CD_TRACK), (long)CD_LOOP_TRACK, n);
-}
-
-/* One tick of the fade: each buffer a step quieter, and at the end stopped and given its own
- * volume back (the game sets a channel's volume as it plays a sound, but not always) */
-static void fade_step(void)
-{
-    void *const *buffers;
-    int count, i, last;
-    if (fade_tick < 0)
-        return;
-    last = ++fade_tick >= FADE_TICKS;
-    buffers = effect_buffers(&count);
-    for (i = 0; i < count; i++) {
-        void *b = fading[i];
-        if (!b)
-            continue;
-        if (!DS_READY_NOW || buffers[i] != b) {  /* released or reused meanwhile: not ours to touch */
-            fading[i] = NULL;
-            continue;
-        }
-        if (last) {
-            ((dsb_stop_fn)DSB_METHOD(b, DSB_STOP))(b);
-            ((dsb_set_fn)DSB_METHOD(b, DSB_SET_VOLUME))(b, fading_volume[i]);
-            fading[i] = NULL;
-        } else {
-            LONG v = fading_volume[i] - FADE_DEPTH * fade_tick / FADE_TICKS;
-            ((dsb_set_fn)DSB_METHOD(b, DSB_SET_VOLUME))(b, v < -10000 ? -10000 : v);
-        }
+    f = CreateFileA(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (f == INVALID_HANDLE_VALUE) {
+        brr_log("sound: couldn't write %s (error %lu)", path, (unsigned long)GetLastError());
+        return 0;
     }
-    if (last)
-        fade_tick = -1;
+    WriteFile(f, wav, size, &written, NULL);
+    CloseHandle(f);
+    brr_log("sound: wrote %s (%lu bytes)", path, (unsigned long)written);
+    return written == size;
 }
 
-/* Every menu tick (hooks.c, after menu_hotspots_tick) */
-void brr_intro_tick(void)
+static int ours(const char *name)
 {
-    int quiet = cfg.quiet_intros && intro_playing();
-    if (quiet && !intro_quiet)
-        fade_start();
-    else if (!quiet && intro_quiet) {
-        brr_log("sound: the introduction is over (CD track %ld): menu sounds again (%lu held back)",
-                (long)CD_TRACK, (unsigned long)held_back);
-        held_back = 0;
+    return !lstrcmpiA(name, soft_click) || !lstrcmpiA(name, error_pop) || !lstrcmpiA(name, "JOYCLICK");
+}
+
+/* Every menu tick (hooks.c, after the navigation's answers, before the screen's tick) */
+void brr_menu_sounds_tick(void)
+{
+    int quiet;
+    if (!brr_renderer_active)
+        return;
+    if (!ui_tried) {
+        ui_tried = 1;
+        ui_ready = install_sample(soft_click, softclik_wav, SOFTCLIK_WAV_SIZE)
+                 & install_sample(error_pop, errorpop_wav, ERRORPOP_WAV_SIZE);
+    }
+    if (SOUND_SCREEN == SCREEN_NETWORK && (MENU_ACTION == 2 || MENU_ACTION == 3)) {
+        brr_log("menus: %s isn't available with the Modern experience: the error pop instead",
+                MENU_ACTION == 2 ? "Network" : "Modem");
+        MENU_ACTION = -1;
+        if (ui_ready)
+            GC_sound_play_sample((char *)error_pop);
+    }
+    quiet = cfg.quiet_intros && intro_playing();
+    if (quiet && !intro_quiet) {
+        brr_log("sound: a course's introduction (CD track %ld, then %ld): the game's menu sounds give way to the "
+                "soft click", (long)(CD_STATE == 1 ? CD_NEXT_TRACK : CD_TRACK), (long)CD_LOOP_TRACK);
+    } else if (!quiet && intro_quiet) {
+        brr_log("sound: the introduction is over (CD track %ld): the game's menu sounds again (%lu made the soft "
+                "click)", (long)CD_TRACK, (unsigned long)replaced);
+        replaced = 0;
         after_logged = 0;
     }
     intro_quiet = quiet;
-    fade_step();
 }
 
-/* Site sound_play_entry (thunks.asm, brr_hook_sound_play), with the sample's name: 0 to play
- * nothing. The first few held back, and played just after an introduction, are logged. */
-int __cdecl brr_sound_play_allowed(const char *name)
+/* Site sound_play_entry (thunks.asm, brr_hook_sound_play), with the sample's name: the name to
+ * play, or NULL for nothing. The first few changed, and played just after an introduction, are
+ * logged. */
+const char *__cdecl brr_sound_play_filter(const char *name)
 {
-    if (!intro_quiet || SOUND_SCREEN == 0x80 || !intro_playing()) {
-        if (after_logged < 3) {
-            if (name)
-                brr_log("sound: %.8s played after the introduction (screen 0x%02X)", name, (unsigned)SOUND_SCREEN);
-            after_logged++;
-        }
-        return 1;
+    static int traced;
+    if (cfg.debug_sound_log && name && traced++ < 60)  /* tests: every menu sample asked for */
+        brr_log("sound: %.8s asked for (screen 0x%02X)", name, (unsigned)SOUND_SCREEN);
+    if (!name || !cfg.quiet_intros || !brr_renderer_active || ours(name))
+        return name;
+    if (SOUND_SCREEN == SCREEN_GLOBE && SCREEN_NEXT == SCREEN_COURSE && CD_ENABLED && COMMENTARY_ON == 1 && ui_ready) {
+        brr_log("sound: the globe's OK leads to a course's introduction: the soft click instead of %.8s", name);
+        return soft_click;
     }
-    if (held_back++ < 8 && name)
-        brr_log("sound: %.8s held back (screen 0x%02X)", name, (unsigned)SOUND_SCREEN);
-    return 0;
+    if (SOUND_SCREEN != SCREEN_RACE && intro_playing()) {
+        if (replaced++ < 8)
+            brr_log("sound: %.8s during the introduction: %s (screen 0x%02X)", name,
+                    ui_ready ? "the soft click instead" : "held back", (unsigned)SOUND_SCREEN);
+        return ui_ready ? soft_click : NULL;
+    }
+    if (after_logged < 3) {
+        brr_log("sound: %.8s played after the introduction (screen 0x%02X)", name, (unsigned)SOUND_SCREEN);
+        after_logged++;
+    }
+    return name;
 }
