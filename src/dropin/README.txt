@@ -184,8 +184,7 @@ Esc (Quit), so a controller mapped to keys by Steam Input can use it.
 Before starting the game it checks the Game folder's WINRACE.EXE is v2.25,
 makes or refreshes WINRACEP.EXE from it, and checks that PATCH.DLL and
 cnc-ddraw are there and that the music folder has tracks. It stays running
-until the game ends, so Steam counts your play time, and then its window
-comes back (unless it was skipped, or started with -play).
+until the game ends, so Steam counts your play time, and ends with it.
 
 The DOS version
 ---------------

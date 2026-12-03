@@ -909,7 +909,8 @@ game), and button 2 also ends the attract demo and track select's View. Where
 the arrow keys change the race, the logo or the car, left and right still do
 that, and the arrow buttons themselves are skipped. On the globe (track
 select), button 1 works as Return: the first press chooses the track the globe
-is showing and the second goes on; the next screen starts with Race selected
+is showing and the second goes on; turn the globe to another track first and
+the press chooses that one instead. The next screen starts with Race selected
 (move left for View or Car). With Controller / keyboard or Auto, any input on the
 main menu (a key or the joystick, and with Auto the mouse) holds back the attract demo for another 15
 seconds, as if the menu had just appeared (in 1996 it started 15 seconds after
@@ -1201,10 +1202,8 @@ published.
 - **Skip this window next time:** starts the game straight away from now on.
   Hold Shift while starting, or start with -setup, to see this window again.
 - **Help** (bottom left): opens this file (or press F1).
-- **Play:** saves the settings and starts the game. When the game ends, this
-  window comes back (on the same tab), so you can change something and play
-  again; Quit leaves. Started with -play, or with this window skipped, the
-  launcher ends with the game.
+- **Play:** saves the settings and starts the game. The launcher ends with the
+  game; start it again to change something.
 - **Save:** saves the settings without starting the game.
 - **Quit:** closes the window without saving.
 
