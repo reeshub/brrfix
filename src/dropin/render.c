@@ -587,7 +587,10 @@ static int wide_menus(int w, int h)
  * than 16:9), nearest pixel (sharp, as the widened backgrounds), centred: the menus' picture of
  * the screen's shape is filled on a 16:9 screen, with bars above and below on a 16:10 one. It
  * uses BRS2.RAW's palette, so the game's fades work on it; if the game's palette then isn't
- * that one, the 1996 picture stays. */
+ * that one, the 1996 picture stays. A picture closer to 16:10 than to 16:9 (the Steam Deck's
+ * 1280x800, 16:10 laptops, a MacBook's 16:10-ish screen) has the 1996 picture itself instead
+ * (the director, 2026-12-03: it fills a 16:10 screen): 320x200 at square pixels, as big as fits
+ * (whole numbers where the picture is a multiple of 320x200, nearest pixel otherwise), centred. */
 #include "splashw.h"
 #define SCREEN_PALETTE ((const uint8_t *)G_screen_palette)  /* the palette raw_picture_load read (6 bits a channel) */
 static int splash_shown;  /* the picture last composed (full colour: not a fade's step) is the splash */
@@ -604,41 +607,48 @@ static int splash_palette_ok(void)
 }
 
 /* The splash in widescreen into out (32-bit with colours, else 8-bit); 0 when the 1996 picture,
- * as laid out (l), is as wide or wider, so it's kept. A 320x180 version is drawn at square
+ * as laid out (l), is as wide or wider, so it's kept. frame: the game's own 320x200 picture
+ * (BRS2.RAW), drawn at square pixels when the picture is closer to 16:10. A 320x180 version is drawn at square
  * pixels, filling the picture; a version 200 rows tall (the director's, 2026-11-27) at the
  * menus' own pixel shape (l: their enlargement, 1.2 times taller than wide), as tall as the
  * picture (by whole numbers where its height is a
  * multiple of 200; nearest pixel otherwise, as the widened backgrounds), centred and cropped at
  * the sides as the screen's shape needs */
-static int draw_splash_wide(void *out, int out_w, int out_h, int out_pitch, const struct layout *l,
-                            const uint32_t *colours)
+static int draw_splash_wide(const uint8_t *frame, int frame_pitch, void *out, int out_w, int out_h, int out_pitch,
+                            const struct layout *l, const uint32_t *colours)
 {
     static int16_t source_x[RENDER_LIMIT_W];
     static int logged;
-    int dw, dh, x0, y0, x, y, last = -1, menu_shape = SPLASH_WIDE_H == MENU_H;
-    if (out_w > RENDER_LIMIT_W)
+    /* closer to 16:10 (1.6) than to 16:9 (1.78): below 1.689 = 152/90 */
+    int sixteen_ten = (long)out_w * 90 < (long)out_h * 152;
+    const uint8_t *source = sixteen_ten ? frame : splash_wide;
+    int source_w = sixteen_ten ? MENU_W : SPLASH_WIDE_W, source_h = sixteen_ten ? MENU_H : SPLASH_WIDE_H;
+    int source_pitch = sixteen_ten ? frame_pitch : SPLASH_WIDE_W;
+    int dw, dh, x0, y0, x, y, last = -1, menu_shape = !sixteen_ten && SPLASH_WIDE_H == MENU_H;
+    if (out_w > RENDER_LIMIT_W || !source)
         return 0;
     if (menu_shape) {  /* the menus' pixel shape, as tall as the picture (the menu may be less: 1080 rows) */
         dh = out_h;
         dw = (int)((double)SPLASH_WIDE_W * l->cw * out_h / ((double)MENU_W * MENU_H * l->sy));
-    } else if ((long)out_w * SPLASH_WIDE_H <= (long)out_h * SPLASH_WIDE_W) {
+    } else if ((long)out_w * source_h <= (long)out_h * source_w) {
         dw = out_w;
-        dh = out_w * SPLASH_WIDE_H / SPLASH_WIDE_W;
+        dh = out_w * source_h / source_w;
     } else {
         dh = out_h;
-        dw = out_h * SPLASH_WIDE_W / SPLASH_WIDE_H;
+        dw = out_h * source_w / source_h;
     }
-    if (dw <= l->cw || out_w <= l->cw || dh < SPLASH_WIDE_H || !splash_palette_ok())
+    if (dw <= l->cw || out_w <= l->cw || dh < source_h || (!sixteen_ten && !splash_palette_ok()))
         return 0;
     x0 = (out_w - dw) / 2;  /* below 0: cropped at both sides */
     y0 = menu_shape ? 0 : (out_h - dh) / 2;
     if (!logged++)
-        brr_log("splash: the widescreen version, %dx%d drawn %dx%d at %d,%d in %dx%d (the 1996 one %dx%d)%s",
-                SPLASH_WIDE_W, SPLASH_WIDE_H, dw, dh, x0, y0, out_w, out_h, l->cw, MENU_H * l->sy,
+        brr_log("splash: %s, %dx%d drawn %dx%d at %d,%d in %dx%d (the 1996 one at the menus' 4:3 %dx%d)%s",
+                sixteen_ten ? "the 1996 picture filling a 16:10 picture" : "the widescreen version", source_w,
+                source_h, dw, dh, x0, y0, out_w, out_h, l->cw, MENU_H * l->sy,
                 menu_shape ? ", at the menus' pixel shape" : ", at square pixels");
     for (x = 0; x < out_w; x++) {  /* -1: outside it */
         int at = x - x0;
-        source_x[x] = (int16_t)(at < 0 || at >= dw ? -1 : (2 * at + 1) * SPLASH_WIDE_W / (2 * dw));
+        source_x[x] = (int16_t)(at < 0 || at >= dw ? -1 : (2 * at + 1) * source_w / (2 * dw));
     }
     for (y = 0; y < out_h; y++) {
         int row = y - y0, sy;
@@ -651,8 +661,8 @@ static int draw_splash_wide(void *out, int out_w, int out_h, int out_pitch, cons
             last = -1;
             continue;
         }
-        sy = (2 * row + 1) * SPLASH_WIDE_H / (2 * dh);
-        p = splash_wide + sy * SPLASH_WIDE_W;
+        sy = (2 * row + 1) * source_h / (2 * dh);
+        p = source + sy * source_pitch;
         if (colours) {
             uint32_t *o = (uint32_t *)out + (size_t)y * (size_t)out_pitch;
             if (sy == last) {
@@ -716,7 +726,7 @@ const uint8_t *brr_render_compose(int out_w, int out_h, int out_pitch)
     }
     menu_square = brr_widescreen && globe_screen();
     fit(w, h, out_w, out_h, &l);
-    if (!(wide_menus(w, h) && brr_splash_on && draw_splash_wide(out, out_w, out_h, out_pitch, &l, NULL))) {
+    if (!(wide_menus(w, h) && brr_splash_on && draw_splash_wide(pixels, pitch, out, out_w, out_h, out_pitch, &l, NULL))) {
         compose(pixels, w, h, pitch, out, out_w, out_h, out_pitch, &l);
         if (wide_menus(w, h))
             widen_background(pixels, pitch, out, out_w, out_h, out_pitch, &l, NULL);
@@ -1161,7 +1171,8 @@ int brr_render_compose32(uint32_t *out, int out_w, int out_h, int out_pitch)
     in_sky = prepared - sky_began;
     if (!replaying)  /* a fade's steps keep the splash the picture was shown as */
         splash_shown = brr_splash_on;
-    job.picture = !(wide_menus(w, h) && splash_shown && draw_splash_wide(out, out_w, out_h, out_pitch, &l, colours));
+    job.picture = !(wide_menus(w, h) && splash_shown
+                    && draw_splash_wide(pixels, pitch, out, out_w, out_h, out_pitch, &l, colours));
     job.widen = job.picture && wide_menus(w, h)
              && widen_prepare(pixels, pitch, out_w, out_h, out_pitch, &l, colours);
     if (!replaying && w == MENU_W && h == MENU_H)

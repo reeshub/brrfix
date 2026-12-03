@@ -35,7 +35,8 @@ Windows and on Linux/Steam Deck through Proton, and makes it run smoothly:
 - The title picture at the start stays for 5 seconds (on today's PCs it
   flashed by); Esc, Space, Enter, a mouse click or any controller button
   skips it (BRRFIX.INI, [display] splash_seconds). With the widescreen menus,
-  it's a widescreen version of the picture.
+  it's a widescreen version of the picture on a 16:9 (or wider) screen; on a
+  16:10 one (the Steam Deck) the 1996 picture fills the screen.
 
 Apart from that widescreen title picture (a version of the game's own, made
 for Big Red Launcher), it contains no part of the game, and your game's own
