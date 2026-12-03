@@ -1011,9 +1011,17 @@ track's picture whichever part keeps the track's title in view. The mouse
 pointer stays inside the menu, so it's never cut off at its sides. On the
 car screen the car is drawn a little smaller, as its left side used to be cut
 off where the 1996 screen ended. The title picture at the start is a
-widescreen version made for Big Red Launcher, across the whole width (with
-thin bars above and below on a 16:10 screen). Unticked: black bars at the
-sides, and the 1996 title picture.
+widescreen version made for Big Red Launcher, across the whole width (on a
+16:10 screen, such as the Steam Deck's, the 1996 picture fills the screen
+instead). Unticked: black bars at the sides, and the 1996 title picture.
+
+**Menu colour fix** (Modern experience; on by default)
+
+Each menu screen has its own colours, and the game's white is tinted to suit
+each one: the menus' letters, buttons, arrows and tick boxes come out mint on
+the controls screen, pink on the game screen, blue on the joysticks screen,
+yellow on the results. Ticked, they're pure white on every screen (fading in
+and out with the screen as before). Untick it for the 1996 tints.
 
 **Results: vehicles to one scale** (Modern experience; on by default)
 

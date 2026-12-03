@@ -264,7 +264,9 @@ Quarter in full screen on a wide screen, races are drawn at the screen's own sha
 widescreen", [display] widescreen; the menus stay 4:3 in the middle, their
 background pictures widened across the screen: "Widescreen menu backgrounds",
 [display] widescreen_menus, and the title picture at the start a widescreen
-version).
+version, or the 1996 one filling a 16:10 screen). The menus' letters, buttons
+and tick boxes are pure white on every screen instead of each screen's tint
+("Menu colour fix", [display] menu_colour_fix, on by default).
 Windowed, it's a plain window drawn by cnc-ddraw, the largest that fits (4:3, or
 the screen's shape with native widescreen):
 Alt+Enter switches to full screen and back. Its options: scaling,

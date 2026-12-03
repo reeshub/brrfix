@@ -171,6 +171,7 @@
 #define IDC_MENU_NAV_LABEL 2110
 #define IDC_MENU_HIRES_LABEL 2111
 #define IDC_QUIET_INTROS 2112  /* [sound] quiet_intros (the director, 2026-12-02) */
+#define IDC_MENU_COLOUR  2113  /* "Menu colour fix" ([display] menu_colour_fix; the director, 2026-12-03) */
 
 /* Updates */
 #define IDC_PAGE_UPDATES 1700

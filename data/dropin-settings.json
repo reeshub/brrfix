@@ -93,6 +93,7 @@
    "choices": [{"value": "small", "number": 0, "label": "Small"}, {"value": "large", "number": 1, "label": "Large (1996)"}],
    "other": 0, "launcher": {"control": "IDC_HUDSIZE", "list": "hud_sizes"}},
   {"section": "display", "key": "hud_colour_fix", "type": "int", "default": 1, "launcher": {"control": "IDC_HUD_COLOUR", "period": "0"}},
+  {"section": "display", "key": "menu_colour_fix", "type": "int", "default": 1, "launcher": {"control": "IDC_MENU_COLOUR", "period": "0"}},
   {"section": "display", "key": "quit_confirm", "type": "int", "default": 1},
   {"section": "display", "key": "colour_animation", "type": "int", "default": 1, "launcher": {"control": "IDC_COLOUR_ANIM"}},
   {"section": "display", "key": "frame_display", "type": "choice", "default": "off",

@@ -385,6 +385,7 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_HUDSIZE_LABEL:
     case IDC_HUD_GROUP:
     case IDC_HUD_COLOUR:
+    case IDC_MENU_COLOUR:
     case IDC_WIDEMENUS:
     case IDC_GROUND_PERSP:
     case IDC_SORT_FOOT:
@@ -1190,6 +1191,8 @@ static const struct { int id; const char *text; } tips[] = {
     {IDC_MENU_HIRES, "The menus' vehicles and characters: Higher, at half your screen's resolution (the default, in "
                      "keeping with the menus); Highest, at your screen's own, as sharp as the races; Original (1996), "
                      "at the menus' own 320x200."},
+    {IDC_MENU_COLOUR, "The menus' letters, buttons and tick boxes in pure white on every screen, instead of the tint "
+                      "each screen's colours give them (mint, pink, blue, yellow...)."},
     {IDC_RESULTS_SCALE, "The results screen's six vehicles drawn to one scale, so a Beetle is bigger than a Mini, as in "
                         "a race; off: each fills its place, as in 1996."},
     {IDC_QUIET_INTROS, "While a track's spoken introduction plays (commentary on), the menus' own sounds give way to a "
