@@ -1085,6 +1085,37 @@ static const uint8_t *shown_origin;
 static int shown_w, shown_h, replaying, shown_hud;
 static uint32_t shown_fog;  /* the fog's frame the picture shown had (fog.c), 0 for none */
 
+/* ---- the menus' white ([display] menu_colour_fix; the director, 2026-12-03) ----
+ * Each menu screen's picture (.RAW) brings its own palette, and its colour 16, which the menus'
+ * letters (the five WIBS fonts), buttons, arrows and tick boxes are drawn in (47 their outline,
+ * black on every screen), is tinted to suit the screen: mint on the keys screen (55, 63, 58),
+ * pink on the game screen (63, 45, 63), blue on the joysticks screen (50, 54, 63), yellow on the
+ * results (63, 56, 37); white on a few (options, choose). With the fix, colour 16 is a neutral
+ * white as bright as its brightest channel (63 on every screen), so a fade dims it with the rest.
+ * The backgrounds hardly use it. Menus only: 320x200 pictures, not a race or the track preview. */
+static uint32_t menu_colours[256];
+
+static const uint32_t *menu_palette(int w, int h, const uint32_t *palette)
+{
+    static uint16_t logged = 0xFFFF;
+    uint16_t screen = MENU_SCREEN;
+    uint32_t c = palette[16], m = (c >> 16) & 0xFF;
+    if (!cfg.menu_colour_fix || w != MENU_W || h != MENU_H || screen == SCREEN_RACE || screen == SCREEN_PREVIEW)
+        return palette;
+    if (((c >> 8) & 0xFF) > m)
+        m = (c >> 8) & 0xFF;
+    if ((c & 0xFF) > m)
+        m = c & 0xFF;
+    memcpy(menu_colours, palette, sizeof menu_colours);
+    menu_colours[16] = m << 16 | m << 8 | m;
+    if (screen != logged && m >= 240) {  /* at full brightness (the game's white is 252), not mid-fade */
+        logged = screen;
+        brr_log("render: screen 0x%02X: its white, colour 16 (%lu, %lu, %lu), drawn pure white ([display] menu_colour_fix)",
+                (unsigned)screen, (unsigned long)(c >> 16) & 0xFF, (unsigned long)(c >> 8) & 0xFF, (unsigned long)c & 0xFF);
+    }
+    return menu_colours;
+}
+
 /* The copy of the game picture last composed (for [debug] shot_every); 0 if there is none */
 int brr_render_shown(const uint8_t **pixels, int *w, int *h)
 {
@@ -1142,7 +1173,7 @@ int brr_render_compose32(uint32_t *out, int out_w, int out_h, int out_pitch)
         for (i = 0; i < 256; i++)
             race_colours[i] = brr_contrast(colours[i]);
     }
-    job.palette = brr_contrast_now ? race_colours : colours;
+    job.palette = brr_contrast_now ? race_colours : menu_palette(w, h, colours);
     /* the fog, for a race's picture whose distances fog.c has: a fade's steps only if it's
      * still the frame they were taken for */
     {
@@ -1174,7 +1205,7 @@ int brr_render_compose32(uint32_t *out, int out_w, int out_h, int out_pitch)
     job.picture = !(wide_menus(w, h) && splash_shown
                     && draw_splash_wide(pixels, pitch, out, out_w, out_h, out_pitch, &l, colours));
     job.widen = job.picture && wide_menus(w, h)
-             && widen_prepare(pixels, pitch, out_w, out_h, out_pitch, &l, colours);
+             && widen_prepare(pixels, pitch, out_w, out_h, out_pitch, &l, job.palette);
     if (!replaying && w == MENU_W && h == MENU_H)
         brr_menu3d_layout(l.cw, l.sy);
     job.menu3d = brr_menu3d_compose_begin(origin, replaying) && job.picture && w == MENU_W && h == MENU_H;

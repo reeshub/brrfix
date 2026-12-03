@@ -154,11 +154,12 @@ BEGIN
     AUTOCHECKBOX    "Disable animated &titles", IDC_MENU_TITLES, 188, 51, 118, 10, WS_TABSTOP
     AUTOCHECKBOX    "Suppress menu sound FX when track &intro is playing", IDC_QUIET_INTROS, 18, 68, 220, 10, WS_TABSTOP
     /* a tick box under a box of choices is 18 units below it, 4 more than a row (the director, 2026-12-01) */
-    GROUPBOX        "Graphics", IDC_MENU_3D_GROUP, 12, 90, 300, 62
-    LTEXT           "&Vehicles and characters:", IDC_MENU_HIRES_LABEL, 18, 104, 84, 8
-    COMBOBOX        IDC_MENU_HIRES, 104, 102, 80, 60, CBS_DROPDOWNLIST | WS_TABSTOP
+    GROUPBOX        "Graphics", IDC_MENU_3D_GROUP, 12, 90, 300, 76
+    LTEXT           "&Vehicles and characters resolution:", IDC_MENU_HIRES_LABEL, 18, 104, 118, 8
+    COMBOBOX        IDC_MENU_HIRES, 138, 102, 80, 60, CBS_DROPDOWNLIST | WS_TABSTOP
     AUTOCHECKBOX    "Widescreen &menu backgrounds", IDC_WIDEMENUS, 18, 120, 200, 10, WS_TABSTOP
     AUTOCHECKBOX    "&Results screen: vehicles to one scale (bugfix)", IDC_RESULTS_SCALE, 18, 134, 200, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Menu &colour fix", IDC_MENU_COLOUR, 18, 148, 200, 10, WS_TABSTOP
 
     /* Advanced (launcher.c, layout_advanced: Frames and Drawing threads are the Modern
      * experience's; Troubleshooting always last, Log its last row) */

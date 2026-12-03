@@ -263,6 +263,7 @@
 #define G_poly_centre 0x54B4A4  /* Polygon centre x, y, z (poly_centroid), the point lights use it */
 #define G_section_idata 0x56C000  /* Start of the .idata section, the import table and its slots */
 #define G_imp_mciSendCommandA 0x56C160  /* Import slot of WINMM's mciSendCommandA (the CD music's commands) */
+#define G_imp_CreateWindowExA 0x56C230  /* Import slot of USER32's CreateWindowExA (window_create's call at 0x40143E, the game's only window) */
 #define G_imp_KEY_GenerateMessage 0x56C640  /* Import slot of KEY.DLL's data export _KEY_GenerateMessage */
 #define G_imp_KEY_down 0x56C644  /* Import slot of KEY.DLL's data export _KEY_down (the last key typed) */
 #define G_imp_KEY_pressed 0x56C648  /* Import slot of KEY.DLL's data export _KEY_pressed (the key table, by scan code) */

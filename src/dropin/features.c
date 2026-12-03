@@ -34,6 +34,9 @@ static int rule(int fix, int *known)
      * 2026-11-10); with Windows' own DirectDraw (Windows 95, 98 and ME) it works, so it stays
      * there, as in 1996 (director, 2026-11-22) */
     case FIX_mode_switch: return cfg.fix_mode_switch && brr_is_cnc_ddraw(brr_ddraw_module());
+    /* the window's taskbar button and Alt+Tab entry on Windows 10 (director, 2026-12-03; display.c):
+     * with cnc-ddraw, whose Direct3D 9 full screen handles the window; not Windows 95-ME's own DirectDraw */
+    case FIX_taskbar: return brr_is_cnc_ddraw(brr_ddraw_module());
     case FIX_language: return cfg.language >= 1 && cfg.language <= 7;
     case FIX_resolution: return cfg.resolution_high;
     case FIX_credits: return 1;

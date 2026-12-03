@@ -264,7 +264,9 @@ Quarter in full screen on a wide screen, races are drawn at the screen's own sha
 widescreen", [display] widescreen; the menus stay 4:3 in the middle, their
 background pictures widened across the screen: "Widescreen menu backgrounds",
 [display] widescreen_menus, and the title picture at the start a widescreen
-version).
+version, or the 1996 one filling a 16:10 screen). The menus' letters, buttons
+and tick boxes are pure white on every screen instead of each screen's tint
+("Menu colour fix", [display] menu_colour_fix, on by default).
 Windowed, it's a plain window drawn by cnc-ddraw, the largest that fits (4:3, or
 the screen's shape with native widescreen):
 Alt+Enter switches to full screen and back. Its options: scaling,
@@ -314,8 +316,9 @@ game's Analogue box follows the pad). In a race,
 Start pauses (and carries on) and Back (View) ends it, as Pause and Esc do
 (with the Modern renderer, after END RACE?: left and right choose YES or NO, A
 or Return does it, B or Esc goes back to the race; [display] quit_confirm). A
-race can't be paused before the lights turn green, and its sound effects and
-commentary pause with it ([fixes] pause). The
+race can't be paused before the lights turn green, its sound effects and
+commentary pause with it, and switching away (Alt+Tab) pauses it ([fixes]
+pause). The
 menus are run by a joystick, a pad (stick or D-pad) or the keyboard: up and
 down step through the items (no pointer), left and right move a slider or
 change the race, logo or car, A or Return chooses, B or Esc goes back (B also

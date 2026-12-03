@@ -47,6 +47,7 @@ struct brr_config {
                               * enlarged by whole numbers (hud.c; the new renderer only); game = the game's own */
     int hud_large;           /* [display] hud_size=large: the 1996 low resolution's size; small (half) the default */
     int hud_colour_fix;      /* [display] hud_colour_fix: the messages' greys from DAMAGE's white (hud.c) */
+    int menu_colour_fix;     /* [display] menu_colour_fix: the menus' white untinted (render.c) */
     int widescreen;          /* [display] widescreen: Max races at the screen's shape (render.c) */
     int widescreen_menus;    /* [display] widescreen_menus: menu backgrounds across the whole width (render.c) */
     int splash_seconds;      /* [display] splash_seconds: the start-up splash held this long, unless skipped (splash.c) */
@@ -143,6 +144,7 @@ struct brr_config {
     int debug_light_check;          /* tests: ground lighting's pixels, 1 magenta, 2 grey by their light, 3 a checkerboard fixed on the map (render.c, fog.c) */
     int debug_fog_log;              /* tests: N: the ground pass's distances at seven pixels for N frames from [debug] shot_tick (fog.c) */
     int debug_shot_tick;            /* tests: save the full-colour picture at this race tick */
+    int debug_focus_test_tick;      /* tests: at this race tick, WM_ACTIVATEAPP off then on, as Alt+Tab away and back (pause.c) */
     int debug_threads_check;        /* tests: each picture composed again on one thread and compared (render.c) */
     int debug_shot_every, debug_shot_count;  /* tests: a series of pictures (and sky models), every N race ticks */
     int debug_demo_ticks;           /* tests: the attract demo's race lasts this many ticks (0: the game's 2,101) */
@@ -530,6 +532,8 @@ extern uint32_t brr_display_windowed, brr_display_fullscreen, brr_display_prompt
 int __cdecl brr_display_choice(uint32_t depth);
 int __cdecl brr_present_gdi(void);
 BOOL WINAPI brr_set_menu(HWND window, HMENU menu);
+HWND WINAPI brr_create_window(DWORD ex_style, LPCSTR class_name, LPCSTR title, DWORD style, int x, int y, int w,
+                              int h, HWND parent, HMENU menu, HINSTANCE instance, LPVOID param);  /* site create_window_call */
 void brr_hook_present(void);
 extern int brr_gdi_present;
 void brr_hook_display_choice(void);

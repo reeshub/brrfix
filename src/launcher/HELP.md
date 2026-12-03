@@ -830,6 +830,13 @@ countdown is ignored: the camera's zoom and the countdown carried on through
 it). The sound effects and the commentary pause with the race and carry on
 with it; the music plays on.
 
+Switching away from the game during a race (Alt+Tab, the Windows key) pauses
+it, as the Pause key would, so it's waiting for you when you come back: press
+Pause or Start to carry on. In 1996 the game simply stood still while you were
+away, and carried on the moment you came back. If you switch away during the
+countdown and come back before the lights turn green, it doesn't pause.
+Network races, the demo and recordings aren't paused.
+
 With the Modern experience, PAUSED shows in the middle of the darkened race
 while it's paused, and Esc or Back doesn't end the race straight away: it
 pauses it and asks END RACE?, with YES and NO (NO is chosen at first).
@@ -981,7 +988,7 @@ Pixabay) in Game\SAMPLES\ as JOYCLICK.WAV, SOFTCLIK.WAV and ERRORPOP.WAV.
 
 ### Graphics
 
-**Vehicles and characters** (Modern experience; Higher by default)
+**Vehicles and characters resolution** (Modern experience; Higher by default)
 
 The menus are 320x200 pictures, enlarged to fill your screen, and in 1996 the
 vehicles turning on Choose Your Vehicle, the drivers, the logo screen's jeep
@@ -1011,9 +1018,9 @@ track's picture whichever part keeps the track's title in view. The mouse
 pointer stays inside the menu, so it's never cut off at its sides. On the
 car screen the car is drawn a little smaller, as its left side used to be cut
 off where the 1996 screen ended. The title picture at the start is a
-widescreen version made for Big Red Launcher, across the whole width (with
-thin bars above and below on a 16:10 screen). Unticked: black bars at the
-sides, and the 1996 title picture.
+widescreen version made for Big Red Launcher, across the whole width (on a
+16:10 screen, such as the Steam Deck's, the 1996 picture fills the screen
+instead). Unticked: black bars at the sides, and the 1996 title picture.
 
 **Results: vehicles to one scale** (Modern experience; on by default)
 
@@ -1021,6 +1028,14 @@ The results screen shows each place's vehicle. In 1996 each was framed by its
 own size, so they all looked about as big: a Beetle as small as a Mini. With
 this on, all six are drawn to one scale, the biggest as before, so they're as
 big as each other as they are in a race. Untick it for the 1996 look.
+
+**Menu colour fix** (Modern experience; on by default)
+
+Each menu screen has its own colours, and the game's white is tinted to suit
+each one: the menus' letters, buttons, arrows and tick boxes come out mint on
+the controls screen, pink on the game screen, blue on the joysticks screen,
+yellow on the results. Ticked, they're pure white on every screen (fading in
+and out with the screen as before). Untick it for the 1996 tints.
 
 ## Advanced
 
