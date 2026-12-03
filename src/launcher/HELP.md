@@ -928,19 +928,30 @@ ticks it and Original-ish unticks it, but you can change it either way. The
 screens that are one choice keep their headings moving: the name, the globe,
 Choose Your Vehicle, the driver, the logo and the recordings.
 
-**Suppress menu sound FX when track intro is playing** (on by default with the
-Modern experience)
+**Suppress menu sound FX when track intro is playing** (Modern experience; on by
+default)
 
 With commentary on, a track's screen first plays a spoken introduction to the
-track from the CD (or your ripped tracks), then its music. Ticked, while the
-introduction plays the menus' sound effects (and the selection's click) are
-held back, and any already playing (the sound of choosing the track) fade out
-at once; they're back as soon as it ends, or when you start the race or leave
-the screen. Races are never affected. It needs the music; without it there's no
-introduction.
+track from the CD (or your ripped tracks), then its music. Ticked, the globe's
+OK that takes you there is a soft click ("UI Click Soft") instead of the game's
+own sound, and while the introduction plays, the game's menu sounds (choosing,
+OK and back; with commentary, its voice clips) are the soft click too, so
+nothing talks over it. The navigation's click still plays as the selection
+moves, and anything already playing plays on. The game's sounds are back once
+the introduction ends, or when you start the race or leave the screen. Races
+are never affected. It needs the music; without it there's no introduction.
 
-The last name is kept in BRRNAME.TXT in the Game folder, and the click ("UI
-Click Deep" by SoundShelfStudio, from Pixabay) in Game\SAMPLES\JOYCLICK.WAV.
+**Network and Modem** (Modern experience)
+
+The multi-player screen's Network Play and Modem need DirectPlay's network and
+modem services, which today's Windows, Wine and Proton don't have. With the
+Modern experience, choosing either (with the mouse, its key or a controller)
+plays an error sound ("UI Error Pop") and stays on the screen; Split Screen
+works as ever. The 1996 experience leaves them as they were.
+
+The last name is kept in BRRNAME.TXT in the Game folder, and the sounds ("UI
+Click Deep", "UI Click Soft" and "UI Error Pop" by SoundShelfStudio, from
+Pixabay) in Game\SAMPLES\ as JOYCLICK.WAV, SOFTCLIK.WAV and ERRORPOP.WAV.
 
 ### Graphics
 

@@ -225,9 +225,12 @@ experience, and so Windows 95, 98 and ME, keeps the game's 8: there each sound
 playing at once costs a 1990s PC some speed.
 
 With commentary on, a track's screen plays a spoken introduction from the CD.
-With the Modern experience the menus' sound effects wait while it plays, and
-any already playing fade out ("Suppress menu sound FX when track intro is
-playing", Menus tab; [sound] quiet_intros).
+With the Modern experience the game's menu sounds give way to a soft click
+while it plays, starting with the globe's OK that leads there; the navigation's
+click still plays ("Suppress menu sound FX when track intro is playing", Menus
+tab; [sound] quiet_intros). The multi-player screen's Network Play and Modem,
+which need services today's systems don't have, play an error sound and stay
+put with the Modern experience.
 
 Display and scaling
 -------------------
@@ -375,5 +378,6 @@ later version. It is distributed in the hope that it will be useful, but
 WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
 FITNESS FOR A PARTICULAR PURPOSE. See LICENSE.txt for the details. Big Red
 Racing itself is not included, and not covered by this licence. The parts by
-others keep their own licences (THIRD-PARTY.txt), including the menus'
-joystick click: Sound Effect by SoundShelfStudio from Pixabay.
+others keep their own licences (THIRD-PARTY.txt), including the menus' sounds
+("UI Click Deep", "UI Click Soft" and "UI Error Pop"): Sound Effects by
+SoundShelfStudio from Pixabay.

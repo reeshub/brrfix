@@ -106,7 +106,9 @@
 #define G_race_order 0x44AEF8  /* Race order: 6 dwords, the vehicle index of each place (bit 0x80 = finished, frozen); sorted by... */
 #define G_game_mode 0x44AF58  /* Game mode (short): 0 normal, 1 split screen, 2 attract demo (also -DEMO), 4 black-box recording... */
 #define G_level_name 0x44AF5A  /* The level's name (e.g. DIRT2), from -LEV or the menus; level_load and race_load_assets append... */
+#define G_screen_next 0x44AFEA  /* Screen requested for the next frame, -1 when none (word) */
 #define G_cd_volume 0x44AFEE  /* CD volume option 0-7 (word; config 'vols' first value, KNOWLEDGE); changed with the effects... */
+#define G_commentary_on 0x44AFF2  /* Short, 1 when the commentary is on: toggled by the sound options' action 28 (SOUNDSCN.SCN... */
 #define G_controls_player1 0x44B00A  /* Player 1's six key scancodes (accelerate, brake, left, right, nitro, respot) then the controller... */
 #define G_controls_player1_type 0x44B010  /* Player 1's controller type (byte, controls_player1 +6, player1_config +0x14): 0 keys/custom, 1... */
 #define G_controls_player2 0x44B022  /* Player 2's six key scancodes then the controller type (0x44B028): player2_config +0x0E, edited... */

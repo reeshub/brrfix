@@ -392,6 +392,7 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_GROUND_LIGHT:
     case IDC_GROUND_SHADOWS:
     case IDC_FLAT_OBJECTS:
+    case IDC_QUIET_INTROS:
     case IDC_DATA_GAPS:
     case IDC_DATA_COLLISION:
     case IDC_DATA_SKIES:
@@ -744,6 +745,13 @@ static void layout_general(HWND dialog)
     place(dialog, IDC_DEFAULTS_GROUP, 12, 94, 300, y + 6 - 94);
 }
 
+/* The Menus tab: the Navigation group as tall as its rows ("Suppress menu sound FX when track
+ * intro is playing" is the Modern experience's, the director, 2026-12-03) */
+static void layout_menus(HWND dialog)
+{
+    place(dialog, IDC_MENU_GROUP, 12, 24, 300, new_renderer(dialog) ? 62 : 48);
+}
+
 /* every tab's places for the chosen experience, then the page shown again */
 static void layout_all(HWND dialog)
 {
@@ -751,6 +759,7 @@ static void layout_all(HWND dialog)
     layout_display(dialog);
     layout_renderer(dialog);
     layout_data(dialog);
+    layout_menus(dialog);
     layout_advanced(dialog);
     layout_updates(dialog);
     show_page(dialog, current_page);
@@ -1177,8 +1186,8 @@ static const struct { int id; const char *text; } tips[] = {
                      "at the menus' own 320x200."},
     {IDC_RESULTS_SCALE, "The results screen's six vehicles drawn to one scale, so a Beetle is bigger than a Mini, as in "
                         "a race; off: each fills its place, as in 1996."},
-    {IDC_QUIET_INTROS, "While a course's spoken introduction plays (commentary on), the menus' sound effects are held "
-                       "back and any playing fade out; they're back once it ends."},
+    {IDC_QUIET_INTROS, "While a track's spoken introduction plays (commentary on), the menus' own sounds give way to a "
+                       "soft click, starting with the globe's OK; the navigation's click still plays."},
     {IDC_MENU_ANIM, "Inverted: only the selected item animates. Original-ish: the selected item stops animating, the rest animate."},
     {IDC_MENU_TITLES, "Hold the menus' headings still. Ticked with Inverted, unticked with Original-ish; your choice either way. "
                       "The name, globe, vehicle, driver, logo and recording screens keep theirs animated."},

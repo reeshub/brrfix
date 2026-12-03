@@ -196,13 +196,14 @@ freely, subject to the following restrictions:
 3. This notice may not be removed or altered from any source distribution.
 ------------------------------------------------------------------------------
 
-The menus' joystick click (JOYCLICK.WAV, built into PATCH.DLL, which writes it into the
-game's SAMPLES folder): "UI Click Deep"
-  Sound Effect by SoundShelfStudio from Pixabay
+The menus' sounds (built into PATCH.DLL, which writes them into the game's SAMPLES
+folder): "UI Click Deep" (the joystick click, JOYCLICK.WAV), "UI Click Soft"
+(SOFTCLIK.WAV) and "UI Error Pop" (ERRORPOP.WAV)
+  Sound Effects by SoundShelfStudio from Pixabay
   https://pixabay.com/users/soundshelfstudio-46480698/
   https://pixabay.com/sound-effects/
   Under the Pixabay Content License; converted to the game's own sample format
-  (11,025 Hz, 8-bit, mono) and trimmed to the click.
+  (11,025 Hz, 8-bit, mono) and trimmed to the sounds.
 
 Downloaded by Install Game Files.bat, only if you choose that music format
 (not in this package; each from its own source, checked by SHA-256):
