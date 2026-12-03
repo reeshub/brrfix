@@ -17,7 +17,15 @@
  *    sound_update_vehicles, every 8 ticks of a running race, so nothing restarts them while
  *    paused. Its buffers' pointers (0x52F240, or brr_ds_buffers with more than 8 channels) are
  *    cleared whenever they are released (ds_load_sample, ds_shutdown). The music is ours
- *    (music.c), and plays on.
+ *    (music.c), and plays on;
+ *  - a race pauses when the game loses the focus (Alt+Tab, the Windows key; the director,
+ *    2026-12-03). WndProc's WM_ACTIVATEAPP sets app_active (0x44A629), and while it's clear
+ *    pump_messages posts no frames: the game stands still in the background, then carries on
+ *    at once when it has the focus again (in cnc-ddraw's window, which keeps the message from
+ *    the game, it runs on). A hook on the game's thread sees the message whoever handles it,
+ *    and the race's next tick pauses it as Break would (action 11): single races, tournaments
+ *    and split screen, not network play, the demo or recordings. Lost before the green light,
+ *    the pause waits for it, unless the focus is back first.
  *
  * [display] quit_confirm=1 (the Modern renderer's HUD, hud.c; single races, tournaments and,
  * since 2026-11-28, split screen once the lights are green: not network play, the demo or
@@ -32,6 +40,7 @@
 #include "brrfix.h"
 
 #define SCREEN          (*(volatile uint16_t *)G_screen_current)
+#define GAME_HWND       (*(HWND *)G_main_hwnd)
 #define RACE_PAUSED     (*(volatile int32_t *)G_race_paused)
 #define RACE_COUNTDOWN  (*(volatile int32_t *)G_race_countdown)  /* ticks to the green light; then negative */
 #define HOTSPOT_ACTION  (*(volatile int16_t *)G_hotspot_action)
@@ -71,6 +80,8 @@ static void *stopped[SOUND_CHANNELS_MAX]; /* the buffers we stopped, and whether
 static uint8_t stopped_looping[SOUND_CHANNELS_MAX];
 static int sounds_stopped;
 static int32_t last_tick, ending_since;
+static HHOOK focus_hook;
+static volatile int focus_lost;            /* the game lost the focus during a race: pause it */
 
 typedef HRESULT (WINAPI *ds_status_fn)(void *self, DWORD *status);
 typedef HRESULT (WINAPI *ds_play_fn)(void *self, DWORD reserved, DWORD priority, DWORD flags);
@@ -172,6 +183,24 @@ static int question_tick(const uint8_t *keys)
     return action;
 }
 
+static LRESULT CALLBACK focus_watch(int code, WPARAM wparam, LPARAM lparam)
+{
+    const CWPSTRUCT *m = (const CWPSTRUCT *)lparam;
+    if (code == HC_ACTION && m->message == WM_ACTIVATEAPP) {
+        if (!m->wParam && SCREEN == SCREEN_RACE && !RACE_PAUSED && !brr_quit_open && !brr_quit_ending)
+            focus_lost = 1;  /* a race running (paused, or asking END RACE?, it stays as it is) */
+        else if (m->wParam && focus_lost && RACE_COUNTDOWN > 0)
+            focus_lost = 0;  /* back before the green light: no pause */
+    }
+    return CallNextHookEx(focus_hook, code, wparam, lparam);
+}
+
+/* A race of the player's own, which Break pauses */
+static int focus_pause_allowed(void)
+{
+    return (GAME_MODE == 0 || GAME_MODE == 1) && GAME_TYPE != 0x23;
+}
+
 /* Each tick, after menu_hotspots_tick and before the screen's tick (keys.c) */
 void brr_pause_tick(void)
 {
@@ -180,7 +209,10 @@ void brr_pause_tick(void)
     int32_t now = *GAME_TICK_COUNT;
     int new_screen = now < last_tick;  /* tick_count starts again with each screen */
     last_tick = now;
+    if (!focus_hook && cfg.fix_pause)  /* on the game's thread, whose window gets WM_ACTIVATEAPP */
+        focus_hook = SetWindowsHookExA(WH_CALLWNDPROC, focus_watch, NULL, GetCurrentThreadId());
     if (SCREEN != SCREEN_RACE || new_screen || !keys) {
+        focus_lost = 0;
         if (sounds_stopped)
             sounds_resume(0);
         brr_quit_open = brr_quit_ending = 0;
@@ -188,6 +220,12 @@ void brr_pause_tick(void)
         logged_early = 0;
         if (SCREEN != SCREEN_RACE || !keys)
             return;
+    }
+    if (cfg.debug_focus_test_tick > 0 && now == cfg.debug_focus_test_tick && GAME_HWND) {
+        /* tests: what Windows sends the window for Alt+Tab away and back (the hook sees both) */
+        brr_log("debug: WM_ACTIVATEAPP off and on at race tick %ld ([debug] focus_test_tick)", (long)now);
+        SendMessageA(GAME_HWND, WM_ACTIVATEAPP, FALSE, 0);
+        SendMessageA(GAME_HWND, WM_ACTIVATEAPP, TRUE, 0);
     }
     action = HOTSPOT_ACTION;
     if (brr_quit_ending && now - ending_since > 5 * 70) {  /* never seen: the screen didn't change */
@@ -222,6 +260,13 @@ void brr_pause_tick(void)
             action = -1;
             if (!logged_early++)
                 brr_log("pause: not before the start (%ld ticks to the green light)", (long)RACE_COUNTDOWN);
+        }
+        if (focus_lost && (RACE_PAUSED || !cfg.fix_pause || !focus_pause_allowed())) {
+            focus_lost = 0;  /* paused already, or not a race Break pauses */
+        } else if (focus_lost && RACE_COUNTDOWN <= 0) {
+            focus_lost = 0;
+            action = ACTION_PAUSE;
+            brr_log("pause: the game lost the focus: the race pauses (tick %ld)", (long)now);
         }
     }
     HOTSPOT_ACTION = (int16_t)action;

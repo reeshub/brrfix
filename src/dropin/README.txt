@@ -316,8 +316,9 @@ game's Analogue box follows the pad). In a race,
 Start pauses (and carries on) and Back (View) ends it, as Pause and Esc do
 (with the Modern renderer, after END RACE?: left and right choose YES or NO, A
 or Return does it, B or Esc goes back to the race; [display] quit_confirm). A
-race can't be paused before the lights turn green, and its sound effects and
-commentary pause with it ([fixes] pause). The
+race can't be paused before the lights turn green, its sound effects and
+commentary pause with it, and switching away (Alt+Tab) pauses it ([fixes]
+pause). The
 menus are run by a joystick, a pad (stick or D-pad) or the keyboard: up and
 down step through the items (no pointer), left and right move a slider or
 change the race, logo or car, A or Return chooses, B or Esc goes back (B also

@@ -144,6 +144,7 @@ struct brr_config {
     int debug_light_check;          /* tests: ground lighting's pixels, 1 magenta, 2 grey by their light, 3 a checkerboard fixed on the map (render.c, fog.c) */
     int debug_fog_log;              /* tests: N: the ground pass's distances at seven pixels for N frames from [debug] shot_tick (fog.c) */
     int debug_shot_tick;            /* tests: save the full-colour picture at this race tick */
+    int debug_focus_test_tick;      /* tests: at this race tick, WM_ACTIVATEAPP off then on, as Alt+Tab away and back (pause.c) */
     int debug_threads_check;        /* tests: each picture composed again on one thread and compared (render.c) */
     int debug_shot_every, debug_shot_count;  /* tests: a series of pictures (and sky models), every N race ticks */
     int debug_demo_ticks;           /* tests: the attract demo's race lasts this many ticks (0: the game's 2,101) */

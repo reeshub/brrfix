@@ -830,6 +830,13 @@ countdown is ignored: the camera's zoom and the countdown carried on through
 it). The sound effects and the commentary pause with the race and carry on
 with it; the music plays on.
 
+Switching away from the game during a race (Alt+Tab, the Windows key) pauses
+it, as the Pause key would, so it's waiting for you when you come back: press
+Pause or Start to carry on. In 1996 the game simply stood still while you were
+away, and carried on the moment you came back. If you switch away during the
+countdown and come back before the lights turn green, it doesn't pause.
+Network races, the demo and recordings aren't paused.
+
 With the Modern experience, PAUSED shows in the middle of the darkened race
 while it's paused, and Esc or Back doesn't end the race straight away: it
 pauses it and asks END RACE?, with YES and NO (NO is chosen at first).

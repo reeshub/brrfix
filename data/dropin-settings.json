@@ -208,6 +208,7 @@
   {"section": "debug", "key": "fog_log", "type": "int", "default": 0, "hidden": true},
   {"section": "debug", "key": "light_check", "type": "int", "default": 0, "hidden": true},
   {"section": "debug", "key": "log_mouse", "type": "int", "default": 0},
+  {"section": "debug", "key": "focus_test_tick", "type": "int", "default": 0, "hidden": true},
   {"section": "debug", "key": "pad_test", "type": "int", "default": 0},
   {"section": "debug", "key": "player1_type", "type": "int", "default": -1, "field": "debug_player_type[0]"},
   {"section": "debug", "key": "player2_type", "type": "int", "default": -1, "field": "debug_player_type[1]"},
