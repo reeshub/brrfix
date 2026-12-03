@@ -51,7 +51,7 @@ A comprehensive launcher and patching utility that runs the game's original Wind
   <tr>
     <td width="33%"><img src="media/screenshot-brl-4-data.png" alt="Big Red Launcher screenshot - Data tab" width="100%"><p align="center"><small>Bugfixes and enhancements for tracks & 3D models</small></p></td>
     <td width="33%"><img src="media/screenshot-brl-5-audio.png" alt="Big Red Launcher screenshot - Audio tab" width="100%"><p align="center"><small>Audio bugfixes and CD tracks from local rips</small></p></td>
-    <td width="33%"><img src="media/screenshot-brl-6-controller.png" alt="Big Red Launcher screenshot - Controller tab" width="100%"><p align="center"><small>Modern controller support with vibration & triggers</small></p></td>
+    <td width="33%"><img src="media/screenshot-brl-6-input.png" alt="Big Red Launcher screenshot - Input tab" width="100%"><p align="center"><small>Modern controller support with vibration & triggers</small></p></td>
   </tr>
   <tr>
     <td width="33%"><img src="media/screenshot-brl-7-menus.png" alt="Big Red Launcher screenshot - Menus tab" width="100%"><p align="center"><small>Controller menu navigation & high-res models</small></td>
@@ -203,4 +203,4 @@ Big Red Launcher, BRRPATCH and the rest of this repository's own code are free s
 - [dr_flac](https://github.com/mackron/dr_libs) by David Reid and [stb_vorbis](https://github.com/nothings/stb) by Sean Barrett, which plays the music.
 - [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB) by Sam Lantinga and its many contributors, the community's list of which button is which on hundreds of game pads, which Big Red Launcher uses for pads without XInput.
 - [FLAC](https://xiph.org/flac/) (Xiph.Org) and [FFmpeg](https://ffmpeg.org) (builds by [gyan.dev](https://www.gyan.dev/ffmpeg/builds/)), which `Install Game Files.bat` can download to convert the music.
-- The menu navigation click, "UI Click Deep": Sound Effect by <a href="https://pixabay.com/users/soundshelfstudio-46480698/?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=512213">SoundShelfStudio</a> from <a href="https://pixabay.com/sound-effects//?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=512213">Pixabay</a> - used for controller / keyboard menu navigation.
+- The menu navigation sounds "UI Click Deep", "UI Click Soft", and "UI Error Pop": Sound Effects by <a href="https://pixabay.com/users/soundshelfstudio-46480698">SoundShelfStudio</a> from <a href="https://pixabay.com">Pixabay</a> - used for controller / keyboard menu navigation.
