@@ -499,6 +499,7 @@ extern uint32_t brr_orig_joystick_to_keys;
 void brr_controller_start(void);
 void brr_controller_stop(void);
 void __cdecl brr_before_joystick(void);
+void brr_player2_menu_pad(void);           /* the menus' tick: player 2's pad on their vehicle and character turns */
 void brr_hook_joystick(void);
 int brr_controller_any_button(void);       /* a button on any pad or joystick, read now (splash.c) */
 

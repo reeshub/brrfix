@@ -61,6 +61,7 @@
 #define PLAYER_TYPE(p) (*(volatile uint8_t *)((p) ? G_controls_player2_type : G_controls_player1_type))  /* 0 keys, 1 JS1, 2 JS2, 3-4 pedals */
 #define PLAYER_KEYS(p) ((volatile uint8_t *)((p) ? G_controls_player2 : G_controls_player1))  /* accelerate, brake, left, right, nitro, respot */
 #define SCREEN        ((volatile uint16_t *)G_screen_current)  /* screen_current: 0x80 a race */
+#define GAME_TYPE     (*(volatile int16_t *)G_game_type)  /* 0x20 split screen, 0x21 its player 2 choosing */
 #define RACE_PAUSED   ((volatile int32_t *)G_race_paused)   /* race_paused: Break; the tick count goes on */
 #define V_MODEL       0x26   /* short: -1 an unused slot */
 #define V_STATE       0x30   /* short: 1 player one, 2 player two */
@@ -989,6 +990,36 @@ static void players_preset(void)
         }
     }
     last = now;
+}
+
+/* Split screen's player 2 on the vehicle and character screens (the director, 2026-12-03: "Let
+ * P2 control these 2 specific screens when it's their turn"). The menus read joystick 1's
+ * key-table entries (0x73 and 0x74 its buttons, 0x77-0x7A left, right, up, down: joystick_to_keys
+ * 0x41A950), the scripts' own joystick keys and the navigation alike; joystick 2's are 0x75,
+ * 0x76 and 0x7B-0x7E. When it's player 2's turn (game_type 0x21: car_select_tick and
+ * character_select_tick switch it from 0x20 once player 1 has chosen) and player 2 is on JS2,
+ * joystick 2's entries count as joystick 1's too, each tick after joystick_to_keys has written
+ * them and before the menus read them (the menus' tick, hooks.c). Player 1's pad still works. */
+void brr_player2_menu_pad(void)
+{
+    static const uint8_t js2[6] = {0x75, 0x76, 0x7B, 0x7C, 0x7D, 0x7E}, js1[6] = {0x73, 0x74, 0x77, 0x78, 0x79, 0x7A};
+    static uint16_t logged = 0xFFFF;
+    uint8_t *keys = *(uint8_t **)G_imp_KEY_pressed;
+    uint16_t screen = *SCREEN;
+    int i;
+    if (!keys || (screen != 0x03 && screen != 0x0A) || GAME_TYPE != 0x21 || PLAYER_TYPE(1) != 2) {
+        if (screen != 0x03 && screen != 0x0A)
+            logged = 0xFFFF;
+        return;
+    }
+    if (logged != screen) {
+        logged = screen;
+        brr_log("controller: player 2's turn on the %s screen: JS2 counts as JS1 there",
+                screen == 0x03 ? "vehicle" : "character");
+    }
+    for (i = 0; i < 6; i++)
+        if (keys[js2[i]])
+            keys[js1[i]] = 1;
 }
 
 /* run_screen_frame's per-tick call to joystick_to_keys (site joystick_call; thunks.asm), before it */

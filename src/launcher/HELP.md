@@ -500,9 +500,9 @@ from, so close up they showed gradients that followed nothing in the scene
 (with Smooth object lighting, at every distance). The developers fixed it on
 one track, the Arctic, by lighting its billboards by face. Ticked, every such
 object (109 of the tracks' models) is lit by face, one shade per surface, as
-Flat object lighting draws it, and the billboards' grey panel is one dark grey,
-as it looks where it faces away from the sun. The rest of the scenery, and the
-vehicles, keep smooth lighting.
+Flat object lighting draws it: the billboards' grey panel is one light grey
+where it faces the sun and darker where it faces away. The rest of the
+scenery, and the vehicles, keep smooth lighting.
 
 ## Data
 
@@ -851,7 +851,8 @@ menus do: with Original-ish menu animations the chosen answer holds still and
 the rest moves; with Inverted only the chosen answer moves. During the start's
 countdown, Esc and Back end the race at once, as in 1996, as they do with the
 1996 experience. In split-screen races PAUSED and END RACE? show in the
-middle of the screen, across both views.
+middle of the screen, across both views, and either player's controller can
+answer END RACE? (left, right, A and B).
 
 ### Vibration
 
@@ -919,6 +920,10 @@ if the game asks "Create new file?", button 1 is Y and button 2 is N. Each
 player's controls come from the Input tab's Player 1 and Player 2,
 whichever device runs the menus (the game's Options, Joysticks can still
 change them).
+
+In a split-screen game, player 1 runs the menus, but when it's player 2's turn
+to choose a character and colour, or a vehicle, player 2's controller works
+there too (when player 2 is on joystick 2).
 
 With Auto, moving the mouse brings back the pointer and hands the menus to the
 mouse (other keys do what they always did and leave the controller in charge),
