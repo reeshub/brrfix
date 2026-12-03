@@ -787,16 +787,27 @@ int brr_controller_any_button(void)
  * nitro 0x73, its button 1; JS2 0x7D, 0x7E, 0x7B, 0x7C, 0x75; the pedals steer and boost with
  * JS1), and vehicle_physics (0x4197F8) copies in only the player's own respot key, so button 2
  * (0x74, JS2's 0x76) did nothing in a race. While it's held, the player's respot key is set in
- * the key table, as if pressed, and cleared when it's let go, as Start and Break above. */
+ * the key table, as if pressed, and cleared when it's let go, as Start and Break above.
+ * A press that began while the race was paused or END RACE? was up (where button 2 goes back,
+ * pause.c) respots nothing, even once the race carries on, until it's let go (the director,
+ * 2026-12-03: button 2 cancelling END RACE? respotted as the race carried on). */
 static void respot_buttons(void)
 {
     static uint8_t set_key[2];  /* the respot key each player's button 2 is holding down, or 0 */
+    static uint8_t spent[2];    /* button 2 went down while paused: not a respot until let go */
     uint8_t *keys = *(uint8_t **)G_imp_KEY_pressed;
     int p;
     for (p = 0; p < 2; p++) {
         uint8_t type = PLAYER_TYPE(p), key = PLAYER_KEYS(p)[5];
-        int j = type == 2 ? 1 : 0;
-        if (*SCREEN == 0x80 && type >= 1 && type <= 4 && key && (JOY_BUTTONS[j] & 2)) {
+        int j = type == 2 ? 1 : 0, down = type >= 1 && type <= 4 && (JOY_BUTTONS[j] & 2);
+        if (!down)
+            spent[p] = 0;
+        else if (*SCREEN == 0x80 && !set_key[p] && !spent[p] && (*RACE_PAUSED || brr_quit_open)) {
+            spent[p] = 1;
+            brr_log("controller: player %d's JS%d button 2 while paused: no respot until let go (tick %ld)", p + 1,
+                    j + 1, (long)*GAME_TICK_COUNT);
+        }
+        if (*SCREEN == 0x80 && key && down && !spent[p]) {
             if (!set_key[p])
                 brr_log("controller: player %d's JS%d button 2: respot (key 0x%02X, tick %ld)", p + 1, j + 1, key,
                         (long)*GAME_TICK_COUNT);
@@ -998,8 +1009,11 @@ static void players_preset(void)
  * 0x41A950), the scripts' own joystick keys and the navigation alike; joystick 2's are 0x75,
  * 0x76 and 0x7B-0x7E. When it's player 2's turn (game_type 0x21: car_select_tick and
  * character_select_tick switch it from 0x20 once player 1 has chosen) and player 2 is on JS2,
- * joystick 2's entries count as joystick 1's too, each tick after joystick_to_keys has written
- * them and before the menus read them (the menus' tick, hooks.c). Player 1's pad still works. */
+ * joystick 2's entries replace joystick 1's, each tick after joystick_to_keys has written them
+ * (it writes all twelve every tick) and before the menus read them (the menus' tick, hooks.c):
+ * player 1's pad is ignored until the turn ends (the director, 2026-12-03: "P1's controller
+ * input should be ignored"), when player 2's OK or Back leaves the screen (car_select_leave
+ * and character_select_leave put game_type back to 0x20). The keyboard is left alone. */
 void brr_player2_menu_pad(void)
 {
     static const uint8_t js2[6] = {0x75, 0x76, 0x7B, 0x7C, 0x7D, 0x7E}, js1[6] = {0x73, 0x74, 0x77, 0x78, 0x79, 0x7A};
@@ -1014,12 +1028,11 @@ void brr_player2_menu_pad(void)
     }
     if (logged != screen) {
         logged = screen;
-        brr_log("controller: player 2's turn on the %s screen: JS2 counts as JS1 there",
+        brr_log("controller: player 2's turn on the %s screen: JS2 in place of JS1 there",
                 screen == 0x03 ? "vehicle" : "character");
     }
     for (i = 0; i < 6; i++)
-        if (keys[js2[i]])
-            keys[js1[i]] = 1;
+        keys[js1[i]] = keys[js2[i]];
 }
 
 /* run_screen_frame's per-tick call to joystick_to_keys (site joystick_call; thunks.asm), before it */
