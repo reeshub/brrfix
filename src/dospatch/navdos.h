@@ -30,6 +30,8 @@ extern volatile s32 game_credits_last_tick;   /* tick_count at the credits ticke
 extern volatile s16 game_sound_options_anim;  /* the sound screen's buttons' step */
 extern volatile s16 game_globe_track;         /* the globe cursor's track: -1 until one is picked */
 extern volatile s32 game_series_races;        /* the races chosen on the globe */
+extern volatile s16 game_series_tracks;       /* the first race chosen */
+extern volatile s16 game_game_type;           /* 0x23 a network game */
 extern volatile s16 game_key_options_slot;    /* the keys screen's row being set */
 extern volatile u8 game_key_options_prev[];   /* the key table as the keys screen's capture last saw it */
 extern void game_sound_play_sample(const char *name);       /* SAMPLES\<name>.WAV, once */
@@ -57,6 +59,8 @@ extern void game_sound_play_sample(const char *name);       /* SAMPLES\<name>.WA
 #define NAV_SOUND_CD  1               /* sound_options_draw draws the CD volume too */
 #define NAV_GLOBE_TRACK game_globe_track
 #define NAV_GLOBE_RACES game_series_races
+#define NAV_GLOBE_CHOSEN game_series_tracks
+#define NAV_GAME_TYPE game_game_type
 #define NAV_ENABLED   (OPTION(OPT_MENU_PAD))
 #define NAV_AT_START  1               /* the menus start with the navigation */
 /* no NAV_LOCKED: moving the mouse hands them back (Windows' Controller / keyboard ignores it) */

@@ -46,7 +46,8 @@ What it fixes
   screen's "next" are put away meanwhile (only the mouse needs them). On the
   race, logo and car screens left and right still change them, as the arrow
   keys did. On the globe button 1 works as Return (the first press chooses the
-  track, the second goes on), and the next screen starts on Race. The name
+  track, the second goes on, or chooses another track if the globe has turned
+  to one), and the next screen starts on Race. The name
   screen starts with the last name entered (kept in BRRNAME.TXT): button 1
   takes it, and answers Y to "Create new file?" (button 2 is N). Each
   player's controls are chosen in Options, Joysticks, as in 1996. Moving the

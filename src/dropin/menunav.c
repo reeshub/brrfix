@@ -20,7 +20,8 @@
  *   a click (JOYCLICK, played as the game plays its BEEPs); left and right move to the
  *   nearest item that way in the same row. On the globe, logo and car screens, left and
  *   right are the screen's own. The globe has no items: button 1 is its OK, as Return, so the
- *   first press chooses the track the globe shows and the second goes on; the track screen
+ *   first press chooses the track the globe shows and the second goes on, if the globe still
+ *   shows that track (another track is chosen instead: 2026-12-03); the track screen
  *   after it starts on Race, which Return chooses there (the director, 2026-11-22).
  * - Button 1 is the left mouse button, at the selection: the game itself does the rest (a
  *   choice, a tick box), with its own sounds; the scripts' own button-1 keys are hidden
@@ -863,6 +864,14 @@ void nav_after_tick(void)
         NAV_ACTION = (short)pending_action;
         pending_action = -1;
     }
+    /* The globe's OK goes on with the race already chosen, whatever the globe now shows (the
+     * mouse's Select changes it; we hide that). With the navigation, OK on another track
+     * chooses that one instead (the game's own OK with no race: globe_add_race), and only OK
+     * on the chosen track goes on (the director, 2026-12-03). Not in a network game, where the
+     * list is the host's. */
+    if (joy && NAV_SCREEN == SCREEN_GLOBE && NAV_ACTION == 0 && NAV_GLOBE_RACES == 1
+            && NAV_GLOBE_CHOSEN != NAV_GLOBE_TRACK && NAV_GAME_TYPE != 0x23)
+        NAV_GLOBE_RACES = 0;
     if (NAV_ACTION != -1)  /* a click on a row, or OK, moves the keys screen's row: not a key taken */
         keys_slot_seen = -1;
 }

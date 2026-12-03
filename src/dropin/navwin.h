@@ -29,6 +29,8 @@
 #define NAV_KEY_PREV     ((volatile unsigned char *)G_key_options_prev_pressed)  /* key_options_prev_pressed: the key table as its capture last saw it */
 #define NAV_GLOBE_TRACK  (*(volatile short *)(G_globe_cursor + 0x2))             /* globe_cursor's track: -1 until one is picked */
 #define NAV_GLOBE_RACES  (*(volatile int *)G_series_races)               /* series_races: the races chosen on the globe */
+#define NAV_GLOBE_CHOSEN (*(volatile short *)G_series_tracks)              /* series_tracks: the first race chosen */
+#define NAV_GAME_TYPE    (*(volatile short *)G_game_type)              /* game_type: 0x23 a network game */
 #define NAV_ENABLED      (cfg.menu_navigation)                     /* [controller] menu_navigation: 1 controller, 2 auto */
 #define NAV_AT_START     (cfg.menu_navigation == 1)                /* the menus start with the navigation */
 #define NAV_LOCKED       (cfg.menu_navigation == 1)                /* and keep it: the mouse is ignored */

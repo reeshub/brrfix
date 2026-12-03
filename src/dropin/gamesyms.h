@@ -170,6 +170,7 @@
 #define G_key_options_prev_pressed 0x451970  /* Copy of KEY.DLL's _KEY_pressed (128 bytes) taken each frame by key_options_capture_key (and... */
 #define G_tourn_races_in_round 0x4524C8  /* The 'use' lines of the current game type's TOURN.TXT section (track_list_load): a tournament's... */
 #define G_series_races 0x4524CC  /* Number of races chosen for a two-player or network series ('Race n/m' second number);... */
+#define G_series_tracks 0x4524D4  /* Shorts: the races chosen on the globe, in order (count 0x4524CC, current 0x4524C0); filled by... */
 #define G_player_vehicle_model 0x4524FA  /* Each player's vehicle model (7 shorts) -> vehicle +0x26 (0x4143F4) */
 #define G_text_y 0x452650  /* (short) text cursor y */
 #define G_text_x 0x452652  /* (short) text cursor x: font_draw_string and text_draw draw here and advance it */

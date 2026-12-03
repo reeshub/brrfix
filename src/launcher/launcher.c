@@ -19,13 +19,14 @@
  * Windows 95 has; anything newer is looked up at run time.
  *
  * Command line: -play starts the game straight away; -setup always shows the window;
- * holding Shift while starting also shows it. Anything else goes to the game. When the
- * window was shown, it comes back when the game ends (on the same tab); Quit leaves.
+ * holding Shift while starting also shows it. Anything else goes to the game. The launcher
+ * ends with the game (the director, 2026-12-03: "there's no longer a requirement to return to
+ * Big Red Launcher after quitting the game"; until then its window came back).
  *
  * Before it first starts, it checks the game's files (gamecheck.c), until GAMEFILES.INI says
  * they're confirmed; without them it offers Install Game Files.bat, and quits.
  *
- * The window's settings are on nine tabs (General, Display, Renderer, Data, Audio, Controller,
+ * The window's settings are on nine tabs (General, Display, Renderer, Data, Audio, Input,
  * Menus, Advanced, Updates; Updates always last), with the buttons below them. General has the
  * two experiences (the director, 2026-12-01): the 1996 experience (the Original renderer) and
  * the Modern experience (the Modern renderer), each setting every setting; which renderer runs
@@ -225,7 +226,7 @@ static const int tab_pages[] = {IDC_PAGE_GENERAL, IDC_PAGE_DISPLAY, IDC_PAGE_REN
 static int never_shown[48], never_shown_count;
 static HFONT title_font;
 static int current_page;  /* the page shown (tab_pages), kept when the window comes back after the game */
-static int returning;     /* the window is back after the game */
+static int returning;     /* the window is back after the checks refused to start the game */
 
 /* controls numbered outside their tab's hundred (resource.h), and their tab's first number */
 static const int other_page[][2] = {
@@ -1755,7 +1756,7 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
         show_update(dialog);
         /* the tabs have the focus, so the arrow keys change tab and Return still plays */
         SetFocus(GetDlgItem(dialog, IDC_TABS));
-        if (returning)  /* in front again once the game has gone */
+        if (returning)  /* in front again after a refused start */
             SetForegroundWindow(dialog);
         return FALSE;
     }
@@ -2201,10 +2202,9 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, i
         if (thread)
             CloseHandle(thread);
     }
-    /* With the window: back to it when the game ends (Quit leaves). Without it (-play, or
-     * "Skip this window"): just the game, so Steam goes back to its library afterwards. */
+    /* The launcher ends with the game, window or not, so Steam goes back to its library
+     * afterwards. With the window, a start the checks refuse brings it back. */
     for (;;) {
-        int code;
         if (show_window && DialogBoxParamA(instance, MAKEINTRESOURCEA(IDD_SETTINGS), NULL, settings_proc, 0) != IDOK)
             return 0;
         if (!checks_pass()) {
@@ -2213,9 +2213,6 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, i
             returning = 1;
             continue;
         }
-        code = (int)start_game(arguments);
-        if (!show_window)
-            return code;
-        returning = 1;
+        return (int)start_game(arguments);
     }
 }
