@@ -531,6 +531,8 @@ extern uint32_t brr_display_windowed, brr_display_fullscreen, brr_display_prompt
 int __cdecl brr_display_choice(uint32_t depth);
 int __cdecl brr_present_gdi(void);
 BOOL WINAPI brr_set_menu(HWND window, HMENU menu);
+HWND WINAPI brr_create_window(DWORD ex_style, LPCSTR class_name, LPCSTR title, DWORD style, int x, int y, int w,
+                              int h, HWND parent, HMENU menu, HINSTANCE instance, LPVOID param);  /* site create_window_call */
 void brr_hook_present(void);
 extern int brr_gdi_present;
 void brr_hook_display_choice(void);

@@ -541,6 +541,18 @@
    "patch": "WndProc's CALL [SetMenu] (after LoadMenuA of AppMenu_<language>) -> CALL brr_set_menu; NOP x2: removes the Modes menu's items 0x66 and 0x67, then calls SetMenu"
   },
   {
+   "name": "create_window_call",
+   "fix": "taskbar",
+   "address": "0x40143E",
+   "original": "2E FF 15 30 C2 56 00",
+   "code": [
+    {
+     "call": "brr_create_window"
+    }
+   ],
+   "patch": "window_create's CALL [CreateWindowExA] (the game's window, extended style 0) -> CALL brr_create_window; NOP x2: the same call through the game's own import slot (cnc-ddraw's hook still sees it), with WS_EX_APPWINDOW, so the window keeps its taskbar button and Alt+Tab entry on Windows (display.c)"
+  },
+  {
    "name": "language_start",
    "fix": "language",
    "address": "0x40115F",

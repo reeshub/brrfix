@@ -260,6 +260,7 @@ G_face_vertex_list equ 054B4A0h  ; Current face index, then pointers to its vert
 G_poly_centre equ 054B4A4h  ; Polygon centre x, y, z (poly_centroid), the point lights use it
 G_section_idata equ 056C000h  ; Start of the .idata section, the import table and its slots
 G_imp_mciSendCommandA equ 056C160h  ; Import slot of WINMM's mciSendCommandA (the CD music's commands)
+G_imp_CreateWindowExA equ 056C230h  ; Import slot of USER32's CreateWindowExA (window_create's call at 0x40143E, the game's only window)
 G_imp_KEY_GenerateMessage equ 056C640h  ; Import slot of KEY.DLL's data export _KEY_GenerateMessage
 G_imp_KEY_down equ 056C644h  ; Import slot of KEY.DLL's data export _KEY_down (the last key typed)
 G_imp_KEY_pressed equ 056C648h  ; Import slot of KEY.DLL's data export _KEY_pressed (the key table, by scan code)

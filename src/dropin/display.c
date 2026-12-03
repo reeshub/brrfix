@@ -106,6 +106,47 @@ static LRESULT CALLBACK mouse_filter(int code, WPARAM removed, LPARAM lparam)
     return CallNextHookEx(mouse_hook, code, removed, lparam);
 }
 
+/* The game's window in the taskbar and Alt+Tab (the director, 2026-12-03: on Windows 10, once
+ * switched away from, the game had no taskbar button and wasn't in Alt+Tab; Task Manager could
+ * still switch to it; Wine and Proton were fine). With renderer=auto cnc-ddraw uses Direct3D 9 in
+ * exclusive full screen on Windows (OpenGL under Wine: dd.c), whose runtime handles the window
+ * when it loses focus. Site create_window_call (window_create's CreateWindowExA, 0x40143E) adds
+ * WS_EX_APPWINDOW, which keeps an unowned window's button and Alt+Tab entry whatever else holds
+ * (cnc-ddraw does the same for Fallout's window, "for window not showing up in taskbar
+ * sometimes"), as the window is created: Windows takes it into account when the window is
+ * first shown. The call goes through the game's own import slot, so cnc-ddraw's hook of
+ * CreateWindowExA still sees it. With [log] log=1, each time the game loses the focus the
+ * window's state is logged (after the message is handled), to see what Windows was given. */
+typedef HWND (WINAPI *create_window_fn)(DWORD, LPCSTR, LPCSTR, DWORD, int, int, int, int, HWND, HMENU, HINSTANCE,
+                                        LPVOID);
+static HHOOK focus_hook;
+
+static LRESULT CALLBACK focus_watch(int code, WPARAM wparam, LPARAM lparam)
+{
+    const CWPRETSTRUCT *m = (const CWPRETSTRUCT *)lparam;
+    static int logged;
+    if (code == HC_ACTION && m->message == WM_ACTIVATEAPP && !m->wParam && m->hwnd == GAME_HWND && logged++ < 20) {
+        HWND w = m->hwnd, popup = GetLastActivePopup(w);
+        brr_log("display: the game lost the focus: window %s%s, owner %p, style 0x%08lX, extended 0x%08lX, "
+                "last active popup %s", IsWindowVisible(w) ? "visible" : "HIDDEN", IsIconic(w) ? ", minimised" : "",
+                (void *)GetWindow(w, GW_OWNER), (unsigned long)GetWindowLongA(w, GWL_STYLE),
+                (unsigned long)GetWindowLongA(w, GWL_EXSTYLE), popup == w ? "itself" : "ANOTHER WINDOW");
+    }
+    return CallNextHookEx(focus_hook, code, wparam, lparam);
+}
+
+HWND WINAPI brr_create_window(DWORD ex_style, LPCSTR class_name, LPCSTR title, DWORD style, int x, int y, int w,
+                              int h, HWND parent, HMENU menu, HINSTANCE instance, LPVOID param)
+{
+    create_window_fn create = *(create_window_fn *)G_imp_CreateWindowExA;
+    HWND window = create(ex_style | WS_EX_APPWINDOW, class_name, title, style, x, y, w, h, parent, menu, instance, param);
+    brr_log("display: the game's window created with WS_EX_APPWINDOW (extended style 0x%08lX), so it keeps its "
+            "taskbar button and Alt+Tab entry", window ? (unsigned long)GetWindowLongA(window, GWL_EXSTYLE) : 0ul);
+    if (window && cfg.log && !focus_hook)
+        focus_hook = SetWindowsHookExA(WH_CALLWNDPROCRET, focus_watch, NULL, GetCurrentThreadId());
+    return window;
+}
+
 /* Site set_menu_call: WndProc's SetMenu, after it loads the menu for the language. Without
  * the switches between window and full screen, which break cnc-ddraw's window (director,
  * 2026-11-10; the site is the mode_switch fix's, so only with cnc-ddraw: patch.c). */
