@@ -77,6 +77,38 @@ New in-game pause message and "End Race?" confirmation, using the animated menu 
   </tr>
 </table>
 
+## Cut Content
+
+Two unlisted tracks were discovered when exploring the game files. These can be re-enabled using Big Red Launcher and then accessed using duplicate USA and England entries on the globe, where the tracks were apparently originally intended to appear.
+
+The first is a fairly large unfinished city - maybe an early abandoned attempt at a "USA" track:
+
+<table>
+  <tr>
+    <td><img src="media/screenshot-big-red-racing-cutcontent-city1-modern-windows.jpg" alt="Big Red Racing cut content - unfinished city track" width="100%"><p align="center"><small>A mostly complete city</small></p></td>
+    <td><img src="media/screenshot-big-red-racing-cutcontent-city2-modern-windows.jpg" alt="Big Red Racing cut content - unfinished city track broken start line" width="100%"><p align="center"><small>The broken start line can be patched!</small></p></td>
+  </tr>
+  <tr>
+    <td><img src="media/screenshot-big-red-racing-cutcontent-city3-modern-windows.jpg" alt="Big Red Racing cut content - was the unfinished city going to be the USA track?" width="100%"><p align="center"><small>Accessible as a duplicate USA track</small></p></td>
+    <td><img src="media/screenshot-big-red-racing-cutcontent-city4-modern-windows.jpg" alt="Big Red Racing cut content - unfinished city track title screen" width="100%"><p align="center"><small>The broken track title screen</small></p></td>
+  </tr>
+</table>
+
+The second is the developers' own test track with all sorts of weird jumps, ramps, and geometry features:
+
+<table>
+  <tr>
+    <td><img src="media/screenshot-big-red-racing-cutcontent-devtesttrack1-modern-windows.jpg" alt="Big Red Racing cut content - the developers own test track with its weird jumps and geometry" width="100%"><p align="center"><small>The devs' own physics playground, used for internal testing</small></p></td>
+    <td><img src="media/screenshot-big-red-racing-cutcontent-devtesttrack2-modern-windows.jpg" alt="Big Red Racing cut content - the developer test track is fun to explore" width="100%"><p align="center"><small>All sorts of weird and wonderful jumps and things</small></p></td>
+  </tr>
+  <tr>
+    <td><img src="media/screenshot-big-red-racing-cutcontent-devtesttrack3-modern-windows.jpg" alt="Big Red Racing cut content - seems the track was originally accessed using the England entry on the globe screen" width="100%"><p align="center"><small>The devs' test track was originally a duplicate "England" track</small></p></td>
+    <td><img src="media/screenshot-big-red-racing-cutcontent-devtesttrack4-modern-windows.jpg" alt="Big Red Racing cut content - developer test track title screen" width="100%"><p align="center"><small>...at least this one has a proper title screen!</small></p></td>
+  </tr>
+</table>
+
+The cut tracks weren't raceable as discovered, but an option in Big Red Launcher adds a start/finish line and checkpoints, among other fixes. Best enjoyed in 2 player split screen, but still fun to explore in single player.
+
 ## Big Red Launcher
 
 The control centre for the Windows version of the game - sets various options and applies various patches:

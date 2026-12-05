@@ -38,6 +38,8 @@ Yup - believe it or not, that's just a patched version of the original Virtek 3D
 
 The original 3D models and on-screen graphics are all original 1996 assets too. The only new graphic is the widescreen splash screen you see at the top of this README.
 
+See [SCREENSHOTS.md](SCREENSHOTS.md) for more info and screenshots.
+
 ## Big Red Launcher for Windows / Wine / Proton
 
 A comprehensive launcher and patching utility that runs the game's original Windows version on Windows 10 and 11 - and on Linux (including the Steam Deck) through Wine or Proton. It can apply various fixes as detailed below, and even offers an optional "Modern" rendering engine - oh, and it's still compatible with Win9x!
@@ -68,13 +70,22 @@ A comprehensive launcher and patching utility that runs the game's original Wind
 - **Other in-game audio improvements:** The DOS build of the game used the Miles Audio engine, supporting panning (competitor vehicle audio moves left to right depending on their position relative to the player), and varying volume levels depending on distance. It turns out that both were broken in the 1996 Windows DirectSound implementation - in fact, audio was pretty broken overall in `WINRACE.EXE`. There are now (optional) fixes for these issues and more. The game's 8 sound channels can also optionally be expanded to 16 or 32 for a more immersive experience.
 - **Modern controllers** (XInput), with remapped triggers for accelerate / brake, vibration, and menu navigation support. It's now possible to play the entire game without ever touching a keyboard or mouse for the first time ever - very handy for Steam Deck and Big Picture Mode couch gamers!
 - **Bugfixes galore:** Sadly, nobody's perfect, and surprisingly that also applies to the devs of *Big Red Racing*. But we can certainly fix the original bugs I've discovered while mercilessly pulling this game apart - and it's all the better for it. Bugfixes for menus, the HUD, the renderer, and the game files themselves.
-- **Cut content restored:** The developers left a test track and an almost-complete unknown city in the game's files - they were just never added to the menu. Well now they are! More cut content coming in future releases as I discover it.
+- **Cut content restored:** The developers left a physics test track and an almost-complete unknown city in the game's files. Big Red Launcher restores these and makes them accessible again, with a further collection of fixes for each to make them actually raceable! More cut content coming in future releases as I discover it.
+
+<table>
+  <tr>
+    <td><img src="media/screenshot-big-red-racing-cutcontent-city1-modern-windows.jpg" alt="Big Red Racing cut content - unfinished city track" width="100%"><p align="center"><small>Restored cut content: a mostly complete city...</small></p></td>
+    <td><img src="media/screenshot-big-red-racing-cutcontent-devtesttrack1-modern-windows.jpg" alt="Big Red Racing cut content - the developers own test track with its weird jumps and geometry" width="100%"><p align="center"><small>... and the devs' own physics playground, used for internal testing.</small></p></td>
+  </tr>
+</table>
 
 Did I mention that all tweaks can be toggled on or off depending on how you'd like to experience the game? Big Red Launcher is also designed to support all versions of Windows from 95 onwards, and supports resolutions as low as 640x480. Wine and Proton are first class citizens - this project was developed almost entirely on [Bazzite](https://bazzite.gg) (with thorough additional playtesting on real MS-DOS 6.22 and Windows 9x machines, Windows 10 and 11, an M5 MacBook Air and a super low-end Ubuntu machine, among others).
 
 In all cases, the original game files are left as they are: the launcher creates and runs its own patched copies and these can be reverted at any time.
 
 This project is fast moving, so for the latest features and bugfixes please consult the release notes on the [Releases](https://github.com/reeshub/brrfix/releases) page.
+
+See [SCREENSHOTS.md](SCREENSHOTS.md) for more info and screenshots.
 
 ### Quick Start on Windows 10 or 11
 
