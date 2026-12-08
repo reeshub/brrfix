@@ -22,7 +22,7 @@ The results:
 
 | Where | What |
 |---|---|
-| `work/build/dropin/` | `PATCH.DLL`, `PATCHNT.DLL`, `DPLAY.DLL`, `Big Red Racing.exe` (the launcher), `Install Game Files.bat` |
+| `work/build/dropin/` | `PATCH.DLL`, `PATCHNT.DLL`, `DPLAY.DLL`, `Big Red Racing.exe` (the launcher), `Install Game Files.bat` and `Install Game Files.ps1` |
 | `work/build/brrpatch/` | `BRRPATCH.EXE`, and `BRRPATCH.JSN`, the same data for its Python port |
 | `work/release/` | `big-red-launcher-<version>.zip` and `brr-dos-patch-<version>.zip`, as released |
 
@@ -40,7 +40,7 @@ Nothing of the game goes into what the build makes, and both packaging steps ref
 |---|---|
 | `src/dropin/` | `PATCH.DLL`, the fix itself (C and assembly), with `BRRFIX.INI`, `ddraw.ini` and the zip's `README.txt` |
 | `src/launcher/` | `Big Red Racing.exe`, the launcher and its settings window, and its help (`HELP.md`) |
-| `src/setup/` | `Install Game Files.bat`, filled in with the facts in `data/` |
+| `src/setup/` | `Install Game Files.bat`, which starts `Install Game Files.ps1`, the installer itself, filled in with the facts in `data/` |
 | `src/brrpatch/` | `BRRPATCH.EXE`, the DOS patcher, and `brrpatch.py`, its Python port (the DOS zip's `PYTHON/BRRPATCH.PY`) |
 | `src/dospatch/` | The DOS patch's source, and the DOS zip's `README.txt` |
 | `data/` | The patch sites, the launcher's settings and the Data tab's fixes, and the DOS patch's compiled form, with checksums; facts about the game's files, the zips and the CD's music |
