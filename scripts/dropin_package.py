@@ -5,8 +5,8 @@ Modern renderer's companion for the Windows NT family), DPLAY.DLL (the stand-in 
 DirectPlay), the launcher (Big Red Racing.exe) and its help
 file (Big Red Launcher Help.txt), all from work/build/dropin/ - run dropin-build first;
 BRRFIX.INI and ddraw.ini (defaults, with comments), GAMEFILES.INI (the game's download links, and
-whether its files have been checked: not yet), "Install Game Files.bat" (the players' installer for
-the game and its music, made by setup-build), README.txt, THIRD-PARTY.txt, LICENSE.txt (the
+whether its files have been checked: not yet), "Install Game Files.bat" and "Install Game Files.ps1"
+(the players' installer for the game and its music, made by setup-build), README.txt, THIRD-PARTY.txt, LICENSE.txt (the
 GNU GPL, version 3, from LICENSE) and cnc-ddraw (its ddraw.dll, renamed CNCDD.DLL, which the launcher's
 WINRACEP.EXE imports by that name, and the three shaders our presets use),
 taken from its pinned official release zip, checked by SHA-256 (downloaded into
@@ -208,7 +208,7 @@ def main(args):
              "GAMEFILES.INI": crlf((SOURCE / "GAMEFILES.INI").read_text()),
              CNC_DDRAW_DLL: cnc["ddraw.dll"],
              **shaders,
-             setup_build.OUT_NAME: setup_build.make()[0],
+             **setup_build.make()[0],
              "README.txt": crlf(readme),
              "THIRD-PARTY.txt": crlf(third_party)}
     licence = next((path for path in LICENCES if path.exists()), None)

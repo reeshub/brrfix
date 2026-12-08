@@ -26,11 +26,12 @@ Red Racing v2.25: press OK to check them, or Cancel to quit. It takes a few
 seconds. If every file is right, it says so, notes it in GAMEFILES.INI and
 goes on; it doesn't check again. Otherwise it doesn't start:
 
-- **No game files** in the Game folder: on Windows 10 and 11 it offers to run
-  Install Game Files.bat, which installs them from the game's two zips (and
-  can download those from myabandonware.com first). Elsewhere it says what's
-  needed: the batch file needs Windows PowerShell, which Windows 95, 98 and ME,
-  Wine and Proton don't have.
+- **No game files** in the Game folder: on Windows 10 and 11 it says to run
+  Install Game Files.bat (double-click it in the launcher's folder), which
+  installs them from the game's two zips (and can download those from
+  myabandonware.com first). Elsewhere it says what's needed: the installer
+  needs Windows PowerShell, which Windows 95, 98 and ME, Wine and Proton don't
+  have.
 - **Some files missing or not as they should be:** it lists them. Delete the
   Game folder and install the game's files again.
 

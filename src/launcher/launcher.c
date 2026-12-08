@@ -24,7 +24,7 @@
  * Big Red Launcher after quitting the game"; until then its window came back).
  *
  * Before it first starts, it checks the game's files (gamecheck.c), until GAMEFILES.INI says
- * they're confirmed; without them it offers Install Game Files.bat, and quits.
+ * they're confirmed; without them it says to run Install Game Files.bat, and quits.
  *
  * The window's settings are on nine tabs (General, Display, Renderer, Data, Audio, Input,
  * Menus, Advanced, Updates; Updates always last), with the buttons below them. General has the
@@ -2014,8 +2014,9 @@ static void open_progress(HINSTANCE instance)
 
 /* Until GAMEFILES.INI says the game's files are confirmed: ask to check them (there's no going on
  * without: OK checks, Cancel quits), check every one (gamecheck.c), and if they're all right note
- * it there and go on. If none are there, offer Install Game Files.bat (where it can run: Windows
- * NT onwards with PowerShell, not Wine or Proton), or say what's needed; if some are missing or
+ * it there and go on. If none are there, say to run Install Game Files.bat (where it can run: Windows
+ * NT onwards with PowerShell, not Wine or Proton; the player starts it, as antivirus programs
+ * suspect a program that starts a PowerShell script), or say what's needed; if some are missing or
  * different, say which, and to delete the Game folder and install them again. Returns 1 to go on,
  * 0 to quit. */
 static int confirm_game_files(HINSTANCE instance)
@@ -2058,12 +2059,10 @@ static int confirm_game_files(HINSTANCE instance)
     if (!result.present) {
         n = wsprintfA(message, "The game's files aren't in the Game folder (%s).\n\n", game_folder);
         if (can_install) {
-            lstrcatA(message, INSTALLER " installs them from your own copy of the game's two zips, and can "
-                     "download them from myabandonware.com first. Run it now?");
-            if (MessageBoxA(NULL, message, title, MB_YESNO | MB_ICONQUESTION) == IDYES
-                && (DWORD)ShellExecuteA(NULL, "open", path, NULL, folder, SW_SHOWNORMAL) <= 32)
-                MessageBoxA(NULL, INSTALLER " couldn't be started: double-click it in the launcher's folder.", title,
-                            MB_OK | MB_ICONERROR);
+            lstrcatA(message, INSTALLER ", in the same folder as Big Red Racing.exe, installs them from your own "
+                     "copy of the game's two zips, and can download them from myabandonware.com first. "
+                     "Double-click it, then start Big Red Racing.exe again.");
+            MessageBoxA(NULL, message, title, MB_OK | MB_ICONINFORMATION);
             return 0;
         }
         if (windows_9x)
