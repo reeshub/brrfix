@@ -1,17 +1,20 @@
-r"""setup-build: make "Install Game Files.bat", the players' installer for the game files.
+r"""setup-build: make "Install Game Files.bat" and ".ps1", the players' installer for the game files.
 
-Fills the template src/setup/install-game-files.bat with facts from data/: every file of
+The batch file (src/setup/install-game-files.bat, copied as it is) is what players double-click:
+on Windows NT onwards it runs Install Game Files.ps1, beside it, with Windows PowerShell 5.1
+(part of Windows 10 and 11; -File, so no script text passes through a command line), and
+explains itself on Windows 95, 98, ME and XP. The PowerShell script fills the template
+src/setup/install-game-files.ps1 with facts from data/: every file of
 the patched game (data/game-manifest.json: its name, where it comes from, its size and
 SHA-256), the installed folders and the three files the 1996 installer writes
 (data/install-layout.json, made again with prep_install), the zips' names and checksums
 (data/inputs.json), the CD's audio tracks (data/disc.json) and the zips' download links
 (src/dropin/GAMEFILES.INI's, which the script reads at run time from the GAMEFILES.INI beside
-it, these as the fallback), plus the pinned music converters below. Writes work/build/dropin/Install Game Files.bat (ASCII, Windows line
-endings); dropin-package puts it in the zip next to Big Red Racing.exe. Needs work/ from
-python3 brr.py prepare (for the installer's files).
+it, these as the fallback), plus the pinned music converters below. Writes both into
+work/build/dropin/ (ASCII, Windows line endings); dropin-package puts them in the zip next to
+Big Red Racing.exe. Needs work/ from python3 brr.py prepare (for the installer's files).
 
-The batch file runs Windows PowerShell 5.1 (part of Windows 10 and 11) on the script after
-its marker line. If the zips aren't beside it, it offers to download them from
+If the zips aren't beside it, the script offers to download them from
 myabandonware.com (the game's page first, for its session cookie), checked by SHA-256. It reads the disc image straight out of its zip in one pass (the data
 track, then the audio tracks), installs and patches the game into Game\ as the prepare
 pipeline does (checked file by file), converts the music into Music\ (FLAC, Ogg Vorbis or
@@ -31,12 +34,13 @@ import re
 from common import DATA, ROOT, WORK
 from prepkit import rel
 
-HELP = 'make "Install Game Files.bat", the players\' installer for the game files (from data/)'
+HELP = 'make "Install Game Files.bat" and ".ps1", the players\' installer for the game files (from data/)'
 
-TEMPLATE = ROOT / "src" / "setup" / "install-game-files.bat"
+STARTER = ROOT / "src" / "setup" / "install-game-files.bat"
+TEMPLATE = ROOT / "src" / "setup" / "install-game-files.ps1"
 OUT_NAME = "Install Game Files.bat"
+SCRIPT_NAME = "Install Game Files.ps1"
 OUT = WORK / "build" / "dropin" / OUT_NAME
-MARKER = "##BRR-SETUP-POWERSHELL##"
 
 # The music converters, pinned (official sources; KNOWLEDGE "Tools"). FLAC: Xiph.Org's own
 # Windows build. FFmpeg (for Ogg Vorbis; essentials has libvorbis): Gyan Doshi's release
@@ -130,10 +134,7 @@ def data_block(version):
            "$InstallerFiles = @{"]
     out += [f"    {ps_string(name)} = {ps_string(base64.b64encode(content).decode('ascii'))}"
             for name, content in sorted(installer.items())]
-    stamp = prep_install.INSTALL_TIME
     out += ["}",
-            f"$InstallerTime = New-Object DateTime ({stamp.year}, {stamp.month}, {stamp.day}, "
-            f"{stamp.hour}, {stamp.minute}, {stamp.second})",
             f"$AudioTrackCount = {len(audio)}",
             "$AudioTracks = @{"]
     out += [f"    {t['number']} = @{{ Start = {t['start']}; Sectors = {t['sectors']}; "
@@ -145,27 +146,38 @@ def data_block(version):
     return "\n".join(out), len(lines), len(audio)
 
 
+def crlf_ascii(text):
+    return text.replace("\r\n", "\n").replace("\n", "\r\n").encode("ascii")
+
+
 def make():
-    """The batch file's bytes (ASCII, CRLF), and a one-line summary."""
+    """{file name: bytes (ASCII, CRLF)} for the batch file and the script, and a one-line summary."""
     version = re.search(r'BRRFIX_VERSION "([^"]+)"', (ROOT / "src" / "dropin" / "version.h").read_text()).group(1)
     template = TEMPLATE.read_text()
-    if template.count("#@DATA@") != 1 or template.count(MARKER) != 1:
-        raise SystemExit(f"setup-build: {rel(TEMPLATE)} should have one #@DATA@ line and one {MARKER} line")
+    if template.count("#@DATA@") != 1:
+        raise SystemExit(f"setup-build: {rel(TEMPLATE)} should have one #@DATA@ line")
+    starter = STARTER.read_text()
+    if f'-File "%~dp0{SCRIPT_NAME}"' not in starter:
+        raise SystemExit(f"setup-build: {rel(STARTER)} should run {SCRIPT_NAME} with -File")
     block, files, tracks = data_block(version)
-    text = template.replace("#@DATA@", block)
-    if text.count(MARKER) != 1:
-        raise SystemExit(f"setup-build: {MARKER} would appear more than once")
-    data = text.replace("\r\n", "\n").replace("\n", "\r\n").encode("ascii")
-    return data, f"{files} game files, {tracks} music tracks, version {version}"
+    made = {OUT_NAME: crlf_ascii(starter), SCRIPT_NAME: crlf_ascii(template.replace("#@DATA@", block))}
+    return made, f"{files} game files, {tracks} music tracks, version {version}"
+
+
+def write(made):
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    for name, data in made.items():
+        (OUT.parent / name).write_bytes(data)
 
 
 def main(args):
     if args and args[0] in ("-h", "--help"):
         print(__doc__)
         return 0
-    data, summary = make()
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_bytes(data)
-    print(f"  {rel(OUT)} ({len(data):,} bytes): {summary}")
+    made, summary = make()
+    write(made)
+    for name, data in made.items():
+        print(f"  {rel(OUT.parent / name)} ({len(data):,} bytes)")
+    print(f"  {summary}")
     print("setup-build: PASS")
     return 0

@@ -80,7 +80,8 @@ What's in this zip
 - GAMEFILES.INI       where the game's two zips are downloaded from, and
                       whether the game's files have been checked (see Install)
 - Install Game Files.bat  makes the Game and Music folders from the game's
-                      two zips (Windows 10 and 11; see Install)
+                      two zips (Windows 10 and 11; see Install), with
+- Install Game Files.ps1  its PowerShell script: keep the two together
 - LICENSE.txt         Big Red Launcher's licence: the GNU GPL, version 3
 - THIRD-PARTY.txt     the parts by others (code, and the menus' joystick click)
                       and their licences
@@ -131,7 +132,7 @@ called Game inside it and the CD music in a folder called Music:
    time, it checks every one of the game's files in the Game folder against
    Big Red Racing v2.25 (a few seconds), unless "Install Game Files.bat" has
    just done so, and notes it in GAMEFILES.INI; without the game's files it
-   doesn't start (on Windows 10 and 11 it offers to run "Install Game
+   doesn't start (on Windows 10 and 11 it says to run "Install Game
    Files.bat").
    It makes WINRACEP.EXE ("P" for patched) beside itself: a copy of the game's
    WINRACE.EXE with small changes. Its file headers are corrected, because
