@@ -1,6 +1,6 @@
-# Big Red Racing fixes 1.0.1
+# Big Red Racing fixes 1.0.1 - The "This Isn't A Virus" Release
 
-A small update to Big Red Launcher, made because a few antivirus programs mistook 1.0.0 for malware. Nothing about how the game looks or plays has changed. The DOS patch is unchanged and stays at version 1.0.0: it's included again as the very same file.
+A small tweak to some Big Red Launcher code to try to reduce antivirus false positives in 1.0.0. These concern the first-run setup script - nothing about how the game looks or plays has changed. The DOS patch is unchanged and stays at version 1.0.0: the version in this release is identical to the previous release and is included here in the name of completeness.
 
 Please report anything that doesn't work in [Issues](https://github.com/reeshub/brrfix/issues).
 
@@ -11,17 +11,17 @@ Please report anything that doesn't work in [Issues](https://github.com/reeshub/
 
 Neither download contains the game itself: both work on your own copy, patched to v2.25 with the official update.
 
-## Why this release: an antivirus false positive
+## More details, please?
 
-On [VirusTotal](https://www.virustotal.com), 4 of 67 antivirus engines flag `big-red-launcher-1.0.0.zip` as a trojan, under generic names such as "BAT.Starter" (Bkav Pro, Dr.Web, Kingsoft and VBA32). Microsoft Defender, Kaspersky, ESET, Bitdefender, Avast, Malwarebytes and the other big names find nothing. It's a false positive: there's nothing harmful in 1.0.0, and the source of everything we wrote is in this repository.
+Well, on [VirusTotal](https://www.virustotal.com), 4 of 67 antivirus engines flag `big-red-launcher-1.0.0.zip` as a trojan, under generic names such as "BAT.Starter" (Bkav Pro, Dr.Web, Kingsoft and VBA32). Microsoft Defender, Kaspersky, ESET, Bitdefender, Avast, Malwarebytes and the other big names find nothing. It's a false positive: there's nothing harmful in 1.0.0 - if in doubt, feel free to check the source!
 
-What the engines' automated test runs objected to was the way `Install Game Files.bat` worked, not the game fixes:
+It turns out that the issue was the way `Install Game Files.bat` worked:
 
 - it was a batch file that read itself and ran the PowerShell script tucked inside it, which is exactly how a lot of real malware hides what it does;
-- it set every installed game file's date back to its original 1996 date, which antivirus software calls "timestomping" (covering one's tracks);
+- it set every installed game file's date back to its original 1996 date, which antivirus software apparently flags as "timestomping" (often used by malware to hide the fact that files have been tampered with);
 - and Big Red Launcher started it for you, so the test runs saw a program launch a hidden-looking script.
 
-All three are gone in 1.0.1. If your antivirus quarantined any of 1.0.0's files, update to 1.0.1 (and restore or delete the quarantined copies as your antivirus allows).
+All three are gone in 1.0.1. If your antivirus quarantined any of 1.0.0's files, update to 1.0.1 (and restore or delete the quarantined copies as your antivirus allows). Sorry...
 
 ## Big Red Launcher 1.0.1
 
