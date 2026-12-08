@@ -1,0 +1,48 @@
+# Big Red Racing fixes 1.0.1
+
+A small update to Big Red Launcher, made because a few antivirus programs mistook 1.0.0 for malware. Nothing about how the game looks or plays has changed. The DOS patch is unchanged and stays at version 1.0.0: it's included again as the very same file.
+
+Please report anything that doesn't work in [Issues](https://github.com/reeshub/brrfix/issues).
+
+| Download | For | Version |
+|---|---|---|
+| `big-red-launcher-1.0.1.zip` | The Windows version, on Windows 95 to 11, Linux and the Steam Deck (Proton) | Big Red Launcher 1.0.1 |
+| `brr-dos-patch-1.0.0.zip` | The DOS version, on MS-DOS 6 and later, Windows 9x's MS-DOS Prompt and DOSBox | DOS patch 1.0.0 (unchanged) |
+
+Neither download contains the game itself: both work on your own copy, patched to v2.25 with the official update.
+
+## Why this release: an antivirus false positive
+
+On [VirusTotal](https://www.virustotal.com), 4 of 67 antivirus engines flag `big-red-launcher-1.0.0.zip` as a trojan, under generic names such as "BAT.Starter" (Bkav Pro, Dr.Web, Kingsoft and VBA32). Microsoft Defender, Kaspersky, ESET, Bitdefender, Avast, Malwarebytes and the other big names find nothing. It's a false positive: there's nothing harmful in 1.0.0, and the source of everything we wrote is in this repository.
+
+What the engines' automated test runs objected to was the way `Install Game Files.bat` worked, not the game fixes:
+
+- it was a batch file that read itself and ran the PowerShell script tucked inside it, which is exactly how a lot of real malware hides what it does;
+- it set every installed game file's date back to its original 1996 date, which antivirus software calls "timestomping" (covering one's tracks);
+- and Big Red Launcher started it for you, so the test runs saw a program launch a hidden-looking script.
+
+All three are gone in 1.0.1. If your antivirus quarantined any of 1.0.0's files, update to 1.0.1 (and restore or delete the quarantined copies as your antivirus allows).
+
+## Big Red Launcher 1.0.1
+
+- **`Install Game Files` is now two files.** `Install Game Files.bat` is still what you double-click; it now simply starts `Install Game Files.ps1`, an ordinary PowerShell script beside it, which does the work exactly as before. Keep the two together. If the `.ps1` goes missing, the batch file says so.
+- **The launcher no longer starts the installer itself.** If the game's files aren't in the `Game` folder, Big Red Launcher now tells you to double-click `Install Game Files.bat` (in the same folder as `Big Red Racing.exe`), then start the game again.
+- **Installed files keep the date they're installed,** rather than being set back to their 1996 dates. Big Red Launcher checks the files by their contents, never their dates, and the game doesn't mind either.
+- The help file and `README.txt` are updated to match.
+
+Everything else is as in [1.0.0](https://github.com/reeshub/brrfix/releases/tag/v1.0.0), whose notes list all the fixes and how to install.
+
+## DOS patch 1.0.0
+
+Unchanged.
+
+## Updating from 1.0.0
+
+Unzip `big-red-launcher-1.0.1.zip` over your Big Red Launcher folder: your `Game` and `Music` folders stay as they are. When Windows asks about `BRRFIX.INI` and `GAMEFILES.INI`, you can keep yours: neither has changed, and they hold your settings and the note that your game's files have been checked. Let it replace everything else.
+
+## Known issues
+
+- Windows' SmartScreen may still warn about `Big Red Racing.exe` and `Install Game Files.bat` the first time, as they aren't signed: choose "More info", then "Run anyway".
+- A few antivirus engines may still flag the launcher's programs until their makers catch up; please tell us in [Issues](https://github.com/reeshub/brrfix/issues) if yours does.
+
+Big Red Launcher and the DOS patch are free software under the GNU General Public License, version 3 or later. *Big Red Racing* itself is not included, and remains the property of its rights holders.
