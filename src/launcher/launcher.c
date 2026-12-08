@@ -24,7 +24,7 @@
  * Big Red Launcher after quitting the game"; until then its window came back).
  *
  * Before it first starts, it checks the game's files (gamecheck.c), until GAMEFILES.INI says
- * they're confirmed; without them it says to run Install Game Files.bat, and quits.
+ * they're confirmed; without them it says to run Install Game Files.ps1, and quits.
  *
  * The window's settings are on nine tabs (General, Display, Renderer, Data, Audio, Input,
  * Menus, Advanced, Updates; Updates always last), with the buttons below them. General has the
@@ -1974,7 +1974,7 @@ static int checks_pass(void)
 }
 
 /* ---- the game's files, before the first start (the director, 2026-12-01) ---- */
-#define INSTALLER "Install Game Files.bat"
+#define INSTALLER "Install Game Files.ps1"
 #define GAME_PAGE "https://www.myabandonware.com/game/big-red-racing-2n8"  /* GAMEFILES.INI's, if it has none */
 
 static HWND progress_window;
@@ -2014,7 +2014,7 @@ static void open_progress(HINSTANCE instance)
 
 /* Until GAMEFILES.INI says the game's files are confirmed: ask to check them (there's no going on
  * without: OK checks, Cancel quits), check every one (gamecheck.c), and if they're all right note
- * it there and go on. If none are there, say to run Install Game Files.bat (where it can run: Windows
+ * it there and go on. If none are there, say to run Install Game Files.ps1 (where it can run: Windows
  * NT onwards with PowerShell, not Wine or Proton; the player starts it, as antivirus programs
  * suspect a program that starts a PowerShell script), or say what's needed; if some are missing or
  * different, say which, and to delete the Game folder and install them again. Returns 1 to go on,
@@ -2061,7 +2061,8 @@ static int confirm_game_files(HINSTANCE instance)
         if (can_install) {
             lstrcatA(message, INSTALLER ", in the same folder as Big Red Racing.exe, installs them from your own "
                      "copy of the game's two zips, and can download them from myabandonware.com first. "
-                     "Double-click it, then start Big Red Racing.exe again.");
+                     "Right-click it and choose Run with PowerShell (on Windows 11 it may be under Show more "
+                     "options), then start Big Red Racing.exe again.");
             MessageBoxA(NULL, message, title, MB_OK | MB_ICONINFORMATION);
             return 0;
         }

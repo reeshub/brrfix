@@ -205,7 +205,7 @@ folder): "UI Click Deep" (the joystick click, JOYCLICK.WAV), "UI Click Soft"
   Under the Pixabay Content License; converted to the game's own sample format
   (11,025 Hz, 8-bit, mono) and trimmed to the sounds.
 
-Downloaded by Install Game Files.bat, only if you choose that music format
+Downloaded by Install Game Files.ps1, only if you choose that music format
 (not in this package; each from its own source, checked by SHA-256):
   FLAC 1.5.0 for FLAC: https://ftp.osuosl.org/pub/xiph/releases/flac/flac-1.5.0-win.zip
   (Xiph.Org's Windows build; the flac tool is under the GNU GPL, version 2 or

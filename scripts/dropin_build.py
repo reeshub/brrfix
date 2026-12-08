@@ -713,7 +713,7 @@ def launcher_version():
 
 # The game's files that the DOS patch (BRRPATCH and the launcher's button) or launchers before
 # 2026-11-15 change in place, keeping the original as NAME.ORI: the game-files check accepts
-# them so (Install Game Files.bat's $DosPatched, plus WINRACE.EXE)
+# them so (Install Game Files.ps1's $DosPatched, plus WINRACE.EXE)
 GAME_FILES_ORI = {"RACING.EXE", "CITY4.LEV", "INGAME.WAP", "TEAMS.TEA", "WINRACE.EXE"}
 
 

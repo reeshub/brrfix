@@ -27,7 +27,8 @@ seconds. If every file is right, it says so, notes it in GAMEFILES.INI and
 goes on; it doesn't check again. Otherwise it doesn't start:
 
 - **No game files** in the Game folder: on Windows 10 and 11 it says to run
-  Install Game Files.bat (double-click it in the launcher's folder), which
+  Install Game Files.ps1 (in the launcher's folder: right-click it and choose
+  Run with PowerShell), which
   installs them from the game's two zips (and can download those from
   myabandonware.com first). Elsewhere it says what's needed: the installer
   needs Windows PowerShell, which Windows 95, 98 and ME, Wine and Proton don't
@@ -35,11 +36,11 @@ goes on; it doesn't check again. Otherwise it doesn't start:
 - **Some files missing or not as they should be:** it lists them. Delete the
   Game folder and install the game's files again.
 
-The check follows Install Game Files.bat's rules: the 1996 installer's own
+The check follows Install Game Files.ps1's rules: the 1996 installer's own
 DEFAULT.CFG, DIG.INI and VIDEO.BAT only need to be there, and files the DOS
 patch changes (RACING.EXE, CITY4.LEV, INGAME.WAP and TEAMS.TEA) are fine when
 their .ORI copies are the originals. Your own files (saved settings,
-recordings, screenshots) are left alone. Install Game Files.bat notes the
+recordings, screenshots) are left alone. Install Game Files.ps1 notes the
 files as checked itself when it has installed them, so after it the launcher
 starts straight away.
 

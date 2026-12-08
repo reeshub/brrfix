@@ -54,7 +54,7 @@ and 11: the game's two zips from myabandonware.com (search there for Big Red
 Racing), the disc image and the official v2.25 patch:
   Big-Red-Racing_DOS_EN_Disc-Image.zip
   Big-Red-Racing_Patch_DOS_EN_Patch-v2-25.zip
-and "Install Game Files.bat" does the rest (see Install): if they aren't in its
+and "Install Game Files.ps1" does the rest (see Install): if they aren't in its
 folder, it offers to download them first. Or a copy you have
 installed and updated with the official patch yourself. Check: WINRACE.EXE
 should be 534,016 bytes, SHA-256
@@ -79,9 +79,8 @@ What's in this zip
 - ddraw.ini           our cnc-ddraw settings, with scaling presets
 - GAMEFILES.INI       where the game's two zips are downloaded from, and
                       whether the game's files have been checked (see Install)
-- Install Game Files.bat  makes the Game and Music folders from the game's
-                      two zips (Windows 10 and 11; see Install), with
-- Install Game Files.ps1  its PowerShell script: keep the two together
+- Install Game Files.ps1  makes the Game and Music folders from the game's
+                      two zips (Windows 10 and 11; see Install)
 - LICENSE.txt         Big Red Launcher's licence: the GNU GPL, version 3
 - THIRD-PARTY.txt     the parts by others (code, and the menus' joystick click)
                       and their licences
@@ -105,8 +104,11 @@ called Game inside it and the CD music in a folder called Music:
    DirectPlay, and they have only the original renderer.
    cnc-ddraw needs Windows XP or later, so there the launcher doesn't use it
    even if it's in the folder.
-2. The game, the easy way (Windows 10 and 11): double-click "Install Game
-   Files.bat". If the game's two zips (see You need) aren't in the same folder,
+2. The game, the easy way (Windows 10 and 11): right-click "Install Game
+   Files.ps1" and choose "Run with PowerShell" (on Windows 11 it may be under
+   "Show more options"; double-clicking it only opens it in Notepad, which is
+   Windows keeping scripts from running by accident). If the game's two zips
+   (see You need) aren't in the same folder,
    it first offers to download them from myabandonware.com (about 490 MB; if
    that doesn't work, download them yourself from
    https://www.myabandonware.com/game/big-red-racing-2n8 and put them there).
@@ -117,23 +119,22 @@ called Game inside it and the CD music in a folder called Music:
    FFmpeg, into a folder called Tools and checks it); and offers a desktop
    shortcut, and to delete the zips and the converter afterwards. Run it again
    at any time to check the Game folder: it puts back any of the game's files
-   that are missing or changed, and leaves everything else alone. Windows may
-   warn that it came from the internet ("More info", then "Run anyway"): it's
-   a plain batch file, which you can read in Notepad. It needs Windows
-   PowerShell, so on Windows 95, 98 and ME (or XP) it only says so: run it on a
+   that are missing or changed, and leaves everything else alone. It's a plain
+   PowerShell script, which you can read in Notepad. It needs Windows
+   PowerShell, which Windows 95, 98 and ME (and XP) don't have: run it on a
    newer PC and copy the folders across, or install the game yourself (next).
    Or, with a copy you installed yourself: make a folder called Game inside it,
    and copy your installed game into it: everything in the game's folder (for
    example C:\BIGRED). Or leave the game where it is, and set [launcher] game=
    in BRRFIX.INI to its folder (game=C:\BIGRED).
 3. The music goes in a folder called Music, next to Big Red Racing.exe:
-   "Install Game Files.bat" puts it there, or see Music.
+   "Install Game Files.ps1" puts it there, or see Music.
 4. Start Big Red Racing.exe (make a shortcut to it if you like). The first
    time, it checks every one of the game's files in the Game folder against
-   Big Red Racing v2.25 (a few seconds), unless "Install Game Files.bat" has
+   Big Red Racing v2.25 (a few seconds), unless "Install Game Files.ps1" has
    just done so, and notes it in GAMEFILES.INI; without the game's files it
    doesn't start (on Windows 10 and 11 it says to run "Install Game
-   Files.bat").
+   Files.ps1").
    It makes WINRACEP.EXE ("P" for patched) beside itself: a copy of the game's
    WINRACE.EXE with small changes. Its file headers are corrected, because
    the 1996 linker wrote them carelessly and Windows 10 and 11 refuse to start
@@ -156,7 +157,7 @@ move it there too.
 Steam Deck and Linux (Proton)
 -----------------------------
 1. Install as above (the game folder can be anywhere, for example in your home
-   folder). "Install Game Files.bat" needs Windows PowerShell, which Linux and
+   folder). "Install Game Files.ps1" needs Windows PowerShell, which Linux and
    Proton don't have: run it on a Windows PC and copy the whole folder across,
    or install the game yourself.
 2. In Steam: Games > Add a Non-Steam Game to My Library > Browse, choose
@@ -203,7 +204,7 @@ The game's music was CD audio. Without the CD, put the tracks in a folder
 called Music next to Big Red Racing.exe, one file per CD track, named by track
 number:
 track02.flac, Track02.ogg, 02.wav, "02 - Title.flac" and so on (FLAC, Ogg
-Vorbis or 16-bit WAV). "Install Game Files.bat" makes them from the game's disc
+Vorbis or 16-bit WAV). "Install Game Files.ps1" makes them from the game's disc
 image (see Install), or rip your own CD. The game's own CD volume option works.
 With no tracks there, the game plays a real CD if there is one. On a 1990s PC,
 WAV is the lightest on the processor (no decoding, twice FLAC's size) and Ogg
