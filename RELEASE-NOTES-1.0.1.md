@@ -25,8 +25,9 @@ All three are gone in 1.0.1. If your antivirus quarantined any of 1.0.0's files,
 
 ## Big Red Launcher 1.0.1
 
-- **`Install Game Files` is now two files.** `Install Game Files.bat` is still what you double-click; it now simply starts `Install Game Files.ps1`, an ordinary PowerShell script beside it, which does the work exactly as before. Keep the two together. If the `.ps1` goes missing, the batch file says so.
-- **The launcher no longer starts the installer itself.** If the game's files aren't in the `Game` folder, Big Red Launcher now tells you to double-click `Install Game Files.bat` (in the same folder as `Big Red Racing.exe`), then start the game again.
+- **`Install Game Files` is now a plain PowerShell script, with no batch file.** `Install Game Files.ps1` does the work exactly as before: right-click it and choose *Run with PowerShell* (on Windows 11 this may be under *Show more options*). Double-clicking it just opens it in Notepad - that's Windows stopping scripts from running by accident - and its first lines say how to run it. When it's done, it waits for you to press Enter before closing its window.
+- **No encoded data in the script.** The three small files the 1996 installer wrote (`DEFAULT.CFG`, `DIG.INI` and `VIDEO.BAT`) are now written from plain text you can read in the script.
+- **The launcher no longer starts the installer itself.** If the game's files aren't in the `Game` folder, Big Red Launcher now tells you to run `Install Game Files.ps1` (in the same folder as `Big Red Racing.exe`), then start the game again.
 - **Installed files keep the date they're installed,** rather than being set back to their 1996 dates. Big Red Launcher checks the files by their contents, never their dates, and the game doesn't mind either.
 - The help file and `README.txt` are updated to match.
 
@@ -38,11 +39,11 @@ Unchanged.
 
 ## Updating from 1.0.0
 
-Unzip `big-red-launcher-1.0.1.zip` over your Big Red Launcher folder: your `Game` and `Music` folders stay as they are. When Windows asks about `BRRFIX.INI` and `GAMEFILES.INI`, you can keep yours: neither has changed, and they hold your settings and the note that your game's files have been checked. Let it replace everything else.
+Unzip `big-red-launcher-1.0.1.zip` over your Big Red Launcher folder: your `Game` and `Music` folders stay as they are. Then delete the old `Install Game Files.bat`: it's no longer needed (and it's the file some antivirus programs objected to). When Windows asks about `BRRFIX.INI` and `GAMEFILES.INI`, you can keep yours: neither has changed, and they hold your settings and the note that your game's files have been checked. Let it replace everything else.
 
 ## Known issues
 
-- Windows' SmartScreen may still warn about `Big Red Racing.exe` and `Install Game Files.bat` the first time, as they aren't signed: choose "More info", then "Run anyway".
+- Windows' SmartScreen may still warn about `Big Red Racing.exe` the first time, as it isn't signed: choose "More info", then "Run anyway".
 - A few antivirus engines may still flag the launcher's programs until their makers catch up; please tell us in [Issues](https://github.com/reeshub/brrfix/issues) if yours does.
 
 Big Red Launcher and the DOS patch are free software under the GNU General Public License, version 3 or later. *Big Red Racing* itself is not included, and remains the property of its rights holders.

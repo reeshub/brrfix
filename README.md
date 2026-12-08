@@ -93,7 +93,7 @@ See [SCREENSHOTS.md](SCREENSHOTS.md) for more info and screenshots.
 - Run `Big Red Launcher.exe`.
 - Accept the *Windows SmartScreen* warning - this should only appear once.
 
-On first launch, the game files will be checked. If they don't look right - or don't exist - you will be prompted to get them from [myabandonware.com](https://www.myabandonware.com/game/big-red-racing-2n8) and rip the CD audio tracks via the `Install Game Files.bat` command line script:
+On first launch, the game files will be checked. If they don't look right - or don't exist - you will be prompted to get them from [myabandonware.com](https://www.myabandonware.com/game/big-red-racing-2n8) and rip the CD audio tracks via the `Install Game Files.ps1` PowerShell script. Right-click it and choose *Run with PowerShell* (on Windows 11 this may be under *Show more options*) - double-clicking it just opens it in Notepad:
 
 <img src="media/screenshot-game-files-bat.png" alt="Game file batch script" width="100%" style="margin-bottom: 0.5em;">
 
@@ -105,7 +105,7 @@ If you already have the game installed and patched to v2.25 using the original p
 
 ### Quick Start on Steam Deck / Linux
 
-- `Install Game Files.bat` needs Windows PowerShell, which isn't supported under Wine or Proton. Currently, the easiest way to get everything onto your Linux machine or Steam Deck is to follow the above instructions for Windows 10 / 11 and copy the whole folder across.
+- `Install Game Files.ps1` needs Windows PowerShell, which isn't supported under Wine or Proton. Currently, the easiest way to get everything onto your Linux machine or Steam Deck is to follow the above instructions for Windows 10 / 11 and copy the whole folder across.
 - Then, in Steam: *Games > Add a Non-Steam Game to My Library*, choose `Big Red Racing.exe`, and under *Properties > Compatibility* pick a Proton version. 11.0-3 was used for testing - the latest as of the time of writing - but it shouldn't require anything special. No launch options are needed.
 
 *Note that there are plans to include scripts to automate this process - as well as the creation of a [Lutris](https://lutris.net/) installer - for a future release. This is high priority.*
@@ -124,7 +124,7 @@ So why run it under Win9x? Well, you'll still get:
 
 Note that some Big Red Launcher tweaks rely on modern Windows - or would run extremely poorly on period hardware - so they're hidden as appropriate when running under Windows 9x. You can still edit the INI file to try these out if you like breaking things for fun (trust me, I can relate).
 
-Unfortunately `Install Game Files.bat` needs Windows PowerShell, which isn't supported in Win9x. The easiest way for now is to follow the quick start for Windows 10 / 11 above on a modern Windows system and copy the resulting folder over - or if you already have the game installed and patched to v2.25 using the original patch - copy the whole shebang into a folder called `Game` alongside Big Red Launcher and it should be able to work with it. Optionally, you can also place the CD's audio tracks in `Music` (named `track[02-38].[wav/ogg/flac]`) and it can play those too.
+Unfortunately `Install Game Files.ps1` needs Windows PowerShell, which isn't supported in Win9x. The easiest way for now is to follow the quick start for Windows 10 / 11 above on a modern Windows system and copy the resulting folder over - or if you already have the game installed and patched to v2.25 using the original patch - copy the whole shebang into a folder called `Game` alongside Big Red Launcher and it should be able to work with it. Optionally, you can also place the CD's audio tracks in `Music` (named `track[02-38].[wav/ogg/flac]`) and it can play those too.
 
 ### Note on MacOS
 
@@ -135,7 +135,7 @@ Unfortunately `Install Game Files.bat` needs Windows PowerShell, which isn't sup
 <small>The game runs at 55-60FPS at a native 16:10(ish) 2560x1664 resolution with all modern enhancements enabled under MacOS Wine</small>
 </p>
 
-Unfortunately `Install Game Files.bat` needs Windows PowerShell, which isn't supported in Wine. The easiest way for now is to follow the quick start for Windows 10 / 11 above on a modern Windows system and copy the resulting folder over, or drop an existing Big Red Racing V2.25 installation into a `Game` subfolder alongside the launcher. Optionally, you can also place the CD's audio tracks in `Music` (named `track[02-38].[wav/ogg/flac]`) and it can play those too.
+Unfortunately `Install Game Files.ps1` needs Windows PowerShell, which isn't supported in Wine. The easiest way for now is to follow the quick start for Windows 10 / 11 above on a modern Windows system and copy the resulting folder over, or drop an existing Big Red Racing V2.25 installation into a `Game` subfolder alongside the launcher. Optionally, you can also place the CD's audio tracks in `Music` (named `track[02-38].[wav/ogg/flac]`) and it can play those too.
 
 *Note that I intend to include an automated MacOS installation script in a future release.*
 
@@ -213,5 +213,5 @@ Big Red Launcher, BRRPATCH and the rest of this repository's own code are free s
 - [cnc-ddraw](https://github.com/FunkyFr3sh/cnc-ddraw) by FunkyFr3sh, which draws the game on modern Windows, Wine and Proton.
 - [dr_flac](https://github.com/mackron/dr_libs) by David Reid and [stb_vorbis](https://github.com/nothings/stb) by Sean Barrett, which plays the music.
 - [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB) by Sam Lantinga and its many contributors, the community's list of which button is which on hundreds of game pads, which Big Red Launcher uses for pads without XInput.
-- [FLAC](https://xiph.org/flac/) (Xiph.Org) and [FFmpeg](https://ffmpeg.org) (builds by [gyan.dev](https://www.gyan.dev/ffmpeg/builds/)), which `Install Game Files.bat` can download to convert the music.
+- [FLAC](https://xiph.org/flac/) (Xiph.Org) and [FFmpeg](https://ffmpeg.org) (builds by [gyan.dev](https://www.gyan.dev/ffmpeg/builds/)), which `Install Game Files.ps1` can download to convert the music.
 - The menu navigation sounds "UI Click Deep", "UI Click Soft", and "UI Error Pop": Sound Effects by <a href="https://pixabay.com/users/soundshelfstudio-46480698">SoundShelfStudio</a> from <a href="https://pixabay.com">Pixabay</a> - used for controller / keyboard menu navigation.

@@ -9,7 +9,7 @@
                                      work/release/
 
 GAME_FOLDER is your own copy of Big Red Racing, patched to v2.25: the Game folder that
-"Install Game Files.bat" makes, for example. The builds check their work against its
+"Install Game Files.ps1" makes, for example. The builds check their work against its
 WINRACE.EXE and RACING.EXE and take the launcher's icon from WINRACE.EXE; nothing of the
 game goes into what they make (the packaging checks every file). They also download three
 open-source parts, pinned and checked by SHA-256: dr_flac and stb_vorbis (compiled into
