@@ -5,8 +5,8 @@ Modern renderer's companion for the Windows NT family), DPLAY.DLL (the stand-in 
 DirectPlay), the launcher (Big Red Racing.exe) and its help
 file (Big Red Launcher Help.txt), all from work/build/dropin/ - run dropin-build first;
 BRRFIX.INI and ddraw.ini (defaults, with comments), GAMEFILES.INI (the game's download links, and
-whether its files have been checked: not yet), "Install Game Files.bat" and "Install Game Files.ps1"
-(the players' installer for the game and its music, made by setup-build), README.txt, THIRD-PARTY.txt, LICENSE.txt (the
+whether its files have been checked: not yet), "Install Game Files.ps1" (the players' installer
+for the game and its music, made by setup-build), README.txt, THIRD-PARTY.txt, LICENSE.txt (the
 GNU GPL, version 3, from LICENSE) and cnc-ddraw (its ddraw.dll, renamed CNCDD.DLL, which the launcher's
 WINRACEP.EXE imports by that name, and the three shaders our presets use),
 taken from its pinned official release zip, checked by SHA-256 (downloaded into
@@ -169,7 +169,7 @@ def third_party_text(cnc_licence, shaders):
               "  https://pixabay.com/sound-effects/",
               "  Under the Pixabay Content License; converted to the game's own sample format",
               "  (11,025 Hz, 8-bit, mono) and trimmed to the sounds.", ""]
-    parts += ["Downloaded by Install Game Files.bat, only if you choose that music format",
+    parts += ["Downloaded by Install Game Files.ps1, only if you choose that music format",
               "(not in this package; each from its own source, checked by SHA-256):",
               f"  {setup_build.FLAC['Label']} for FLAC: {setup_build.FLAC['Url']}",
               "  (Xiph.Org's Windows build; the flac tool is under the GNU GPL, version 2 or",

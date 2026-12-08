@@ -1,3 +1,7 @@
+# HOW TO RUN THIS: right-click "Install Game Files.ps1" and choose "Run with PowerShell"
+# (on Windows 11 it may be under "Show more options"). Double-clicking it opens it in Notepad
+# instead: that's Windows keeping scripts from running by accident.
+#
 # Install Game Files: part of Big Red Launcher by ctrl-alt-rees (ctrl-alt-rees.com).
 # Copyright (C) 2026 ctrl-alt-rees. This is free software under the GNU General Public
 # License, version 3 or (at your option) any later version: see LICENSE.txt. It comes with
@@ -5,8 +9,8 @@
 #
 # Makes the Game and Music folders next to Big Red Racing.exe from your own copy of the
 # two Big Red Racing zips from myabandonware.com (the disc image and the v2.25 patch),
-# which it offers to download first if they aren't here. Install Game Files.bat, beside
-# it, starts it with Windows PowerShell (part of Windows): nothing else needs installing.
+# which it offers to download first if they aren't here. It runs in Windows PowerShell,
+# part of Windows 10 and 11: nothing else needs installing.
 #
 # ---- Windows PowerShell 5.1 (Windows 10 and 11); also runs in PowerShell 7 ----
 # Made by "python3 brr.py setup-build" from src/setup/install-game-files.ps1 and the facts
@@ -702,7 +706,8 @@ function Main {
             } finally { $patch.Dispose() }
         }
         foreach ($file in @($todo | Where-Object { $_.Origin -eq 'installer' })) {
-            if (Write-GameFile $file ([Convert]::FromBase64String($InstallerFiles[$file.Name]))) { $installed++ }
+            $text = ($InstallerFiles[$file.Name] -join "`r`n") + "`r`n"
+            if (Write-GameFile $file ([Text.Encoding]::ASCII.GetBytes($text))) { $installed++ }
             else { $bad += $file.Name }
         }
         if ($todo.Count -gt 0) {
@@ -780,11 +785,21 @@ function Main {
     return 0
 }
 
+# "Run with PowerShell" closes the window as soon as the script ends, so wait for Enter
+# first (not when the answers come from a file or a test: input redirected)
+function Wait-ToClose {
+    if (-not [Console]::IsInputRedirected) {
+        Say ''
+        Read-Host 'Press Enter to close this window' | Out-Null
+    }
+}
+
 try {
     $code = Main
-    exit $code
 } catch {
     Say ''
     Say "Stopped: $($_.Exception.Message)" 'Red'
-    exit 1
+    $code = 1
 }
+Wait-ToClose
+exit $code
