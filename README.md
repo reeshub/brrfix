@@ -184,7 +184,7 @@ Both fixes only support the v2.25 patched version of the game, the last (and onl
 
 The intro video from the DOS version of Big Red Software's 1993 DOS / Windows racing game Big Red Racing, featuring footage from the game and the song "Let It Roll" by Hangnail.
 
-<iframe width="560" height="315" src="https://www.youtube.com/embed/1VZZuvsNtaI" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+[![Big Red Racing DOS Intro - Let It Roll by Hangnail HD](media/introvideoyoutube.png)](https://youtu.be/1VZZuvsNtaI)
 
 This was converted from the game's original INTROSND.RPL using a custom converter for the game's original Escape 122 codec - a proprietary video codec that was - oddly - only ever used for this game's intro video. My converter decodes the original frames, losslessly upscales them to 6x their original resolution (native DOS 320x200 - 1920x1200) and then uses ffmpeg to convert to MP4 at the maximum possible quality (CRF 0). Pixel aspect is preserved at the original 4:3, as the game would have appeared on monitors of the time.
 
