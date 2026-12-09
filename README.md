@@ -180,6 +180,18 @@ Both fixes only support the v2.25 patched version of the game, the last (and onl
 
 **SHA-256:** 45dbe0b0eb3fac985241b292ef95098f7851689e931361e18303168277fda7d6
 
+## Intro Video
+
+The intro video from the DOS version of Big Red Software's 1993 DOS / Windows racing game Big Red Racing, featuring footage from the game and the song "Let It Roll" by Hangnail.
+
+<iframe width="560" height="315" src="https://www.youtube.com/embed/1VZZuvsNtaI" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+
+This was converted from the game's original INTROSND.RPL using a custom converter for the game's original Escape 122 codec - a proprietary video codec that was - oddly - only ever used for this game's intro video. My converter decodes the original frames, losslessly upscales them to 6x their original resolution (native DOS 320x200 - 1920x1200) and then uses ffmpeg to convert to MP4 at the maximum possible quality (CRF 0). Pixel aspect is preserved at the original 4:3, as the game would have appeared on monitors of the time.
+
+More info on the original codec can be found on [MultiMediaWiki](https://wiki.multimedia.cx/index.php?title=Escape_122).
+
+As for Hangnail? No idea...
+
 ## AI / LLM Disclosure
 
 If you're not familiar with my work (and why would you be?), I'm a professional software developer with over 20 years' experience. That said, I have neither the time nor inclination to learn the ins and outs of Watcom's particular 1990s flavour of the C programming language, and I just wanted to get on and play one of my favourite childhood games. As this AI thing has completely turned my industry on its head in recent years, I also wanted to learn about agentic coding in the process.
