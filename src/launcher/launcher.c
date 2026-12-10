@@ -2055,29 +2055,29 @@ static int confirm_game_files(HINSTANCE instance)
     }
     ini_get(gamefiles_ini, "download", "page", GAME_PAGE, page, sizeof page);
     wsprintfA(path, "%s\\" INSTALLER, folder);
-    can_install = !windows_9x && !under_wine() && GetFileAttributesA(path) != 0xFFFFFFFFu;
+    /* One message for Windows and for Wine and Proton (which have no PowerShell), so the launcher
+     * doesn't look for Wine here: antivirus sandboxes start it without the game's files, and
+     * read a look for Wine as a look for a sandbox (since 2026-12-10; before, two messages). */
+    can_install = !windows_9x && GetFileAttributesA(path) != 0xFFFFFFFFu;
     if (!result.present) {
         n = wsprintfA(message, "The game's files aren't in the Game folder (%s).\n\n", game_folder);
-        if (can_install) {
-            lstrcatA(message, INSTALLER ", in the same folder as Big Red Racing.exe, installs them from your own "
-                     "copy of the game's two zips, and can download them from myabandonware.com first. "
-                     "Right-click it and choose Run with PowerShell (on Windows 11 it may be under Show more "
-                     "options), then start Big Red Racing.exe again.");
-            MessageBoxA(NULL, message, title, MB_OK | MB_ICONINFORMATION);
-            return 0;
-        }
         if (windows_9x)
             lstrcatA(message, INSTALLER " needs Windows PowerShell (Windows 10 and 11): run it on a newer PC and "
                      "copy the Game folder across, or install the game yourself from its CD and the official "
                      "v2.25 patch, as README.txt explains.");
-        else if (under_wine())
-            wsprintfA(message + n, INSTALLER " needs Windows PowerShell, which Wine and Proton don't have: run it "
-                      "on a Windows PC and copy the folder across, or install the game yourself from its two zips "
-                      "(%s), as README.txt explains.", page);
-        else
-            wsprintfA(message + n, "Put " INSTALLER " (from the Big Red Launcher zip) next to Big Red Racing.exe "
-                      "and run it: it installs them from the game's two zips (%s).", page);
-        MessageBoxA(NULL, message, title, MB_OK | MB_ICONERROR);
+        else {
+            n += wsprintfA(message + n, can_install
+                           ? INSTALLER ", in the same folder as Big Red Racing.exe, installs them from your own "
+                             "copy of the game's two zips, and can download them from myabandonware.com first. "
+                             "Right-click it and choose Run with PowerShell (on Windows 11 it may be under Show "
+                             "more options), then start Big Red Racing.exe again."
+                           : "Put " INSTALLER " (from the Big Red Launcher zip) next to Big Red Racing.exe and "
+                             "run it: it installs them from the game's two zips.");
+            wsprintfA(message + n, "\n\nWine and Proton have no PowerShell: there, run it on a Windows PC and copy "
+                      "the Game folder across, or install the game yourself from its two zips (%s), as README.txt "
+                      "explains.", page);
+        }
+        MessageBoxA(NULL, message, title, MB_OK | (can_install ? MB_ICONINFORMATION : MB_ICONERROR));
         return 0;
     }
     n = wsprintfA(message, "%d of the game's %d files in the Game folder (%s) are missing or not as they should be:\n\n",
@@ -2087,7 +2087,8 @@ static int confirm_game_files(HINSTANCE instance)
     if (result.wrong > result.listed)
         n += wsprintfA(message + n, "    and %d more\n", result.wrong - result.listed);
     lstrcatA(message, can_install ? "\nDelete the Game folder, then run " INSTALLER " again to install the game "
-                                    "afresh."
+                                    "afresh (with Wine or Proton, install the game's files again as README.txt "
+                                    "explains)."
                                   : "\nDelete the Game folder, then install the game's files again, as README.txt "
                                     "explains.");
     MessageBoxA(NULL, message, title, MB_OK | MB_ICONWARNING);

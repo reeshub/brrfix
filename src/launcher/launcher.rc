@@ -235,6 +235,7 @@ BEGIN
             VALUE "CompanyName", "ctrl-alt-rees.com\0"
             VALUE "FileDescription", "Big Red Launcher\0"
             VALUE "FileVersion", BRRFIX_VERSION "\0"
+            VALUE "LegalCopyright", "Free software under the GNU GPL, version 3 (LICENSE.txt)\0"
             VALUE "Comments", "Big Red Launcher by ctrl-alt-rees. ctrl-alt-rees.com\0"
             VALUE "ProductName", "Big Red Launcher by ctrl-alt-rees\0"
             VALUE "ProductVersion", BRRFIX_VERSION "\0"
