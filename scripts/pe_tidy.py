@@ -5,8 +5,9 @@ data are untouched; Windows 95 to 11 and Wine read these fields the same way or 
 - a section whose virtual size is 0 (which the loader reads as its size in the file) gets its real
   size: its data directory's when one starts there, else its size in the file;
 - DllCharacteristics: Open Watcom's 0x0001 and 0x0002 (for "initinstance terminstance", reserved
-  bits that must be zero) cleared; ASLR (0x0040, only with relocations) and DEP (0x0100) marked,
-  and, for programs, Terminal Server aware (0x8000), as Microsoft's linker does;
+  bits that must be zero) cleared. ASLR, DEP and Terminal Server marks are left off: a program
+  marked for Windows 4.0 with them drew more antivirus verdicts, not fewer, and Windows 95 has
+  none of them;
 - the checksum is computed (Open Watcom leaves 0).
 Not imitated: another linker's version or "Rich" header; nothing hides what the programs do.
 Not a command: dropin_build calls tidy() on Big Red Racing.exe, PATCH.DLL and DPLAY.DLL.
@@ -16,8 +17,6 @@ import struct
 
 NAMES = {b"AUTO": b".text", b"DGROUP": b".data"}
 RESERVED = 0x000F
-DYNAMIC_BASE, NX_COMPAT, TS_AWARE = 0x0040, 0x0100, 0x8000
-IMAGE_FILE_RELOCS_STRIPPED, IMAGE_FILE_DLL = 0x0001, 0x2000
 
 
 def checksum(data, field):
@@ -39,7 +38,7 @@ def tidy(path):
     pe = struct.unpack_from("<I", data, 0x3C)[0]
     if data[pe:pe + 4] != b"PE\0\0":
         raise ValueError(f"{path.name}: not a PE file")
-    count, opt_size, characteristics = struct.unpack_from("<H12xHH", data, pe + 6)
+    count, opt_size = struct.unpack_from("<H12xH", data, pe + 6)
     opt = pe + 24
     if struct.unpack_from("<H", data, opt)[0] != 0x10B:
         raise ValueError(f"{path.name}: not a 32-bit PE file")
@@ -59,11 +58,6 @@ def tidy(path):
             changes.append(f"{(new or name).decode()} virtual size {size:#x}")
     flags = old = struct.unpack_from("<H", data, opt + 70)[0]
     flags &= ~RESERVED
-    if dirs[5][1] and not characteristics & IMAGE_FILE_RELOCS_STRIPPED:
-        flags |= DYNAMIC_BASE
-    flags |= NX_COMPAT
-    if not characteristics & IMAGE_FILE_DLL:
-        flags |= TS_AWARE
     if flags != old:
         struct.pack_into("<H", data, opt + 70, flags)
         changes.append(f"DllCharacteristics {old:#06x} to {flags:#06x}")
