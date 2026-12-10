@@ -575,6 +575,7 @@ def compile_dll(dll):
         run_tool([str(watcom_bin() / "wasm"), "-q", "-4", f"-i={SOURCE}", f"-fo={obj}", str(path)],
                  env, f"assembling {path.name}")
         files.append(obj)
+    res = compile_resource(SOURCE / "patch.rc", objects / "patch.res", env)
     script = OUT / "patch.lnk"
     script.write_text("\n".join([
         "system nt_dll initinstance terminstance",
@@ -582,11 +583,19 @@ def compile_dll(dll):
         f"option quiet, caseexact, statics, map='{OUT / 'PATCH.map'}'",
         "option osversion=4.0",
         "runtime windows=4.0",
+        f"option resource='{res}'",
         "library winmm.lib",
         *[f"file '{f}'" for f in files],
         *[f"export '{name}'.{ordinal}={symbol}" for ordinal, name, symbol in EXPORTS],
     ]) + "\n")
     run_tool([str(watcom_bin() / "wlink"), f"@{script}"], env, "linking")
+
+
+def compile_resource(rc, res, env):
+    """A .rc file (a DLL's version information) compiled with Open Watcom's wrc."""
+    run_tool([str(watcom_bin() / "wrc"), "-q", "-r", "-bt=nt", f"-i={SOURCE}", f"-i={WATCOM / 'h' / 'nt'}",
+              f"-i={WATCOM / 'h'}", str(rc), f"-fo={res}"], env, f"compiling {rc.name}")
+    return res
 
 
 LAUNCHER_SOURCE = ROOT / "src" / "launcher"
@@ -943,6 +952,7 @@ def build_dplay():
              "compiling dplay.c")
     dll = OUT / "DPLAY.DLL"
     dll.unlink(missing_ok=True)
+    res = compile_resource(SOURCE / "dplay.rc", OUT / "obj" / "dplay.res", env)
     script = OUT / "dplay.lnk"
     script.write_text("\n".join([
         "system nt_dll initinstance terminstance",
@@ -950,6 +960,7 @@ def build_dplay():
         f"option quiet, caseexact, map='{OUT / 'DPLAY.map'}'",
         "option osversion=4.0",
         "runtime windows=4.0",
+        f"option resource='{res}'",
         f"file '{obj}'",
         "export 'DirectPlayCreate'.1='_DirectPlayCreate@12'",
         "export 'DirectPlayEnumerate'.2='_DirectPlayEnumerate@8'",
