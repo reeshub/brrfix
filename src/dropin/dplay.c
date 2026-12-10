@@ -35,7 +35,13 @@ static FARPROC real(int ordinal, const char *name)
 
 HRESULT WINAPI DirectPlayCreate(void *guid, void **dp, void *outer)
 {
-    create_fn f = (create_fn)real(1, "DirectPlayCreate");
+    create_fn f;
+    /* DirectPlay can't be aggregated, so outer is always NULL (the game's is). Anything else (rundll32,
+     * which antivirus sandboxes use to try each DLL's first export) is refused before a real
+     * DirectPlay is loaded, which on Windows 10 and 11 asks to install the DirectPlay feature. */
+    if (outer)
+        return CLASS_E_NOAGGREGATION;
+    f = (create_fn)real(1, "DirectPlayCreate");
     if (f && f != DirectPlayCreate)  /* never ourselves, should the loader hand us back */
         return f(guid, dp, outer);
     if (dp)

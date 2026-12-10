@@ -120,8 +120,12 @@ CONTROLLER_DB = ("SDL_GameControllerDB-01af257", "gamecontrollerdb.txt",
 QUIET_FILES = {"decoders.c"}
 ASM_FILES = ["thunks.asm"]
 # The original TIMER.DLL's exports: (ordinal, name, our symbol)
-EXPORTS = [(1, "_TIMER_Count", "_brr_timer_count"), (2, "_TIMER_Handler@20", "_brr_TIMER_Handler"),
-           (3, "TIMER_Init_", "_brr_TIMER_Init"), (4, "TIMER_Shutdown_", "_brr_TIMER_Shutdown")]
+# PATCH.DLL's exports: the original TIMER.DLL's four, which WINRACE.EXE imports by name, after
+# one that does nothing, first, for rundll32 and the like, which try a DLL's first export (the
+# timer's count, a variable, was first, and crashed them)
+NO_OP_EXPORT = (1, "BrrNoOp", "_brr_no_op@16")
+EXPORTS = [NO_OP_EXPORT, (2, "_TIMER_Count", "_brr_timer_count"), (3, "_TIMER_Handler@20", "_brr_TIMER_Handler"),
+           (4, "TIMER_Init_", "_brr_TIMER_Init"), (5, "TIMER_Shutdown_", "_brr_TIMER_Shutdown")]
 # -ecc: C calling convention by default (the thunks call our C that way); -4 -fp3: 486
 # instructions and inline 387 maths; -zp8 -ei: structure layout and enums as MSVC/GCC do them
 CFLAGS = ["-q", "-bt=nt", "-bd", "-za99", "-ecc", "-4", "-fp3", "-zp8", "-ei", "-s", "-ox",
@@ -586,7 +590,7 @@ def compile_dll(dll):
         f"option resource='{res}'",
         "library winmm.lib",
         *[f"file '{f}'" for f in files],
-        *[f"export '{name}'.{ordinal}={symbol}" for ordinal, name, symbol in EXPORTS],
+        *[f"export '{name}'.{ordinal}='{symbol}'" for ordinal, name, symbol in EXPORTS],
     ]) + "\n")
     run_tool([str(watcom_bin() / "wlink"), f"@{script}"], env, "linking")
 
@@ -984,9 +988,13 @@ def build_dplay():
 def check_dll(dll):
     ours = PE(dll.read_bytes())
     original = PE((GAME / "TIMER.DLL").read_bytes())
-    if ours.exports() != original.exports():
-        raise BuildError(f"exports differ from the original TIMER.DLL: {ours.exports()} vs "
+    timer = [name for _ordinal, name in ours.exports() if name != NO_OP_EXPORT[1]]
+    if NO_OP_EXPORT[:2] not in ours.exports() or timer != [name for _ordinal, name in original.exports()]:
+        raise BuildError(f"exports aren't {NO_OP_EXPORT[1]} then the original TIMER.DLL's: {ours.exports()} vs "
                          f"{original.exports()}")
+    if b"timer.dll\0" not in (GAME / "WINRACE.EXE").read_bytes() or any(
+            name.startswith("#") for name in PE((GAME / "WINRACE.EXE").read_bytes()).imported_functions()["timer.dll"]):
+        raise BuildError("WINRACE.EXE doesn't import timer.dll's functions by name, so their ordinals matter")
     extra = [name for name in ours.imports() if name.lower() not in SYSTEM_DLLS]
     if extra:
         raise BuildError(f"the DLL imports non-system DLLs: {', '.join(extra)}")
@@ -995,7 +1003,8 @@ def check_dll(dll):
     if machine != 0x14C or os_version != (4, 0) or sub_version != (4, 0) or subsystem != 2:
         raise BuildError(f"PE header not marked for Windows 4.0: machine 0x{machine:X}, OS version "
                          f"{os_version}, subsystem {subsystem} version {sub_version}")
-    print(f"  exports match the original: {', '.join(f'{o}:{n}' for o, n in ours.exports())}")
+    print(f"  exports: {NO_OP_EXPORT[1]}, then the original's by name (the game imports them by name): "
+          f"{', '.join(f'{o}:{n}' for o, n in ours.exports())}")
     print(f"  imports only system DLLs: {', '.join(ours.imports())} ({count} functions, all in Windows 95)")
     print("  PE headers: i386, OS version 4.0, Windows GUI subsystem 4.0")
 
