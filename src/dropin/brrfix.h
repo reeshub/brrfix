@@ -62,6 +62,10 @@ struct brr_config {
     int data_collision;      /* [data] collision: copies of MAP.GRP whose zones cover their objects' footprints */
     int data_dirt1_bales;    /* [data] dirt1_bales: DIRT1's MAP.GRP with a zone for its ten lost objects */
     int data_sky_colours;    /* [data] sky_colours: four levels' purple skies (MAP.COL) made Norway's blue */
+    int data_germany;        /* [data] germany: CHOPPER1's start line centred, its last banner under its bridge */
+    int data_australia_site; /* [data] australia_site: CITY1's construction site barriers stood on the ground */
+    int data_mars_spire;     /* [data] mars_spire: MOON1's spire animated (its warning lights flash) */
+    int data_hawaii_palms;   /* [data] hawaii_palms: CHOPPER3's palms without their grey bases (patch.c, content) */
     int data_cameras;        /* [data] cameras: level scripts with trackside cameras raised out of the ground */
     int data_cut_test1;      /* [data] cut_test1: the cut course TEST1 ("Developer's square") on the globe */
     int data_cut_city3;      /* [data] cut_city3: the cut course CITY3 (an unfinished city) on the globe */
@@ -314,6 +318,7 @@ void __cdecl brr_hook_scn_commit(void);
 void __cdecl brr_hook_scn_end(void);
 extern int brr_modern_window;
 void brr_shade_view_begin(void);
+void __cdecl brr_shade_list_drawn(void);  /* thunks.asm: after each view's list is painted */
 const uint16_t *brr_shade_row(const uint8_t *pixel, int count);
 extern int brr_shade_active;
 void __cdecl brr_span_gouraud(void);
@@ -481,6 +486,7 @@ void brr_clip_t_x(void);
 void brr_clip_t_y(void);
 void brr_cull_margin(void);
 void brr_shading_restore(void);
+void brr_light_texture_vertex(void);  /* thunks.asm: site light_texture_vertex */
 void brr_reciprocals_fill(void);
 void brr_hook_sprite_rows(void);     /* thunks.asm: sites sprite_scale_rows and _columns */
 void brr_hook_sprite_columns(void);

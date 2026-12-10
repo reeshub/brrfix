@@ -8,6 +8,18 @@
 #include "brrfix.h"
 #include "fixes.h"
 
+/* The level being loaded or raced is NAME (level_name 0x44AF5A; level_load and race_load_assets
+ * add an extension while they read it) */
+static int level_is(const char *name)
+{
+    const char *level = (const char *)G_level_name;
+    int i;
+    for (i = 0; name[i]; i++)
+        if ((level[i] & ~0x20) != (name[i] & ~0x20))
+            return 0;
+    return level[i] == 0 || level[i] == '.';
+}
+
 static int rule(int fix, int *known)
 {
     *known = 1;
@@ -58,8 +70,10 @@ static int rule(int fix, int *known)
     /* level pieces drawn on the multiple of 256, unless the Data tab's copies have them there */
     case FIX_scenery_snap: return cfg.close_gaps && brr_renderer_active && !brr_data_gaps_everywhere;
     /* barriers and blocks in straight runs, and tunnels, drawn joined (joins.c; experimental, the
-     * Data tab); its hook also lights tunnel_order's near-sorted pieces as before (tunnels.c) */
-    case FIX_join_runs: return (cfg.data_join_runs || cfg.data_tunnel_joins || cfg.data_tunnel_order) && brr_renderer_active;
+     * Data tab); its hook also lights tunnel_order's near-sorted pieces as before (tunnels.c), and
+     * draws the tunnel mouths, tunnel sections and ramps over their edges (close_gaps, joins.c) */
+    case FIX_join_runs: return (cfg.data_join_runs || cfg.data_tunnel_joins || cfg.data_tunnel_order || cfg.close_gaps)
+                               && brr_renderer_active;
     /* the tunnel the camera is in painted after the ground around it (tunnels.c; experimental) */
     case FIX_tunnel_order: return cfg.data_tunnel_order && brr_renderer_active;
     /* the menus' models drawn again at the final picture's resolution (menu3d.c) */
@@ -73,7 +87,8 @@ static int rule(int fix, int *known)
     case FIX_quiet_intros: return cfg.quiet_intros && brr_renderer_active;
     case FIX_distance_volume_order: return cfg.distance_volume || cfg.debug_sound_log;  /* the hook carries the sound log too */
     /* its cover assumes close_gaps' exact edges: the game's could fall short by pixels */
-    case FIX_display_list: return brr_horizon_wanted() || brr_fix_on(FIX_fog) == 1 || brr_flat_wanted();  /* horizon culling, the fog, the flat objects */
+    /* horizon culling, the fog, the flat objects, smooth shading's side words drawn over (shade.c) */
+    case FIX_display_list: return brr_horizon_wanted() || brr_fix_on(FIX_fog) == 1 || brr_flat_wanted() || brr_shade_active;
     /* distance fog (fog.c): full colour's */
     case FIX_fog: return (cfg.fog || cfg.ground_lighting) && brr_full_colour;  /* the ground's pass (fog.c): the fog, ground lighting */
     case FIX_object_shading: return cfg.object_shading && brr_renderer_active;
@@ -97,7 +112,11 @@ static int rule(int fix, int *known)
     /* both renderers (and Windows 95, 98 and ME): broken 3D models that can crash the game, corrected
      * as they load ([data] model_fixes, the Data tab, on by default) */
     case FIX_content: return cfg.data_model_fixes;
-    case FIX_model_link: return cfg.data_model_fixes || brr_flat_wanted();  /* the content patches' and the flat objects' hook */
+    /* Hawaii's palms' grey bases ([data] hawaii_palms, the Data tab): CITY1's and CITY2's palms are
+     * the same files, so only while CHOPPER3's are loading (content patches only, no sites) */
+    case FIX_hawaii_palms: return cfg.data_hawaii_palms && brr_renderer_active && level_is("CHOPPER3");
+    /* the content patches' and the flat objects' hook */
+    case FIX_model_link: return cfg.data_model_fixes || brr_flat_wanted() || (cfg.data_hawaii_palms && brr_renderer_active);
     /* the Modern renderer's safety net: polygons the game's near clipper would hang or crash on (nearclip.c) */
     case FIX_near_clip: return brr_renderer_active;
     case FIX_demo_length: return cfg.debug_demo_ticks > 0;  /* tests: a longer attract demo */

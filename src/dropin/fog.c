@@ -408,6 +408,22 @@ static int record_count, polys_drawn;
 #define SHADOW_WIDER    2
 static struct poly shadow_polys[MAX_SHADOWS];
 static int shadow_count;
+/* Ground lighting: the flat markings that lie on the ground (the start grids' S_GRID and S_LINES
+ * brackets, the helipads: level objects whose .FT box is at most FLAT_HEIGHT tall), drawn with
+ * the depth buffer, are as far as the ground under them, so each of their pixels was lit as
+ * ground or not by a rounding, differently every frame (the director, 2026-12-10: "Some vehicle
+ * startline ground markers flicker - ex: Kenya and Arctic", wherever the ground's light isn't
+ * flat sunlit ground's). Within each marking's outline (MARKING_WIDER pixels wider), ground as
+ * far as the marking or farther is set MARKING_FARTHER farther than it, so the marking's pixels
+ * are always the object's, lit by the engine as in 1996; ground clearly nearer (a crest in
+ * front) and the ground showing through a marking's see-through texels are left as they were */
+#define MAX_MARKINGS    96
+#define FLAT_HEIGHT     16
+#define MARKING_WIDER   2
+#define MARKING_FARTHER (63.0 / 64.0)
+#define MARKING_NEARER  (33.0 / 32.0)  /* ground nearer than the marking by more than this is in front of it */
+static struct poly marking_polys[2 * MAX_MARKINGS];
+static int marking_count;
 static double z_start;          /* the fog's start: nearer everywhere, a polygon has none */
 
 /* One convex screen polygon (n corners in whole pixels, y down, facing the camera) into its slot,
@@ -499,6 +515,7 @@ static int32_t floor_quotient(int32_t n, int32_t d)
  * nearer than the fog everywhere as the near value, 0xFFFF */
 static void fill_poly(const struct poly *q, int row, int end, int b0, int b1);
 static void fill_shadow(const struct poly *q, int b0, int b1);
+static void fill_marking(const struct poly *q, int b0, int b1);
 
 static void fill_rows(int b0, int b1)
 {
@@ -510,6 +527,9 @@ static void fill_rows(int b0, int b1)
     for (i = 0; i < shadow_count; i++)  /* after all the ground: kept wherever nearer */
         if (shadow_polys[i].valid)
             fill_shadow(&shadow_polys[i], b0, b1);
+    for (i = 0; i < 2 * marking_count; i++)
+        if (marking_polys[i].valid)
+            fill_marking(&marking_polys[i], b0, b1);
 }
 
 /* A polygon's span on a row inside it (row0 <= row < row1), as fill_poly finds it: false if none */
@@ -561,6 +581,40 @@ static void fill_shadow(const struct poly *q, int b0, int b1)
             uint16_t w = (uint16_t)(v > W_MAX ? W_MAX : v < 1 ? 1 : v);
             if (*out && w > *out)
                 *out = w;
+        }
+    }
+}
+
+/* A flat marking's rows within b0 to b1 - 1, MARKING_WIDER pixels wider all round than it is drawn
+ * (as a shadow's): where there's ground no nearer than the marking by MARKING_NEARER, the ground's
+ * distance set MARKING_FARTHER of the marking's, so the marking's own depth is always the nearer */
+static void fill_marking(const struct poly *q, int b0, int b1)
+{
+    int row = q->row0 - MARKING_WIDER > b0 ? q->row0 - MARKING_WIDER : b0, d;
+    int end = q->row1 + MARKING_WIDER < b1 ? q->row1 + MARKING_WIDER : b1;
+    for (; row < end; row++) {
+        int32_t x0 = 0x7FFFFFFF, x1 = -0x7FFFFFFF, a, b, x;
+        uint16_t *out;
+        double v;
+        for (d = -MARKING_WIDER; d <= MARKING_WIDER; d++) {
+            int r = row + d;
+            if (r >= q->row0 && r < q->row1 && span_at(q, r, &a, &b)) {
+                if (a < x0) x0 = a;
+                if (b > x1) x1 = b;
+            }
+        }
+        if (x1 < x0)
+            continue;
+        x0 -= MARKING_WIDER;
+        x1 += MARKING_WIDER;
+        if (x0 < 0) x0 = 0;
+        if (x1 > view_w) x1 = view_w;
+        out = ground + (size_t)row * (size_t)view_stride + x0;
+        v = q->a * x0 + q->b * row + q->c;
+        for (x = x0; x < x1; x++, out++, v += q->a) {
+            double farther = v * MARKING_FARTHER;
+            if (*out && *out <= v * MARKING_NEARER && *out > farther)
+                *out = (uint16_t)(farther < 1 ? 1 : farther);
         }
     }
 }
@@ -750,20 +804,75 @@ static void triangle(const uint8_t *tri, struct poly *slot, const uint8_t *corne
 }
 
 /* A shadow triangle (display_list_add_polygon's copy: world corners, type 0x100) made into a
- * polygon as engine_draw_polygon draws it: each corner less the camera's position, through the
- * camera's matrix (its rows' lengths taken out: world units, as the ground's camera-space corners
- * are), then cut at the near plane and projected as those are */
+ * polygon as engine_draw_polygon draws it (world_triangle) */
+static void world_triangle(const int32_t *v, struct poly *slot);
 static void shadow_triangle(const uint8_t *poly, struct poly *slot)
 {
+    slot->valid = 0;
+    if (!poly || *(const uint32_t *)poly != 0x100 || *(const int32_t *)(poly + 8) != 3)
+        return;
+    world_triangle((const int32_t *)(poly + 0xC), slot);
+}
+
+/* A node's level object, if it's a flat marking on the ground (its .FT box at most FLAT_HEIGHT
+ * tall, turned a whole quarter with no pitch or roll): its outline, the box's x and z, as two
+ * polygons into slots; 0 if it isn't one */
+static int marking(const uint8_t *obj, struct poly *slots)
+{
+    static const signed char plus_x[4][2] = {{1, 0}, {0, -1}, {-1, 0}, {0, 1}};  /* rotation_matrix 0x446670: */
+    static const signed char plus_z[4][2] = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}};  /* +x to (c, -s), +z to (s, c) */
+    const uint8_t *base = *(const uint8_t *const *)G_scenery_objects, *info = *(const uint8_t *const *)G_shape_info, *box;
+    int count = *(const uint16_t *)G_scenery_object_count, i, q;
+    int16_t shape, pitch, yaw, roll, lx[4], lz[4];
+    int32_t corner[4][3], tri[9];
+    if (!obj || !base || !info || obj < base || obj >= base + (size_t)count * 39 || (size_t)(obj - base) % 39)
+        return 0;
+    memcpy(&pitch, obj + 0xC, 2);
+    memcpy(&yaw, obj + 0xE, 2);
+    memcpy(&roll, obj + 0x10, 2);
+    memcpy(&shape, obj + 0x20, 2);
+    if (pitch || roll || (yaw & 0x3FFF) || shape < 0)
+        return 0;
+    box = info + 0x76 * shape;  /* max x, min x, max y, min y, max z, min z */
+    {
+        int16_t b[6];
+        memcpy(b, box, sizeof b);
+        if (b[2] - b[3] > FLAT_HEIGHT || b[0] <= b[1] || b[4] <= b[5])
+            return 0;
+        lx[0] = b[1]; lz[0] = b[5];
+        lx[1] = b[0]; lz[1] = b[5];
+        lx[2] = b[0]; lz[2] = b[4];
+        lx[3] = b[1]; lz[3] = b[4];
+    }
+    q = (uint16_t)yaw >> 14;
+    for (i = 0; i < 4; i++) {
+        int32_t at[3];
+        memcpy(at, obj, sizeof at);
+        corner[i][0] = at[0] + lx[i] * plus_x[q][0] + lz[i] * plus_z[q][0];
+        corner[i][1] = at[1];
+        corner[i][2] = at[2] + lx[i] * plus_x[q][1] + lz[i] * plus_z[q][1];
+    }
+    for (i = 0; i < 2; i++) {  /* corners 0 1 2 and 0 2 3 */
+        memcpy(tri, corner[0], 12);
+        memcpy(tri + 3, corner[1 + i], 12);
+        memcpy(tri + 6, corner[2 + i], 12);
+        world_triangle(tri, &slots[i]);
+    }
+    return slots[0].valid || slots[1].valid;
+}
+
+/* Three world corners (x, y, z each) made into a polygon as engine_draw_polygon draws a world
+ * polygon: each less the camera's position, through the camera's matrix (its rows' lengths taken
+ * out: world units, as the ground's camera-space corners are), then cut at the near plane and
+ * projected as those are; either winding */
+static void world_triangle(const int32_t *v, struct poly *slot)
+{
     const volatile int32_t *m = (const volatile int32_t *)G_camera_matrix, *cam = (const volatile int32_t *)G_camera_position;
-    const int32_t *v = (const int32_t *)(poly + 0xC);
     uint8_t view[0xC + 36];
     int32_t *out = (int32_t *)(view + 0xC);
     double len[3];
     int i, r;
     slot->valid = 0;
-    if (!poly || *(const uint32_t *)poly != 0x100 || *(const int32_t *)(poly + 8) != 3)
-        return;
     for (r = 0; r < 3; r++) {
         len[r] = brr_square_root((double)m[3 * r] * m[3 * r] + (double)m[3 * r + 1] * m[3 * r + 1]
                                  + (double)m[3 * r + 2] * m[3 * r + 2]);
@@ -855,13 +964,16 @@ void __cdecl brr_fog_pass(void)
     if (r0 != table_r0 || r1 != table_r1)
         make_table(r0, r1);
     z_start = r0;
-    record_count = shadow_count = 0;
+    record_count = shadow_count = marking_count = 0;
     for (node = *(uint8_t **)(LIST_SENTINEL + 4); node && node != LIST_SENTINEL && count < LIST_MAX_NODES;
          node = *(uint8_t **)(node + 4), count++)
         if (node[0xC] == 7 && record_count < BRR_RECORDS)
             records[record_count++] = node;
         else if (node[0xC] == 2 && light_on && shadow_count < MAX_SHADOWS)
             shadow_triangle(*(const uint8_t **)(node + 0xD), &shadow_polys[shadow_count++]);
+        else if (node[0xC] <= 5 && node[0xC] != 1 && node[0xC] != 2 && light_on && marking_count < MAX_MARKINGS
+                 && marking(*(const uint8_t **)(node + 0xD), &marking_polys[2 * marking_count]))
+            marking_count++;
     {
         int bands = brr_threads_bands(), k, strips = (view_w + STRIP - 1) / STRIP, b;
         int64_t filling;

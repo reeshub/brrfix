@@ -15,7 +15,7 @@ IDI_APP ICON "launcher.ico"
  * experience's settings need (director, 2026-11-27), and it follows the display's scaling (the
  * manifest above declares it DPI-aware, so Windows doesn't stretch a blurred bitmap of it).
  * fit_window makes it as tall as the chosen experience's tallest page, again whenever the
- * experience changes (director, 2026-12-01). The settings are on nine tabs: one dialog, its
+ * experience changes (director, 2026-12-01). The settings are on ten tabs: one dialog, its
  * controls shown and hidden by tab (launcher.c, show_page). The tab control comes last, at the
  * bottom of the z-order, so the clicks reach the controls drawn over it; WS_CLIPSIBLINGS stops
  * it painting over them.
@@ -201,14 +201,20 @@ BEGIN
     AUTOCHECKBOX    "Close track &gaps", IDC_DATA_GAPS, 18, 80, 288, 10, WS_TABSTOP
     AUTOCHECKBOX    "Fix track &collision data", IDC_DATA_COLLISION, 18, 94, 288, 10, WS_TABSTOP
     AUTOCHECKBOX    "Fix &trackside camera positions", IDC_DATA_CAMERAS, 18, 108, 288, 10, WS_TABSTOP
-    GROUPBOX        "Track-specific", IDC_DATA_LEVELS, 12, 130, 300, 44
-    AUTOCHECKBOX    "Reinstate &Japan's missing hay bales", IDC_DATA_BALES, 18, 142, 288, 10, WS_TABSTOP
-    AUTOCHECKBOX    "&Less offensive sky colour for Italy, Scotland, Australia, and Russia", IDC_DATA_SKIES, 18, 156, 288, 10, WS_TABSTOP
-    GROUPBOX        "Cut content", IDC_DATA_CUT_GROUP, 12, 178, 300, 70
-    LTEXT           "Tracks found in the game files but cut from release. Accessible via extra ""England"" and ""USA"" entries on the globe screen when enabled.", IDC_DATA_CUT_NOTE, 18, 190, 288, 16
-    AUTOCHECKBOX    "&Developer's square (Test 1): the developers' test track", IDC_DATA_TEST1, 18, 202, 288, 10, WS_TABSTOP
-    AUTOCHECKBOX    "&Unfinished city (City 3)", IDC_DATA_CITY3, 18, 216, 288, 10, WS_TABSTOP
-    AUTOCHECKBOX    "Make cut tracks r&aceable (checkpoints and laps added)", IDC_DATA_RACEABLE, 18, 230, 288, 10, WS_TABSTOP
+    GROUPBOX        "Track-specific", IDC_DATA_LEVELS, 12, 122, 300, 100
+    AUTOCHECKBOX    "Reinstate &Japan's missing hay bales", IDC_DATA_BALES, 18, 134, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Less offensive sky colour for Italy, Scotland, Australia, and Russia", IDC_DATA_SKIES, 18, 148, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "G&ermany: centre the start line, hang the last banner under its bridge", IDC_DATA_GERMANY, 18, 162, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Australia: tidy the construction site's crash barriers", IDC_DATA_AUSTRALIA, 18, 176, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Mars: make the spire's warning lights flash (as the US release did)", IDC_DATA_MARS, 18, 190, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Hawaii: grass under the palm trees, not grey squares", IDC_DATA_HAWAII, 18, 204, 288, 10, WS_TABSTOP
+
+    /* Cut content (both experiences, Windows 95, 98 and ME too; launcher.c, layout_cut) */
+    GROUPBOX        "Cut content", IDC_DATA_CUT_GROUP, 12, 24, 300, 70
+    LTEXT           "Tracks found in the game files but cut from release. Accessible via extra ""England"" and ""USA"" entries on the globe screen when enabled.", IDC_DATA_CUT_NOTE, 18, 36, 288, 16
+    AUTOCHECKBOX    "&Developer's square (Test 1): the developers' test track", IDC_DATA_TEST1, 18, 56, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Unfinished city (City 3)", IDC_DATA_CITY3, 18, 70, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Make cut tracks r&aceable (checkpoints and laps added)", IDC_DATA_RACEABLE, 18, 84, 288, 10, WS_TABSTOP
 
     /* under the tabs (launcher.c, fit_window, moves them up and down with the tabs' height) */
     AUTOCHECKBOX    "S&kip this window next time (to see it again, hold Shift while starting, or use -setup)", IDC_SKIP, 8, 260, 310, 10, WS_TABSTOP
@@ -217,7 +223,7 @@ BEGIN
     PUSHBUTTON      "&Save", IDC_SAVE, 250, 276, 34, 16, WS_TABSTOP
     PUSHBUTTON      "&Quit", IDCANCEL, 286, 276, 32, 16, WS_TABSTOP
 
-    /* at launcher.c's TABS_X and TABS_Y; as tall as the tallest page (Data, the Modern
+    /* at launcher.c's TABS_X and TABS_Y; as tall as the tallest page (Advanced, the Modern
      * experience's), fit_window fitting it to the tallest the chosen experience shows */
     CONTROL         "", IDC_TABS, "SysTabControl32", WS_TABSTOP | WS_CLIPSIBLINGS, 6, 4, 312, 250
 END

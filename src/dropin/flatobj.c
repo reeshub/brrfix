@@ -54,6 +54,7 @@ static const uint8_t signature[96] = {
     0x05, 0, 0, 0, 0x04, 0, 0, 0, 0x00, 0, 0, 0, 0x01, 0, 0, 0}; /* 5, 4, 0, 1 */
 
 static const uint8_t *models[MAX_MODELS];  /* the flat objects loaded (the cache's addresses) */
+static uint32_t added[MAX_MODELS], adds;   /* when each was kept, to reuse the oldest */
 static const uint8_t *pending;             /* recognised, its link to come */
 static const char *pending_name;           /* its file (NULL: a billboard not in the list) */
 static int pending_billboard, model_count;
@@ -97,7 +98,12 @@ void brr_flat_loaded(const uint8_t *data, const char *listed)
 }
 
 /* Just after model_link (thunks.asm, brr_hook_model_link): the model kept as a flat object. Any
- * other model at an address a flat object had (a new level's cache) is forgotten. */
+ * other model at an address a flat object had (a new level's cache) is forgotten. A course loads
+ * at most 17 flat objects, but its cache rarely puts them where the last course's were, so the
+ * slots of courses played before fill up (seven or eight courses: a tournament, or the attract
+ * mode's demos; the director, 2026-12-10: England's billboard bases "still" had the gradient):
+ * when every slot is taken, the one taken longest ago is reused. Those entries are stale, as the
+ * course just loaded holds the newest (each slot's `added` stamp). */
 void __cdecl brr_flat_linked(uint8_t *data)
 {
     int i = known(data);
@@ -110,11 +116,17 @@ void __cdecl brr_flat_linked(uint8_t *data)
     }
     pending = NULL;
     if (i < 0) {
+        int j;
         for (i = 0; i < MAX_MODELS && models[i]; i++)
             ;
-        if (i == MAX_MODELS)
-            return;
+        if (i == MAX_MODELS) {
+            for (i = 0, j = 1; j < MAX_MODELS; j++)
+                if (added[j] < added[i])
+                    i = j;
+            model_count--;
+        }
         models[i] = data;
+        added[i] = ++adds;
         model_count++;
     }
     {

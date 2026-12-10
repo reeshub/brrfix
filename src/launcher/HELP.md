@@ -445,7 +445,13 @@ The track designers' editor placed about half the pieces meant to meet (such
 as Italy's tunnel sections and the billboards at the start) one unit apart, a
 slit of sky at today's resolutions; they're now drawn together. Polygon edges
 are also worked out exactly, where the engine lost a little along long
-edges. Some slits remain where separate pieces meet at an angle.
+edges. And the tracks leave holes in the ground under tunnel mouths and some
+ramps (Australia's), so the ground can't be painted over them; the ground and
+the pieces are drawn apart, so a thin line of sky could show all round where
+they meet. Tunnel mouths and ramps are now drawn a few units bigger, out over
+the edges of their holes, and tunnels' ceilings a few units higher, over the
+hillside above the entrance. Some slits remain where separate pieces meet at
+an angle.
 
 **Join barrier and block runs**
 
@@ -510,10 +516,10 @@ scenery, and the vehicles, keep smooth lighting.
 
 Fixes to the game's own files: slips in the tracks and models as they
 shipped, which the 1996 game kept. The broken 3D models, Japan's hay bales and
-the cut content work with either experience (and on Windows 95, 98 and ME); the
-other fixes are the Modern experience's, and their rows are there only with it.
-Every fix is on to begin with, apart from the less offensive sky colour; the
-cut content is off.
+the cut content (on its own tab) work with either experience (and on Windows
+95, 98 and ME); the other fixes are the Modern experience's, and their rows are
+there only with it. Every fix is on to begin with, apart from the less
+offensive sky colour; the cut content is off.
 
 The files in your game's folder are never changed. When the game starts, the
 launcher reads each file a fix needs from the game's own archives, checks it
@@ -601,11 +607,43 @@ meant to: the trucks' and helicopters' windows and rotors, Australia's
 office windows, a lightning bolt on a road sign. The distance fog fades
 into the new sky. The dark haze below the horizon stays each track's own.
 
-### Cut content
+**Germany: centre the start line, hang the last banner under its bridge**
+(Modern experience)
+
+The chequered start line on Germany sat almost against the right-hand
+start-light tower and well away from the left one: it's moved to the middle
+between them (the patch of ground it used to cover is filled in). And the
+last checkpoint's banner hangs from a footbridge, but was placed with its
+top half inside the bridge's deck, so the deck hid it: it's lowered to hang
+under the bridge, as every other checkpoint's banner hangs between its posts.
+Both are decoration: the helicopters fly through as before.
+
+**Australia: tidy the construction site's crash barriers** (Modern experience)
+
+Beside checkpoint 4, at the construction site, two crash barriers on the
+right leant sideways into the slope and through the banner's post, and the
+ground cut through them. They now stand upright, following the slope along
+their length, and the second is moved a little clear of the post. They're as
+solid as before, a few units from where they were.
+
+**Mars: make the spire's warning lights flash** (Modern experience)
+
+The tall spire on Mars has warning lights the track animates, but a slip in
+the track's file (a code the game doesn't know) left it plain. The 1996 patch
+notes mention it; the US release had it fixed. Ticked, its lights flash.
+
+**Hawaii: grass under the palm trees** (Modern experience)
+
+Hawaii's palm trees are the same model as the city tracks', with a grey
+square at their feet for the pavement, which showed on Hawaii's grass.
+Ticked, Hawaii's palms are drawn without it (as they load: nothing is
+copied); the city tracks keep theirs.
+
+## Cut content
 
 Two tracks are in every copy of the game, complete, but no menu reaches
 them. Ticked, each is added to the globe for single races (after the Moon),
-made from your own game's files like the fixes above, as close to how it was
+made from your own game's files like the Data tab's fixes, as close to how it was
 left as the game allows. Both are off to begin with. Their places on the globe
 reuse other tracks' names, as the game has no others; those places, Unfinished
 city's description and their music are the launcher's choices, and everything

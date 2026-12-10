@@ -112,7 +112,7 @@
         extrn   _brr_shade_lo:dword
         extrn   _brr_shade_hi:dword
         extrn   _brr_shade_side_off:dword
-        extrn   _brr_shade_delta:dword
+        extrn   _brr_shade_delta:dword, _brr_shade_depths_delta:dword
         extrn   _brr_shade_vertex_delta:dword
         extrn   _brr_light_level_fn:dword
         extrn   _brr_menu_pad_commit:near
@@ -145,6 +145,7 @@
         public  _brr_hook_sound_nearest, _brr_hook_ds_pan
         public  _brr_hook_proj_scale, _brr_hook_landscape_width
         public  _brr_backface, _brr_clip_t_x, _brr_clip_t_y, _brr_cull_margin, _brr_shading_restore
+        public  _brr_light_texture_vertex
         public  _brr_project_x, _brr_project_y, _brr_hook_shading_threshold, _brr_hook_lod
         public  _brr_hook_fit_depth, _brr_hook_model_link
         public  _brr_hook_split_resize, _brr_hook_split_divider
@@ -155,7 +156,7 @@
         extrn   _brr_content_model:near, _brr_flat_linked:near
         extrn   _brr_data_sample_path:near
         extrn   _brr_data_courses_added:dword
-        extrn   _brr_fog_cell:near, _brr_fog_pass:near, _brr_fog_drawn:near
+        extrn   _brr_fog_cell:near, _brr_fog_pass:near, _brr_fog_drawn:near, _brr_shade_list_drawn:near
         extrn   _brr_flat_nodes:near
         extrn   _brr_fog_fade_add:dword
 
@@ -724,6 +725,23 @@ sr_set:
         call    eax
         ret
 
+; Site light_texture_vertex (poly_light_smooth_texture 0x446F2F: AND EAX,0xFF; MOV word ptr
+; [EDI+0x22],AX: a corner's light level, 0-255 from light_level, as the high word of the 16.16
+; value at +0x20 the span interpolates; the low word kept whatever an earlier polygon left, so
+; each corner had a random fraction). span_persp_gouraud_z and _gouraud (0x444CE0, 0x444EA0)
+; light a texel by level (value >> 16) & 0xFF: stepping down an edge or a span to a corner at
+; level 0 with no fraction, the rounding could take it just under 0, which wraps to 255, a
+; full-bright pixel. Here the whole value, the level and half a level (8000h): no wrap within
+; the rounding, and each texel's level the nearest, not the one below. EAX changed, as the
+; original did. (2026-12-10, found while looking into Australia's north walls, whose lines
+; turned out to be shade.c's side words.)
+_brr_light_texture_vertex:
+        and     eax, 0FFh
+        shl     eax, 16
+        or      eax, 8000h
+        mov     [edi+20h], eax
+        ret
+
 ; Site lod_select (object_draw 0x4411BE: CMP dword ptr [0x54B488],0 before the level-of-detail
 ; loop; ESI = the model's table of (depth, offset) pairs, ended by -1; the depth at 0x54B488 is
 ; 16.16) -> CALL here: brr_lod_select (render.c) sets brr_lod_depth, which the loop's compare
@@ -1003,7 +1021,7 @@ dp_high:
 ; Site display_list_call (render_view 0x417808: CALL display_list_draw) -> here: horizon culling
 ; (horizon.c) takes out what nearer ground will paint over, the flat objects are lit by face
 ; (flatobj.c), the ground pass (fog.c), then display_list_draw (0x42B8B4), which returns to
-; render_view.
+; render_view; after it, smooth shading's side words drawn over are cleared (shade.c).
 _brr_hook_display_list:
         pushad
         cld
@@ -1017,6 +1035,7 @@ _brr_hook_display_list:
         cld
         call    _brr_horizon_drawn
         call    _brr_fog_drawn
+        call    _brr_shade_list_drawn
         popad
         ret
 
@@ -1538,11 +1557,14 @@ sgz_pixel:
         cmp     bx, word ptr [esi]
         jc      sgz_hidden
         mov     word ptr [esi], bx
+        add     esi, _brr_shade_delta
+        add     esi, _brr_shade_depths_delta
+        mov     word ptr [esi], bx              ; ours: the depth it's drawn at (shade.c)
+        sub     esi, _brr_shade_depths_delta
         shld    ebx, ecx, 16
         mov     byte ptr [edi], bl
         mov     ebx, ecx                        ; ours: BH the index, BL the fraction
         shr     ebx, 8
-        add     esi, _brr_shade_delta
         mov     word ptr [esi], bx
         sub     esi, _brr_shade_delta
 sgz_hidden:

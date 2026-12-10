@@ -37,7 +37,25 @@
  * it meets the ground. The same stretch as the runs above.
  *
  * Site join_runs also carries tunnels.c's brightness for near-sorted tunnel pieces ([data]
- * tunnel_order): brr_tunnel_fade, first, for every level object drawn. */
+ * tunnel_order): brr_tunnel_fade, first, for every level object drawn.
+ *
+ * Edges ([display] close_gaps, Close gaps between polygons; the director, 2026-12-10: "Tracks
+ * with tunnels still have issues where the tunnels meet the surrounding landscape - ie, there's
+ * a gap all around it", and Australia's ramps' "daylight gap around them where they meet the
+ * ground"). The levels leave holes in the ground under tunnel mouths and some ramps (tiles
+ * 0xF0-0xFF, never drawn), so that the ground, painted with no depth test, can't paint over them;
+ * each such piece covers its hole exactly, its edges on the ground's (Italy's mouths: the walls'
+ * sloping tops meet the hillside's edge, the floor the road's; the tunnel's ceiling meets the
+ * hillside over the portal), but the ground and the objects are projected and rounded apart, so
+ * a pixel's slit along those edges shows the sky through the hole. So a tunnel mouth (class 27)
+ * is drawn EDGE model units bigger all round (its walls out into the hillsides, its floor onto
+ * the road) and EDGE_TOP taller over its .FT box's height (its walls' tops just over the
+ * hillside's edge, which hides what's below it), a tunnel section (class 19) EDGE_TOP taller (its
+ * ceiling over the hillside's edge at the portal) and EDGE wider, as the mouths (wider mouths
+ * alone stepped out from the sections at the portal, a slit of their own), and a plain ramp
+ * (classes 17 and 25, profile
+ * flags PLAIN_RAMP: not RUF3's bridge ends) EDGE bigger all round, onto the ground around its
+ * hole. A few units, inside the hills or under the ground: drawing only. */
 #include "brrfix.h"
 #include "fixes.h"
 #include <string.h>
@@ -51,6 +69,9 @@
 #define OVERLAP       2                  /* tunnels: world units each joint is drawn overlapped */
 #define TUNNEL_RISE   1024               /* tunnels: the most two joined pieces' heights differ */
 #define MOUTH_EXT     2                  /* model units a mouth's open end is drawn longer */
+#define EDGE          4                  /* edges: model units a mouth or ramp is drawn bigger all round */
+#define EDGE_TOP      8                  /* edges: model units over the .FT box's height a tunnel piece is drawn taller */
+#define PLAIN_RAMP    0x02               /* edges: a ramp's .FT profile flags (+0x30): RAMP, RAMP2, RAMP500 */
 
 /* Classes not drawn, and those fitted to the ground as they're drawn (levels.md) */
 static int skipped_class(int c) { return c == 10 || c == 11 || c == 14 || c == 15 || (c >= 21 && c <= 31) || c == 35 || c == 36; }
@@ -66,6 +87,7 @@ struct piece {
     uint8_t axis;                        /* the model's length axis (0 x, 2 z) or NO_AXIS */
     uint8_t ext_lo, ext_hi;              /* model units (half world units) added at -axis and +axis */
     int16_t lo, hi;                      /* the shape's extent along the axis, world units */
+    uint8_t edge[3];                     /* model units added at both ends of x and z, and at y's top */
 };
 
 static struct piece *pieces;
@@ -200,6 +222,34 @@ static void tunnel_pass(const uint8_t *base, int count, const uint8_t *info, int
         brr_log("joins: %d tunnel pieces drawn overlapped at %d joints ([data] tunnel_joins)", joined, joints);
 }
 
+/* Edges (above): the tunnel mouths, tunnel sections and plain ramps drawn a little bigger */
+static void edges_pass(const uint8_t *base, int count, const uint8_t *info)
+{
+    int i, mouths = 0, sections = 0, ramps = 0;
+    for (i = 0; i < count; i++) {
+        const uint8_t *obj = base + i * OBJECT_SIZE;
+        int16_t shape = i16(obj + 0x20), cls = i16(obj + 0x22);
+        struct piece *p = &pieces[i];
+        if (shape < 0)
+            continue;
+        if (cls == 27) {
+            p->edge[0] = p->edge[2] = EDGE;
+            p->edge[1] = EDGE_TOP;
+            mouths++;
+        } else if (cls == 19) {
+            p->edge[0] = EDGE;  /* as wide as the mouths, or the portal steps out between them */
+            p->edge[1] = EDGE_TOP;
+            sections++;
+        } else if ((cls == 17 || cls == 25) && i16(info + FT_SIZE * shape + 0x30) == PLAIN_RAMP) {
+            p->edge[0] = p->edge[2] = EDGE;
+            ramps++;
+        }
+    }
+    if (joins_logged < 8)
+        brr_log("joins: %d tunnel mouths, %d tunnel sections and %d ramps drawn over their edges ([display] close_gaps)",
+                mouths, sections, ramps);
+}
+
 static void build(const uint8_t *base, int count)
 {
     const uint8_t *info = *(const uint8_t *const *)G_shape_info;
@@ -230,6 +280,7 @@ static void build(const uint8_t *base, int count)
         p->shape = i16(obj + 0x20);
         p->axis = NO_AXIS;
         p->ext_lo = p->ext_hi = 0;
+        p->edge[0] = p->edge[1] = p->edge[2] = 0;
         if (!cfg.data_join_runs || skipped_class(i16(obj + 0x22)) || pitch || roll || (yaw & 0x3FFF) || p->shape < 0)
             continue;
         box = info + FT_SIZE * p->shape;  /* max x, min x, max y, min y, max z, min z */
@@ -296,6 +347,8 @@ static void build(const uint8_t *base, int count)
     HeapFree(GetProcessHeap(), 0, c);
     if (cfg.data_tunnel_joins)
         tunnel_pass(base, count, info, snap);
+    if (cfg.close_gaps)
+        edges_pass(base, count, info);
     if (joins_logged++ < 8 && cfg.data_join_runs)
         brr_log("joins: %d level pieces drawn joined at %d joins (of %d objects; [data] join_runs)", joined, joins, count);
 }
@@ -323,25 +376,49 @@ void __cdecl brr_join_stretch(void)
     i = (int)(offset / OBJECT_SIZE);
     if (cfg.data_tunnel_order)
         brr_tunnel_fade(obj, i);
-    if (!cfg.data_join_runs && !cfg.data_tunnel_joins)
+    if (!cfg.data_join_runs && !cfg.data_tunnel_joins && !cfg.close_gaps)
         return;
     if (base != table_base || count != table_count || !pieces || !same_record(&pieces[i], obj))
         build(base, count);
-    if (!pieces || i >= table_count || pieces[i].axis == NO_AXIS)
+    if (!pieces || i >= table_count)
         return;
     p = &pieces[i];
+    if (p->axis == NO_AXIS && !p->edge[0] && !p->edge[1] && !p->edge[2])
+        return;
     {
-        /* model units along the axis: [2 lo, 2 hi] becomes [2 lo - ext_lo, 2 hi + ext_hi]:
+        /* model units along an axis: [2 lo, 2 hi] becomes [2 lo - ext_lo, 2 hi + ext_hi]:
          * v' = v (L + E) / L + c, L = 2 (hi - lo), E = ext_lo + ext_hi, c = -ext_lo - 2 lo E / L */
         volatile int32_t *m = (volatile int32_t *)G_object_view_matrix;  /* rows; x vertex >> 16 */
         volatile int32_t *pos = (volatile int32_t *)G_object_view_pos;
-        int32_t len = 2 * (p->hi - p->lo), more = p->ext_lo + p->ext_hi;
-        int32_t shift = -p->ext_lo * len - 2 * p->lo * more;  /* c x L */
-        int r;
-        for (r = 0; r < 3; r++) {
-            int32_t column = m[3 * r + p->axis];
-            pos[r] += muldiv(column, shift, len);
-            m[3 * r + p->axis] = muldiv(column, len + more, len);
+        const uint8_t *info = *(const uint8_t *const *)G_shape_info;
+        int a;
+        for (a = 0; a < 3; a++) {
+            int32_t lo, hi, ext_lo, ext_hi, len, more, shift;
+            int r;
+            if (a == p->axis) {
+                lo = p->lo;
+                hi = p->hi;
+                ext_lo = p->ext_lo + p->edge[a];
+                ext_hi = p->ext_hi + (a == 1 ? 0 : p->edge[a]);
+            } else if (p->edge[a] && info) {
+                const uint8_t *box = info + FT_SIZE * p->shape;  /* max x, min x, max y, min y, max z, min z */
+                lo = i16(box + 4 * a + 2);
+                hi = i16(box + 4 * a);
+                ext_lo = p->edge[a];                 /* y: the top only (y grows downwards) */
+                ext_hi = a == 1 ? 0 : p->edge[a];
+            } else {
+                continue;
+            }
+            len = 2 * (hi - lo);
+            more = ext_lo + ext_hi;
+            if (len <= 0 || !more)
+                continue;
+            shift = -ext_lo * len - 2 * lo * more;  /* c x L */
+            for (r = 0; r < 3; r++) {
+                int32_t column = m[3 * r + a];
+                pos[r] += muldiv(column, shift, len);
+                m[3 * r + a] = muldiv(column, len + more, len);
+            }
         }
     }
 }

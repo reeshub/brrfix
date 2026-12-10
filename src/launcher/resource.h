@@ -130,7 +130,7 @@
 #define IDC_THREADS      2000
 #define IDC_THREADS_LABEL 2001
 
-/* Data (shown between Renderer and Audio: launcher.c, tab_pages) */
+/* Data (shown between Renderer and Cut content: launcher.c, tab_pages) */
 #define IDC_PAGE_DATA    1900
 #define IDC_DATA_NOTE    1901
 #define IDC_DATA_GROUP   1902
@@ -139,13 +139,21 @@
 #define IDC_DATA_LEVELS  1905
 #define IDC_DATA_BALES   1906
 #define IDC_DATA_CAMERAS 1907
-#define IDC_DATA_CUT_GROUP 1908
-#define IDC_DATA_CUT_NOTE  1909
-#define IDC_DATA_TEST1   1910
-#define IDC_DATA_CITY3   1911
-#define IDC_DATA_RACEABLE 1912
 #define IDC_DATA_SKIES   1913
 #define IDC_DATA_MODELS  1914
+#define IDC_DATA_GERMANY 1915    /* [data] germany (the director's list, 2026-12-10) */
+#define IDC_DATA_AUSTRALIA 1916  /* [data] australia_site */
+#define IDC_DATA_MARS    1917    /* [data] mars_spire */
+#define IDC_DATA_HAWAII  1918    /* [data] hawaii_palms */
+
+/* Cut content (the Data tab's group until 2026-12-10, the director: "maybe move "Cut Content" to
+ * its own tab"; launcher.c, tab_pages) */
+#define IDC_PAGE_CUT     2200
+#define IDC_DATA_CUT_GROUP 2201
+#define IDC_DATA_CUT_NOTE  2202
+#define IDC_DATA_TEST1   2203
+#define IDC_DATA_CITY3   2204
+#define IDC_DATA_RACEABLE 2205
 
 /* the Advanced tab's Frames group (the Modern renderer's): ids 1800-1849, which launcher.c's
  * page_of puts on the Advanced page */

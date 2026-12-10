@@ -3797,6 +3797,18 @@
    "patch": "fill_descriptors' Gouraud polygons (shades from the model): span_gouraud_z / span_gouraud -> our copies, as fill_flat_smooth; their lighting set-ups stay the game's"
   },
   {
+   "name": "light_texture_vertex",
+   "fix": "shading",
+   "address": "0x446F2F",
+   "original": "25 FF 00 00 00 66 89 47 22",
+   "code": [
+    {
+     "call": "brr_light_texture_vertex"
+    }
+   ],
+   "patch": "poly_light_smooth_texture (0x446EF0), the lighting set-up of smoothly lit textured polygons (descriptors 0x543360 and 0x543370, span_persp_gouraud_z and span_persp_gouraud): AND EAX,0xFF; MOV word ptr [EDI+0x22],AX, a corner's level as the high word of the 16.16 light the spans interpolate, the low word left as an earlier polygon had it -> CALL brr_light_texture_vertex (thunks.asm) and NOPs: the whole value, level + 0x8000. The spans light a texel by (value >> 16) & 0xFF, so an edge or span stepping down to a corner at level 0 with no fraction could round just under 0 and wrap to 255, a full-bright pixel; now half a level from either end, and each texel at the nearest level rather than the one below (2026-12-10, while looking into Australia's north walls, whose lines were shade.c's side words instead)"
+  },
+  {
    "name": "render_view_entry",
    "fix": "draw_distance",
    "address": "0x4176C4",
@@ -5286,6 +5298,42 @@
    "replacement": "06 00 00 00 03 00 00 00 00 00 00 00 04 00 00 00 01 00 00 00 03 00 00 00 06 00 00 00 03 00 00 00 01 00 00 00 04 00 00 00 03 00 00 00 01 00 00 00 06 00 00 00 03 00 00 00 02 00 00 00 04 00 00 00 02 00 00 00 00 00 00 00 06 00 00 00 03 00 00 00 03 00 00 00 04 00 00 00 00 00 00 00 02 00 00 00 07 00 00 00 0C 00 00 00 07 00 00 00 04 00 00 00",
    "made_by": "model-check --write-content",
    "patch": "FLAMES.3DW (INGAME.WAP): version 0's 4 textured polygons, [4, 4, 1, 3], [4, 4, 3, 1], [4, 4, 2, 0], [4, 4, 0, 2]: each its first corner once (3 corners), then a jump to +0x528. A polygon listing a corner twice breaks the ring its op links and the count of corners behind the near plane, so clip_poly_near (0x443330) could walk round one corner forever or divide by zero (0x44343B) when the camera came that close (KNOWLEDGE \"Polygons the near clipper can't clip\")"
+  },
+  {
+   "name": "hawaii_palm_base_0",
+   "fix": "hawaii_palms",
+   "file": "PALM_0.3DW",
+   "archive": "CHOPPER3.LEV",
+   "size": 1700,
+   "sha256": "656448038d21c01f74a524a259455f8e65d8b39a2b49624ecf636efb0ddee604",
+   "offset": "0x23C",
+   "original": "02 00 00 00 04 00 00 00 CD 00 00 00 00 00 00 00 23 00 00 00 24 00 00 00 25 00 00 00 26 00 00 00",
+   "replacement": "07 00 00 00 1C 00 00 00 07 00 00 00 14 00 00 00 07 00 00 00 0C 00 00 00 07 00 00 00 04 00 00 00",
+   "patch": "Hawaii (CHOPPER3) only ([data] hawaii_palms, the Modern renderer): PALM_0's base, a flat diamond 240 model units across on the ground (op 2, colour 205, face 0, corners 35-38), grey in Hawaii's palette where the palms stand on grass, so a grey square at every palm's foot (the director, 2026-12-10) -> four jumps to the op's end: not drawn, the grass shows. The same file is Australia's (CITY1) and the USA's (CITY2), where the palms stand on paving and the base suits: the group's rule checks the level being loaded (features.c)."
+  },
+  {
+   "name": "hawaii_palm_base_1",
+   "fix": "hawaii_palms",
+   "file": "PALM_1.3DW",
+   "archive": "CHOPPER3.LEV",
+   "size": 1700,
+   "sha256": "420698e9822bd89998906f1bec657621a6cd095a5e79a7528a727c625b76e1ca",
+   "offset": "0x23C",
+   "original": "02 00 00 00 04 00 00 00 CD 00 00 00 00 00 00 00 23 00 00 00 24 00 00 00 25 00 00 00 26 00 00 00",
+   "replacement": "07 00 00 00 1C 00 00 00 07 00 00 00 14 00 00 00 07 00 00 00 0C 00 00 00 07 00 00 00 04 00 00 00",
+   "patch": "Hawaii (CHOPPER3) only ([data] hawaii_palms, the Modern renderer): PALM_1's base, a flat diamond 240 model units across on the ground (op 2, colour 205, face 0, corners 35-38), grey in Hawaii's palette where the palms stand on grass, so a grey square at every palm's foot (the director, 2026-12-10) -> four jumps to the op's end: not drawn, the grass shows. The same file is Australia's (CITY1) and the USA's (CITY2), where the palms stand on paving and the base suits: the group's rule checks the level being loaded (features.c)."
+  },
+  {
+   "name": "hawaii_palm_base_2",
+   "fix": "hawaii_palms",
+   "file": "PALM_2.3DW",
+   "archive": "CHOPPER3.LEV",
+   "size": 1700,
+   "sha256": "a0026325ef6fc77d829b628d235caf7956c5ed30c2f72e3e22740f4982e9ab96",
+   "offset": "0x23C",
+   "original": "02 00 00 00 04 00 00 00 CD 00 00 00 00 00 00 00 23 00 00 00 24 00 00 00 25 00 00 00 26 00 00 00",
+   "replacement": "07 00 00 00 1C 00 00 00 07 00 00 00 14 00 00 00 07 00 00 00 0C 00 00 00 07 00 00 00 04 00 00 00",
+   "patch": "Hawaii (CHOPPER3) only ([data] hawaii_palms, the Modern renderer): PALM_2's base, a flat diamond 240 model units across on the ground (op 2, colour 205, face 0, corners 35-38), grey in Hawaii's palette where the palms stand on grass, so a grey square at every palm's foot (the director, 2026-12-10) -> four jumps to the op's end: not drawn, the grass shows. The same file is Australia's (CITY1) and the USA's (CITY2), where the palms stand on paving and the base suits: the group's rule checks the level being loaded (features.c)."
   }
  ],
  "flat_objects": [

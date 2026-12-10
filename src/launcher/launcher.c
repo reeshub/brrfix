@@ -215,10 +215,12 @@ static void enable(HWND dialog, int id, int on) { EnableWindow(GetDlgItem(dialog
 /* All the settings are in one dialog; a tab shows its own controls and hides the rest.
  * resource.h numbers each tab's controls in its own hundred (tab_pages, in the tabs' order).
  * Every tab is there with either experience; Updates is always the last tab (the director,
- * 2026-11-25), with a "*" when a newer version is out. */
-static const char *const tab_names[] = {"General", "Display", "Renderer", "Data", "Audio", "Input",
-                                        "Menus", "Advanced", "Updates"};
-static const int tab_pages[] = {IDC_PAGE_GENERAL, IDC_PAGE_DISPLAY, IDC_PAGE_RENDERER, IDC_PAGE_DATA,
+ * 2026-11-25), with a "*" when a newer version is out. Cut content has had a tab of its own since
+ * 2026-12-10 (the director: "maybe move "Cut Content" to its own tab"), the tabs' padding narrowed
+ * so that ten fit across (add_tabs). */
+static const char *const tab_names[] = {"General", "Display", "Renderer", "Data", "Cut content", "Audio",
+                                        "Input", "Menus", "Advanced", "Updates"};
+static const int tab_pages[] = {IDC_PAGE_GENERAL, IDC_PAGE_DISPLAY, IDC_PAGE_RENDERER, IDC_PAGE_DATA, IDC_PAGE_CUT,
                                 IDC_PAGE_AUDIO, IDC_PAGE_PAD, IDC_PAGE_MENUS, IDC_PAGE_ADVANCED, IDC_PAGE_UPDATES};
 #define TAB_COUNT ((int)(sizeof tab_names / sizeof tab_names[0]))
 
@@ -285,7 +287,12 @@ static void add_tabs(HWND dialog)
     HWND tabs = GetDlgItem(dialog, IDC_TABS);
     TCITEMA item;
     int i;
-    if (!SendMessageA(tabs, TCM_GETITEMCOUNT, 0, 0))
+    if (!SendMessageA(tabs, TCM_GETITEMCOUNT, 0, 0)) {
+        /* each tab's text 2 dialog units from its sides (Windows' own: 6 pixels at 96 dpi), so ten
+         * fit across; comctl32 4.70 onwards (Windows 95's first has none: its tabs scroll) */
+        RECT pad = {0, 0, 2, 2};
+        MapDialogRect(dialog, &pad);
+        SendMessageA(tabs, TCM_SETPADDING, 0, MAKELPARAM(pad.right, pad.bottom));
         for (i = 0; i < TAB_COUNT; i++) {
             memset(&item, 0, sizeof item);
             item.mask = TCIF_TEXT | TCIF_PARAM;
@@ -293,6 +300,7 @@ static void add_tabs(HWND dialog)
             item.lParam = i;
             SendMessageA(tabs, TCM_INSERTITEMA, (WPARAM)i, (LPARAM)&item);
         }
+    }
     SendMessageA(tabs, TCM_SETCURSEL, (WPARAM)current_page, 0);
     show_page(dialog, current_page);
 }
@@ -398,6 +406,10 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_DATA_GAPS:
     case IDC_DATA_COLLISION:
     case IDC_DATA_SKIES:
+    case IDC_DATA_GERMANY:
+    case IDC_DATA_AUSTRALIA:
+    case IDC_DATA_MARS:
+    case IDC_DATA_HAWAII:
     case IDC_DATA_CAMERAS:
     case IDC_DATA_JOIN:
     case IDC_RESULTS_SCALE:
@@ -659,8 +671,18 @@ static void layout_data(HWND dialog)
     grid_start(&g, dialog, y);
     grid_check(&g, IDC_DATA_BALES, 1);
     grid_check(&g, IDC_DATA_SKIES, 1);
-    y = grid_end(&g, IDC_DATA_LEVELS);
-    grid_start(&g, dialog, y);
+    grid_check(&g, IDC_DATA_GERMANY, 1);
+    grid_check(&g, IDC_DATA_AUSTRALIA, 1);
+    grid_check(&g, IDC_DATA_MARS, 1);
+    grid_check(&g, IDC_DATA_HAWAII, 1);
+    grid_end(&g, IDC_DATA_LEVELS);
+}
+
+/* The Cut content tab (the Data tab's last group until 2026-12-10): its note, then the courses */
+static void layout_cut(HWND dialog)
+{
+    struct grid g;
+    grid_start(&g, dialog, 24);
     place(dialog, IDC_DATA_CUT_NOTE, 18, g.y, 288, 16);
     g.y += 20;
     grid_check(&g, IDC_DATA_TEST1, 1);
@@ -763,6 +785,7 @@ static void layout_all(HWND dialog)
     layout_display(dialog);
     layout_renderer(dialog);
     layout_data(dialog);
+    layout_cut(dialog);
     layout_menus(dialog);
     layout_advanced(dialog);
     layout_updates(dialog);
@@ -1103,7 +1126,8 @@ static const struct { int id; const char *text; } tips[] = {
     {IDC_SORT_FOOT, "Objects put in drawing order by their footprint, not their height, so trees and buildings stop "
                     "showing through the hills in front of them."},
     {IDC_CLOSE_GAPS, "Pieces the track designers placed a hair apart (Italy's tunnels, the start's billboards) drawn "
-                     "together, and polygon edges worked out exactly: fewer slits of sky."},
+                     "together, polygon edges worked out exactly, and tunnel mouths and ramps drawn over the edges of "
+                     "their holes in the ground: fewer slits of sky."},
     {IDC_GROUND_LIGHT, "The ground lit by the track's own sun, as trees, buildings and trucks are: "
                        "slopes facing the sun brighter, slopes facing away darker, flat ground as painted."},
     {IDC_GROUND_SHADOWS, "With Ground lighting: hills cast shadows on the ground behind them, from the track's sun "
@@ -1130,6 +1154,14 @@ static const struct { int id; const char *text; } tips[] = {
                      "drawn and trucks drove through them: put back."},
     {IDC_DATA_SKIES, "Lighter skies instead of the deep purple: Norway's blue for Italy and Australia, the Arctic's "
                      "pale purple for Scotland and Russia. Windows and rotors drawn in the sky's colours, and the fog, follow it."},
+    {IDC_DATA_GERMANY, "Germany: the chequered start line moved to the middle between its two start-light towers, and "
+                       "the last checkpoint's banner, whose top the footbridge hid, hung under the bridge."},
+    {IDC_DATA_AUSTRALIA, "Australia: the two crash barriers beside the construction site checkpoint, which leant into "
+                         "the ground and through the banner's post, stood upright on the slope."},
+    {IDC_DATA_MARS, "Mars: the spire's warning lights flash, as on the US release; a slip in the track's file left "
+                    "them unlit in this version."},
+    {IDC_DATA_HAWAII, "Hawaii: the palm trees without the grey square at their feet, made for the city tracks' "
+                      "pavements, so the grass shows."},
     {IDC_DATA_TEST1, "Developer's square: the developers' test track of ramps, decks and tunnels, "
                      "with its own recorded opponents, on the single race's globe (England) as it was left: no "
                      "checkpoints, so drive around and leave with Esc. CD music no track played."},

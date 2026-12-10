@@ -19,7 +19,19 @@
  * a side buffer laid out like the game's picture), and the lighting gives each corner a
  * fraction too, from where its light level falls within its shade's run of levels (the
  * table below). When the frame is shown (render.c), a pixel whose side word still matches
- * it is blended between its palette shade and the next. */
+ * it is blended between its palette shade and the next.
+ *
+ * "Still matches" was only the palette index until 2026-12-10: a later polygon drawn over a
+ * smoothly shaded pixel (a building's textured wall over a roof or a wall behind it) leaves the
+ * side word as it was, and wherever its own colour happened to be that index the pixel was
+ * blended as the old one: along the old gradient's steps, thin slanted lines across the new
+ * surface (the director, 2026-12-10: Australia's buildings' north sides, "the texture has
+ * diagonal lines across it"; only with smooth object lighting, as only that writes side words
+ * under the buildings). So span_gouraud_z's copy also keeps the depth it drew each pixel at
+ * (brr_shade_depths, as the side words), and once a view's list is painted (brr_shade_list_drawn)
+ * a side word whose pixel the depth buffer now holds another depth for, something drawn over
+ * it, is cleared. span_gouraud's (no depth: the ground's one Gouraud polygon, the menus) keeps
+ * none, and its side words are kept as they were. */
 #include "brrfix.h"
 #include <string.h>
 
@@ -316,6 +328,8 @@ uint16_t *brr_shade_side;            /* per picture pixel: the fraction (low byt
 uint32_t brr_shade_lo, brr_shade_hi; /* the picture's memory the side buffer covers (thunks.asm) */
 uint32_t brr_shade_side_off;         /* side word of the pixel at address A: side_off + 2 A */
 uint32_t brr_shade_delta;            /* the same from span_gouraud_z's depth pointer */
+uint16_t *brr_shade_depths;          /* per picture pixel: the depth span_gouraud_z drew it at, 0: none */
+uint32_t brr_shade_depths_delta;     /* its word for a pixel: the side word's address + this */
 int16_t *brr_shade_vertex_delta;     /* [level x 256 + colour]: the corner's fraction, 16.16 */
 uint32_t brr_light_level_fn = G_light_level;  /* light_level, called by brr_poly_light_smooth */
 
@@ -358,8 +372,10 @@ void brr_shade_setup(void)
     if (!brr_shade_active)
         return;
     brr_shade_side = (uint16_t *)VirtualAlloc(NULL, SIDE_PIXELS * 2, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    brr_shade_depths = (uint16_t *)VirtualAlloc(NULL, SIDE_PIXELS * 2, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     brr_shade_vertex_delta = (int16_t *)VirtualAlloc(NULL, 65536 * 2, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-    if (!brr_shade_side || !brr_shade_vertex_delta) {
+    brr_shade_depths_delta = (uint32_t)brr_shade_depths - (uint32_t)brr_shade_side;
+    if (!brr_shade_side || !brr_shade_depths || !brr_shade_vertex_delta) {
         brr_log("shading: out of memory; the game's own shading");
         brr_shade_active = 0;
     }
@@ -387,8 +403,10 @@ void brr_shade_view_begin(void)
     brr_shade_hi = (uint32_t)buffer + SIDE_PIXELS;
     brr_shade_side_off = (uint32_t)brr_shade_side - 2 * (uint32_t)buffer;
     offset = (uint32_t)(picture - buffer);
-    for (row = 0; row < height; row++)
+    for (row = 0; row < height; row++) {
         memset(brr_shade_side + offset + (uint32_t)row * (uint32_t)stride, 0, (size_t)width * 2);
+        memset(brr_shade_depths + offset + (uint32_t)row * (uint32_t)stride, 0, (size_t)width * 2);
+    }
     if (table) {
         for (i = 0; i < 16384; i++)
             sum += ((const uint32_t *)table)[i] * (uint32_t)(i | 1);
@@ -399,6 +417,30 @@ void brr_shade_view_begin(void)
             if (logged++ < 4)
                 brr_log("shading: corner fractions worked out from the shade table at %p", (const void *)table);
         }
+    }
+}
+
+/* After a view's list is painted (thunks.asm, brr_hook_display_list): each side word whose pixel
+ * span_gouraud_z drew at a depth the depth buffer no longer holds, as something was drawn over
+ * it, cleared (the depth buffer's word for the pixel at address A is at depth_offset + 2 A, as
+ * the spans address it) */
+void __cdecl brr_shade_list_drawn(void)
+{
+    uint8_t *buffer = VIEW_BUFFER, *picture = VIEW_PICTURE;
+    int32_t width = VIEW_WIDTH, height = VIEW_HEIGHT, stride = VIEW_STRIDE, row, x;
+    uint32_t depth_offset = *(volatile uint32_t *)G_depth_offset, offset;
+    if (!brr_shade_active || !brr_shade_lo || !buffer || picture < buffer || width <= 0 || height <= 0
+        || stride < width || (uint32_t)picture < brr_shade_lo
+        || (uint32_t)(picture - buffer) + (uint32_t)(height - 1) * (uint32_t)stride + (uint32_t)width > SIDE_PIXELS)
+        return;
+    offset = (uint32_t)(picture - buffer);
+    for (row = 0; row < height; row++) {
+        uint32_t first = offset + (uint32_t)row * (uint32_t)stride;
+        uint16_t *side = brr_shade_side + first, *drawn = brr_shade_depths + first;
+        const uint16_t *depth = (const uint16_t *)(depth_offset + 2 * ((uint32_t)buffer + first));
+        for (x = 0; x < width; x++)
+            if (drawn[x] && side[x] && drawn[x] != depth[x])
+                side[x] = 0;
     }
 }
 

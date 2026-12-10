@@ -27,13 +27,7 @@
       "object 172 z 41473>41472",
       "object 173 x 46337>46336",
       "object 173 z 41473>41472",
-      "object 217 z 46337>46336",
-      "object 241 x 64513>64512",
-      "object 241 z 49665>49664",
-      "object 267 x 64513>64512",
-      "object 267 z 51201>51200",
-      "object 268 x 64513>64512",
-      "object 268 z 50433>50432"
+      "object 217 z 46337>46336"
      ]
     },
     {
@@ -2538,6 +2532,102 @@
      "sha256": "43b9b9f25f72ba0445b91a4ddddb60abfb0930f3c06b8be911458f7e781a5e23",
      "edits": [
       "bytes 2A0 381D3F371B3F36193F36173F35153F34133F34113F330F3F320D3F320B3F31093F30073F2F053F2E033F2D013F2D003F>3F223F3D213F3C203F3A1F3F391E3F371E3F351D3F331C3F311B3F2F1A3F2D1A3F2B193F29183F26173F24163F22163F"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "germany",
+   "label": "Germany: the start line centred, the last banner under its bridge",
+   "about": "Germany (CHOPPER1). The start line's chequered markings (S_GRID 241, 268 and 267: a square, the strip, a square, 2,560 units across) reach 83 units under the right-hand start-light tower and stop 260 short of the left one (the director, 2026-12-10: 'the checkerboard texture on the start/finish line isn't centred between the gates'): moved along z to the middle between the towers (S_LIGHTS 237 and 261), and onto the multiple of 256 in x as Close map gaps would. The level's holes under them (cells x 125-126, z 96-100, never drawn) were cut to their old place, so the two the moved markings leave partly uncovered (z 96, MAP.MPC) take the track's own tile, 0x03, the commonest beside them (the cells beyond are dirt-to-grass edges, which drew a cut-off patch of grass: the director, the same day). The last checkpoint's banner (START 214) hangs from the footbridge (FOOT_BR 216) 37 units inside its near railing with its top 124 units above the deck's underside, so the deck's face hid its upper half ('either too high ... or in the wrong order vs. the bridge'): lowered so its top meets the underside, slung under the bridge as every other checkpoint's banner hangs between its posts. Both decoration (classes 34 and 34): the helicopters fly through as before.",
+   "files": [
+    {
+     "archive": "CHOPPER1.LEV",
+     "file": "MAP.DAT",
+     "size": 6006,
+     "sha256": "f4e17364109e08cda739a6caa600b893f31c1d48c866e887ece9a57a0f3c5acd",
+     "edits": [
+      "object 241 x 64513>64512",
+      "object 241 z 49665>49836",
+      "object 268 x 64513>64512",
+      "object 268 z 50433>50604",
+      "object 267 x 64513>64512",
+      "object 267 z 51201>51372",
+      "object 214 y -2410>-2286"
+     ]
+    },
+    {
+     "archive": "CHOPPER1.LEV",
+     "file": "MAP.MPC",
+     "size": 65536,
+     "sha256": "a9e199c21e2d39a8beb22948fb8b1b29ece125157fe05631ea697209ffa5cf1e",
+     "edits": [
+      "bytes 607D F0>03",
+      "bytes 607E F0>03"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "close_gaps_germany",
+   "label": "Close map gaps, Germany's start line",
+   "when": [
+    "close_gaps",
+    "!germany"
+   ],
+   "about": "Close map gaps' own moves of Germany's start-line markings (one unit onto the multiple of 256 in x and z), made only when the germany fix, which moves them itself, is off: two fixes can't change one byte.",
+   "files": [
+    {
+     "archive": "CHOPPER1.LEV",
+     "file": "MAP.DAT",
+     "size": 6006,
+     "sha256": "f4e17364109e08cda739a6caa600b893f31c1d48c866e887ece9a57a0f3c5acd",
+     "edits": [
+      "object 241 x 64513>64512",
+      "object 241 z 49665>49664",
+      "object 267 x 64513>64512",
+      "object 267 z 51201>51200",
+      "object 268 x 64513>64512",
+      "object 268 z 50433>50432"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "australia_site",
+   "label": "Australia: the construction site's barriers tidied",
+   "about": "Australia (CITY1). Beside checkpoint 4's right-hand post (ST_POSTS 348), at the construction site, two crash barriers (BARRIER 321 and 350) lean across themselves by 6 and 9 degrees and 350 also rolls by 6, so they dig up to 10 units into the slope in places, and 350 runs through the post (the director, 2026-12-10: 'a strange mess of polygons under the construction site checkpoint ... the intersection of the barriers and the ground, it all pops into view as the player comes close to it'). Each is stood upright, rolled to the ground's slope along its length and raised so that at most 4 units of its posts are in the ground (the level's other barriers: up to 3); 350 is moved 25 units sideways, clear of the post. Solid as before (class 0), a few units from where they were; the computer trucks' recorded laps never touch them.",
+   "files": [
+    {
+     "archive": "CITY1.LEV",
+     "file": "MAP.DAT",
+     "size": 12144,
+     "sha256": "dc4dbfac67603da7e21f74da4a0756ceeb8801ba7cdcc9b1dad8e2329a15e02d",
+     "edits": [
+      "object 321 y -507>-510",
+      "object 321 pitch -1088>0",
+      "object 321 roll 0>369",
+      "object 350 x 54697>54681",
+      "object 350 y -548>-552",
+      "object 350 z 69871>69890",
+      "object 350 pitch -1664>0",
+      "object 350 roll 1152>1368"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "mars_spire",
+   "label": "Mars: the spire's warning lights",
+   "about": "Mars (MOON1). The spire (SPIRE, object 98) has type code 12, which isn't in the game's table, so class 0: drawn plain, and its warning lights never flash, though the level script has their animation (2, ';warning lights on spire'). Code 10 is class 6, texture-animated by its extra (2): the patch notes' 'Mars spire that wasn't flashing properly', which the US master CD fixed and the Epson CD's V2.27 has (docs/ORIGINALRELEASES.md), but which v2.25's patch didn't carry. Both classes are solid in the same way.",
+   "files": [
+    {
+     "archive": "MOON1.LEV",
+     "file": "MAP.DAT",
+     "size": 4290,
+     "sha256": "b704298833534f5634df91b66e3c126fcb92e25b89805c71e603ca9182e92a39",
+     "edits": [
+      "object 98 code 12>10"
      ]
     }
    ]
