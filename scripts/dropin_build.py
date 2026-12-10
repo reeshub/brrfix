@@ -44,6 +44,8 @@ DirectDraw in its place (winracep() below; src/launcher/winfix.c does the same).
    and PE headers marked for Windows 4.0; and the DLL has exactly the original
    TIMER.DLL's exports and ordinals. Copies BRRFIX.INI and ddraw.ini beside them.
    WINRACEP.EXE itself is game content: only the launcher makes it, from the player's file.
+   Then tidies the three programs' headers (pe_tidy.py: the usual section names and header
+   fields, a checksum; code and data untouched), as antivirus heuristics weigh odd headers.
 6. Builds PATCHNT.DLL from src/dropin/nt/, the Modern renderer's companion for the Windows NT
    family (Windows 2000 onwards, Wine, Proton), which PATCH.DLL loads at run time only there:
    with MinGW-w64's i686 GCC (i686-w64-mingw32-gcc: from PATH, for example Homebrew's
@@ -73,6 +75,7 @@ import zlib
 import dropin_data
 import dropin_settings
 import dropin_sites
+import pe_tidy
 from common import DATA, ROOT, WORK
 from pathlib import Path
 from prepkit import rel
@@ -808,6 +811,12 @@ def build_launcher(manifest):
     count = check_windows95(LAUNCHER, pe)
     print(f"  built {rel(exe)} ({exe.stat().st_size:,} bytes): imports {', '.join(pe.imports())} "
           f"({count} functions, all in Windows 95); PE headers 4.0")
+    tidy_headers(exe)
+
+
+def tidy_headers(path):
+    """pe_tidy: the usual section names and header fields, after the checks above."""
+    print(f"  {path.name}'s headers tidied: {'; '.join(pe_tidy.tidy(path))}")
 
 
 def check_windows95(name, pe):
@@ -912,6 +921,7 @@ def build(nt=True):
     text = (SOURCE / "ddraw.ini").read_text().replace("\r\n", "\n")
     (OUT / "ddraw.ini").write_bytes(text.replace("\n", "\r\n").encode("ascii"))
     check_dll(dll)
+    tidy_headers(dll)
     if nt:
         build_nt()
     else:
@@ -953,6 +963,7 @@ def build_dplay():
         raise BuildError(f"DPLAY.DLL imports non-system DLLs: {', '.join(extra)}")
     print(f"  built {rel(dll)} ({dll.stat().st_size:,} bytes): exports 1:DirectPlayCreate, "
           f"2:DirectPlayEnumerate; imports {', '.join(pe.imports())}")
+    tidy_headers(dll)
 
 
 def check_dll(dll):
