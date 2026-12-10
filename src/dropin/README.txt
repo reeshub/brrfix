@@ -177,7 +177,7 @@ advanced settings, and writes them into BRRFIX.INI and ddraw.ini (keeping their
 comments). Its General tab chooses between two experiences, each setting every
 setting: the 1996 experience (the game drawn as in 1996, with the fixes) and
 the Modern experience (the Modern renderer; not on Windows 95, 98 and ME). Its
-Updates tab can check GitHub for a newer version each time it opens (not on
+Updates tab can check GitHub for a newer version when you open it (not on
 Windows 95, 98 and ME; "Check for updates automatically"). It works with the keyboard alone: Tab, arrow keys, Enter (Play) and
 Esc (Quit), so a controller mapped to keys by Steam Input can use it.
 - "Skip this window next time" starts the game straight away from then on.
