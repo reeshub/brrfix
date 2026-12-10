@@ -1192,9 +1192,9 @@ the file with your report.
 Shows this Big Red Launcher's version and the day it was built.
 
 **Check for updates automatically** (on by default; not on Windows 95, 98 or
-ME): the first time you open this tab after Big Red Launcher starts, it asks
-GitHub which is the latest release of Big Red Launcher (github.com/reeshub/brrfix).
-If it's newer than yours, the tab is labelled "Updates*" and says so, in bold: "An
+ME): each time Big Red Launcher starts with its window, it asks GitHub which
+is the latest release of Big Red Launcher (github.com/reeshub/brrfix). If it's
+newer than yours, the tab is labelled "Updates*" and says so, in bold: "An
 updated version of Big Red Launcher is available. Please visit GitHub to
 download it." It sends nothing about you or your PC; untick it (and Save) to
 stop it asking.
