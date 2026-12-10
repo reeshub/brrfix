@@ -1211,8 +1211,8 @@ static const struct { int id; const char *text; } tips[] = {
     {IDC_PACE, "With a Target. Automatic: When shown while your PC keeps up, Frame start while it doesn't. "
                "When shown: each picture worked out for the moment it's handed to the screen. Frame start: as before."},
     {IDC_RELEASES, "Opens github.com/reeshub/brrfix/releases in your web browser, to see if there's a newer version."},
-    {IDC_CHECK_UPDATES, "Each time this window opens, ask GitHub whether a newer Big Red Launcher is out, and say so "
-                        "here (the Updates tab shows a *)."},
+    {IDC_CHECK_UPDATES, "When you open this tab, ask GitHub whether a newer Big Red Launcher is out, and say so "
+                        "here (the tab then shows a *)."},
     {IDC_DRAWDIST, "How far the ground, scenery and other vehicles are drawn: the options menu's sliders, or 25, "
                    "44 or 60 squares (the most the engine's numbers allow). Further costs frame rate."},
     {IDC_TEXTURES, "How far the ground is textured with a draw distance chosen here: as far as it's drawn, 25 "
@@ -1594,8 +1594,9 @@ static void patch_dos(HWND dialog)
 }
 
 /* ---- the update check (the director, 2026-12-01) ---- */
-/* On Windows NT onwards (Wine and Proton too), with [launcher] check_updates=1, as the launcher
- * starts with its window: GitHub's latest release of brrfix (its tag, such as "v0.1.2"; drafts
+/* On Windows NT onwards (Wine and Proton too), with Check for updates automatically ticked, the
+ * first time the Updates tab is shown or the box is ticked there (start_update_check; at every
+ * start until 2026-12-10): GitHub's latest release of brrfix (its tag, such as "v0.1.2"; drafts
  * and pre-releases aren't "latest") against this version, in a thread of its own, through
  * WinINet, looked up at run time so the imports stay Windows 95's. The answer is kept in
  * update_state, for the window's comebacks after the game, and posted to the window. */
@@ -1697,6 +1698,20 @@ static void show_update(HWND dialog)
     RedrawWindow(dialog, NULL, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_ALLCHILDREN);
 }
 
+/* The check, once a run: only when the player looks at the Updates tab with the box ticked */
+static void start_update_check(HWND dialog)
+{
+    static int started;
+    DWORD id;
+    HANDLE thread;
+    if (started || windows_9x || current_page != TAB_COUNT - 1 || !IsDlgButtonChecked(dialog, IDC_CHECK_UPDATES))
+        return;
+    started = 1;
+    thread = CreateThread(NULL, 0, update_check, NULL, 0, &id);
+    if (thread)
+        CloseHandle(thread);
+}
+
 static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam)
 {
     (void)lparam;
@@ -1754,6 +1769,7 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
         fit_window(dialog);
         add_tabs(dialog);
         show_update(dialog);
+        start_update_check(dialog);
         /* the tabs have the focus, so the arrow keys change tab and Return still plays */
         SetFocus(GetDlgItem(dialog, IDC_TABS));
         if (returning)  /* in front again after a refused start */
@@ -1765,6 +1781,7 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
         if (header->idFrom == IDC_TABS && header->code == TCN_SELCHANGE) {
             current_page = chosen_page(dialog);
             show_page(dialog, current_page);
+            start_update_check(dialog);
             return TRUE;
         }
         return FALSE;
@@ -1876,6 +1893,9 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
                 MessageBoxA(dialog, "No web browser could be opened. SDL_GameControllerDB is at:\n" PADDB_URL,
                             "Big Red Launcher", MB_OK | MB_ICONINFORMATION);
             return TRUE;
+        case IDC_CHECK_UPDATES:
+            start_update_check(dialog);
+            return FALSE;
         case IDC_RELEASES:
             if ((DWORD)ShellExecuteA(dialog, "open", RELEASES_URL, NULL, NULL, SW_SHOWNORMAL) <= 32)
                 MessageBoxA(dialog, "No web browser could be opened. The releases are at:\n" RELEASES_URL,
@@ -2197,12 +2217,6 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, i
         show_window = 0;
     if (!confirm_game_files(instance))
         return 1;
-    if (show_window && !windows_9x && ini_flag("launcher", "check_updates", 1)) {
-        DWORD id;
-        HANDLE thread = CreateThread(NULL, 0, update_check, NULL, 0, &id);
-        if (thread)
-            CloseHandle(thread);
-    }
     /* The launcher ends with the game, window or not, so Steam goes back to its library
      * afterwards. With the window, a start the checks refuse brings it back. */
     for (;;) {
