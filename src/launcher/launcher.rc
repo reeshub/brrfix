@@ -210,12 +210,14 @@ BEGIN
     AUTOCHECKBOX    "&Mars: make the spire's warning lights flash (as the US release did)", IDC_DATA_MARS, 18, 204, 288, 10, WS_TABSTOP
     AUTOCHECKBOX    "&Hawaii: grass under the palm trees, not grey squares", IDC_DATA_HAWAII, 18, 218, 288, 10, WS_TABSTOP
 
-    /* Content: Cut content (both experiences, Windows 95, 98 and ME too; launcher.c, layout_cut) */
+    /* Content: Cut content, then Gameplay (both experiences, Windows 95, 98 and ME too; launcher.c, layout_cut) */
     GROUPBOX        "Cut content", IDC_DATA_CUT_GROUP, 12, 24, 300, 70
     LTEXT           "Tracks found in the game files but cut from release. Accessible via extra ""England"" and ""USA"" entries on the globe screen when enabled.", IDC_DATA_CUT_NOTE, 18, 36, 288, 16
     AUTOCHECKBOX    "&Developer's square (Test 1): the developers' test track", IDC_DATA_TEST1, 18, 56, 288, 10, WS_TABSTOP
     AUTOCHECKBOX    "&Unfinished city (City 3)", IDC_DATA_CITY3, 18, 70, 288, 10, WS_TABSTOP
     AUTOCHECKBOX    "Make cut tracks r&aceable (checkpoints and laps added)", IDC_DATA_RACEABLE, 18, 84, 288, 10, WS_TABSTOP
+    GROUPBOX        "Gameplay", IDC_GAMEPLAY_GROUP, 12, 98, 300, 28
+    AUTOCHECKBOX    "&Finished competitors move when hit", IDC_FINISHED_TRUCKS, 18, 110, 288, 10, WS_TABSTOP
 
     /* under the tabs (launcher.c, fit_window, moves them up and down with the tabs' height) */
     AUTOCHECKBOX    "S&kip this window next time (to see it again, hold Shift while starting, or use -setup)", IDC_SKIP, 8, 260, 310, 10, WS_TABSTOP

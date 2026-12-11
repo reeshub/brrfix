@@ -172,6 +172,7 @@
 #define G_camera_pos 0x451310  /* Camera position (3 dwords) written by camera_update */
 #define G_camera_angles 0x45131C  /* Camera angles (3 shorts: pitch, yaw, roll) written by camera_update: the record's angles minus... */
 #define G_key_options_prev_pressed 0x451970  /* Copy of KEY.DLL's _KEY_pressed (128 bytes) taken each frame by key_options_capture_key (and... */
+#define G_collide_vehicle 0x451A7C  /* The vehicle the collision code is working on (set by vehicle_collide,... */
 #define G_tourn_races_in_round 0x4524C8  /* The 'use' lines of the current game type's TOURN.TXT section (track_list_load): a tournament's... */
 #define G_series_races 0x4524CC  /* Number of races chosen for a two-player or network series ('Race n/m' second number);... */
 #define G_series_tracks 0x4524D4  /* Shorts: the races chosen on the globe, in order (count 0x4524CC, current 0x4524C0); filled by... */
@@ -318,13 +319,29 @@ extern GC_font_draw_sprite_char_t *GC_font_draw_sprite_char;  /* __watcall */
 typedef int16_t GC_atan2_units_t(int32_t, int32_t);
 #pragma aux GC_atan2_units_t "*" parm [eax] [edx] [ebx] [ecx] value [ax] modify exact [eax edx];
 extern GC_atan2_units_t *GC_atan2_units;  /* __watkeep_bc */
+/* vehicle_tick_mode0, 0x41511C: Same instructions as RACING.EXE 00012da8 */
+typedef void GC_vehicle_tick_mode0_t(void *);
+#pragma aux GC_vehicle_tick_mode0_t "*" parm [eax] [edx] [ebx] [ecx] modify exact [eax];
+extern GC_vehicle_tick_mode0_t *GC_vehicle_tick_mode0;  /* __watkeep_bcd */
 /* sound_play_sample, 0x415A28: If sound is on, plays SAMPLES\<name>.WAV once on a free channel at full effects volume... */
 typedef void GC_sound_play_sample_t(char *);
 #pragma aux GC_sound_play_sample_t "*" parm [eax] [edx] [ebx] [ecx] modify exact [eax];
 extern GC_sound_play_sample_t *GC_sound_play_sample;  /* __watkeep_bcd */
+/* vehicle_physics, 0x4197F8: Same code as RACING.EXE 0001f538 (767 vs 768 instructions: one dead store) */
+typedef void GC_vehicle_physics_t(void *);
+#pragma aux GC_vehicle_physics_t "*" parm [eax] [edx] [ebx] [ecx] modify exact [eax];
+extern GC_vehicle_physics_t *GC_vehicle_physics;  /* __watkeep_bcd */
 /* sky_draw, 0x41A4D0: sky_draw(ground_bands, sky_bands) (stdcall; render_view stage 3): looking down more than 13,000... */
 typedef void __stdcall GC_sky_draw_t(int16_t *, int16_t *);
 extern GC_sky_draw_t *GC_sky_draw;  /* __stdcall */
+/* tape_drive_vehicle, 0x4247E0: One tape step for a state-0 truck (vehicle_tick_mode0, even ticks after the start): its tape... */
+typedef void GC_tape_drive_vehicle_t(void *);
+#pragma aux GC_tape_drive_vehicle_t "*" parm [eax] [edx] [ebx] [ecx] modify exact [eax];
+extern GC_tape_drive_vehicle_t *GC_tape_drive_vehicle;  /* __watkeep_bcd */
+/* vehicle_effects, 0x426834: Same instructions as RACING.EXE 000205d4 */
+typedef void GC_vehicle_effects_t(void *);
+#pragma aux GC_vehicle_effects_t "*" parm [eax] [edx] [ebx] [ecx] modify exact [eax];
+extern GC_vehicle_effects_t *GC_vehicle_effects;  /* __watkeep_bcd */
 /* sprite_draw, 0x426D48: Draws sprite n of a .SPR bank at x, y at 1:1 (EAX bank, EDX index, EBX x, ECX y), clipped to the... */
 typedef void GC_sprite_draw_t(void *, int16_t, int32_t, int32_t);
 #pragma aux GC_sprite_draw_t "*" parm [eax] [edx] [ebx] [ecx] modify exact [eax ebx ecx edx esi edi ebp];

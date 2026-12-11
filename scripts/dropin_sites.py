@@ -94,15 +94,19 @@ def check(doc, read, game_file=None):
     if len(set(names)) != len(names):
         raise SiteError("two sites with one name")
     # a function patched on purpose leaves the protected list (protected_about says why), or the
-    # DLL's check after patching would find it changed
+    # DLL's check after patching would find it changed; or it names the one group that may patch it
+    # ("patched_by"), and the DLL leaves it out of that check while that group is on
     for site in doc["sites"]:
         start = int(site["address"], 16)
         end = start + len(bytes.fromhex(site["original"]))
         for entry in doc["protected"]:
             low = int(entry["address"], 16)
-            if start < low + entry["size"] and low < end:
+            if start < low + entry["size"] and low < end and entry.get("patched_by") != site["fix"]:
                 raise SiteError(f"site {site['name']} at {site['address']} is inside protected {entry['name']}: "
                                 f"take it off the protected list and say why in protected_about")
+    for entry in doc["protected"]:
+        if "patched_by" in entry and entry["patched_by"] not in {s["fix"] for s in doc["sites"]}:
+            raise SiteError(f"protected {entry['name']}: patched_by {entry['patched_by']} is no site's group")
     return recorded
 
 

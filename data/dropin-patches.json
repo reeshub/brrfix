@@ -3867,6 +3867,42 @@
    "patch": "[data] hair_colours, the Modern renderer. game_init: CALL teams_load; CALL video_start; MOV EAX,[patch_file_name]; CALL file_patches_load -> the patch list read first, then the teams and the video as before. The game read its patch list (PATCHES.TXT, or the Data folder's) only after it had loaded the teams, so the teams' files took no patch until a later course change reloaded them (level_discard_if_changed): hair_colours' TEAMS.TXT, which loads the drivers' heads in the other colours, would have been ignored for a session's first course. The same four calls, reordered"
   },
   {
+   "name": "finished_tick",
+   "fix": "finished_trucks",
+   "address": "0x415410",
+   "original": "E8 07 FD FF FF",
+   "code": [
+    {
+     "call": "brr_hook_finished_tick"
+    }
+   ],
+   "patch": "[fixes] finished_trucks (both renderers): finished computer trucks move when hit (the director, 2026-12-11). race_tick, state 0's trucks: CALL vehicle_tick_mode0 (EAX the vehicle) -> CALL brr_hook_finished_tick (thunks.asm): brr_finished_tick (finish.c) runs a released finished truck as vehicle_tick_driving does (vehicle_physics on even ticks, vehicle_effects), its tape still driven underneath with the record put back, so the time map is the race's; any other truck goes to vehicle_tick_mode0 as before"
+  },
+  {
+   "name": "finished_hit",
+   "fix": "finished_trucks",
+   "address": "0x40ED79",
+   "original": "66 A1 C0 C5 49 00",
+   "code": [
+    {
+     "call": "brr_hook_finished_hit"
+    }
+   ],
+   "patch": "[fixes] finished_trucks. vehicle_hit_vehicle, a side hit: MOV AX,[game_type] (then split screen 0x20: both trucks deflected and pushed apart; network 0x23; else only the mover) -> CALL brr_hook_finished_hit + NOP: brr_finished_hit_type (finish.c) gives split screen's 0x20 when both trucks are moved by the physics, in a single race or tournament (game mode 0), releasing a finished computer truck the first time such a truck hits it; else the game type as before"
+  },
+  {
+   "name": "finished_controls",
+   "fix": "finished_trucks",
+   "address": "0x41992C",
+   "original": "83 BE 8D 03 00 00 00",
+   "code": [
+    {
+     "call": "brr_hook_finished_controls"
+    }
+   ],
+   "patch": "[fixes] finished_trucks. vehicle_physics, the controls: CMP dword ptr [ESI+0x38D],0 (damage; JGE reads the keys, else all six released, as for a wreck) -> CALL brr_hook_finished_controls + NOPs: a truck in state 0 (in the physics only a released finished truck) gets the wreck's flags, so it reads no keys (player two's set would otherwise steer it); any other truck compares its damage as before"
+  },
+  {
    "name": "render_view_entry",
    "fix": "draw_distance",
    "address": "0x4176C4",
@@ -3941,7 +3977,7 @@
    "patch": "[sound] quiet_intros=1 (both renderers). sound_play_sample's first instructions (PUSH EBX; PUSH ECX; PUSH EDX; PUSH ESI; PUSH EDI) -> JMP brr_hook_sound_play (thunks.asm): while a course's spoken introduction plays, away from races, brr_sound_play_allowed (sound.c) says no and the sample isn't played (every menu sound, and the selection's click, goes through here); otherwise sound_play_sample runs as before from 0x415A2D"
   }
  ],
- "protected_about": "Game functions reachable from the race tick (direct calls, Phase 3 call graph) except approach_clamped and menu_mouse_update (0x4274FC, the menus' mouse position, skipped in a race), which are patched on purpose, and (2026-11-16, [sound] distance_volume) ds_set_volume, ds_set_pan ([sound] stereo_pan) and sound_update_vehicles: the volume and pan DirectSound is given, and the order the vehicles' sounds are gathered in (each still once, so as many rand() calls); neither changes the game's state. Nor do sound_sample_load (2026-11-29, site sample_folder: the path of a sample in a course folder the game doesn't have, the Data tab's cut courses) and sound_play_sample (2026-12-02, site sound_play_entry, [sound] quiet_intros: which menu sound plays; a race's pass through unchanged). The DLL hashes them before and after patching. With [sound] channels=16 the sound channel layer is patched throughout (ds_is_playing, ds_load_sample, ds_play, ds_set_frequency, ds_shutdown, ds_stop, sound_channel_find, sound_channel_find_free, sound_channel_mark_oneshot, sound_channel_play, sound_channel_stop, sound_channels_shutdown, sound_request_add, sound_update_channels, vehicle_sounds): its tables move to 16 channels and requests of our own, with the same layout, and its loops and limits follow; vehicle_sounds still calls rand() once per vehicle, so the game's state is unchanged.",
+ "protected_about": "Game functions reachable from the race tick (direct calls, Phase 3 call graph) except approach_clamped and menu_mouse_update (0x4274FC, the menus' mouse position, skipped in a race), which are patched on purpose, and (2026-11-16, [sound] distance_volume) ds_set_volume, ds_set_pan ([sound] stereo_pan) and sound_update_vehicles: the volume and pan DirectSound is given, and the order the vehicles' sounds are gathered in (each still once, so as many rand() calls); neither changes the game's state. Nor do sound_sample_load (2026-11-29, site sample_folder: the path of a sample in a course folder the game doesn't have, the Data tab's cut courses) and sound_play_sample (2026-12-02, site sound_play_entry, [sound] quiet_intros: which menu sound plays; a race's pass through unchanged). The DLL hashes them before and after patching. With [sound] channels=16 the sound channel layer is patched throughout (ds_is_playing, ds_load_sample, ds_play, ds_set_frequency, ds_shutdown, ds_stop, sound_channel_find, sound_channel_find_free, sound_channel_mark_oneshot, sound_channel_play, sound_channel_stop, sound_channels_shutdown, sound_request_add, sound_update_channels, vehicle_sounds): its tables move to 16 channels and requests of our own, with the same layout, and its loops and limits follow; vehicle_sounds still calls rand() once per vehicle, so the game's state is unchanged. Three are changed on purpose by one setting, [fixes] finished_trucks (2026-12-11, the director: finished computer trucks move when hit; finish.c): race_tick (site finished_tick), vehicle_hit_vehicle (finished_hit) and vehicle_physics (finished_controls), marked patched_by: the DLL leaves them out of its check after patching only while that group is on, and checks them as before when it is off.",
  "protected": [
   {
    "name": "fixed_mul15",
@@ -4317,6 +4353,7 @@
   },
   {
    "name": "vehicle_hit_vehicle",
+   "patched_by": "finished_trucks",
    "address": "0x40EBC8",
    "size": 585,
    "sha256": "4a373ed049aa6c6285609adec5af120f44b5dba7d6816d1becd6adac7de8bc30"
@@ -4503,6 +4540,7 @@
   },
   {
    "name": "race_tick",
+   "patched_by": "finished_trucks",
    "address": "0x415204",
    "size": 837,
    "sha256": "6b0351359fca988933d26f6f3d67dadea45bf48d2f9e98ee5c888986727c128b"
@@ -4731,6 +4769,7 @@
   },
   {
    "name": "vehicle_physics",
+   "patched_by": "finished_trucks",
    "address": "0x4197F8",
    "size": 3274,
    "sha256": "3a8a7e95c7520c314c1ea0a53ff4501aa188b879a93b19a430d94fa91f40e19e"

@@ -148,6 +148,8 @@
         public  _brr_light_texture_vertex
         public  _brr_hook_head_race, _brr_hook_head_preview, _brr_hook_head_jeep
         extrn   _brr_head_slot:near
+        public  _brr_hook_finished_tick, _brr_hook_finished_hit, _brr_hook_finished_controls
+        extrn   _brr_finished_tick:near, _brr_finished_hit_type:near
         public  _brr_project_x, _brr_project_y, _brr_hook_shading_threshold, _brr_hook_lod
         public  _brr_hook_fit_depth, _brr_hook_model_link
         public  _brr_hook_split_resize, _brr_hook_split_divider
@@ -781,6 +783,48 @@ _brr_hook_head_jeep:
         add     esp, 12
         pop     edx
         pop     ecx
+        ret
+
+; Sites finished_tick, finished_hit and finished_controls ([fixes] finished_trucks, finish.c):
+; finished computer trucks that move when hit.
+;
+; race_tick 0x415410 (CALL vehicle_tick_mode0, EAX the vehicle, every register but EAX kept):
+; brr_finished_tick, which calls the game's routine unless the truck is a released one.
+_brr_hook_finished_tick:
+        push    ecx
+        push    edx
+        push    eax
+        call    _brr_finished_tick
+        add     esp, 4
+        pop     edx
+        pop     ecx
+        ret
+
+; vehicle_hit_vehicle 0x40ED79 (MOV AX,[game_type], then the response by game type; ECX the other
+; truck; EAX free): AX the game type, or split screen's for two trucks the physics moves.
+_brr_hook_finished_hit:
+        push    ecx
+        push    edx
+        push    ecx
+        call    _brr_finished_hit_type
+        add     esp, 4
+        pop     edx
+        pop     ecx
+        ret
+
+; vehicle_physics 0x41992C (CMP dword ptr [ESI+38Dh],0, then JGE to read the keys; ESI the truck):
+; a truck in state 0, which only a released one is in the physics, reads no controls, as a wrecked
+; truck doesn't: the flags of -1 against 0.
+_brr_hook_finished_controls:
+        cmp     word ptr [esi + 30h], 0
+        je      fc_none
+        cmp     dword ptr [esi + 38Dh], 0
+        ret
+fc_none:
+        push    eax
+        or      eax, -1
+        cmp     eax, 0
+        pop     eax
         ret
 
 ; Site light_texture_vertex (poly_light_smooth_texture 0x446F2F: AND EAX,0xFF; MOV word ptr

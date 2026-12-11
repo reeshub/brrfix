@@ -13,6 +13,8 @@
   {"section": "fixes", "key": "menu_keys", "type": "int", "default": 1, "field": "fix_menu_keys"},
   {"section": "fixes", "key": "pause", "type": "int", "default": 1, "field": "fix_pause"},
   {"section": "fixes", "key": "mode_switch", "type": "int", "default": 1, "field": "fix_mode_switch"},
+  {"section": "fixes", "key": "finished_trucks", "type": "int", "default": 1, "field": "fix_finished_trucks",
+   "launcher": {"control": "IDC_FINISHED_TRUCKS", "period": "0"}},
 
   {"section": "display", "key": "mode", "type": "choice", "default": "fullscreen", "field": "display_mode",
    "choices": [{"value": "fullscreen", "number": "DISPLAY_FULLSCREEN", "label": "Full screen"},
@@ -243,6 +245,7 @@
   {"section": "debug", "key": "shot_every", "type": "int", "default": 0},
   {"section": "debug", "key": "shot_count", "type": "int", "default": 100, "min": 0, "max": 10000},
   {"section": "debug", "key": "demo_ticks", "type": "int", "default": 0, "min": 0, "max": 1000000},
+  {"section": "debug", "key": "finished_from_tick", "type": "int", "default": 0, "min": 0, "max": 100000000},
   {"section": "debug", "key": "shade_no_corners", "type": "int", "default": 0},
   {"section": "debug", "key": "patch_dump", "type": "int", "default": 0},
   {"section": "debug", "key": "close_ups", "type": "int", "default": 0},

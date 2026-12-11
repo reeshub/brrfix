@@ -28,6 +28,7 @@ struct brr_config {
     int fix_vga, fix_clock, fix_cap, fix_interpolation, fix_camera, fix_mode_switch;
     int fix_menu_keys;       /* one menu action per key press (keys.c) */
     int fix_pause;           /* [fixes] pause: no pause before the start; the effects pause with the race (pause.c) */
+    int fix_finished_trucks; /* [fixes] finished_trucks: finished computer trucks move when hit (finish.c) */
     int quit_confirm;        /* [display] quit_confirm: Esc or Back asks END RACE? (pause.c, hud.c; Modern renderer) */
     int resolution_high;     /* [display] resolution=high: the game's 640x480 mode (keypad +) */
     int renderer_new;        /* [display] renderer=new: Phase 3c's renderer (render.c); original = the game's */
@@ -153,6 +154,7 @@ struct brr_config {
     int debug_threads_check;        /* tests: each picture composed again on one thread and compared (render.c) */
     int debug_shot_every, debug_shot_count;  /* tests: a series of pictures (and sky models), every N race ticks */
     int debug_demo_ticks;           /* tests: the attract demo's race lasts this many ticks (0: the game's 2,101) */
+    int debug_finished_from_tick;   /* tests: from this tick, every computer truck counts as finished (finish.c) */
     int debug_shade_no_corners;     /* tests: smooth shading without the corners' fractions */
     int debug_patch_dump;           /* tests: BRRFIX-PATCHES.TXT, every site's bytes after patching (patch-matrix) */
     int debug_close_ups;            /* tests: with object_detail, the drivers' heads' close-up versions at any distance too */
@@ -278,6 +280,13 @@ int __cdecl brr_head_slot(int32_t first, int32_t driver, int32_t colour);  /* ha
 void brr_hook_head_race(void);         /* thunks.asm: site head_slot_race */
 void brr_hook_head_preview(void);      /* thunks.asm: site head_slot_preview */
 void brr_hook_head_jeep(void);         /* thunks.asm: site head_slot_jeep */
+
+/* finish.c: finished computer trucks that move when hit ([fixes] finished_trucks) */
+void __cdecl brr_finished_tick(uint8_t *v);
+int __cdecl brr_finished_hit_type(uint8_t *other);
+void brr_hook_finished_tick(void);      /* thunks.asm: site finished_tick */
+void brr_hook_finished_hit(void);       /* thunks.asm: site finished_hit */
+void brr_hook_finished_controls(void);  /* thunks.asm: site finished_controls */
 
 /* features.c: whether a patch group (FIX_<name>, fixes.h) is on: 1, 0, or -1 for no rule */
 int brr_fix_on(int fix);

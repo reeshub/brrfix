@@ -8,8 +8,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "exe.h"
 #include "fixes.h"
+#include "exe.h"
 #include "sha256.h"
 
 int brr_patched;
@@ -135,12 +135,20 @@ static int readable(uint32_t address, uint32_t size)
     return address + size <= (uint32_t)info.BaseAddress + info.RegionSize;
 }
 
-static int ranges_match(const char *when)
+static unsigned ranges_left_out;  /* after patching: ranges a group that's on patched on purpose */
+
+/* after: leave out the ranges whose group (patched_by) is on, which changed them on purpose */
+static int ranges_match(const char *when, int after)
 {
     char hex[65];
     int bad = 0;
     for (size_t i = 0; i < sizeof PROTECTED / sizeof PROTECTED[0]; i++) {
         const struct range_info *r = &PROTECTED[i];
+        if (after && r->fix >= 0 && brr_fix_on(r->fix) == 1) {
+            ranges_left_out++;
+            brr_log("%s: protected %s left out: patched on purpose by %s", when, r->name, brr_fix_names[r->fix]);
+            continue;
+        }
         if (!readable(r->address, r->size)) {
             brr_log("%s: protected %s at 0x%06lX is not readable", when, r->name, (unsigned long)r->address);
             bad++;
@@ -388,7 +396,7 @@ static void patch_all(void)
             bad++;
         }
     }
-    bad += ranges_match("check");
+    bad += ranges_match("check", 0);
     if (cfg.music)
         bad += brr_music_check();
     if (bad) {
@@ -460,10 +468,11 @@ static void patch_all(void)
     brr_patched = 1;
     brr_music_start();
     brr_controller_start();
-    int changed = ranges_match("after patching");
-    brr_log("result: %d of %u sites patched; %u protected game functions (vehicle_physics, "
-            "bounce_pitch, bounce_roll and everything else the race tick calls) %s",
-            applied, (unsigned)count, (unsigned)(sizeof PROTECTED / sizeof PROTECTED[0]),
+    int changed = ranges_match("after patching", 1);
+    brr_log("result: %d of %u sites patched; %u protected game functions (%s) %s",
+            applied, (unsigned)count, (unsigned)(sizeof PROTECTED / sizeof PROTECTED[0] - ranges_left_out),
+            ranges_left_out ? "everything else the race tick calls, the ones left out above aside"
+                            : "vehicle_physics, bounce_pitch, bounce_roll and everything else the race tick calls",
             changed ? "CHANGED (this is a bug)" : "unchanged (SHA-256 identical before and after)");
 }
 

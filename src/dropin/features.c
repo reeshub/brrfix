@@ -119,6 +119,9 @@ static int rule(int fix, int *known)
     /* Hawaii's palms' grey bases ([data] hawaii_palms, the Data tab): CITY1's and CITY2's palms are
      * the same files, so only while CHOPPER3's are loading (content patches only, no sites) */
     case FIX_hawaii_palms: return cfg.data_hawaii_palms && brr_renderer_active && level_is("CHOPPER3");
+    /* finished computer trucks move when hit ([fixes] finished_trucks, finish.c): game logic, so
+     * both renderers (and Windows 95, 98 and ME) */
+    case FIX_finished_trucks: return cfg.fix_finished_trucks;
     /* the content patches' and the flat objects' hook */
     case FIX_model_link: return cfg.data_model_fixes || brr_flat_wanted() || (cfg.data_hawaii_palms && brr_renderer_active);
     /* the Modern renderer's safety net: polygons the game's near clipper would hang or crash on (nearclip.c) */

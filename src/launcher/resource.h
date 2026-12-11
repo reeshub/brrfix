@@ -155,6 +155,8 @@
 #define IDC_DATA_TEST1   2203
 #define IDC_DATA_CITY3   2204
 #define IDC_DATA_RACEABLE 2205
+#define IDC_GAMEPLAY_GROUP  2206
+#define IDC_FINISHED_TRUCKS 2207
 
 /* the Advanced tab's Frames group (the Modern renderer's): ids 1800-1849, which launcher.c's
  * page_of puts on the Advanced page */

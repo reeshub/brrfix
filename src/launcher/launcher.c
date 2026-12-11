@@ -697,17 +697,22 @@ static void layout_data(HWND dialog)
     grid_end(&g, IDC_DATA_LEVELS);
 }
 
-/* The Content tab (Cut content: the Data tab's last group until 2026-12-10): its note, then the courses */
+/* The Content tab (Cut content: the Data tab's last group until 2026-12-10): its note, then the
+ * courses; then Gameplay (2026-12-11) */
 static void layout_cut(HWND dialog)
 {
     struct grid g;
+    int y;
     grid_start(&g, dialog, 24);
     place(dialog, IDC_DATA_CUT_NOTE, 18, g.y, 288, 16);
     g.y += 20;
     grid_check(&g, IDC_DATA_TEST1, 1);
     grid_check(&g, IDC_DATA_CITY3, 1);
     grid_check(&g, IDC_DATA_RACEABLE, 1);
-    grid_end(&g, IDC_DATA_CUT_GROUP);
+    y = grid_end(&g, IDC_DATA_CUT_GROUP);
+    grid_start(&g, dialog, y);
+    grid_check(&g, IDC_FINISHED_TRUCKS, 1);
+    grid_end(&g, IDC_GAMEPLAY_GROUP);
 }
 
 /* The Advanced tab: Game and Clock (launcher.rc places them), the Modern experience's Frames,
@@ -1192,6 +1197,8 @@ static const struct { int id; const char *text; } tips[] = {
     {IDC_DATA_RACEABLE, "The cut tracks made raceable: a start line and two checkpoints added, placed as the other "
                         "tracks' are; Developer's square over 3 laps, Unfinished city alone (its opponents' laps were "
                         "another track's), its START banner lifted off the road."},
+    {IDC_FINISHED_TRUCKS, "Single races and tournaments: a computer truck that has finished is pushed and bounces "
+                          "when it's hit, as the player's truck does, then brakes to a stop, instead of standing like a wall."},
     {IDC_CONTRAST, "Races with more contrast: the game's colours stop well short of white, so the highlights are "
                    "brightened and the shadows kept. Not the menus or the race dashboard."},
     {IDC_COLOUR_ANIM, "The colour cycling of four tracks (Hawaii, Italy, Venus and Spain) that the DOS version "
