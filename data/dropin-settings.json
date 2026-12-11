@@ -107,6 +107,7 @@
   {"section": "data", "key": "close_gaps", "type": "int", "default": 1, "field": "data_close_gaps", "launcher": {"control": "IDC_DATA_GAPS"}},
   {"section": "data", "key": "collision", "type": "int", "default": 1, "field": "data_collision", "launcher": {"control": "IDC_DATA_COLLISION"}},
   {"section": "data", "key": "cameras", "type": "int", "default": 1, "field": "data_cameras", "launcher": {"control": "IDC_DATA_CAMERAS"}},
+  {"section": "data", "key": "hair_colours", "type": "int", "default": 1, "field": "data_hair_colours", "launcher": {"control": "IDC_DATA_HAIR"}},
   {"section": "data", "key": "join_runs", "type": "int", "default": 1, "field": "data_join_runs", "launcher": {"control": "IDC_DATA_JOIN"}},
   {"section": "data", "key": "tunnel_joins", "type": "int", "default": 1, "field": "data_tunnel_joins", "launcher": {"control": "IDC_DATA_TUNNEL_JOIN"}},
   {"section": "data", "key": "tunnel_order", "type": "int", "default": 1, "field": "data_tunnel_order", "launcher": {"control": "IDC_DATA_TUNNEL_ORDER"}},

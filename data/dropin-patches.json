@@ -3809,6 +3809,64 @@
    "patch": "poly_light_smooth_texture (0x446EF0), the lighting set-up of smoothly lit textured polygons (descriptors 0x543360 and 0x543370, span_persp_gouraud_z and span_persp_gouraud): AND EAX,0xFF; MOV word ptr [EDI+0x22],AX, a corner's level as the high word of the 16.16 light the spans interpolate, the low word left as an earlier polygon had it -> CALL brr_light_texture_vertex (thunks.asm) and NOPs: the whole value, level + 0x8000. The spans light a texel by (value >> 16) & 0xFF, so an edge or span stepping down to a corner at level 0 with no fraction could round just under 0 and wrap to 255, a full-bright pixel; now half a level from either end, and each texel at the nearest level rather than the one below (2026-12-10, while looking into Australia's north walls, whose lines were shade.c's side words instead)"
   },
   {
+   "name": "head_slot_race",
+   "fix": "head_colours",
+   "address": "0x404D5F",
+   "original": "8B 52 2C 8B 40 18 C1 FA 10 01 D0",
+   "code": [
+    {
+     "call": "brr_hook_head_race"
+    }
+   ],
+   "patch": "[data] hair_colours, the Modern renderer: Derek's hair and Georgio's hat in the driver's team colour (the director, 2026-12-11). vehicle_part_model, a head part (flag 0x40): MOV EDX,[EDX+0x2C]; MOV EAX,[EAX+0x18]; SAR EDX,16; ADD EAX,EDX (the part's first slot + the vehicle's driver, +0x2E) -> CALL brr_hook_head_race (thunks.asm) and NOPs: brr_head_slot (datafix.c) with the vehicle's colour (+0x28) too, so drivers 0 and 3 take the copies data/dropin-data.json's hair_colours loads after the six heads. A race's vehicles"
+  },
+  {
+   "name": "head_slot_preview",
+   "fix": "head_colours",
+   "address": "0x404CED",
+   "original": "03 58 18 8B 0C 9D 90 85 49 00",
+   "code": [
+    {
+     "call": "brr_hook_head_preview"
+    }
+   ],
+   "patch": "[data] hair_colours, the Modern renderer: Derek's hair and Georgio's hat in the driver's team colour (the director, 2026-12-11). vehicle_part_model_preview, a head part: ADD EBX,[EAX+0x18]; MOV ECX,[EBX*4+shape_table] (the character's head) -> CALL brr_hook_head_preview and NOPs: the head for the character and colour (EDX), EBX as the game leaves it. The menus' vehicles (menu_vehicle_build: the vehicle screen, the results)"
+  },
+  {
+   "name": "head_slot_jeep",
+   "fix": "head_colours",
+   "address": "0x41113C",
+   "original": "A1 5E BB 44 00 C1 F8 10 01 D0",
+   "code": [
+    {
+     "call": "brr_hook_head_jeep"
+    }
+   ],
+   "patch": "[data] hair_colours, the Modern renderer: Derek's hair and Georgio's hat in the driver's team colour (the director, 2026-12-11). menu_jeep_setup: MOV EAX,[0x44BB5E]; SAR EAX,16; ADD EAX,EDX (team_head_shape_base + the character) -> CALL brr_hook_head_jeep and NOPs: the slot for the character and the jeep's colour (ECX). The logo screen's jeep"
+  },
+  {
+   "name": "patches_before_teams",
+   "fix": "head_colours",
+   "address": "0x424098",
+   "original": "E8 4F FF FF FF E8 02 1D 00 00 A1 38 B0 44 00 E8 70 D8 FE FF",
+   "code": [
+    {
+     "hex": "A1 38 B0 44 00",
+     "asm": "MOV EAX,[0x44B038]: patch_file_name, which site data_patch_list points at the Data folder's list"
+    },
+    {
+     "call": "G_file_patches_load"
+    },
+    {
+     "call": "G_teams_load"
+    },
+    {
+     "call": "G_video_start"
+    }
+   ],
+   "patch": "[data] hair_colours, the Modern renderer. game_init: CALL teams_load; CALL video_start; MOV EAX,[patch_file_name]; CALL file_patches_load -> the patch list read first, then the teams and the video as before. The game read its patch list (PATCHES.TXT, or the Data folder's) only after it had loaded the teams, so the teams' files took no patch until a later course change reloaded them (level_discard_if_changed): hair_colours' TEAMS.TXT, which loads the drivers' heads in the other colours, would have been ignored for a session's first course. The same four calls, reordered"
+  },
+  {
    "name": "render_view_entry",
    "fix": "draw_distance",
    "address": "0x4176C4",

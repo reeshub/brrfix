@@ -528,3 +528,40 @@ const char *brr_data_sample_path(const char *path)
     }
     return path;
 }
+
+/* hair_colours (sites head_slot_race, head_slot_preview and head_slot_jeep; thunks.asm): a driver's
+ * head is shape slot first + driver, the six TEAMS.TEA heads, the red ones; with the fix in use,
+ * TEAMS.TXT also loads Derek's (driver 0) other five colours into slots 6-10 and Georgio's
+ * (driver 3) into 11-15 (data_fixes.py, hair_colours), so for colours 1-5 those are taken, once
+ * the model there is the one expected (the model cache's name, HEAD1n or HEAD4n): anything else
+ * keeps the game's red head */
+int __cdecl brr_head_slot(int32_t first, int32_t driver, int32_t colour)
+{
+    static int fix = -2;
+    static uint8_t logged[2][6];
+    int32_t slot = first + driver, alt;
+    const char *name;
+    int who;
+    if (fix == -2) {
+        int i;
+        for (fix = -1, i = 0; i < DATA_FIX_COUNT; i++)
+            if (strcmp(data_fix_names[i], "hair_colours") == 0)
+                fix = i;
+    }
+    if (fix < 0 || !fix_ready[fix] || (driver != 0 && driver != 3) || colour < 1 || colour > 5)
+        return slot;
+    who = driver == 3;
+    alt = first + 6 + 5 * who + colour - 1;
+    if (alt < 0 || alt >= 200)
+        return slot;
+    name = brr_model_name(((void *const *)G_shape_table)[alt]);
+    if (strncmp(name, who ? "HEAD4" : "HEAD1", 5) != 0 || name[5] != '1' + colour || (name[6] && name[6] != '.')) {
+        if (!logged[who][colour]++)
+            brr_log("hair colours: slot %ld is %s, not %s's head for colour %ld: the red one kept", (long)alt, name,
+                    who ? "Georgio" : "Derek", (long)colour);
+        return slot;
+    }
+    if (!logged[who][colour]++)
+        brr_log("hair colours: %s for %s, colour %ld (slot %ld)", name, who ? "Georgio" : "Derek", (long)colour, (long)alt);
+    return alt;
+}

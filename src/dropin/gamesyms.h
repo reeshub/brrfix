@@ -10,6 +10,7 @@
 #define G_camera_update 0x404908  /* Same instructions as RACING.EXE 00015978 */
 #define G_cd_audio_detect 0x409F00  /* Start-up CD music check (WinMain 0x4011D3): tries to play track 2 up to ten times, 100 ms apart... */
 #define G_menu_draw_vehicle_model 0x411714  /* Draws a 3D vehicle on a menu picture: centre x, y (EAX, EDX), distance (EBX), view pitch (ECX),... */
+#define G_file_patches_load 0x41191C  /* Start-up (0x423FF8): opens the patch list named at 0x44B038 (PATCHES.TXT, or -PATCH <file>); if... */
 #define G_file_open 0x411B78  /* Opens a game file for reading after file_patch_lookup: a plain file (handle 0x452638, size to... */
 #define G_file_load_direct 0x4120B8  /* Loads a whole file straight from disk into new memory, bypassing PATCHES.TXT and any open... */
 #define G_text_draw 0x4124A0  /* Draws a text entry: @X position, @C colour ramp, @F font, @M another entry's text; stops at NUL... */
@@ -33,6 +34,8 @@
 #define G_hud_draw_playback_icon 0x4236F0  /* Called by render_view only in game mode 5 (playing back a recording): animates a 40x40 icon at... */
 #define G_track_preview_tick 0x423CCC  /* Screen 0x10, the track preview (track_select's 'preview' button, TRAKSCN mbox 2, text VIE_PRV):... */
 #define G_track_preview_draw 0x423D24  /* Screen 0x10, the track preview (track_select's 'preview' button, TRAKSCN mbox 2, text VIE_PRV):... */
+#define G_teams_load 0x423FEC  /* Loads the teams: 0x420920('TEAMS'), whose keywords are team, head, decals, shape */
+#define G_video_start 0x425DA4  /* Windows remnant of the DOS video start-up (RACING.EXE 0x2ECD4, called at the same point of the... */
 #define G_present_view 0x426360  /* Points the present 0x52D738 at the view buffer 0x44BE68 and calls the DirectDraw present... */
 #define G_sprite_draw 0x426D48  /* Draws sprite n of a .SPR bank at x, y at 1:1 (EAX bank, EDX index, EBX x, ECX y), clipped to the... */
 #define G_menu_hotspot_draw 0x427C7C  /* Draws hotspot n by type: 1 sprite +4 at +6, +8 from the screen's bank 0x44BF34; 2 stext; 3... */
@@ -135,6 +138,7 @@
 #define G_palette_anim_rate 0x44BAE0  /* Colour animation: ticks per step (the level's palanim line, first value; 0 = none) */
 #define G_palette_anim_first 0x44BAE4  /* Colour animation: the first palette entry turned (palanim, second value) */
 #define G_palette_anim_last 0x44BAE8  /* Colour animation: the last palette entry turned (palanim, third value); its colour moves to the... */
+#define G_team_head_shape_base 0x44BB60  /* First shape slot (short) of the drivers' heads loaded by teams_load_tea; a .VHC wheel with flag... */
 #define G_mouse_client_pos 0x44BBE4  /* Last client-area mouse position (lParam: x low word, y high word), mouse_client_message */
 #define G_mouse_x 0x44BBEC  /* The display's mouse x (short) used by the menus (0x4274FC): client x, or screen x in capture... */
 #define G_mouse_y 0x44BBEE  /* The display's mouse y (short) */
@@ -199,6 +203,7 @@
 #define G_land_heights 0x487D50  /* Height map, 256 x 256 bytes (index z cell x 256 + x cell), loaded from the level's MAP.MPH by... */
 #define G_scenery_objects 0x498054  /* Pointer to the level's objects from MAP.DAT (level_load_objects): 39 bytes each, position +0,... */
 #define G_scenery_object_count 0x498572  /* Number (short) of level objects in scenery_objects */
+#define G_shape_table 0x498590  /* Engine handles of every loaded 3D shape (4 bytes per slot), filled by shape_load's callers;... */
 #define G_game_type 0x49C5C0  /* Kind of game (short): 0x1E single race, 0x1F tournament, 0x20 split screen (0x21 while player 2... */
 #define G_menu_hotspots 0x4B03B0  /* Menu hotspots, 0x24 bytes each: +2 type (5 mouse area, 6 key, ...), +4 key-table index (type 6),... */
 #define G_anims 0x4B11C4  /* Animation records (0x31 bytes each, room for 10) from 'anim' lines in screen and level scripts:... */

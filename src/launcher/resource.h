@@ -130,7 +130,7 @@
 #define IDC_THREADS      2000
 #define IDC_THREADS_LABEL 2001
 
-/* Data (shown between Renderer and Cut content: launcher.c, tab_pages) */
+/* Data (shown between Renderer and Content: launcher.c, tab_pages) */
 #define IDC_PAGE_DATA    1900
 #define IDC_DATA_NOTE    1901
 #define IDC_DATA_GROUP   1902
@@ -145,9 +145,10 @@
 #define IDC_DATA_AUSTRALIA 1916  /* [data] australia_site */
 #define IDC_DATA_MARS    1917    /* [data] mars_spire */
 #define IDC_DATA_HAWAII  1918    /* [data] hawaii_palms */
+#define IDC_DATA_HAIR    1919    /* [data] hair_colours (the director, 2026-12-11) */
 
-/* Cut content (the Data tab's group until 2026-12-10, the director: "maybe move "Cut Content" to
- * its own tab"; launcher.c, tab_pages) */
+/* Content, with the Cut content group (the Data tab's group until 2026-12-10, the director: "maybe
+ * move "Cut Content" to its own tab"; named Content since 2026-12-11; launcher.c, tab_pages) */
 #define IDC_PAGE_CUT     2200
 #define IDC_DATA_CUT_GROUP 2201
 #define IDC_DATA_CUT_NOTE  2202

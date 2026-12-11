@@ -196,20 +196,21 @@ BEGIN
     /* Data (both experiences, Windows 95, 98 and ME too; the Modern experience's own rows hidden
      * with the 1996 one, and the rest moved up: launcher.c, layout_data) */
     LTEXT           "Fixes to the game files. Original files are backed up and will be reinstated if these options are disabled.", IDC_DATA_NOTE, 14, 26, 296, 16
-    GROUPBOX        "Every track", IDC_DATA_GROUP, 12, 46, 300, 72
+    GROUPBOX        "Every track", IDC_DATA_GROUP, 12, 46, 300, 86
     AUTOCHECKBOX    "Patch &broken 3D models that can cause crashes (bugfix)", IDC_DATA_MODELS, 18, 66, 288, 10, WS_TABSTOP
     AUTOCHECKBOX    "Close track &gaps", IDC_DATA_GAPS, 18, 80, 288, 10, WS_TABSTOP
     AUTOCHECKBOX    "Fix track &collision data", IDC_DATA_COLLISION, 18, 94, 288, 10, WS_TABSTOP
     AUTOCHECKBOX    "Fix &trackside camera positions", IDC_DATA_CAMERAS, 18, 108, 288, 10, WS_TABSTOP
-    GROUPBOX        "Track-specific", IDC_DATA_LEVELS, 12, 122, 300, 100
-    AUTOCHECKBOX    "Reinstate &Japan's missing hay bales", IDC_DATA_BALES, 18, 134, 288, 10, WS_TABSTOP
-    AUTOCHECKBOX    "&Less offensive sky colour for Italy, Scotland, Australia, and Russia", IDC_DATA_SKIES, 18, 148, 288, 10, WS_TABSTOP
-    AUTOCHECKBOX    "G&ermany: centre the start line, hang the last banner under its bridge", IDC_DATA_GERMANY, 18, 162, 288, 10, WS_TABSTOP
-    AUTOCHECKBOX    "&Australia: tidy the construction site's crash barriers", IDC_DATA_AUSTRALIA, 18, 176, 288, 10, WS_TABSTOP
-    AUTOCHECKBOX    "&Mars: make the spire's warning lights flash (as the US release did)", IDC_DATA_MARS, 18, 190, 288, 10, WS_TABSTOP
-    AUTOCHECKBOX    "&Hawaii: grass under the palm trees, not grey squares", IDC_DATA_HAWAII, 18, 204, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Reinstate character ha&ir colour (bugfix)", IDC_DATA_HAIR, 18, 122, 288, 10, WS_TABSTOP
+    GROUPBOX        "Track-specific", IDC_DATA_LEVELS, 12, 136, 300, 100
+    AUTOCHECKBOX    "Reinstate &Japan's missing hay bales", IDC_DATA_BALES, 18, 148, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Less offensive sky colour for Italy, Scotland, Australia, and Russia", IDC_DATA_SKIES, 18, 162, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "G&ermany: centre the start line, hang the last banner under its bridge", IDC_DATA_GERMANY, 18, 176, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Australia: tidy the construction site's crash barriers", IDC_DATA_AUSTRALIA, 18, 190, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Mars: make the spire's warning lights flash (as the US release did)", IDC_DATA_MARS, 18, 204, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Hawaii: grass under the palm trees, not grey squares", IDC_DATA_HAWAII, 18, 218, 288, 10, WS_TABSTOP
 
-    /* Cut content (both experiences, Windows 95, 98 and ME too; launcher.c, layout_cut) */
+    /* Content: Cut content (both experiences, Windows 95, 98 and ME too; launcher.c, layout_cut) */
     GROUPBOX        "Cut content", IDC_DATA_CUT_GROUP, 12, 24, 300, 70
     LTEXT           "Tracks found in the game files but cut from release. Accessible via extra ""England"" and ""USA"" entries on the globe screen when enabled.", IDC_DATA_CUT_NOTE, 18, 36, 288, 16
     AUTOCHECKBOX    "&Developer's square (Test 1): the developers' test track", IDC_DATA_TEST1, 18, 56, 288, 10, WS_TABSTOP

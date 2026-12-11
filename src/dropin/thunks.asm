@@ -146,6 +146,8 @@
         public  _brr_hook_proj_scale, _brr_hook_landscape_width
         public  _brr_backface, _brr_clip_t_x, _brr_clip_t_y, _brr_cull_margin, _brr_shading_restore
         public  _brr_light_texture_vertex
+        public  _brr_hook_head_race, _brr_hook_head_preview, _brr_hook_head_jeep
+        extrn   _brr_head_slot:near
         public  _brr_project_x, _brr_project_y, _brr_hook_shading_threshold, _brr_hook_lod
         public  _brr_hook_fit_depth, _brr_hook_model_link
         public  _brr_hook_split_resize, _brr_hook_split_divider
@@ -723,6 +725,62 @@ sr_set:
         push    eax
         mov     eax, G_engine_set_shading
         call    eax
+        ret
+
+; Sites head_slot_race, head_slot_preview and head_slot_jeep ([data] hair_colours): a driver's
+; head's shape slot from brr_head_slot (datafix.c; first slot, driver, colour), where the game
+; took the first slot + the driver. cdecl: EAX, ECX and EDX are the C function's.
+;
+; vehicle_part_model 0x404D5F (MOV EDX,[EDX+2Ch]; MOV EAX,[EAX+18h]; SAR EDX,16; ADD EAX,EDX):
+; EAX the part, EDX the vehicle (+28h its colour, +2Eh its driver) -> EAX the slot. The game's
+; EDX (the driver) isn't read after.
+_brr_hook_head_race:
+        push    ecx
+        movzx   ecx, byte ptr [edx + 28h]
+        push    ecx
+        movsx   ecx, word ptr [edx + 2Eh]
+        push    ecx
+        push    dword ptr [eax + 18h]
+        call    _brr_head_slot
+        add     esp, 12
+        pop     ecx
+        ret
+
+; vehicle_part_model_preview 0x404CED (ADD EBX,[EAX+18h]; MOV ECX,[EBX*4+shape_table]): EAX the
+; part, EBX the character, EDX the colour (unless the part takes a colour too, flag 80h, which
+; added its first slot to EDX) -> ECX the model, EBX the first slot + the character, as the game
+; leaves them.
+_brr_hook_head_preview:
+        push    eax
+        push    edx
+        test    byte ptr [eax + 36h], 80h
+        jz      hp_colour
+        xor     edx, edx
+hp_colour:
+        push    edx
+        push    ebx
+        push    dword ptr [eax + 18h]
+        call    _brr_head_slot
+        add     esp, 12
+        mov     ecx, dword ptr [eax*4 + G_shape_table]
+        pop     edx
+        pop     eax
+        add     ebx, dword ptr [eax + 18h]
+        ret
+
+; menu_jeep_setup 0x41113C (MOV EAX,[44BB5Eh]; SAR EAX,16; ADD EAX,EDX: team_head_shape_base +
+; the character): ECX the colour, EDX the character -> EAX the slot.
+_brr_hook_head_jeep:
+        push    ecx
+        push    edx
+        push    ecx
+        push    edx
+        movsx   eax, word ptr ds:[G_team_head_shape_base]
+        push    eax
+        call    _brr_head_slot
+        add     esp, 12
+        pop     edx
+        pop     ecx
         ret
 
 ; Site light_texture_vertex (poly_light_smooth_texture 0x446F2F: AND EAX,0xFF; MOV word ptr

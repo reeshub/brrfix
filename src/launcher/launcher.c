@@ -216,9 +216,10 @@ static void enable(HWND dialog, int id, int on) { EnableWindow(GetDlgItem(dialog
  * resource.h numbers each tab's controls in its own hundred (tab_pages, in the tabs' order).
  * Every tab is there with either experience; Updates is always the last tab (the director,
  * 2026-11-25), with a "*" when a newer version is out. Cut content has had a tab of its own since
- * 2026-12-10 (the director: "maybe move "Cut Content" to its own tab"), the tabs' padding narrowed
- * so that ten fit across (add_tabs). */
-static const char *const tab_names[] = {"General", "Display", "Renderer", "Data", "Cut content", "Audio",
+ * 2026-12-10 (the director: "maybe move "Cut Content" to its own tab"), named Content since
+ * 2026-12-11 (the director: "We could perhaps use this for other things in future"); the tabs'
+ * padding is narrowed only as much as ten need to fit across (add_tabs). */
+static const char *const tab_names[] = {"General", "Display", "Renderer", "Data", "Content", "Audio",
                                         "Input", "Menus", "Advanced", "Updates"};
 static const int tab_pages[] = {IDC_PAGE_GENERAL, IDC_PAGE_DISPLAY, IDC_PAGE_RENDERER, IDC_PAGE_DATA, IDC_PAGE_CUT,
                                 IDC_PAGE_AUDIO, IDC_PAGE_PAD, IDC_PAGE_MENUS, IDC_PAGE_ADVANCED, IDC_PAGE_UPDATES};
@@ -288,17 +289,33 @@ static void add_tabs(HWND dialog)
     TCITEMA item;
     int i;
     if (!SendMessageA(tabs, TCM_GETITEMCOUNT, 0, 0)) {
-        /* each tab's text 2 dialog units from its sides (Windows' own: 6 pixels at 96 dpi), so ten
-         * fit across; comctl32 4.70 onwards (Windows 95's first has none: its tabs scroll) */
-        RECT pad = {0, 0, 2, 2};
+        /* each tab's text Windows' own 6 pixels (4 dialog units) from its sides, less only what
+         * all ten need to fit across (the director, 2026-12-11: the tabs not "squashed up"): a
+         * pixel less a side makes each tab 2 narrower. The control lays its tabs out with a new
+         * padding only as they're inserted, so they're measured, then put in again. comctl32
+         * 4.70 onwards (Windows 95's first has neither message: its tabs scroll) */
+        RECT pad = {0, 0, 4, 2}, last, inside;
+        int round;
         MapDialogRect(dialog, &pad);
-        SendMessageA(tabs, TCM_SETPADDING, 0, MAKELPARAM(pad.right, pad.bottom));
-        for (i = 0; i < TAB_COUNT; i++) {
-            memset(&item, 0, sizeof item);
-            item.mask = TCIF_TEXT | TCIF_PARAM;
-            item.pszText = (LPSTR)tab_names[i];
-            item.lParam = i;
-            SendMessageA(tabs, TCM_INSERTITEMA, (WPARAM)i, (LPARAM)&item);
+        GetWindowRect(tabs, &inside);  /* no border: its width is its inside's */
+        inside.right -= inside.left;
+        for (round = 0; round < 2; round++) {
+            SendMessageA(tabs, TCM_DELETEALLITEMS, 0, 0);
+            SendMessageA(tabs, TCM_SETPADDING, 0, MAKELPARAM(pad.right, pad.bottom));
+            for (i = 0; i < TAB_COUNT; i++) {
+                memset(&item, 0, sizeof item);
+                item.mask = TCIF_TEXT | TCIF_PARAM;
+                item.pszText = (LPSTR)tab_names[i];
+                item.lParam = i;
+                SendMessageA(tabs, TCM_INSERTITEMA, (WPARAM)i, (LPARAM)&item);
+            }
+            if (round || !SendMessageA(tabs, TCM_GETITEMRECT, (WPARAM)(TAB_COUNT - 1), (LPARAM)&last)
+                || last.right + 4 <= inside.right)
+                break;
+            {
+                int narrower = (last.right + 4 - inside.right + 2 * TAB_COUNT - 1) / (2 * TAB_COUNT);
+                pad.right = pad.right - narrower > 2 ? pad.right - narrower : 2;
+            }
         }
     }
     SendMessageA(tabs, TCM_SETCURSEL, (WPARAM)current_page, 0);
@@ -410,6 +427,7 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_DATA_AUSTRALIA:
     case IDC_DATA_MARS:
     case IDC_DATA_HAWAII:
+    case IDC_DATA_HAIR:
     case IDC_DATA_CAMERAS:
     case IDC_DATA_JOIN:
     case IDC_RESULTS_SCALE:
@@ -667,6 +685,7 @@ static void layout_data(HWND dialog)
     grid_check(&g, IDC_DATA_GAPS, 1);
     grid_check(&g, IDC_DATA_COLLISION, 1);
     grid_check(&g, IDC_DATA_CAMERAS, 1);
+    grid_check(&g, IDC_DATA_HAIR, 1);
     y = grid_end(&g, IDC_DATA_GROUP);
     grid_start(&g, dialog, y);
     grid_check(&g, IDC_DATA_BALES, 1);
@@ -678,7 +697,7 @@ static void layout_data(HWND dialog)
     grid_end(&g, IDC_DATA_LEVELS);
 }
 
-/* The Cut content tab (the Data tab's last group until 2026-12-10): its note, then the courses */
+/* The Content tab (Cut content: the Data tab's last group until 2026-12-10): its note, then the courses */
 static void layout_cut(HWND dialog)
 {
     struct grid g;
@@ -1141,6 +1160,8 @@ static const struct { int id; const char *text; } tips[] = {
                          "hedges and more) made solid all over, as they look."},
     {IDC_DATA_CAMERAS, "Trackside camera points the tracks put inside hills or right on the ground, raised just clear "
                        "of it, so the trackside view shows the race. The races themselves don't change."},
+    {IDC_DATA_HAIR, "Derek's hair and Georgio's hat in the player's colour in races, as the driver screen shows "
+                    "them, instead of always red."},
     {IDC_DATA_JOIN, "Crash barriers, city blocks and the water tracks' platforms, which the tracks "
                     "place a little further apart than they are long, drawn longer towards each other, so no "
                     "sky shows between them. Only what's drawn changes: nothing is copied, and the races don't change."},

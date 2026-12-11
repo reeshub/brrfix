@@ -67,6 +67,7 @@ struct brr_config {
     int data_mars_spire;     /* [data] mars_spire: MOON1's spire animated (its warning lights flash) */
     int data_hawaii_palms;   /* [data] hawaii_palms: CHOPPER3's palms without their grey bases (patch.c, content) */
     int data_cameras;        /* [data] cameras: level scripts with trackside cameras raised out of the ground */
+    int data_hair_colours;   /* [data] hair_colours: Derek's hair and Georgio's hat in the driver's colour in races */
     int data_cut_test1;      /* [data] cut_test1: the cut course TEST1 ("Developer's square") on the globe */
     int data_cut_city3;      /* [data] cut_city3: the cut course CITY3 (an unfinished city) on the globe */
     int data_cut_raceable;   /* [data] cut_raceable: the cut courses raceable (checkpoints, laps) */
@@ -273,6 +274,10 @@ void brr_hook_add_cell(void);              /* thunks.asm: site fog_cell */
 void brr_hook_fade_detail(void);           /* thunks.asm: sites fade_* */
 const char *brr_data_sample_path(const char *path);  /* a sample's path, its level folder sent elsewhere (site sample_folder) */
 extern int brr_data_courses_added;     /* courses the Data tab's cut content adds (site demo_courses) */
+int __cdecl brr_head_slot(int32_t first, int32_t driver, int32_t colour);  /* hair_colours (sites head_slot_*) */
+void brr_hook_head_race(void);         /* thunks.asm: site head_slot_race */
+void brr_hook_head_preview(void);      /* thunks.asm: site head_slot_preview */
+void brr_hook_head_jeep(void);         /* thunks.asm: site head_slot_jeep */
 
 /* features.c: whether a patch group (FIX_<name>, fixes.h) is on: 1, 0, or -1 for no rule */
 int brr_fix_on(int fix);

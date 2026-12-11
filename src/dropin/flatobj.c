@@ -55,6 +55,7 @@ static const uint8_t signature[96] = {
 
 static const uint8_t *models[MAX_MODELS];  /* the flat objects loaded (the cache's addresses) */
 static uint32_t added[MAX_MODELS], adds;   /* when each was kept, to reuse the oldest */
+static char table_level[9];                /* the course they're of (level_name, up to its '.') */
 static const uint8_t *pending;             /* recognised, its link to come */
 static const char *pending_name;           /* its file (NULL: a billboard not in the list) */
 static int pending_billboard, model_count;
@@ -99,11 +100,14 @@ void brr_flat_loaded(const uint8_t *data, const char *listed)
 
 /* Just after model_link (thunks.asm, brr_hook_model_link): the model kept as a flat object. Any
  * other model at an address a flat object had (a new level's cache) is forgotten. A course loads
- * at most 17 flat objects, but its cache rarely puts them where the last course's were, so the
- * slots of courses played before fill up (seven or eight courses: a tournament, or the attract
- * mode's demos; the director, 2026-12-10: England's billboard bases "still" had the gradient):
- * when every slot is taken, the one taken longest ago is reused. Those entries are stale, as the
- * course just loaded holds the newest (each slot's `added` stamp). */
+ * at most 17 flat objects, but its cache rarely puts them where the last course's were, so until
+ * 2026-12-10 the slots of courses played before filled up (seven or eight courses: a tournament,
+ * or the attract mode's demos; the director: England's billboard bases "still" had the gradient,
+ * "towards the end of a long tournament"). The table now holds one course's: the first flat
+ * object loaded for another course (level_name 0x44AF5A, which the game sets before it loads a
+ * level) empties it (the director, 2026-12-11: "There's no need to maintain lists like this
+ * outside of the specific race that it applies to"). Were it ever full, the slot taken longest ago
+ * is reused (each slot's `added` stamp). */
 void __cdecl brr_flat_linked(uint8_t *data)
 {
     int i = known(data);
@@ -115,6 +119,21 @@ void __cdecl brr_flat_linked(uint8_t *data)
         return;
     }
     pending = NULL;
+    {
+        const char *level = (const char *)G_level_name;
+        char now[sizeof table_level];
+        int k;
+        for (k = 0; k < (int)sizeof now - 1 && level[k] && level[k] != '.'; k++)
+            now[k] = level[k];
+        now[k] = 0;
+        if (strcmp(now, table_level) != 0) {
+            memset(models, 0, sizeof models);
+            memset(added, 0, sizeof added);
+            model_count = 0;
+            i = -1;
+            strcpy(table_level, now);
+        }
+    }
     if (i < 0) {
         int j;
         for (i = 0; i < MAX_MODELS && models[i]; i++)

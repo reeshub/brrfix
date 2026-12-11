@@ -112,6 +112,10 @@ static int rule(int fix, int *known)
     /* both renderers (and Windows 95, 98 and ME): broken 3D models that can crash the game, corrected
      * as they load ([data] model_fixes, the Data tab, on by default) */
     case FIX_content: return cfg.data_model_fixes;
+    /* Derek's hair and Georgio's hat in the driver's colour ([data] hair_colours, the Data tab:
+     * datafix.c's copies of the heads, then sites head_slot_* pick them; brr_head_slot checks the
+     * copies are in use and loaded) */
+    case FIX_head_colours: return cfg.data_hair_colours && brr_renderer_active;
     /* Hawaii's palms' grey bases ([data] hawaii_palms, the Data tab): CITY1's and CITY2's palms are
      * the same files, so only while CHOPPER3's are loading (content patches only, no sites) */
     case FIX_hawaii_palms: return cfg.data_hawaii_palms && brr_renderer_active && level_is("CHOPPER3");

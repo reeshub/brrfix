@@ -516,7 +516,7 @@ scenery, and the vehicles, keep smooth lighting.
 
 Fixes to the game's own files: slips in the tracks and models as they
 shipped, which the 1996 game kept. The broken 3D models, Japan's hay bales and
-the cut content (on its own tab) work with either experience (and on Windows
+the cut content (on the Content tab) work with either experience (and on Windows
 95, 98 and ME); the other fixes are the Modern experience's, and their rows are
 there only with it. Every fix is on to begin with, apart from the less
 offensive sky colour; the cut content is off.
@@ -586,6 +586,16 @@ ground, which cut into the bottom of the view (England's road-level shots, two
 of Wet & Wild's). In the copies they're raised just clear of the ground; the
 low shots stay low. Only what that view shows changes.
 
+**Reinstate character hair colour (bugfix)** (Modern experience)
+
+On the driver screen, Derek "Rabid Dog" Simpkins's hair and Georgio
+Macchio's hat take the colour you pick, but in races they were always red:
+the game's race files only had the red versions, very visible on China's
+boats. Ticked, the race versions are copied in the other five colours, as the
+driver screen's own versions differ, and each driver's head matches the
+vehicle's colour, in races and on the vehicle and logo screens. Made from your
+own game's files, like the fixes above.
+
 ### Track-specific
 
 **Reinstate Japan's missing hay bales**
@@ -639,7 +649,9 @@ square at their feet for the pavement, which showed on Hawaii's grass.
 Ticked, Hawaii's palms are drawn without it (as they load: nothing is
 copied); the city tracks keep theirs.
 
-## Cut content
+## Content
+
+### Cut content
 
 Two tracks are in every copy of the game, complete, but no menu reaches
 them. Ticked, each is added to the globe for single races (after the Moon),
