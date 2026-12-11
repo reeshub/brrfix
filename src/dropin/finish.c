@@ -1,5 +1,5 @@
-/* Finished computer trucks that move when hit ([fixes] finished_trucks; the director,
- * 2026-12-11: "if you hit one after passing the finish line, it doesn't move").
+/* Finished computer trucks that move when hit ([fixes] finished_trucks, the Modern experience
+ * only; the director, 2026-12-11: "if you hit one after passing the finish line, it doesn't move").
  *
  * In a single race or tournament the computer trucks follow the developers' recorded laps
  * (tape_drive_vehicle) and never run the physics: only a truck running vehicle_physics tests
@@ -82,10 +82,6 @@ static void release(uint8_t *v, int i, const uint8_t *by)
 void __cdecl brr_finished_tick(uint8_t *v)
 {
     int i = slot_of(v);
-    /* tests: as if every computer truck had finished (RIG1: the truck behind a parked player's
-     * drives into it at tick 414) */
-    if (cfg.debug_finished_from_tick > 0 && i >= 0 && *GAME_TICK_COUNT >= cfg.debug_finished_from_tick)
-        v[V_FINISHED] = 0xFF;
     if (i < 0 || !is_released(v) || !single_player()) {
         if (i >= 0)
             released[i] = 0;

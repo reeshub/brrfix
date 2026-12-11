@@ -3876,7 +3876,7 @@
      "call": "brr_hook_finished_tick"
     }
    ],
-   "patch": "[fixes] finished_trucks (both renderers): finished computer trucks move when hit (the director, 2026-12-11). race_tick, state 0's trucks: CALL vehicle_tick_mode0 (EAX the vehicle) -> CALL brr_hook_finished_tick (thunks.asm): brr_finished_tick (finish.c) runs a released finished truck as vehicle_tick_driving does (vehicle_physics on even ticks, vehicle_effects), its tape still driven underneath with the record put back, so the time map is the race's; any other truck goes to vehicle_tick_mode0 as before"
+   "patch": "[fixes] finished_trucks, the Modern renderer: finished computer trucks move when hit (the director, 2026-12-11). race_tick, state 0's trucks: CALL vehicle_tick_mode0 (EAX the vehicle) -> CALL brr_hook_finished_tick (thunks.asm): brr_finished_tick (finish.c) runs a released finished truck as vehicle_tick_driving does (vehicle_physics on even ticks, vehicle_effects), its tape still driven underneath with the record put back, so the time map is the race's; any other truck goes to vehicle_tick_mode0 as before"
   },
   {
    "name": "finished_hit",

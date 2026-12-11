@@ -154,7 +154,6 @@ struct brr_config {
     int debug_threads_check;        /* tests: each picture composed again on one thread and compared (render.c) */
     int debug_shot_every, debug_shot_count;  /* tests: a series of pictures (and sky models), every N race ticks */
     int debug_demo_ticks;           /* tests: the attract demo's race lasts this many ticks (0: the game's 2,101) */
-    int debug_finished_from_tick;   /* tests: from this tick, every computer truck counts as finished (finish.c) */
     int debug_shade_no_corners;     /* tests: smooth shading without the corners' fractions */
     int debug_patch_dump;           /* tests: BRRFIX-PATCHES.TXT, every site's bytes after patching (patch-matrix) */
     int debug_close_ups;            /* tests: with object_detail, the drivers' heads' close-up versions at any distance too */

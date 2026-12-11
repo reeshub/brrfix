@@ -447,6 +447,8 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_INTERP_CURVE:
     case IDC_PLAYER1_TKL:
     case IDC_PLAYER2_TKL:
+    case IDC_GAMEPLAY_GROUP:
+    case IDC_FINISHED_TRUCKS:
         return !fresh;
     }
     return 0;
