@@ -423,6 +423,23 @@ the shadows where they were, so white stays white and nothing is lost. The
 menus and the race dashboard keep their own colours. Untick it for the game's
 own colours.
 
+**Finished competitors move when hit** (on by default; single races and tournaments)
+
+The computer trucks don't drive: they follow laps the developers recorded,
+which end soon after the finish line, and they never run the game's physics,
+so a collision only ever moved your truck. Once one had finished it stood
+where its recording ended, as still as a wall, however hard you hit it. Your
+own truck, braking to a stop after the line, bounces off them as usual.
+Ticked, the first time your truck hits a computer truck that has finished
+(the game marks each one as it completes its last lap), that truck is handed
+to the physics, as yours is: both trucks bounce apart as two players' trucks do
+in split screen, it can take damage, and it brakes to a stop, steering
+nowhere. A truck it's pushed into that has also finished moves too, and a
+truck still racing drives on along its recording, pushing it aside. Before
+they finish, the computer trucks behave as in 1996. A recording of the race
+(the results screen's Save) shows the pushed truck where its own recording
+left it.
+
 ### Engine fixes
 
 The 1996 3D engine's own faults, which show more at today's resolutions and
@@ -695,25 +712,6 @@ more than most of its recordings last; the one that never leaves the start is
 taken out). Unfinished city is raced alone, from the front of the grid, as its
 recorded opponents drove another track, and its START banner is lifted over
 the road as on the other city tracks.
-
-### Gameplay (Modern experience)
-
-**Finished competitors move when hit** (single races and tournaments)
-
-The computer trucks don't drive: they follow laps the developers recorded,
-which end soon after the finish line, and they never run the game's physics,
-so a collision only ever moved your truck. Once one had finished it stood
-where its recording ended, as still as a wall, however hard you hit it. Your
-own truck, braking to a stop after the line, bounces off them as usual.
-Ticked, the first time your truck hits a computer truck that has finished
-(the game marks each one as it completes its last lap), that truck is handed
-to the physics, as yours is: both trucks bounce apart as two players' trucks do
-in split screen, it can take damage, and it brakes to a stop, steering
-nowhere. A truck it's pushed into that has also finished moves too, and a
-truck still racing drives on along its recording, pushing it aside. Before
-they finish, the computer trucks behave as in 1996. A recording of the race
-(the results screen's Save) shows the pushed truck where its own recording
-left it. The 1996 experience doesn't show it, and races as in 1996.
 
 ## Audio
 

@@ -69,6 +69,7 @@
 #define IDC_GROUND_SHADOWS 1335
 #define IDC_CONTRAST     1336  /* "Increase colour depth" (the Display tab's Enhanced contrast until 2026-12-01) */
 #define IDC_FLAT_OBJECTS 1337  /* "Flat object face lighting" ([display] flat_objects; "Plain billboard bases" until 2026-12-01, "Billboard face lighting" until 2026-12-02) */
+#define IDC_FINISHED_TRUCKS 1338  /* "Finished competitors move when hit" ([fixes] finished_trucks; the Content tab's Gameplay group for a day) */
 
 /* Audio */
 #define IDC_PAGE_AUDIO   1400
@@ -155,8 +156,6 @@
 #define IDC_DATA_TEST1   2203
 #define IDC_DATA_CITY3   2204
 #define IDC_DATA_RACEABLE 2205
-#define IDC_GAMEPLAY_GROUP  2206
-#define IDC_FINISHED_TRUCKS 2207
 
 /* the Advanced tab's Frames group (the Modern renderer's): ids 1800-1849, which launcher.c's
  * page_of puts on the Advanced page */

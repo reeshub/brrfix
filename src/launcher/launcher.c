@@ -258,15 +258,42 @@ static void hide_for_good(HWND dialog, int id)
 
 static int hidden_by_choice(HWND dialog, int id);
 
+/* Accessibility tools learn which controls are showing from the events ShowWindow sends
+ * (EVENT_OBJECT_SHOW and _HIDE), and with redrawing off the dialog isn't visible, so none were sent:
+ * Proton's gamepad navigation (Xalia) kept the first page it saw, moving between the General tab's
+ * two buttons on every tab and never reaching the other tabs' controls (the director, 2026-12-11).
+ * show_page sends them itself once redrawing is back on. NotifyWinEvent is Windows 98's and NT's,
+ * so it's looked up (Windows 95 has none, nor anything listening). */
+#ifndef EVENT_OBJECT_SHOW
+#define EVENT_OBJECT_SHOW 0x8002
+#define EVENT_OBJECT_HIDE 0x8003
+#endif
+typedef void (WINAPI *notify_win_event_fn)(DWORD, HWND, LONG, LONG);
+
+static void notify_shown(HWND control, int shown)
+{
+    static notify_win_event_fn notify;
+    static int looked;
+    if (!looked) {
+        looked = 1;
+        notify = (notify_win_event_fn)GetProcAddress(GetModuleHandleA("USER32.DLL"), "NotifyWinEvent");
+    }
+    if (notify)
+        notify(shown ? EVENT_OBJECT_SHOW : EVENT_OBJECT_HIDE, control, 0 /* OBJID_WINDOW */, 0 /* CHILDID_SELF */);
+}
+
 static void show_page(HWND dialog, int page)
 {
-    HWND child;
+    HWND child, changed[512];
+    char shown[512];
+    int count = 0, n;
     /* not before the window first appears: turning redrawing back on would show it early */
     int visible = IsWindowVisible(dialog);
     if (visible)
         SendMessageA(dialog, WM_SETREDRAW, FALSE, 0);
     for (child = GetWindow(dialog, GW_CHILD); child; child = GetWindow(child, GW_HWNDNEXT)) {
         int id = GetDlgCtrlID(child), i, show = page_of(id) == page;
+        int was = (GetWindowLongA(child, GWL_STYLE) & WS_VISIBLE) != 0;
         if (page_of(id) < 0)
             continue;
         for (i = 0; i < never_shown_count; i++)
@@ -275,10 +302,16 @@ static void show_page(HWND dialog, int page)
         if (show && hidden_by_choice(dialog, id))
             show = 0;
         ShowWindow(child, show ? SW_SHOWNA : SW_HIDE);
+        if (was != show && count < (int)(sizeof changed / sizeof changed[0])) {
+            changed[count] = child;
+            shown[count++] = (char)show;
+        }
     }
     if (visible) {
         SendMessageA(dialog, WM_SETREDRAW, TRUE, 0);
         RedrawWindow(dialog, NULL, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_ALLCHILDREN);
+        for (n = 0; n < count; n++)
+            notify_shown(changed[n], shown[n]);
     }
 }
 
@@ -447,7 +480,6 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_INTERP_CURVE:
     case IDC_PLAYER1_TKL:
     case IDC_PLAYER2_TKL:
-    case IDC_GAMEPLAY_GROUP:
     case IDC_FINISHED_TRUCKS:
         return !fresh;
     }
@@ -661,6 +693,7 @@ static void layout_renderer(HWND dialog)
     grid_check(&g, IDC_GROUND_SHADOWS, 0);
     grid_check(&g, IDC_SORT_FOOT, 0);
     grid_check(&g, IDC_CONTRAST, 0);
+    grid_check(&g, IDC_FINISHED_TRUCKS, 0);  /* the director, 2026-12-11 (the Content tab for a day) */
     y = grid_end(&g, IDC_WORLD_GROUP);
     grid_start(&g, dialog, y);
     g.right = RENDERER_RIGHT;
@@ -699,22 +732,17 @@ static void layout_data(HWND dialog)
     grid_end(&g, IDC_DATA_LEVELS);
 }
 
-/* The Content tab (Cut content: the Data tab's last group until 2026-12-10): its note, then the
- * courses; then Gameplay (2026-12-11) */
+/* The Content tab (Cut content: the Data tab's last group until 2026-12-10): its note, then the courses */
 static void layout_cut(HWND dialog)
 {
     struct grid g;
-    int y;
     grid_start(&g, dialog, 24);
     place(dialog, IDC_DATA_CUT_NOTE, 18, g.y, 288, 16);
     g.y += 20;
     grid_check(&g, IDC_DATA_TEST1, 1);
     grid_check(&g, IDC_DATA_CITY3, 1);
     grid_check(&g, IDC_DATA_RACEABLE, 1);
-    y = grid_end(&g, IDC_DATA_CUT_GROUP);
-    grid_start(&g, dialog, y);
-    grid_check(&g, IDC_FINISHED_TRUCKS, 1);
-    grid_end(&g, IDC_GAMEPLAY_GROUP);
+    grid_end(&g, IDC_DATA_CUT_GROUP);
 }
 
 /* The Advanced tab: Game and Clock (launcher.rc places them), the Modern experience's Frames,
