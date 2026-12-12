@@ -1199,8 +1199,8 @@ static const struct { int id; const char *text; } tips[] = {
                        "of it, so the trackside view shows the race. The races themselves don't change."},
     {IDC_DATA_HAIR, "Derek's hair and Georgio's hat in the player's colour in races, as the driver screen shows "
                     "them, instead of always red."},
-    {IDC_DATA_LIGHTS, "The start lights' glow, a solid grey block round the lit lamps that read as a glow at "
-                      "320x200, trimmed to the lights' housing. The lamps stay as they are."},
+    {IDC_DATA_LIGHTS, "The start lights' glow, a solid block round the lit lamps that read as a glow at "
+                      "320x200, taken away: the housing as round unlit lamps. The lamps stay as they are."},
     {IDC_DATA_JOIN, "Crash barriers, city blocks and the water tracks' platforms, which the tracks "
                     "place a little further apart than they are long, drawn longer towards each other, so no "
                     "sky shows between them. Only what's drawn changes: nothing is copied, and the races don't change."},
