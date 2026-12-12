@@ -2595,8 +2595,8 @@
   },
   {
    "name": "australia_site",
-   "label": "Australia: the construction site's barriers tidied",
-   "about": "Australia (CITY1). Beside checkpoint 4's right-hand post (ST_POSTS 348), at the construction site, two crash barriers (BARRIER 321 and 350) lean across themselves by 6 and 9 degrees and 350 also rolls by 6, so they dig up to 10 units into the slope in places, and 350 runs through the post (the director, 2026-12-10: 'a strange mess of polygons under the construction site checkpoint ... the intersection of the barriers and the ground, it all pops into view as the player comes close to it'). Each is stood upright, rolled to the ground's slope along its length and raised so that at most 4 units of its posts are in the ground (the level's other barriers: up to 3); 350 is moved 25 units sideways, clear of the post. Solid as before (class 0), a few units from where they were; the computer trucks' recorded laps never touch them.",
+   "label": "Australia: the construction site's barriers tidied, solid ground under the ramps",
+   "about": "Australia (CITY1). Beside checkpoint 4's right-hand post (ST_POSTS 348), at the construction site, two crash barriers (BARRIER 321 and 350) lean across themselves by 6 and 9 degrees and 350 also rolls by 6, so they dig up to 10 units into the slope in places, and 350 runs through the post (the director, 2026-12-10: 'a strange mess of polygons under the construction site checkpoint ... the intersection of the barriers and the ground, it all pops into view as the player comes close to it'). Each is stood upright, rolled to the ground's slope along its length and raised so that at most 4 units of its posts are in the ground (the level's other barriers: up to 3); 350 is moved 25 units sideways, clear of the post. Solid as before (class 0), a few units from where they were; the computer trucks' recorded laps never touch them. And the three ramps (RAMP 2 and 398, RAMP2 162) stand over hole cells, tile 0xF0, which the ground's writers skip, so the sky showed along their edges where ramp and ground are rounded apart (the director, 2026-12-12: 'Is it possible to implement a better fix for these Australia ramps - ie making the ground under them solid as per other tracks?'). Tile 0xF0 takes the texture of the ground round them in MAP.CHT, as SNOW2's and SNOW3's 0xF0 have one, so the ground is drawn under them within the texture distance. Its colours, all that driving reads, stay; under the buildings it is hidden.",
    "files": [
     {
      "archive": "CITY1.LEV",
@@ -2612,6 +2612,15 @@
       "object 350 z 69871>69890",
       "object 350 pitch -1664>0",
       "object 350 roll 1152>1368"
+     ]
+    },
+    {
+     "archive": "CITY1.LEV",
+     "file": "MAP.CHT",
+     "size": 768,
+     "sha256": "646436c1a1daa5bba6728343b7b3e3059f9d36e274fd8452827668df4f298939",
+     "edits": [
+      "bytes 2F0 FF>B3"
      ]
     }
    ]

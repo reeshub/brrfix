@@ -659,13 +659,17 @@ top half inside the bridge's deck, so the deck hid it: it's lowered to hang
 under the bridge, as every other checkpoint's banner hangs between its posts.
 Both are decoration: the helicopters fly through as before.
 
-**Australia: tidy the construction site's crash barriers** (Modern experience)
+**Australia: tidy the construction site, solid ground under the ramps** (Modern experience)
 
 Beside checkpoint 4, at the construction site, two crash barriers on the
 right leant sideways into the slope and through the banner's post, and the
 ground cut through them. They now stand upright, following the slope along
 their length, and the second is moved a little clear of the post. They're as
 solid as before, a few units from where they were.
+
+The track also left holes in the ground under its three ramps, so daylight
+showed along their edges. The holes now have the ground's texture, so the
+ground is solid under the ramps close up. Driving is unchanged.
 
 **Mars: make the spire's warning lights flash** (Modern experience)
 

@@ -208,7 +208,7 @@ BEGIN
     AUTOCHECKBOX    "Reinstate &Japan's missing hay bales", IDC_DATA_BALES, 18, 148, 288, 10, WS_TABSTOP
     AUTOCHECKBOX    "&Less offensive sky colour for Italy, Scotland, Australia, and Russia", IDC_DATA_SKIES, 18, 162, 288, 10, WS_TABSTOP
     AUTOCHECKBOX    "G&ermany: centre the start line, hang the last banner under its bridge", IDC_DATA_GERMANY, 18, 176, 288, 10, WS_TABSTOP
-    AUTOCHECKBOX    "&Australia: tidy the construction site's crash barriers", IDC_DATA_AUSTRALIA, 18, 190, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Australia: tidy the construction site, solid ground under the ramps", IDC_DATA_AUSTRALIA, 18, 190, 288, 10, WS_TABSTOP
     AUTOCHECKBOX    "&Mars: make the spire's warning lights flash (as the US release did)", IDC_DATA_MARS, 18, 204, 288, 10, WS_TABSTOP
     AUTOCHECKBOX    "&Hawaii: grass under the palm trees, not grey squares", IDC_DATA_HAWAII, 18, 218, 288, 10, WS_TABSTOP
 
