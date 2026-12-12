@@ -613,6 +613,18 @@ driver screen's own versions differ, and each driver's head matches the
 vehicle's colour, in races and on the vehicle and logo screens. Made from your
 own game's files, like the fixes above.
 
+**Tidy the start lights' glow** (Modern experience)
+
+The start lights on 14 tracks (all but the off-road and space tracks, whose
+lights are different) show a glow round the lit lamps. It's painted into the
+lights' picture as a solid grey-brown block, squared off past the lights'
+rounded housing: at the game's 320x200 the lights were a few pixels across
+and the block read as a glow, but today it shows as a grey box. Nothing in
+the game was meant to make it see-through. Ticked, the part of the block
+outside the housing is see-through, as it is around unlit lamps; the lamps,
+their coloured rims and the glow inside the housing stay. Made from your own
+game's files, like the fixes above.
+
 ### Track-specific
 
 **Reinstate Japan's missing hay bales**

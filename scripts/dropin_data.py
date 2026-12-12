@@ -39,6 +39,7 @@ Writes into work/build/dropin/:
 """
 
 import hashlib
+import json
 import struct
 
 OBJECT = 22
@@ -261,25 +262,32 @@ def render(doc):
               "/* the edits, each file's in the order they're made: offset (or DATA_ADD: at the end), length,",
               " * bytes removed, old bytes (NULL: an insertion, unchecked), new bytes */",
               "static const struct data_edit DATA_EDITS[] = {"]
-    rows, count = [], 0
+    rows, count, shared = [], 0, {}
     for fix_index, fix in enumerate(doc["fixes"]):
         for entry in fix["files"]:
-            first = count
-            for offset, old, new, removed in ordered([parse(edit) for edit in entry["edits"]]):
-                if offset is None:
-                    lines.append(f'    {{DATA_ADD, {len(new)}u, 0u, NULL, (const uint8_t *)"{c_bytes(new)}"}},')
-                elif not old:
-                    lines.append(f'    {{{offset}u, {len(new)}u, {removed}u, NULL, (const uint8_t *)"{c_bytes(new)}"}},')
-                else:
-                    offset, old, new = trimmed(offset, old, new)
-                    lines.append(f'    {{{offset}u, {len(new)}u, {len(new)}u, (const uint8_t *)"{c_bytes(old)}", '
-                                 f'(const uint8_t *)"{c_bytes(new)}"}},')
-                count += 1
+            # files with the same edits (the start lights' 14 texture pages) share one copy of them
+            key = json.dumps(entry["edits"], sort_keys=True)
+            if key in shared:
+                first, n = shared[key]
+            else:
+                first = count
+                for offset, old, new, removed in ordered([parse(edit) for edit in entry["edits"]]):
+                    if offset is None:
+                        lines.append(f'    {{DATA_ADD, {len(new)}u, 0u, NULL, (const uint8_t *)"{c_bytes(new)}"}},')
+                    elif not old:
+                        lines.append(f'    {{{offset}u, {len(new)}u, {removed}u, NULL, (const uint8_t *)"{c_bytes(new)}"}},')
+                    else:
+                        offset, old, new = trimmed(offset, old, new)
+                        lines.append(f'    {{{offset}u, {len(new)}u, {len(new)}u, (const uint8_t *)"{c_bytes(old)}", '
+                                     f'(const uint8_t *)"{c_bytes(new)}"}},')
+                    count += 1
+                n = count - first
+                shared[key] = (first, n)
             from_archive, from_name = source(entry["archive"], entry)
             made_from = (f'"{from_archive}", "{from_name}"' if (from_archive, from_name) !=
                          (entry["archive"].upper(), entry["file"].upper()) else "NULL, NULL")
             rows.append(f'    {{{fix_index}, "{entry["archive"].upper()}", "{entry["file"].upper()}", {made_from}, '
-                        f'{entry["size"]}u, "{entry["sha256"]}", {first}u, {count - first}u}},')
+                        f'{entry["size"]}u, "{entry["sha256"]}", {first}u, {n}u}},')
     if not count:
         lines.append("    {0, 0, 0, NULL, NULL}")
     lines += ["};", "", "/* the files: fix, archive, file, the archive and entry it's made from (NULL: itself), that",

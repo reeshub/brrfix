@@ -461,6 +461,7 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_DATA_MARS:
     case IDC_DATA_HAWAII:
     case IDC_DATA_HAIR:
+    case IDC_DATA_LIGHTS:
     case IDC_DATA_CAMERAS:
     case IDC_DATA_JOIN:
     case IDC_RESULTS_SCALE:
@@ -721,6 +722,7 @@ static void layout_data(HWND dialog)
     grid_check(&g, IDC_DATA_COLLISION, 1);
     grid_check(&g, IDC_DATA_CAMERAS, 1);
     grid_check(&g, IDC_DATA_HAIR, 1);
+    grid_check(&g, IDC_DATA_LIGHTS, 1);
     y = grid_end(&g, IDC_DATA_GROUP);
     grid_start(&g, dialog, y);
     grid_check(&g, IDC_DATA_BALES, 1);
@@ -1197,6 +1199,8 @@ static const struct { int id; const char *text; } tips[] = {
                        "of it, so the trackside view shows the race. The races themselves don't change."},
     {IDC_DATA_HAIR, "Derek's hair and Georgio's hat in the player's colour in races, as the driver screen shows "
                     "them, instead of always red."},
+    {IDC_DATA_LIGHTS, "The start lights' glow, a solid grey block round the lit lamps that read as a glow at "
+                      "320x200, trimmed to the lights' housing. The lamps stay as they are."},
     {IDC_DATA_JOIN, "Crash barriers, city blocks and the water tracks' platforms, which the tracks "
                     "place a little further apart than they are long, drawn longer towards each other, so no "
                     "sky shows between them. Only what's drawn changes: nothing is copied, and the races don't change."},

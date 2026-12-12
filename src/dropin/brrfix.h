@@ -69,6 +69,7 @@ struct brr_config {
     int data_hawaii_palms;   /* [data] hawaii_palms: CHOPPER3's palms without their grey bases (patch.c, content) */
     int data_cameras;        /* [data] cameras: level scripts with trackside cameras raised out of the ground */
     int data_hair_colours;   /* [data] hair_colours: Derek's hair and Georgio's hat in the driver's colour in races */
+    int data_start_lights;   /* [data] start_lights: the start lights' glow trimmed to the housing */
     int data_cut_test1;      /* [data] cut_test1: the cut course TEST1 ("Developer's square") on the globe */
     int data_cut_city3;      /* [data] cut_city3: the cut course CITY3 (an unfinished city) on the globe */
     int data_cut_raceable;   /* [data] cut_raceable: the cut courses raceable (checkpoints, laps) */
