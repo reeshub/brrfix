@@ -412,8 +412,9 @@ The ground is drawn without the engine's depth buffer, so only the order
 things are drawn in keeps an object behind a hill. The game ordered objects
 by a sphere that counts their height, so a tall tree could be drawn as if two
 squares nearer and show through the hill in front of it. Objects are now
-ordered by their footprint. Signs on posts also draw their post first, so the
-post no longer shows through the sign from a distance.
+ordered by their footprint. Signs on posts also draw their post first, and
+vehicles draw their logos after the bodywork behind them, so neither the post
+nor the bodywork shows through from a distance.
 
 **Increase colour depth** (on by default)
 
