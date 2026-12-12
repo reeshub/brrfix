@@ -5431,6 +5431,463 @@
    "original": "02 00 00 00 04 00 00 00 CD 00 00 00 00 00 00 00 23 00 00 00 24 00 00 00 25 00 00 00 26 00 00 00",
    "replacement": "07 00 00 00 1C 00 00 00 07 00 00 00 14 00 00 00 07 00 00 00 0C 00 00 00 07 00 00 00 04 00 00 00",
    "patch": "Hawaii (CHOPPER3) only ([data] hawaii_palms, the Modern renderer): PALM_2's base, a flat diamond 240 model units across on the ground (op 2, colour 205, face 0, corners 35-38), grey in Hawaii's palette where the palms stand on grass, so a grey square at every palm's foot (the director, 2026-12-10) -> four jumps to the op's end: not drawn, the grass shows. The same file is Australia's (CITY1) and the USA's (CITY2), where the palms stand on paving and the base suits: the group's rule checks the level being loaded (features.c)."
+  },
+  {
+   "name": "roadsign_post_first_5caf8e_174",
+   "fix": "sign_order",
+   "file": "ROADSIGN.3DW",
+   "archive": "CHOPPER1.LEV",
+   "size": 2312,
+   "sha256": "5caf8e72d41f9d18cae261a9b31cadd1c9612a36490bbadbfd4c9b96cd3abed5",
+   "offset": "0x174",
+   "moves": [
+    [
+     "0x194",
+     32
+    ],
+    [
+     "0x1B4",
+     32
+    ],
+    [
+     "0x1D4",
+     32
+    ],
+    [
+     "0x1F4",
+     32
+    ],
+    [
+     "0x214",
+     32
+    ],
+    [
+     "0x174",
+     32
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. ROADSIGN.3DW (CHOPPER1.LEV's and any identical copy): version 0: the post's 5 polygons (+0x194) drawn before the panel (+0x174), so the post loses every depth tie to the sign and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "chevrons_post_first_ac9651_b8",
+   "fix": "sign_order",
+   "file": "CHEVRONS.3DW",
+   "archive": "CHOPPER1.LEV",
+   "size": 1908,
+   "sha256": "ac9651bd9bbb42b98983876588d126d74ab7fc2c50f1969a420f4ecdfc38bac3",
+   "offset": "0xB8",
+   "moves": [
+    [
+     "0xF8",
+     660
+    ],
+    [
+     "0x38C",
+     32
+    ],
+    [
+     "0x3AC",
+     32
+    ],
+    [
+     "0x3CC",
+     32
+    ],
+    [
+     "0x3EC",
+     32
+    ],
+    [
+     "0x40C",
+     32
+    ],
+    [
+     "0xB8",
+     32
+    ],
+    [
+     "0xD8",
+     32
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. CHEVRONS.3DW (CHOPPER1.LEV's and any identical copy): version 0: the post's 5 polygons (+0x38C) drawn before the panel (+0xB8), so the post loses every depth tie to the sign and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "chevrons_post_first_ac9651_6ac",
+   "fix": "sign_order",
+   "file": "CHEVRONS.3DW",
+   "archive": "CHOPPER1.LEV",
+   "size": 1908,
+   "sha256": "ac9651bd9bbb42b98983876588d126d74ab7fc2c50f1969a420f4ecdfc38bac3",
+   "offset": "0x6AC",
+   "moves": [
+    [
+     "0x75C",
+     16
+    ],
+    [
+     "0x6AC",
+     32
+    ],
+    [
+     "0x6CC",
+     12
+    ],
+    [
+     "0x6D8",
+     8
+    ],
+    [
+     "0x6E0",
+     44
+    ],
+    [
+     "0x70C",
+     8
+    ],
+    [
+     "0x714",
+     44
+    ],
+    [
+     "0x740",
+     28
+    ]
+   ],
+   "adjust": [
+    [
+     "0x6F4",
+     -16
+    ],
+    [
+     "0x728",
+     -16
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. CHEVRONS.3DW (CHOPPER1.LEV's and any identical copy): version 1: the post's 1 line (+0x75C) drawn before the panel (+0x6AC), 2 relative field(s) adjusted, so the post loses every depth tie to the sign and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "roadsign_post_first_86f423_184",
+   "fix": "sign_order",
+   "file": "ROADSIGN.3DW",
+   "archive": "DIRT1.LEV",
+   "size": 4340,
+   "sha256": "86f423f8d0223073d84621b514103770575f5d7a5ca36530aac17828e46a6d22",
+   "offset": "0x184",
+   "moves": [
+    [
+     "0x1A4",
+     32
+    ],
+    [
+     "0x1C4",
+     32
+    ],
+    [
+     "0x1E4",
+     32
+    ],
+    [
+     "0x204",
+     32
+    ],
+    [
+     "0x224",
+     32
+    ],
+    [
+     "0x184",
+     32
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. ROADSIGN.3DW (DIRT1.LEV's and any identical copy): version 0: the post's 5 polygons (+0x1A4) drawn before the panel (+0x184), so the post loses every depth tie to the sign and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "roadsign_post_first_86f423_9ac",
+   "fix": "sign_order",
+   "file": "ROADSIGN.3DW",
+   "archive": "DIRT1.LEV",
+   "size": 4340,
+   "sha256": "86f423f8d0223073d84621b514103770575f5d7a5ca36530aac17828e46a6d22",
+   "offset": "0x9AC",
+   "moves": [
+    [
+     "0x9CC",
+     16
+    ],
+    [
+     "0x9AC",
+     32
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. ROADSIGN.3DW (DIRT1.LEV's and any identical copy): version 1: the post's 1 line (+0x9CC) drawn before the panel (+0x9AC), so the post loses every depth tie to the sign and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "roadsign_post_first_86f423_109c",
+   "fix": "sign_order",
+   "file": "ROADSIGN.3DW",
+   "archive": "DIRT1.LEV",
+   "size": 4340,
+   "sha256": "86f423f8d0223073d84621b514103770575f5d7a5ca36530aac17828e46a6d22",
+   "offset": "0x109C",
+   "moves": [
+    [
+     "0x10DC",
+     16
+    ],
+    [
+     "0x109C",
+     32
+    ],
+    [
+     "0x10BC",
+     32
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. ROADSIGN.3DW (DIRT1.LEV's and any identical copy): version 2: the post's 1 line (+0x10DC) drawn before the panel (+0x109C), so the post loses every depth tie to the sign and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "chevrons_post_first_ec916a_b8",
+   "fix": "sign_order",
+   "file": "CHEVRONS.3DW",
+   "archive": "DIRT1.LEV",
+   "size": 1932,
+   "sha256": "ec916a2c62b6731b6ab77d1c527e1402f7c51c4f6746f248bf8a8bc9ac47978f",
+   "offset": "0xB8",
+   "moves": [
+    [
+     "0xF8",
+     660
+    ],
+    [
+     "0x38C",
+     32
+    ],
+    [
+     "0x3AC",
+     32
+    ],
+    [
+     "0x3CC",
+     32
+    ],
+    [
+     "0x3EC",
+     32
+    ],
+    [
+     "0x40C",
+     32
+    ],
+    [
+     "0xB8",
+     32
+    ],
+    [
+     "0xD8",
+     32
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. CHEVRONS.3DW (DIRT1.LEV's and any identical copy): version 0: the post's 5 polygons (+0x38C) drawn before the panel (+0xB8), so the post loses every depth tie to the sign and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "chevrons_post_first_ec916a_6c4",
+   "fix": "sign_order",
+   "file": "CHEVRONS.3DW",
+   "archive": "DIRT1.LEV",
+   "size": 1932,
+   "sha256": "ec916a2c62b6731b6ab77d1c527e1402f7c51c4f6746f248bf8a8bc9ac47978f",
+   "offset": "0x6C4",
+   "moves": [
+    [
+     "0x774",
+     16
+    ],
+    [
+     "0x6C4",
+     32
+    ],
+    [
+     "0x6E4",
+     12
+    ],
+    [
+     "0x6F0",
+     8
+    ],
+    [
+     "0x6F8",
+     44
+    ],
+    [
+     "0x724",
+     8
+    ],
+    [
+     "0x72C",
+     44
+    ],
+    [
+     "0x758",
+     28
+    ]
+   ],
+   "adjust": [
+    [
+     "0x70C",
+     -16
+    ],
+    [
+     "0x740",
+     -16
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. CHEVRONS.3DW (DIRT1.LEV's and any identical copy): version 1: the post's 1 line (+0x774) drawn before the panel (+0x6C4), 2 relative field(s) adjusted, so the post loses every depth tie to the sign and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "chevrons_post_first_3931d4_b8",
+   "fix": "sign_order",
+   "file": "CHEVRONS.3DW",
+   "archive": "RUF1.LEV",
+   "size": 1908,
+   "sha256": "3931d4fb691ac728ea2f37b8cd585bdc938e10766d0793a5dcc6b707cf7e1691",
+   "offset": "0xB8",
+   "moves": [
+    [
+     "0xF8",
+     660
+    ],
+    [
+     "0x38C",
+     32
+    ],
+    [
+     "0x3AC",
+     32
+    ],
+    [
+     "0x3CC",
+     32
+    ],
+    [
+     "0x3EC",
+     32
+    ],
+    [
+     "0x40C",
+     32
+    ],
+    [
+     "0xB8",
+     32
+    ],
+    [
+     "0xD8",
+     32
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. CHEVRONS.3DW (RUF1.LEV's and any identical copy): version 0: the post's 5 polygons (+0x38C) drawn before the panel (+0xB8), so the post loses every depth tie to the sign and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "chevrons_post_first_3931d4_6ac",
+   "fix": "sign_order",
+   "file": "CHEVRONS.3DW",
+   "archive": "RUF1.LEV",
+   "size": 1908,
+   "sha256": "3931d4fb691ac728ea2f37b8cd585bdc938e10766d0793a5dcc6b707cf7e1691",
+   "offset": "0x6AC",
+   "moves": [
+    [
+     "0x75C",
+     16
+    ],
+    [
+     "0x6AC",
+     32
+    ],
+    [
+     "0x6CC",
+     12
+    ],
+    [
+     "0x6D8",
+     8
+    ],
+    [
+     "0x6E0",
+     44
+    ],
+    [
+     "0x70C",
+     8
+    ],
+    [
+     "0x714",
+     44
+    ],
+    [
+     "0x740",
+     28
+    ]
+   ],
+   "adjust": [
+    [
+     "0x6F4",
+     -16
+    ],
+    [
+     "0x728",
+     -16
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. CHEVRONS.3DW (RUF1.LEV's and any identical copy): version 1: the post's 1 line (+0x75C) drawn before the panel (+0x6AC), 2 relative field(s) adjusted, so the post loses every depth tie to the sign and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "chpost_post_first_328bd7_27c",
+   "fix": "sign_order",
+   "file": "CHPOST.3DW",
+   "archive": "WATER3.LEV",
+   "size": 1808,
+   "sha256": "328bd7adbd78761939eb00783fd3c7f3bf38b6c902f89872984f7d4e3f7d1ba8",
+   "offset": "0x27C",
+   "moves": [
+    [
+     "0x298",
+     32
+    ],
+    [
+     "0x2B8",
+     32
+    ],
+    [
+     "0x2D8",
+     32
+    ],
+    [
+     "0x2F8",
+     32
+    ],
+    [
+     "0x318",
+     32
+    ],
+    [
+     "0x27C",
+     28
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. CHPOST.3DW (WATER3.LEV's and any identical copy): version 0: the post's 5 polygons (+0x298) drawn before the panel (+0x27C), so the post loses every depth tie to the sign and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
   }
  ],
  "flat_objects": [

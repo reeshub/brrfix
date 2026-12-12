@@ -123,7 +123,11 @@ static int rule(int fix, int *known)
      * experience's only (the director, 2026-12-11) */
     case FIX_finished_trucks: return cfg.fix_finished_trucks && brr_renderer_active;
     /* the content patches' and the flat objects' hook */
-    case FIX_model_link: return cfg.data_model_fixes || brr_flat_wanted() || (cfg.data_hawaii_palms && brr_renderer_active);
+    case FIX_model_link: return cfg.data_model_fixes || brr_flat_wanted() || (cfg.data_hawaii_palms && brr_renderer_active)
+                                || (cfg.sort_footprint && brr_renderer_active);
+    /* signs' posts drawn before their panels, so they stay behind them at any distance (content
+     * patches only, made by model-check --write-order; with Better draw order) */
+    case FIX_sign_order: return cfg.sort_footprint && brr_renderer_active;
     /* the Modern renderer's safety net: polygons the game's near clipper would hang or crash on (nearclip.c) */
     case FIX_near_clip: return brr_renderer_active;
     case FIX_demo_length: return cfg.debug_demo_ticks > 0;  /* tests: a longer attract demo */

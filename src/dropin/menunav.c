@@ -563,15 +563,21 @@ static int hold(int d)
 }
 
 /* Buttons only the mouse needs, not drawn while the joystick or the arrow keys have the menus
- * (the director, 2026-11-23): the globe's Select (button 1 and Return choose the track there)
- * and car select's Next (left and right change the vehicle) */
+ * (the director, 2026-11-23): the globe's Select (button 1 and Return choose the track there),
+ * and in the DOS patch car select's Next (left and right change the vehicle). In Windows Next,
+ * the car screen's arrows, is drawn as the globe's and logo screen's arrows are, though not an
+ * item: it shows that left and right change the vehicle (the director, 2026-12-12) */
 static int hidden(int m)
 {
     int a;
     if (m < 0)
         return 0;
     a = HS(m)[MB_ACTION];
+#ifdef BRR_DOS
     return (screen == SCREEN_GLOBE && a == 4) || (screen == SCREEN_CAR && a == 0);
+#else
+    return screen == SCREEN_GLOBE && a == 4;
+#endif
 }
 
 /* Original-ish: the selection keeps what it shows as it's selected. Inverted: the others are
@@ -942,7 +948,7 @@ void nav_before_draw(int d)
     owners();
     h = HS(d);
     saved_index = d;
-    if (h[TYPE] == 4 || hidden(owner[d])) {  /* the pointer, Select and Next: not drawn */
+    if (h[TYPE] == 4 || hidden(owner[d])) {  /* the pointer, Select (and in DOS Next): not drawn */
         saved_what = SAVED_TYPE;
         saved_value = h[TYPE];
         h[TYPE] = 0;

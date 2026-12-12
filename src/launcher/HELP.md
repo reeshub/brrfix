@@ -412,7 +412,8 @@ The ground is drawn without the engine's depth buffer, so only the order
 things are drawn in keeps an object behind a hill. The game ordered objects
 by a sphere that counts their height, so a tall tree could be drawn as if two
 squares nearer and show through the hill in front of it. Objects are now
-ordered by their footprint.
+ordered by their footprint. Signs on posts also draw their post first, so the
+post no longer shows through the sign from a distance.
 
 **Increase colour depth** (on by default)
 
@@ -1041,7 +1042,9 @@ its label (such as "PL1:" beside a slider), and a slider's bar and knob, from
 the moment a screen appears.
 While the joystick or the arrow keys have the menus, the buttons only the
 mouse needs are put away: the globe's Select (button 1 or Return chooses the
-track) and "next" on Choose Your Vehicle (left and right change the vehicle).
+track). "Next" on Choose Your Vehicle stays, as the globe's and the logo
+screen's arrows do, to show that left and right change the vehicle, though it
+is never selected.
 
 **Disable animated titles** (with Controller / keyboard or Auto; ticked with Inverted)
 

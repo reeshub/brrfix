@@ -46,6 +46,8 @@ struct site_info { const char *name; uint8_t fix; uint8_t length; uint32_t addre
 struct content_info {
     const char *name; uint8_t fix; const char *file; uint32_t size; const char *sha256;
     uint32_t offset, length; const uint8_t *original, *replacement;
+    const uint32_t *moves; uint32_t move_count;  /* a rearrangement: (from, length) pairs, no original */
+    const int32_t *adjust; uint32_t adjust_count; /* then (offset, delta): added to the 32-bit value there */
 };
 struct flat_info { const char *file; uint32_t size; const char *sha256; const uint8_t *head; };
 #include "sites.h"
@@ -221,7 +223,7 @@ void __cdecl brr_content_model(uint8_t *data)
         const struct content_info *c = &CONTENT[i];
         apply[i] = 0;
         if (!c->length || brr_fix_on(c->fix) != 1 || !readable((uint32_t)data, c->size)
-            || memcmp(data + c->offset, c->original, c->length) != 0)
+            || (c->original && memcmp(data + c->offset, c->original, c->length) != 0))
             continue;
         if (hashed != c->size) {
             hash_hex(data, c->size, hex);
@@ -229,9 +231,32 @@ void __cdecl brr_content_model(uint8_t *data)
         }
         apply[i] = strcmp(hex, c->sha256) == 0;
     }
+    /* rearrangements first, from the model as loaded (each its own range); then the byte patches */
+    for (i = 0; i < CONTENT_COUNT; i++)
+        if (apply[i] && CONTENT[i].moves) {
+            uint8_t *region = (uint8_t *)malloc(CONTENT[i].length);
+            uint32_t k, at = 0;
+            if (!region) {
+                apply[i] = 0;
+                continue;
+            }
+            for (k = 0; k < CONTENT[i].move_count; k++) {
+                memcpy(region + at, data + CONTENT[i].moves[2 * k], CONTENT[i].moves[2 * k + 1]);
+                at += CONTENT[i].moves[2 * k + 1];
+            }
+            memcpy(data + CONTENT[i].offset, region, CONTENT[i].length);
+            free(region);
+            for (k = 0; k < CONTENT[i].adjust_count; k++) {
+                int32_t value;
+                memcpy(&value, data + CONTENT[i].adjust[2 * k], 4);
+                value += CONTENT[i].adjust[2 * k + 1];
+                memcpy(data + CONTENT[i].adjust[2 * k], &value, 4);
+            }
+        }
     for (i = 0; i < CONTENT_COUNT; i++)
         if (apply[i]) {
-            memcpy(data + CONTENT[i].offset, CONTENT[i].replacement, CONTENT[i].length);
+            if (!CONTENT[i].moves)
+                memcpy(data + CONTENT[i].offset, CONTENT[i].replacement, CONTENT[i].length);
             if (first == CONTENT_COUNT)
                 first = i;
             count++;
