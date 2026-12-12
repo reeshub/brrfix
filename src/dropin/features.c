@@ -55,7 +55,7 @@ static int rule(int fix, int *known)
     case FIX_render_max: return cfg.render_max && brr_renderer_active;
     case FIX_split_screen: return brr_renderer_active;  /* split screen's views as one picture (render.c) */
     case FIX_full_colour: return brr_full_colour;
-    case FIX_sky: return brr_sky_active || brr_shade_active;  /* the 3D view's start, for both */
+    case FIX_sky: return brr_sky_active || brr_shade_active || brr_snap_wanted();  /* the 3D view's start, for all three */
     case FIX_shading: return brr_shade_active;
     case FIX_hud: return brr_hud_active;
     case FIX_precise_3d: return cfg.precise_3d && brr_renderer_active;
@@ -88,7 +88,8 @@ static int rule(int fix, int *known)
     case FIX_distance_volume_order: return cfg.distance_volume || cfg.debug_sound_log;  /* the hook carries the sound log too */
     /* its cover assumes close_gaps' exact edges: the game's could fall short by pixels */
     /* horizon culling, the fog, the flat objects, smooth shading's side words drawn over (shade.c) */
-    case FIX_display_list: return brr_horizon_wanted() || brr_fix_on(FIX_fog) == 1 || brr_flat_wanted() || brr_shade_active;
+    case FIX_display_list: return brr_horizon_wanted() || brr_fix_on(FIX_fog) == 1 || brr_flat_wanted() || brr_shade_active
+                                  || brr_snap_wanted();
     /* distance fog (fog.c): full colour's */
     case FIX_fog: return (cfg.fog || cfg.ground_lighting) && brr_full_colour;  /* the ground's pass (fog.c): the fog, ground lighting */
     case FIX_object_shading: return cfg.object_shading && brr_renderer_active;
@@ -131,6 +132,8 @@ static int rule(int fix, int *known)
     /* vehicles' logos drawn after the body polygons just behind them, so the body doesn't show
      * through a logo at a distance (the same) */
     case FIX_decal_order: return cfg.sort_footprint && brr_renderer_active;
+    /* corners projected apart snapped together while the list is painted (snap.c; with close_gaps) */
+    case FIX_snap_corners: return brr_snap_wanted();
     /* the Modern renderer's safety net: polygons the game's near clipper would hang or crash on (nearclip.c) */
     case FIX_near_clip: return brr_renderer_active;
     case FIX_demo_length: return cfg.debug_demo_ticks > 0;  /* tests: a longer attract demo */

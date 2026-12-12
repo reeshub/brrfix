@@ -230,7 +230,7 @@ static void edges_pass(const uint8_t *base, int count, const uint8_t *info)
         const uint8_t *obj = base + i * OBJECT_SIZE;
         int16_t shape = i16(obj + 0x20), cls = i16(obj + 0x22);
         struct piece *p = &pieces[i];
-        if (shape < 0)
+        if (shape < 0 || (cfg.snap_corners == 2 && brr_snap_wanted()))  /* tests: snapping alone */
             continue;
         if (cls == 27) {
             p->edge[0] = p->edge[2] = EDGE;

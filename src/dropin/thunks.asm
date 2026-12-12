@@ -162,6 +162,9 @@
         extrn   _brr_data_courses_added:dword
         extrn   _brr_fog_cell:near, _brr_fog_pass:near, _brr_fog_drawn:near, _brr_shade_list_drawn:near
         extrn   _brr_flat_nodes:near
+        public  _brr_hook_snap_entry, _brr_hook_snap_exit, _brr_hook_snap_behind
+        extrn   _brr_snap_op:near, _brr_snap_begin:near, _brr_snap_end:near
+        extrn   _brr_snap_op_at:dword
         extrn   _brr_fog_fade_add:dword
 
         .code
@@ -1130,16 +1133,52 @@ _brr_hook_display_list:
         call    _brr_horizon_cull
         call    _brr_flat_nodes
         call    _brr_fog_pass
+        call    _brr_snap_begin
         popad
         mov     eax, G_display_list_draw
         call    eax
         pushad
         cld
+        call    _brr_snap_end
         call    _brr_horizon_drawn
         call    _brr_fog_drawn
         call    _brr_shade_list_drawn
         popad
         ret
+
+; ---- Snapped corners ([display] close_gaps with snap_corners; snap.c) ----
+; Site snap_op_entry (model_op_vertices 0x4412F0: MOV EDI,[ESI+4]; MOV EAX,EDI) -> JMP here: the
+; op's address kept for its exits (brr_snap_op_at), then the same two and on at 0x4412F5.
+_brr_hook_snap_entry:
+        mov     dword ptr [_brr_snap_op_at], esi
+        mov     edi, dword ptr [esi + 4]
+        mov     eax, edi
+        push    G_model_op_vertices + 5
+        ret
+
+; Site snap_op_exit (model_op_vertices 0x4413F5: JMP [ESI], on to the next op, after the last
+; corner) -> JMP here: the op's corners snapped (brr_snap_op), then JMP [ESI]. Every register kept.
+_brr_hook_snap_exit:
+        pushad
+        cld
+        call    _brr_snap_op
+        popad
+        jmp     dword ptr [esi]
+
+; Site snap_op_behind (model_op_vertices 0x441400, after a corner behind the near plane: POP ESI;
+; POP EAX; POP ECX; ADD EDI,40h, then DEC ECX; JNZ 0x441304; JMP [ESI]) -> JMP here: the same,
+; leaving through snap_op_exit's thunk after the last corner.
+_brr_hook_snap_behind:
+        pop     esi
+        pop     eax
+        pop     ecx
+        add     edi, 40h
+        dec     ecx
+        jz      snap_behind_last
+        push    G_model_op_vertices + 14h
+        ret
+snap_behind_last:
+        jmp     _brr_hook_snap_exit
 
 ; Site fog_cell (display_list_add_cell 0x42BC54: PUSH EBX; PUSH EDX; MOV EDX,[0x52D6F4]) -> JMP
 ; here: brr_fog_cell (fog.c) on the record about to be linked, every register kept; then those

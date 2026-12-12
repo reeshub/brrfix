@@ -77,6 +77,7 @@
   {"section": "display", "key": "object_perspective", "type": "int", "default": 1, "launcher": {"control": "IDC_OBJECT_PERSP"}},
   {"section": "display", "key": "sort_footprint", "type": "int", "default": 1, "launcher": {"control": "IDC_SORT_FOOT"}},
   {"section": "display", "key": "close_gaps", "type": "int", "default": 1, "launcher": {"control": "IDC_CLOSE_GAPS"}},
+  {"section": "display", "key": "snap_corners", "type": "int", "default": 1, "hidden": true},
   {"section": "display", "key": "horizon_culling", "type": "int", "default": 0},
   {"section": "display", "key": "hires_menu_models", "type": "choice", "default": "higher",
    "choices": [{"value": "original", "number": 0, "label": "Original (1996)"}, {"value": "higher", "number": 2, "label": "Higher"},

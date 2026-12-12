@@ -144,6 +144,7 @@ void __cdecl brr_sky_draw(int16_t *ground, int16_t *sky)
     int n_sky, n_ground, i;
     brr_shade_view_begin();  /* smooth shading (shade.c): this view's part of the side buffer */
     brr_fog_view_begin();    /* the fog (fog.c): whether it applies to this view */
+    brr_snap_view_begin();   /* snapped corners (snap.c): this view's ground corners noted from here */
     if (!brr_sky_active) {
         GC_sky_draw(ground, sky);
         return;

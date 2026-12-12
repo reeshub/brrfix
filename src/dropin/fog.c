@@ -343,6 +343,9 @@ void __cdecl brr_fog_cell(void)
                     }
                 }
             }
+            if (camera_space && found >= 0)  /* snapped corners (snap.c): the ground corner at this map point */
+                brr_snap_ground((WALK_CAMERA_X >> 9) + brr_far_shift_x + (cell & 63) - 31 + (found & 1),
+                                (WALK_CAMERA_Z >> 9) + brr_far_shift_z + 32 - (cell >> 6) - (found >> 1), v + 3 * k);
             if (index >= 0)
                 corner_light[index * 6 + t * 3 + k] = found < 0 ? 128
                     : map_light[((mz - (found >> 1)) & 255) * 256 + ((mx + (found & 1)) & 255)];

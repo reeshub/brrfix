@@ -51,6 +51,7 @@
 #define G_display_list_add_ground_object_far 0x42C358  /* Node type 8, sorted by the far edge (depth plus radius); drawn ground-fitted... */
 #define G_dd_blit_to_window 0x42CD2C  /* Windowed present: Blt (+0x14) of the back surface 0x52D714 onto the primary at the window's... */
 #define G_object_draw 0x4410C0  /* Draws an engine object (0x20-byte record, stack arg): object_transform, object_cull_sphere on... */
+#define G_model_op_vertices 0x4412F0  /* Model opcode 1 (op, first index, count, count x XYZ): rotates each vertex by 0x542BA0, adds the... */
 #define G_engine_draw_polygon 0x441BB0  /* Draws one polygon record: +0 type (low byte 0-12) plus 0x100 world or 0x200 view coordinates... */
 #define G_poly_clip_and_fill 0x442AFA  /* Second half of poly_output (also entered after near clipping): runs the per-polygon hook... */
 #define G_clip_poly_near 0x443330  /* Entered by poly_output/poly_output_unlit when vertices lie behind the near plane: runs the... */
@@ -257,6 +258,7 @@
 #define G_span_pixels_left 0x54A15C  /* Pixels left in the current span (span fillers) */
 #define G_vertex_normals 0x54A1E4  /* Vertex normals (8 bytes each) of the current level of detail, for smooth lighting */
 #define G_light_normals 0x54A1E8  /* Normal array light_level reads: face_normals or vertex_normals */
+#define G_vertices 0x54A1F8  /* The vertex array's data (vertex_array +8): the 64-byte vertex records (engine_vertex)... */
 #define G_camera_matrix 0x54A2B0  /* Camera rotation (3x3, the transpose built by view_setup); also read by the landscape code (0x41D24C) */
 #define G_camera_position 0x54A2D4  /* Camera world position x, y, z (view_setup) */
 #define G_rotation_sin_a 0x54A304  /* rotation_matrix: the sine of its first angle, left for its callers */

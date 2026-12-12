@@ -469,8 +469,10 @@ ramps (Australia's), so the ground can't be painted over them; the ground and
 the pieces are drawn apart, so a thin line of sky could show all round where
 they meet. Tunnel mouths and ramps are now drawn a few units bigger, out over
 the edges of their holes, and tunnels' ceilings a few units higher, over the
-hillside above the entrance. Some slits remain where separate pieces meet at
-an angle.
+hillside above the entrance. Where a piece's corner sits on a corner of the
+ground or of another piece, it's now drawn at exactly the same pixel, so
+the edges meet without a line of sky between them (Italy's start grid). Some
+slits remain where separate pieces meet at an angle.
 
 **Join barrier and block runs**
 

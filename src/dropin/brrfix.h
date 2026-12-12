@@ -58,6 +58,7 @@ struct brr_config {
     int ground_perspective;  /* [display] ground_perspective: every textured ground square perspective-correct (persp.c) */
     int object_perspective;  /* [display] object_perspective: objects' textures from fuller-precision u/z (persp.c) */
     int close_gaps;          /* [display] close_gaps: level pieces one unit apart drawn together; exact edge slopes */
+    int snap_corners;        /* [display] snap_corners (hidden, for tests; with close_gaps): objects' corners on the ground's at its pixels (snap.c); 2: and no bigger tunnel mouths and ramps (joins.c) */
     int data_model_fixes;    /* [data] model_fixes: broken 3D models patched as they load (patch.c, content) */
     int data_close_gaps;     /* [data] close_gaps: copies of MAP.DAT with pieces one unit apart moved together (datafix.c) */
     int data_collision;      /* [data] collision: copies of MAP.GRP whose zones cover their objects' footprints */
@@ -165,6 +166,9 @@ struct brr_config {
 };
 
 extern struct brr_config cfg;
+int brr_snap_wanted(void);  /* snap.c */
+void brr_snap_view_begin(void);
+void brr_snap_ground(int mx, int mz, const int32_t *v);
 extern volatile LONG brr_timer_count;  /* exported as _TIMER_Count */
 extern int brr_patched;                /* 1 when every check passed and patches are in */
 extern uint32_t brr_orig_race_tick, brr_orig_race_draw, brr_orig_camera_update;
@@ -285,6 +289,9 @@ void brr_hook_head_jeep(void);         /* thunks.asm: site head_slot_jeep */
 void __cdecl brr_finished_tick(uint8_t *v);
 int __cdecl brr_finished_hit_type(uint8_t *other);
 void brr_hook_finished_tick(void);      /* thunks.asm: site finished_tick */
+void brr_hook_snap_entry(void);         /* thunks.asm: site snap_op_entry */
+void brr_hook_snap_exit(void);          /* thunks.asm: site snap_op_exit */
+void brr_hook_snap_behind(void);        /* thunks.asm: site snap_op_behind */
 void brr_hook_finished_hit(void);       /* thunks.asm: site finished_hit */
 void brr_hook_finished_controls(void);  /* thunks.asm: site finished_controls */
 

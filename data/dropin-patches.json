@@ -3975,6 +3975,42 @@
    ],
    "trampoline": "brr_tramp_sound_play",
    "patch": "[sound] quiet_intros=1 (both renderers). sound_play_sample's first instructions (PUSH EBX; PUSH ECX; PUSH EDX; PUSH ESI; PUSH EDI) -> JMP brr_hook_sound_play (thunks.asm): while a course's spoken introduction plays, away from races, brr_sound_play_allowed (sound.c) says no and the sample isn't played (every menu sound, and the selection's click, goes through here); otherwise sound_play_sample runs as before from 0x415A2D"
+  },
+  {
+   "name": "snap_op_entry",
+   "fix": "snap_corners",
+   "address": "0x4412F0",
+   "original": "8B 7E 04 8B C7",
+   "code": [
+    {
+     "jmp": "brr_hook_snap_entry"
+    }
+   ],
+   "patch": "Modern renderer, [display] close_gaps with snap_corners (hidden, on by default). The engine gives each corner a whole pixel, and an edge two polygons share fills without a crack only if both have the same pixels at its ends; an object's corner on a ground corner is projected apart (model_op_vertices from view space x 256, the near ground's view-space path from whole units), so they landed a pixel apart and the sky showed through where the ground has a hole under the object (the start grids' markings). While a view's list is painted, snap.c gives an object's corner on a ground corner (within 2 units of a map point and a unit of the ground corner noted there as the list was built, from fog.c's fog_cell) the pixel the engine gives that ground corner. Drawing only. model_op_vertices' start: MOV EDI,[ESI+4]; MOV EAX,EDI -> JMP brr_hook_snap_entry (thunks.asm): the op's address kept for its exits, the same two, on at 0x4412F5"
+  },
+  {
+   "name": "snap_op_exit",
+   "fix": "snap_corners",
+   "address": "0x4413F5",
+   "original": "FF 26 90 90 90",
+   "code": [
+    {
+     "jmp": "brr_hook_snap_exit"
+    }
+   ],
+   "patch": "Modern renderer, [display] close_gaps with snap_corners (hidden, on by default). The engine gives each corner a whole pixel, and an edge two polygons share fills without a crack only if both have the same pixels at its ends; an object's corner on a ground corner is projected apart (model_op_vertices from view space x 256, the near ground's view-space path from whole units), so they landed a pixel apart and the sky showed through where the ground has a hole under the object (the start grids' markings). While a view's list is painted, snap.c gives an object's corner on a ground corner (within 2 units of a map point and a unit of the ground corner noted there as the list was built, from fog.c's fog_cell) the pixel the engine gives that ground corner. Drawing only. model_op_vertices' exit after the last corner: JMP [ESI] (and 3 NOPs) -> JMP brr_hook_snap_exit: the op's corners snapped (brr_snap_op), then JMP [ESI]"
+  },
+  {
+   "name": "snap_op_behind",
+   "fix": "snap_corners",
+   "address": "0x441400",
+   "original": "5E 58 59 83 C7 40",
+   "code": [
+    {
+     "jmp": "brr_hook_snap_behind"
+    }
+   ],
+   "patch": "Modern renderer, [display] close_gaps with snap_corners (hidden, on by default). The engine gives each corner a whole pixel, and an edge two polygons share fills without a crack only if both have the same pixels at its ends; an object's corner on a ground corner is projected apart (model_op_vertices from view space x 256, the near ground's view-space path from whole units), so they landed a pixel apart and the sky showed through where the ground has a hole under the object (the start grids' markings). While a view's list is painted, snap.c gives an object's corner on a ground corner (within 2 units of a map point and a unit of the ground corner noted there as the list was built, from fog.c's fog_cell) the pixel the engine gives that ground corner. Drawing only. model_op_vertices after a corner behind the near plane: POP ESI; POP EAX; POP ECX; ADD EDI,40h -> JMP brr_hook_snap_behind and a NOP: the same, then the loop's DEC ECX; JNZ 0x441304, leaving through brr_hook_snap_exit after the last corner"
   }
  ],
  "protected_about": "Game functions reachable from the race tick (direct calls, Phase 3 call graph) except approach_clamped and menu_mouse_update (0x4274FC, the menus' mouse position, skipped in a race), which are patched on purpose, and (2026-11-16, [sound] distance_volume) ds_set_volume, ds_set_pan ([sound] stereo_pan) and sound_update_vehicles: the volume and pan DirectSound is given, and the order the vehicles' sounds are gathered in (each still once, so as many rand() calls); neither changes the game's state. Nor do sound_sample_load (2026-11-29, site sample_folder: the path of a sample in a course folder the game doesn't have, the Data tab's cut courses) and sound_play_sample (2026-12-02, site sound_play_entry, [sound] quiet_intros: which menu sound plays; a race's pass through unchanged). The DLL hashes them before and after patching. With [sound] channels=16 the sound channel layer is patched throughout (ds_is_playing, ds_load_sample, ds_play, ds_set_frequency, ds_shutdown, ds_stop, sound_channel_find, sound_channel_find_free, sound_channel_mark_oneshot, sound_channel_play, sound_channel_stop, sound_channels_shutdown, sound_request_add, sound_update_channels, vehicle_sounds): its tables move to 16 channels and requests of our own, with the same layout, and its loops and limits follow; vehicle_sounds still calls rand() once per vehicle, so the game's state is unchanged. Three are changed on purpose by one setting, [fixes] finished_trucks (2026-12-11, the director: finished computer trucks move when hit; finish.c): race_tick (site finished_tick), vehicle_hit_vehicle (finished_hit) and vehicle_physics (finished_controls), marked patched_by: the DLL leaves them out of its check after patching only while that group is on, and checks them as before when it is off.",
