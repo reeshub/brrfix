@@ -60,6 +60,7 @@
 #include <string.h>
 
 double brr_square_root(double v);  /* angles.c */
+double brr_sine_units(int32_t angle);  /* angles.c */
 
 #define LIST_SENTINEL   ((uint8_t *)G_display_list)
 #define LIST_WRITE      (*(uint8_t *volatile *)G_display_list_next)
@@ -815,23 +816,25 @@ static void shadow_triangle(const uint8_t *poly, struct poly *slot)
 }
 
 /* A node's level object, if it's a flat marking on the ground (its .FT box at most FLAT_HEIGHT
- * tall, turned a whole quarter with no pitch or roll): its outline, the box's x and z, as two
- * polygons into slots; 0 if it isn't one */
+ * tall, tilted no more than MARKING_TILT): its outline, the box's x and z turned as the engine
+ * turns the object, as two polygons into slots; 0 if it isn't one. Russia's start brackets lie
+ * pitched on the slope (-256), so tilted ones count too (the director, 2026-12-12: "FIXED, except
+ * Russia, oddly"); at whole quarters with no tilt the corners are the same as before */
+#define MARKING_TILT 0x1000  /* 22.5 degrees */
 static int marking(const uint8_t *obj, struct poly *slots)
 {
-    static const signed char plus_x[4][2] = {{1, 0}, {0, -1}, {-1, 0}, {0, 1}};  /* rotation_matrix 0x446670: */
-    static const signed char plus_z[4][2] = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}};  /* +x to (c, -s), +z to (s, c) */
     const uint8_t *base = *(const uint8_t *const *)G_scenery_objects, *info = *(const uint8_t *const *)G_shape_info, *box;
-    int count = *(const uint16_t *)G_scenery_object_count, i, q;
+    int count = *(const uint16_t *)G_scenery_object_count, i;
     int16_t shape, pitch, yaw, roll, lx[4], lz[4];
-    int32_t corner[4][3], tri[9];
+    int32_t corner[4][3], tri[9], at[3];
+    double sp, cp, sy, cy, sr, cr, m0, m2, m3, m5, m6, m8;
     if (!obj || !base || !info || obj < base || obj >= base + (size_t)count * 39 || (size_t)(obj - base) % 39)
         return 0;
     memcpy(&pitch, obj + 0xC, 2);
     memcpy(&yaw, obj + 0xE, 2);
     memcpy(&roll, obj + 0x10, 2);
     memcpy(&shape, obj + 0x20, 2);
-    if (pitch || roll || (yaw & 0x3FFF) || shape < 0)
+    if (pitch > MARKING_TILT || pitch < -MARKING_TILT || roll > MARKING_TILT || roll < -MARKING_TILT || shape < 0)
         return 0;
     box = info + 0x76 * shape;  /* max x, min x, max y, min y, max z, min z */
     {
@@ -844,13 +847,19 @@ static int marking(const uint8_t *obj, struct poly *slots)
         lx[2] = b[0]; lz[2] = b[4];
         lx[3] = b[1]; lz[3] = b[4];
     }
-    q = (uint16_t)yaw >> 14;
+    /* rotation_matrix 0x446670's matrix (world = M x local; brr_rotation_fine, angles.c), its x and z columns */
+    sp = brr_sine_units(pitch); cp = brr_sine_units(pitch + 0x4000);
+    sy = brr_sine_units(yaw);   cy = brr_sine_units(yaw + 0x4000);
+    sr = brr_sine_units(roll);  cr = brr_sine_units(roll + 0x4000);
+    m0 = sy * sr * sp + cy * cr; m2 = cp * sy;
+    m3 = -cp * sr;               m5 = sp;
+    m6 = sp * cy * sr - sy * cr; m8 = cp * cy;
+    memcpy(at, obj, sizeof at);
     for (i = 0; i < 4; i++) {
-        int32_t at[3];
-        memcpy(at, obj, sizeof at);
-        corner[i][0] = at[0] + lx[i] * plus_x[q][0] + lz[i] * plus_z[q][0];
-        corner[i][1] = at[1];
-        corner[i][2] = at[2] + lx[i] * plus_x[q][1] + lz[i] * plus_z[q][1];
+        double x = m0 * lx[i] + m2 * lz[i], y = m3 * lx[i] + m5 * lz[i], z = m6 * lx[i] + m8 * lz[i];
+        corner[i][0] = at[0] + (int32_t)(x < 0 ? x - 0.5 : x + 0.5);
+        corner[i][1] = at[1] + (int32_t)(y < 0 ? y - 0.5 : y + 0.5);
+        corner[i][2] = at[2] + (int32_t)(z < 0 ? z - 0.5 : z + 0.5);
     }
     for (i = 0; i < 2; i++) {  /* corners 0 1 2 and 0 2 3 */
         memcpy(tri, corner[0], 12);
