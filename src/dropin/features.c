@@ -121,11 +121,14 @@ static int rule(int fix, int *known)
      * CITY2's palms are the same files on paving, so only while CHOPPER3's or CITY1's are loading
      * (content patches only, no sites) */
     case FIX_hawaii_palms: return cfg.data_hawaii_palms && brr_renderer_active && (level_is("CHOPPER3") || level_is("CITY1"));
+    /* Egypt's palms' dark red bases ([data] egypt, with its ground's squares under the rocks, a
+     * data fix: the director, 2026-12-14); Egypt's palm files are its own */
+    case FIX_egypt_palms: return cfg.data_egypt && brr_renderer_active && level_is("RUF2");
     /* finished computer trucks move when hit ([fixes] finished_trucks, finish.c): the Modern
      * experience's only (the director, 2026-12-11) */
     case FIX_finished_trucks: return cfg.fix_finished_trucks && brr_renderer_active;
     /* the content patches' and the flat objects' hook */
-    case FIX_model_link: return cfg.data_model_fixes || brr_flat_wanted() || (cfg.data_hawaii_palms && brr_renderer_active)
+    case FIX_model_link: return cfg.data_model_fixes || brr_flat_wanted() || ((cfg.data_hawaii_palms || cfg.data_egypt) && brr_renderer_active)
                                 || (cfg.sort_footprint && brr_renderer_active);
     /* signs' posts drawn before their panels, so they stay behind them at any distance (content
      * patches only, made by model-check --write-order; with Better draw order) */

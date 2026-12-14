@@ -148,6 +148,7 @@
 #define IDC_DATA_HAWAII  1918    /* [data] hawaii_palms */
 #define IDC_DATA_HAIR    1919
 #define IDC_DATA_LIGHTS  1920    /* [data] hair_colours (the director, 2026-12-11) */
+#define IDC_DATA_EGYPT   1921    /* [data] egypt (the director, 2026-12-14) */
 
 /* Content, with the Cut content group (the Data tab's group until 2026-12-10, the director: "maybe
  * move "Cut Content" to its own tab"; named Content since 2026-12-11; launcher.c, tab_pages) */

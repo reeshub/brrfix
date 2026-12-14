@@ -461,6 +461,7 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_DATA_AUSTRALIA:
     case IDC_DATA_MARS:
     case IDC_DATA_HAWAII:
+    case IDC_DATA_EGYPT:
     case IDC_DATA_HAIR:
     case IDC_DATA_LIGHTS:
     case IDC_DATA_CAMERAS:
@@ -735,6 +736,7 @@ static void layout_data(HWND dialog)
     grid_check(&g, IDC_DATA_AUSTRALIA, 1);
     grid_check(&g, IDC_DATA_MARS, 1);
     grid_check(&g, IDC_DATA_HAWAII, 1);
+    grid_check(&g, IDC_DATA_EGYPT, 1);
     grid_end(&g, IDC_DATA_LEVELS);
 }
 
@@ -1226,6 +1228,8 @@ static const struct { int id; const char *text; } tips[] = {
                          "the ground and through the banner's post, stood upright on the slope."},
     {IDC_DATA_MARS, "Mars: the spire's warning lights flash, as on the later Epson promotional release; a slip in the "
                     "track's file left them unlit in this version."},
+    {IDC_DATA_EGYPT, "Egypt: the palm trees without the dark red square at their feet, and the rocks along the start "
+                     "without the dark red squares painted into the ground under them."},
     {IDC_DATA_HAWAII, "Hawaii: the palm trees without the grey square at their feet, made for the city tracks' "
                       "pavements, so the grass shows."},
     {IDC_DATA_TEST1, "Developer's square: the developers' test track of ramps, decks and tunnels, "

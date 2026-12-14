@@ -686,6 +686,15 @@ track, with a grey square at their feet for the pavement, which showed on
 their grass. Ticked, their palms are drawn without it (as they load: nothing
 is copied); the USA's, on pavement, keep theirs.
 
+**Egypt: no dark red squares under the palm trees and rocks** (Modern
+experience)
+
+Egypt's palm trees have the same square at their feet, dark red on its sand,
+and the rows of rocks along the start straight stand on dark red squares
+painted into the ground under them. Ticked, the palms are drawn without
+theirs, and the three ground textures with the squares are repainted with the
+cracked mud around them (a corrected copy, made from your own game's files).
+
 ## Content
 
 ### Cut content

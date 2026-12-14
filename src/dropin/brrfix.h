@@ -68,6 +68,7 @@ struct brr_config {
     int data_australia_site; /* [data] australia_site: CITY1's construction site barriers stood on the ground */
     int data_mars_spire;     /* [data] mars_spire: MOON1's spire animated (its warning lights flash) */
     int data_hawaii_palms;   /* [data] hawaii_palms: CHOPPER3's palms without their grey bases (patch.c, content) */
+    int data_egypt;          /* [data] egypt: RUF2's palms' bases (content) and the squares under its rocks (a data fix) */
     int data_cameras;        /* [data] cameras: level scripts with trackside cameras raised out of the ground */
     int data_hair_colours;   /* [data] hair_colours: Derek's hair and Georgio's hat in the driver's colour in races */
     int data_start_lights;   /* [data] start_lights: the start lights' glow trimmed to the housing */

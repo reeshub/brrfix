@@ -212,6 +212,7 @@ BEGIN
     AUTOCHECKBOX    "&Australia: tidy the construction site, solid ground under the ramps", IDC_DATA_AUSTRALIA, 18, 190, 288, 10, WS_TABSTOP
     AUTOCHECKBOX    "&Mars: make the spire's warning lights flash", IDC_DATA_MARS, 18, 204, 288, 10, WS_TABSTOP
     AUTOCHECKBOX    "&Hawaii and Australia: grass under the palm trees, not grey squares", IDC_DATA_HAWAII, 18, 218, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Egypt: no &dark red squares under the palm trees and rocks", IDC_DATA_EGYPT, 18, 232, 288, 10, WS_TABSTOP
 
     /* Content: Cut content (both experiences, Windows 95, 98 and ME too; launcher.c, layout_cut) */
     GROUPBOX        "Cut content", IDC_DATA_CUT_GROUP, 12, 24, 300, 70

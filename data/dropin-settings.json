@@ -121,6 +121,7 @@
   {"section": "data", "key": "australia_site", "type": "int", "default": 1, "field": "data_australia_site", "launcher": {"control": "IDC_DATA_AUSTRALIA"}},
   {"section": "data", "key": "mars_spire", "type": "int", "default": 1, "field": "data_mars_spire", "launcher": {"control": "IDC_DATA_MARS"}},
   {"section": "data", "key": "hawaii_palms", "type": "int", "default": 1, "field": "data_hawaii_palms", "launcher": {"control": "IDC_DATA_HAWAII"}},
+  {"section": "data", "key": "egypt", "type": "int", "default": 1, "field": "data_egypt", "launcher": {"control": "IDC_DATA_EGYPT"}},
   {"section": "data", "key": "cut_test1", "type": "int", "default": 0, "field": "data_cut_test1", "launcher": {"control": "IDC_DATA_TEST1"}},
   {"section": "data", "key": "cut_city3", "type": "int", "default": 0, "field": "data_cut_city3", "launcher": {"control": "IDC_DATA_CITY3"}},
   {"section": "data", "key": "cut_raceable", "type": "int", "default": 0, "field": "data_cut_raceable", "launcher": {"control": "IDC_DATA_RACEABLE"}},

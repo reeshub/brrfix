@@ -5481,6 +5481,42 @@
    "patch": "Hawaii (CHOPPER3) and Australia (CITY1) only ([data] hawaii_palms, the Modern renderer): PALM_2's base, a flat diamond 240 model units across on the ground (op 2, colour 205, face 0, corners 35-38), grey in Hawaii's palette where the palms stand on grass, so a grey square at every palm's foot (the director, 2026-12-10; Australia's, on dark grass, 2026-12-14) -> four jumps to the op's end: not drawn, the grass shows. The same file is the USA's (CITY2), where the palms stand on paving and the base suits: the group's rule checks the level being loaded (features.c)."
   },
   {
+   "name": "egypt_palm_base_0",
+   "fix": "egypt_palms",
+   "file": "PALM_0.3DW",
+   "archive": "RUF2.LEV",
+   "size": 1700,
+   "sha256": "29299aa684e743bf5ea46b3ed75ce9baa7877ea591ba3e828b20921faffd2d19",
+   "offset": "0x23C",
+   "original": "02 00 00 00 04 00 00 00 CD 00 00 00 00 00 00 00 23 00 00 00 24 00 00 00 25 00 00 00 26 00 00 00",
+   "replacement": "07 00 00 00 1C 00 00 00 07 00 00 00 14 00 00 00 07 00 00 00 0C 00 00 00 07 00 00 00 04 00 00 00",
+   "patch": "Egypt (RUF2) only ([data] egypt, the Modern renderer): PALM_0's base, a flat diamond 240 model units across on the ground (op 2, colour 205, face 0, corners 35-38), dark red in Egypt's palette, on its sand (the director, 2026-12-14: \"I don't think that the red bases on the Egypt rocks are a deliberate design decision - they appear to suffer the same issue as the palm trees\") -> four jumps to the op's end: not drawn. Egypt's palm files differ from Hawaii's (their own SHA-256), so these are patches of their own; the group's rule checks the level being loaded (features.c)."
+  },
+  {
+   "name": "egypt_palm_base_1",
+   "fix": "egypt_palms",
+   "file": "PALM_1.3DW",
+   "archive": "RUF2.LEV",
+   "size": 1700,
+   "sha256": "1640cf3d49e2aff01389b752f0d7b29b1691327faa0f08014174e695b6787f05",
+   "offset": "0x23C",
+   "original": "02 00 00 00 04 00 00 00 CD 00 00 00 00 00 00 00 23 00 00 00 24 00 00 00 25 00 00 00 26 00 00 00",
+   "replacement": "07 00 00 00 1C 00 00 00 07 00 00 00 14 00 00 00 07 00 00 00 0C 00 00 00 07 00 00 00 04 00 00 00",
+   "patch": "Egypt (RUF2) only ([data] egypt, the Modern renderer): PALM_1's base, a flat diamond 240 model units across on the ground (op 2, colour 205, face 0, corners 35-38), dark red in Egypt's palette, on its sand (the director, 2026-12-14: \"I don't think that the red bases on the Egypt rocks are a deliberate design decision - they appear to suffer the same issue as the palm trees\") -> four jumps to the op's end: not drawn. Egypt's palm files differ from Hawaii's (their own SHA-256), so these are patches of their own; the group's rule checks the level being loaded (features.c)."
+  },
+  {
+   "name": "egypt_palm_base_2",
+   "fix": "egypt_palms",
+   "file": "PALM_2.3DW",
+   "archive": "RUF2.LEV",
+   "size": 1700,
+   "sha256": "9ce1b93fe874183e59afdb6b99a67cb8b17dfe6a1473e39a116ea609c8e24b2c",
+   "offset": "0x23C",
+   "original": "02 00 00 00 04 00 00 00 CD 00 00 00 00 00 00 00 23 00 00 00 24 00 00 00 25 00 00 00 26 00 00 00",
+   "replacement": "07 00 00 00 1C 00 00 00 07 00 00 00 14 00 00 00 07 00 00 00 0C 00 00 00 07 00 00 00 04 00 00 00",
+   "patch": "Egypt (RUF2) only ([data] egypt, the Modern renderer): PALM_2's base, a flat diamond 240 model units across on the ground (op 2, colour 205, face 0, corners 35-38), dark red in Egypt's palette, on its sand (the director, 2026-12-14: \"I don't think that the red bases on the Egypt rocks are a deliberate design decision - they appear to suffer the same issue as the palm trees\") -> four jumps to the op's end: not drawn. Egypt's palm files differ from Hawaii's (their own SHA-256), so these are patches of their own; the group's rule checks the level being loaded (features.c)."
+  },
+  {
    "name": "beetle1_logo_last_077834_f94",
    "fix": "decal_order",
    "file": "BEETLE1.3DW",
