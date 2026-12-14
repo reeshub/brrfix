@@ -564,19 +564,20 @@ static int hold(int d)
 
 /* Buttons only the mouse needs, not drawn while the joystick or the arrow keys have the menus
  * (the director, 2026-11-23): the globe's Select (button 1 and Return choose the track there),
- * and in the DOS patch car select's Next (left and right change the vehicle). In Windows Next,
- * the car screen's arrows, is drawn as the globe's and logo screen's arrows are, though not an
- * item: it shows that left and right change the vehicle (the director, 2026-12-12) */
+ * and car select's Next (left and right change the vehicle). In Windows the globe's arrows are
+ * drawn in Next's place (car_arrows), a sign that left and right change the vehicle, as on the
+ * globe, though not an item (the director, 2026-12-12 and 2026-12-14: "Is it possible to show
+ * the left and right arrows in its place, so that it's consistent with the globe screen?") */
 static int hidden(int m)
 {
     int a;
     if (m < 0)
         return 0;
     a = HS(m)[MB_ACTION];
-#ifdef BRR_DOS
-    return (screen == SCREEN_GLOBE && a == 4) || (screen == SCREEN_CAR && a == 0);
+#ifdef NAV_CAR_ARROWS
+    return (screen == SCREEN_GLOBE && a == 4) || (screen == SCREEN_CAR && a == 0 && nav_globe_arrows());
 #else
-    return screen == SCREEN_GLOBE && a == 4;
+    return (screen == SCREEN_GLOBE && a == 4) || (screen == SCREEN_CAR && a == 0);
 #endif
 }
 
@@ -948,7 +949,7 @@ void nav_before_draw(int d)
     owners();
     h = HS(d);
     saved_index = d;
-    if (h[TYPE] == 4 || hidden(owner[d])) {  /* the pointer, Select (and in DOS Next): not drawn */
+    if (h[TYPE] == 4 || hidden(owner[d])) {  /* the pointer, Select, Next: not drawn */
         saved_what = SAVED_TYPE;
         saved_value = h[TYPE];
         h[TYPE] = 0;
@@ -966,21 +967,53 @@ void nav_before_draw(int d)
         saved_index = -1;
 }
 
+#ifdef NAV_CAR_ARROWS
+/* Car select's Next, not drawn (hidden): the globe screen's arrows in its place, where the globe
+ * draws them (GLOBESCN.SPR's 5-9 left at 15,175 and 0-4 right at 40,175), at Next's animation
+ * step, held as Next would be */
+static void car_arrows(int d)
+{
+    const void *bank = nav_globe_arrows();
+    short *h = HS(d);
+    int step, frame;
+    if (!bank || h[AS_ANIM] < 0 || h[AS_ANIM] >= MAX_ANIMS)
+        return;
+    step = hold(d);
+    if (step < 0)
+        step = NAV_ANIMS[h[AS_ANIM] * ANIM_SIZE + 7];
+    frame = NAV_ANIMS[h[AS_ANIM] * ANIM_SIZE + 9 + step];
+    if (frame < 0 || frame > 4)
+        frame = 0;
+    nav_draw_sprite(bank, 5 + frame, 15, 175);
+    nav_draw_sprite(bank, frame, 40, 175);
+}
+#endif
+
 void nav_after_draw(int d)
 {
     short *h;
+#ifdef NAV_CAR_ARROWS
+    int arrows = 0;
+#endif
     if (!NAV_ENABLED || !started || d < 0 || d >= MAX_HOTSPOTS)
         return;
     h = HS(d);
     if (saved_index == d) {
-        if (saved_what == SAVED_TYPE)
+        if (saved_what == SAVED_TYPE) {
             h[TYPE] = (short)saved_value;
-        else if (saved_what == SAVED_FONT)
+#ifdef NAV_CAR_ARROWS
+            arrows = saved_value == 8 && screen == SCREEN_CAR;  /* Next's button, not drawn */
+#endif
+        } else if (saved_what == SAVED_FONT)
             h[TX_FONT] = (short)saved_value;
         else
             NAV_ANIMS[h[AS_ANIM] * ANIM_SIZE + 7] = (unsigned char)saved_value;
         saved_index = -1;
     }
+#ifdef NAV_CAR_ARROWS
+    if (arrows)
+        car_arrows(d);
+#endif
 }
 
 /* The font of the item at (x, y), as that item's own text shows this frame: font if there's

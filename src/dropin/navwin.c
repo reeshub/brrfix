@@ -53,6 +53,31 @@ void nav_install_click(void)
     brr_log("menu nav: wrote %s, the selection's click (%lu bytes)", NAV_CLICK_FILE, (unsigned long)written);
 }
 
+/* GLOBESCN.SPR, read once from the player's GLOBESCN.SCN (the globe screen's bank: its arrows
+ * are sprites 0-4, right, and 5-9, left), for car select's arrows; NULL if it can't be read */
+const void *nav_globe_arrows(void)
+{
+    static uint8_t *bank;
+    static int tried;
+    uint32_t size = 0;
+    if (!tried) {
+        tried = 1;
+        bank = brr_archive_file("GLOBESCN.SCN", "GLOBESCN.SPR", &size);
+        if (bank && (size < 2 || *(const uint16_t *)bank < 10)) {
+            HeapFree(GetProcessHeap(), 0, bank);
+            bank = NULL;
+        }
+        brr_log(bank ? "menu nav: car select's arrows from GLOBESCN.SCN's GLOBESCN.SPR (%lu bytes)"
+                     : "menu nav: GLOBESCN.SCN's GLOBESCN.SPR can't be read: car select keeps Next", (unsigned long)size);
+    }
+    return bank;
+}
+
+void nav_draw_sprite(const void *bank, int frame, int x, int y)
+{
+    GC_sprite_draw((void *)bank, (int16_t)frame, x, y);
+}
+
 void nav_play_click(void)
 {
     if (click_ready)

@@ -167,6 +167,7 @@ struct brr_config {
 
 extern struct brr_config cfg;
 int brr_snap_wanted(void);  /* snap.c */
+uint8_t *brr_archive_file(const char *archive, const char *name, uint32_t *size);  /* datafix.c */
 void brr_snap_view_begin(void);
 void brr_snap_ground(int mx, int mz, const int32_t *v);
 extern volatile LONG brr_timer_count;  /* exported as _TIMER_Count */

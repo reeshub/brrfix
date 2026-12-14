@@ -157,6 +157,12 @@ static uint8_t *archive_file(const char *archive, const char *name, uint32_t *si
     return out;
 }
 
+/* The same, for others (menunav's car select arrows, navwin.c): kept by the caller */
+uint8_t *brr_archive_file(const char *archive, const char *name, uint32_t *size)
+{
+    return archive_file(archive, name, size);
+}
+
 static void hash_hex(const void *data, uint32_t size, char out[65])
 {
     uint8_t digest[32];

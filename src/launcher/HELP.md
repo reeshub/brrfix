@@ -1049,9 +1049,9 @@ its label (such as "PL1:" beside a slider), and a slider's bar and knob, from
 the moment a screen appears.
 While the joystick or the arrow keys have the menus, the buttons only the
 mouse needs are put away: the globe's Select (button 1 or Return chooses the
-track). "Next" on Choose Your Vehicle stays, as the globe's and the logo
-screen's arrows do, to show that left and right change the vehicle, though it
-is never selected.
+track) and "Next" on Choose Your Vehicle, where the globe's left and right
+arrows are shown instead, as a sign that left and right change the vehicle
+(they're never selected).
 
 **Disable animated titles** (with Controller / keyboard or Auto; ticked with Inverted)
 
