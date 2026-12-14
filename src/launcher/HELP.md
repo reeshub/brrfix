@@ -471,8 +471,13 @@ they meet. Tunnel mouths and ramps are now drawn a few units bigger, out over
 the edges of their holes, and tunnels' ceilings a few units higher, over the
 hillside above the entrance. Where a piece's corner sits on a corner of the
 ground or of another piece, it's now drawn at exactly the same pixel, so
-the edges meet without a line of sky between them (Italy's start grid). Some
-slits remain where separate pieces meet at an angle.
+the edges meet without a line of sky between them (Italy's start grid). With
+Ground in depth buffer on as well, any slit of sky one pixel wide still left
+between two separate pieces (a tunnel's sections, the start's billboards), or
+between a piece and the hillside round it (across the top of a tunnel's
+mouth), is filled with the colour beside it once the picture is drawn. Gaps a
+piece has on purpose, such as between a fence's rails or through a window,
+are left as they are.
 
 **Ground in depth buffer** (on by default)
 
@@ -508,9 +513,9 @@ rounding can go: the rest is the depth the picture is drawn with.
 
 **Join tunnel sections**
 
-The tunnels (Italy's, and those on Hawaii, Mexico and France) are built from
-pieces that meet exactly, but each piece is drawn on its own, so a slit could
-show where two meet. With this on, each piece is drawn a little longer at the
+The tunnels (Italy's, and those on Hawaii, Mexico, the Arctic and France) are
+built from pieces that meet exactly, but each piece is drawn on its own, so a
+slit could show where two meet. With this on, each piece is drawn a little longer at the
 ends that meet another, so they overlap slightly inside the tunnel, and each
 mouth a unit longer where it meets the ground.
 
@@ -544,8 +549,11 @@ from, so close up they showed gradients that followed nothing in the scene
 one track, the Arctic, by lighting its billboards by face. Ticked, every such
 object (109 of the tracks' models) is lit by face, one shade per surface, as
 Flat object lighting draws it: the billboards' grey panel is one light grey
-where it faces the sun and darker where it faces away. The rest of the
-scenery, and the vehicles, keep smooth lighting.
+where it faces the sun and darker where it faces away. The tunnels' pieces
+are lit by face too: lit smoothly, each section of a long tunnel (Italy's) had
+a gradient of its own, stepping where the sections meet; now each wall, roof
+and floor is one shade all the way through. The rest of the scenery, and the
+vehicles, keep smooth lighting.
 
 ## Data
 
