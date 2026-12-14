@@ -102,6 +102,7 @@ BEGIN
     AUTOCHECKBOX    "Tunnel draw o&rder", IDC_DATA_TUNNEL_ORDER, 180, 202, 126, 10, WS_TABSTOP
     AUTOCHECKBOX    "Reinstate colour &animation", IDC_COLOUR_ANIM, 18, 216, 144, 10, WS_TABSTOP
     AUTOCHECKBOX    "Flat object &face lighting", IDC_FLAT_OBJECTS, 180, 216, 126, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Ground in de&pth buffer", IDC_GROUND_DEPTH, 18, 230, 144, 10, WS_TABSTOP
 
     /* Audio */
     GROUPBOX        "Music", IDC_PAGE_AUDIO, 12, 24, 300, 72

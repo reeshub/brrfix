@@ -450,6 +450,7 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_GROUND_PERSP:
     case IDC_SORT_FOOT:
     case IDC_CLOSE_GAPS:
+    case IDC_GROUND_DEPTH:
     case IDC_GROUND_LIGHT:
     case IDC_GROUND_SHADOWS:
     case IDC_FLAT_OBJECTS:
@@ -711,6 +712,7 @@ static void layout_renderer(HWND dialog)
     grid_check(&g, IDC_DATA_TUNNEL_ORDER, 0);
     grid_check(&g, IDC_COLOUR_ANIM, 0);
     grid_check(&g, IDC_FLAT_OBJECTS, 0);
+    grid_check(&g, IDC_GROUND_DEPTH, 0);  /* the director, 2026-12-14 */
     grid_end(&g, IDC_FIXES_GROUP);
 }
 
@@ -1192,6 +1194,8 @@ static const struct { int id; const char *text; } tips[] = {
     {IDC_CLOSE_GAPS, "Pieces the track designers placed a hair apart (Italy's tunnels, the start's billboards) drawn "
                      "together, polygon edges worked out exactly, and tunnel mouths and ramps drawn over the edges of "
                      "their holes in the ground: fewer slits of sky."},
+    {IDC_GROUND_DEPTH, "The ground hides exactly what's behind it, and is never painted over what's in front of it: "
+                       "no fences, tunnels or barriers popping out of hills as the camera turns."},
     {IDC_GROUND_LIGHT, "The ground lit by the track's own sun, as trees, buildings and trucks are: "
                        "slopes facing the sun brighter, slopes facing away darker, flat ground as painted."},
     {IDC_GROUND_SHADOWS, "With Ground lighting: hills cast shadows on the ground behind them, from the track's sun "

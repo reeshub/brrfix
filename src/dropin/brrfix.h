@@ -55,6 +55,7 @@ struct brr_config {
     int precise_3d;          /* [display] precise_3d: the 3D maths in 64 bits and culling by the real scale */
     int object_lighting;     /* [display] object_lighting: far objects lit after effects (the game left them unlit) */
     int sort_footprint;      /* [display] sort_footprint: objects drawn in order of their footprint, not their height */
+    int ground_depth;        /* [display] ground_depth: the ground in the objects' depth buffer, and painted before them (fog.c) */
     int ground_perspective;  /* [display] ground_perspective: every textured ground square perspective-correct (persp.c) */
     int object_perspective;  /* [display] object_perspective: objects' textures from fuller-precision u/z (persp.c) */
     int close_gaps;          /* [display] close_gaps: level pieces one unit apart drawn together; exact edge slopes */
@@ -162,6 +163,7 @@ struct brr_config {
     int debug_patch_dump;           /* tests: BRRFIX-PATCHES.TXT, every site's bytes after patching (patch-matrix) */
     int debug_close_ups;            /* tests: with object_detail, the drivers' heads' close-up versions at any distance too */
     int debug_count_pixels;         /* tests: the pixels the engine's span routines fill, every 10 s (shade.c) */
+    int debug_crack_off;            /* tests: 1 = no hairline cracks filled (fog.c), to compare; 2 = fills in red */
     int debug_pace_ab;              /* tests: with the Modern renderer, pace=start and present by turns, 10 s each */
     int debug_near_clip_time;       /* tests: the near-clip check timed (nearclip.c's report) */
     int debug_far_check;            /* tests: the far passes' squares chosen again by testing every one, compared (distance.c) */
@@ -344,6 +346,9 @@ void __cdecl brr_hook_scn_end(void);
 extern int brr_modern_window;
 void brr_shade_view_begin(void);
 void __cdecl brr_shade_list_drawn(void);  /* thunks.asm: after each view's list is painted */
+void brr_stamp_setup(void);                 /* shade.c: the span routines stamp each pixel's piece (fog.c) */
+int brr_cracks_wanted(void);                /* fog.c: the hairline cracks are filled */
+void __cdecl brr_stamp_span(int32_t rows, const uint8_t *left, const uint8_t *row, const uint8_t *right);
 const uint16_t *brr_shade_row(const uint8_t *pixel, int count);
 extern int brr_shade_active;
 void __cdecl brr_span_gouraud(void);

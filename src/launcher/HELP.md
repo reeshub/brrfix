@@ -474,6 +474,20 @@ ground or of another piece, it's now drawn at exactly the same pixel, so
 the edges meet without a line of sky between them (Italy's start grid). Some
 slits remain where separate pieces meet at an angle.
 
+**Ground in depth buffer** (on by default)
+
+The engine keeps a depth buffer, a distance for every pixel, so that a nearer
+object hides a farther one; but the game drew the ground without it, mixed in
+with the objects in an order worked out from rough distances, so only that
+order kept an object behind a hill. Where the order came out wrong, a fence, a
+barrier or a tunnel showed in front of the ground that should hide it, or a
+hill was painted over something in front of it, and as the camera turned the
+two could swap: ground popping in and out at Australia's construction site,
+the second tunnel on Hawaii showing through its mountain, a barrier on Italy
+standing over the road's crest. With this on, the ground goes into the depth
+buffer and is painted first, so every object is hidden by exactly the ground
+in front of it.
+
 **Join barrier and block runs**
 
 The crash barriers on Australia, the USA's Excellent Adventure and Ireland, the

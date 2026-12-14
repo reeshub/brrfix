@@ -91,7 +91,7 @@ static int rule(int fix, int *known)
     case FIX_display_list: return brr_horizon_wanted() || brr_fix_on(FIX_fog) == 1 || brr_flat_wanted() || brr_shade_active
                                   || brr_snap_wanted();
     /* distance fog (fog.c): full colour's */
-    case FIX_fog: return (cfg.fog || cfg.ground_lighting) && brr_full_colour;  /* the ground's pass (fog.c): the fog, ground lighting */
+    case FIX_fog: return (cfg.fog || cfg.ground_lighting || cfg.ground_depth) && brr_full_colour;  /* the ground's pass (fog.c): the fog, ground lighting, the ground's depth */
     case FIX_object_shading: return cfg.object_shading && brr_renderer_active;
     case FIX_object_detail: return (cfg.object_detail != 0 || cfg.debug_lod_log) && brr_renderer_active;
     case FIX_widescreen: return brr_widescreen && brr_fix_on(FIX_render_max) == 1;

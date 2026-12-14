@@ -37,7 +37,13 @@
  *    or 5, which display_list_draw draws with engine_set_shading(1) and then puts smooth lighting
  *    back. Type 5 also fits it to the ground first, as 3 does; its darkening with distance starts
  *    2 squares nearer, which the distance fog moves out of the way (fog.c). The rest of the
- *    scenery, and every vehicle, keeps smooth lighting. */
+ *    scenery, and every vehicle, keeps smooth lighting.
+ *  - the tunnels' pieces (scenery classes 19, the sections, and 27, the mouths) are lit by face
+ *    too (the director, 2026-12-14: "multi-segment tunnels (like Italy's) have different lighting
+ *    gradients in each segment, which looks inconsistent"): lit smoothly, each piece's corners
+ *    take their normals from its own faces alone and the sun's angle to its own yaw, so every
+ *    section had a gradient of its own, stepping at each seam. By face, every wall, roof and
+ *    floor of a straight run has one shade, the same in every piece. */
 #include "brrfix.h"
 #include <string.h>
 
@@ -156,13 +162,25 @@ void __cdecl brr_flat_linked(uint8_t *data)
     }
 }
 
-/* Site display_list_call, before display_list_draw: each flat object lit by face (node types 0
- * and 3, plain and ground-following, become the mode-1 types 4 and 5) */
+/* Whether a node's item is one of the level's tunnel pieces (class 19 or 27) */
+static int tunnel_piece(const uint8_t *object)
+{
+    const uint8_t *base = *(const uint8_t *const *)G_scenery_objects;
+    int count = *(const uint16_t *)G_scenery_object_count;
+    int16_t kind;
+    if (!object || !base || object < base || object >= base + (size_t)count * 39 || (size_t)(object - base) % 39)
+        return 0;
+    memcpy(&kind, object + 0x22, 2);
+    return kind == 19 || kind == 27;
+}
+
+/* Site display_list_call, before display_list_draw: each flat object, and each tunnel piece, lit
+ * by face (node types 0 and 3, plain and ground-following, become the mode-1 types 4 and 5) */
 void __cdecl brr_flat_nodes(void)
 {
     uint8_t *node;
     int count = 0;
-    if (!brr_flat_wanted() || !model_count)
+    if (!brr_flat_wanted())
         return;
     for (node = *(uint8_t **)(LIST_SENTINEL + 4); node && node != LIST_SENTINEL && count < BRR_RECORDS + BRR_NODES + 16;
          node = *(uint8_t **)(node + 4), count++) {
@@ -171,7 +189,7 @@ void __cdecl brr_flat_nodes(void)
         if (type != 0 && type != 3)
             continue;
         object = *(const uint8_t **)(node + 0xD);
-        if (object && known(*(const uint8_t *const *)(object + 0x18)) >= 0) {
+        if (object && ((model_count && known(*(const uint8_t *const *)(object + 0x18)) >= 0) || tunnel_piece(object))) {
             node[0xC] = (uint8_t)(type == 0 ? 4 : 5);
             retyped++;
         }

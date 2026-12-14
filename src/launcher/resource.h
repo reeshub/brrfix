@@ -70,6 +70,7 @@
 #define IDC_CONTRAST     1336  /* "Increase colour depth" (the Display tab's Enhanced contrast until 2026-12-01) */
 #define IDC_FLAT_OBJECTS 1337  /* "Flat object face lighting" ([display] flat_objects; "Plain billboard bases" until 2026-12-01, "Billboard face lighting" until 2026-12-02) */
 #define IDC_FINISHED_TRUCKS 1338  /* "Finished competitors move when hit" ([fixes] finished_trucks; the Content tab's Gameplay group for a day) */
+#define IDC_GROUND_DEPTH 1339    /* "Ground in depth buffer" ([display] ground_depth; the director, 2026-12-14) */
 
 /* Audio */
 #define IDC_PAGE_AUDIO   1400

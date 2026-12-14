@@ -166,6 +166,7 @@
         extrn   _brr_snap_op:near, _brr_snap_begin:near, _brr_snap_end:near
         extrn   _brr_snap_op_at:dword
         extrn   _brr_fog_fade_add:dword
+        extrn   _brr_stamp_live:dword, _brr_stamp_node:near
 
         .code
 
@@ -1212,6 +1213,18 @@ _brr_hook_add_cell:
 ; CALL here: the vision distance plus brr_fog_fade_add (fog.c). Each site's next instruction
 ; sets the flags itself.
 _brr_hook_fade_detail:
+        cmp     dword ptr [_brr_stamp_live], 0      ; the list being painted: ESI is the node (fog.c)
+        je      short fade_detail_value
+        push    eax
+        push    ecx
+        push    edx
+        push    esi
+        call    _brr_stamp_node
+        add     esp, 4
+        pop     edx
+        pop     ecx
+        pop     eax
+fade_detail_value:
         mov     eax, dword ptr ds:[G_detail_level]
         add     eax, dword ptr [_brr_fog_fade_add]
         ret
