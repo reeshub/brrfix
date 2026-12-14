@@ -679,12 +679,12 @@ The tall spire on Mars has warning lights the track animates, but a slip in
 the track's file (a code the game doesn't know) left it plain. The 1996 patch
 notes mention it; the US release had it fixed. Ticked, its lights flash.
 
-**Hawaii: grass under the palm trees** (Modern experience)
+**Hawaii and Australia: grass under the palm trees** (Modern experience)
 
-Hawaii's palm trees are the same model as the city tracks', with a grey
-square at their feet for the pavement, which showed on Hawaii's grass.
-Ticked, Hawaii's palms are drawn without it (as they load: nothing is
-copied); the city tracks keep theirs.
+Hawaii's and Australia's palm trees are the same model as the USA's city
+track, with a grey square at their feet for the pavement, which showed on
+their grass. Ticked, their palms are drawn without it (as they load: nothing
+is copied); the USA's, on pavement, keep theirs.
 
 ## Content
 

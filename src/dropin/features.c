@@ -117,9 +117,10 @@ static int rule(int fix, int *known)
      * datafix.c's copies of the heads, then sites head_slot_* pick them; brr_head_slot checks the
      * copies are in use and loaded) */
     case FIX_head_colours: return cfg.data_hair_colours && brr_renderer_active;
-    /* Hawaii's palms' grey bases ([data] hawaii_palms, the Data tab): CITY1's and CITY2's palms are
-     * the same files, so only while CHOPPER3's are loading (content patches only, no sites) */
-    case FIX_hawaii_palms: return cfg.data_hawaii_palms && brr_renderer_active && level_is("CHOPPER3");
+    /* The palms' grey bases on grass ([data] hawaii_palms, the Data tab): Hawaii's and Australia's;
+     * CITY2's palms are the same files on paving, so only while CHOPPER3's or CITY1's are loading
+     * (content patches only, no sites) */
+    case FIX_hawaii_palms: return cfg.data_hawaii_palms && brr_renderer_active && (level_is("CHOPPER3") || level_is("CITY1"));
     /* finished computer trucks move when hit ([fixes] finished_trucks, finish.c): the Modern
      * experience's only (the director, 2026-12-11) */
     case FIX_finished_trucks: return cfg.fix_finished_trucks && brr_renderer_active;

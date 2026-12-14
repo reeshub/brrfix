@@ -5442,7 +5442,7 @@
    "offset": "0x23C",
    "original": "02 00 00 00 04 00 00 00 CD 00 00 00 00 00 00 00 23 00 00 00 24 00 00 00 25 00 00 00 26 00 00 00",
    "replacement": "07 00 00 00 1C 00 00 00 07 00 00 00 14 00 00 00 07 00 00 00 0C 00 00 00 07 00 00 00 04 00 00 00",
-   "patch": "Hawaii (CHOPPER3) only ([data] hawaii_palms, the Modern renderer): PALM_0's base, a flat diamond 240 model units across on the ground (op 2, colour 205, face 0, corners 35-38), grey in Hawaii's palette where the palms stand on grass, so a grey square at every palm's foot (the director, 2026-12-10) -> four jumps to the op's end: not drawn, the grass shows. The same file is Australia's (CITY1) and the USA's (CITY2), where the palms stand on paving and the base suits: the group's rule checks the level being loaded (features.c)."
+   "patch": "Hawaii (CHOPPER3) and Australia (CITY1) only ([data] hawaii_palms, the Modern renderer): PALM_0's base, a flat diamond 240 model units across on the ground (op 2, colour 205, face 0, corners 35-38), grey in Hawaii's palette where the palms stand on grass, so a grey square at every palm's foot (the director, 2026-12-10; Australia's, on dark grass, 2026-12-14) -> four jumps to the op's end: not drawn, the grass shows. The same file is the USA's (CITY2), where the palms stand on paving and the base suits: the group's rule checks the level being loaded (features.c)."
   },
   {
    "name": "hawaii_palm_base_1",
@@ -5454,7 +5454,7 @@
    "offset": "0x23C",
    "original": "02 00 00 00 04 00 00 00 CD 00 00 00 00 00 00 00 23 00 00 00 24 00 00 00 25 00 00 00 26 00 00 00",
    "replacement": "07 00 00 00 1C 00 00 00 07 00 00 00 14 00 00 00 07 00 00 00 0C 00 00 00 07 00 00 00 04 00 00 00",
-   "patch": "Hawaii (CHOPPER3) only ([data] hawaii_palms, the Modern renderer): PALM_1's base, a flat diamond 240 model units across on the ground (op 2, colour 205, face 0, corners 35-38), grey in Hawaii's palette where the palms stand on grass, so a grey square at every palm's foot (the director, 2026-12-10) -> four jumps to the op's end: not drawn, the grass shows. The same file is Australia's (CITY1) and the USA's (CITY2), where the palms stand on paving and the base suits: the group's rule checks the level being loaded (features.c)."
+   "patch": "Hawaii (CHOPPER3) and Australia (CITY1) only ([data] hawaii_palms, the Modern renderer): PALM_1's base, a flat diamond 240 model units across on the ground (op 2, colour 205, face 0, corners 35-38), grey in Hawaii's palette where the palms stand on grass, so a grey square at every palm's foot (the director, 2026-12-10; Australia's, on dark grass, 2026-12-14) -> four jumps to the op's end: not drawn, the grass shows. The same file is the USA's (CITY2), where the palms stand on paving and the base suits: the group's rule checks the level being loaded (features.c)."
   },
   {
    "name": "hawaii_palm_base_2",
@@ -5466,7 +5466,7 @@
    "offset": "0x23C",
    "original": "02 00 00 00 04 00 00 00 CD 00 00 00 00 00 00 00 23 00 00 00 24 00 00 00 25 00 00 00 26 00 00 00",
    "replacement": "07 00 00 00 1C 00 00 00 07 00 00 00 14 00 00 00 07 00 00 00 0C 00 00 00 07 00 00 00 04 00 00 00",
-   "patch": "Hawaii (CHOPPER3) only ([data] hawaii_palms, the Modern renderer): PALM_2's base, a flat diamond 240 model units across on the ground (op 2, colour 205, face 0, corners 35-38), grey in Hawaii's palette where the palms stand on grass, so a grey square at every palm's foot (the director, 2026-12-10) -> four jumps to the op's end: not drawn, the grass shows. The same file is Australia's (CITY1) and the USA's (CITY2), where the palms stand on paving and the base suits: the group's rule checks the level being loaded (features.c)."
+   "patch": "Hawaii (CHOPPER3) and Australia (CITY1) only ([data] hawaii_palms, the Modern renderer): PALM_2's base, a flat diamond 240 model units across on the ground (op 2, colour 205, face 0, corners 35-38), grey in Hawaii's palette where the palms stand on grass, so a grey square at every palm's foot (the director, 2026-12-10; Australia's, on dark grass, 2026-12-14) -> four jumps to the op's end: not drawn, the grass shows. The same file is the USA's (CITY2), where the palms stand on paving and the base suits: the group's rule checks the level being loaded (features.c)."
   },
   {
    "name": "beetle1_logo_last_077834_f94",
