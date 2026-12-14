@@ -1,5 +1,5 @@
 {
- "about": "Big Red Launcher's data fixes: the launcher's Data tab, for the Modern renderer, and those marked \"renderers\": \"both\" (Japan's hay bales and the cut courses, since 2026-11-30) for the Original renderer and Windows 95, 98 and ME too. Each fix is a [data] setting of the same name in BRRFIX.INI, and lists the game files it changes: a file in one of the game's archives, its size and SHA-256 as the game shipped it (v2.25), and its edits, applied in order (scripts/dropin_data.py reads them): 'object N x|y|z OLD>NEW', a placed object's position in a level's MAP.DAT (22-byte records); 'zone N FIELD OLD>NEW', a field of a zone in MAP.GRP (22-byte records: x, z, half_x, half_z, first, end, margin); 'zone + X Z HALF_X HALF_Z FIRST END MARGIN', a new zone added at the file's end; 'bytes OFFSET OLD>NEW', any bytes. PATCH.DLL makes a copy of each file, from the player's own archive, with the edits of the fixes that are on, into the Data folder beside the launcher (the player's files are never changed), checking the file's size and SHA-256 and each edit's old value first (another version of the file is left alone, and logged), and the copy's SHA-256 after writing it; the game reads the copies through its own PATCHES.TXT mechanism (datafix.c). Otherwise the Original renderer reads the originals. 'python3 brr.py dropin-build' checks the entries against the player's archives; 'python3 brr.py level-check --data' applies them and checks the levels, and --write works them out again from the levels.",
+ "about": "Big Red Launcher's data fixes: the launcher's Data tab, for the Modern renderer, and those marked \"renderers\": \"both\" (the cut courses, since 2026-11-30; Japan's hay bales from 2026-11-30 to 2026-12-14) for the Original renderer and Windows 95, 98 and ME too. Each fix is a [data] setting of the same name in BRRFIX.INI, and lists the game files it changes: a file in one of the game's archives, its size and SHA-256 as the game shipped it (v2.25), and its edits, applied in order (scripts/dropin_data.py reads them): 'object N x|y|z OLD>NEW', a placed object's position in a level's MAP.DAT (22-byte records); 'zone N FIELD OLD>NEW', a field of a zone in MAP.GRP (22-byte records: x, z, half_x, half_z, first, end, margin); 'zone + X Z HALF_X HALF_Z FIRST END MARGIN', a new zone added at the file's end; 'bytes OFFSET OLD>NEW', any bytes. PATCH.DLL makes a copy of each file, from the player's own archive, with the edits of the fixes that are on, into the Data folder beside the launcher (the player's files are never changed), checking the file's size and SHA-256 and each edit's old value first (another version of the file is left alone, and logged), and the copy's SHA-256 after writing it; the game reads the copies through its own PATCHES.TXT mechanism (datafix.c). Otherwise the Original renderer reads the originals. 'python3 brr.py dropin-build' checks the entries against the player's archives; 'python3 brr.py level-check --data' applies them and checks the levels, and --write works them out again from the levels.",
  "fixes": [
   {
    "name": "close_gaps",
@@ -2490,8 +2490,7 @@
       "zone + 59049 66935 948 1802 112 122 200"
      ]
     }
-   ],
-   "renderers": "both"
+   ]
   },
   {
    "name": "sky_colours",

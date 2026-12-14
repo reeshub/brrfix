@@ -133,8 +133,9 @@ static int rule(int fix, int *known)
     /* vehicles' logos drawn after the body polygons just behind them, so the body doesn't show
      * through a logo at a distance (the same) */
     case FIX_decal_order: return cfg.sort_footprint && brr_renderer_active;
-    /* a single race's results go back to the globe ([controller] globe_after_race; both renderers) */
-    case FIX_globe_after_race: return cfg.globe_after_race;
+    /* a single race's results go back to the globe ([controller] globe_after_race; the Modern
+     * experience's since 2026-12-14, the director: not offered with the 1996 experience) */
+    case FIX_globe_after_race: return cfg.globe_after_race && brr_renderer_active;
     /* corners projected apart snapped together while the list is painted (snap.c; with close_gaps) */
     case FIX_snap_corners: return brr_snap_wanted();
     /* the Modern renderer's safety net: polygons the game's near clipper would hang or crash on (nearclip.c) */

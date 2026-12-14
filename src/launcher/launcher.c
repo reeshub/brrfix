@@ -419,8 +419,9 @@ static int new_renderer(HWND dialog)
  * resolution, the full-screen scaling, smoothness, the game's 8 sound channels); the Modern one
  * (always full colour since 2026-11-27) its own resolutions and shape, draw distance, more sound
  * channels, its engine enhancements and fixes and the track fixes it alone reads. The colour
- * animation, and the Data tab's model fixes, hay bales and cut content (2026-11-30), are for
- * both. */
+ * animation, and the Data tab's model fixes and cut content (2026-11-30), are for both; Japan's
+ * hay bales and Return to globe screen after race are the Modern experience's (the director,
+ * 2026-12-14: not offered with the 1996 experience). */
 static int hidden_by_choice(HWND dialog, int id)
 {
     int fresh = new_renderer(dialog);
@@ -482,6 +483,9 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_PLAYER1_TKL:
     case IDC_PLAYER2_TKL:
     case IDC_FINISHED_TRUCKS:
+    case IDC_GLOBE_AFTER_RACE:
+    case IDC_DATA_BALES:
+    case IDC_DATA_LEVELS:
         return !fresh;
     }
     return 0;
@@ -828,13 +832,12 @@ static void layout_general(HWND dialog)
 }
 
 /* The Menus tab: the Navigation group as tall as its rows ("Suppress menu sound FX when track
- * intro is playing" is the Modern experience's, the director, 2026-12-03; "Return to globe
- * screen after race" both experiences', under it or in its place) */
+ * intro is playing" and "Return to globe screen after race" are the Modern experience's, the
+ * director, 2026-12-03 and 2026-12-14) */
 static void layout_menus(HWND dialog)
 {
     int modern = new_renderer(dialog);
-    place(dialog, IDC_GLOBE_AFTER_RACE, 18, modern ? 82 : 68, 220, 10);
-    place(dialog, IDC_MENU_GROUP, 12, 24, 300, modern ? 76 : 62);
+    place(dialog, IDC_MENU_GROUP, 12, 24, 300, modern ? 76 : 48);
 }
 
 /* every tab's places for the chosen experience, then the page shown again */
@@ -1221,8 +1224,8 @@ static const struct { int id; const char *text; } tips[] = {
                        "the last checkpoint's banner, whose top the footbridge hid, hung under the bridge."},
     {IDC_DATA_AUSTRALIA, "Australia: the two crash barriers beside the construction site checkpoint, which leant into "
                          "the ground and through the banner's post, stood upright on the slope."},
-    {IDC_DATA_MARS, "Mars: the spire's warning lights flash, as on the US release; a slip in the track's file left "
-                    "them unlit in this version."},
+    {IDC_DATA_MARS, "Mars: the spire's warning lights flash, as on the later Epson promotional release; a slip in the "
+                    "track's file left them unlit in this version."},
     {IDC_DATA_HAWAII, "Hawaii: the palm trees without the grey square at their feet, made for the city tracks' "
                       "pavements, so the grass shows."},
     {IDC_DATA_TEST1, "Developer's square: the developers' test track of ramps, decks and tunnels, "
@@ -1294,7 +1297,7 @@ static const struct { int id; const char *text; } tips[] = {
     {IDC_RESULTS_SCALE, "The results screen's six vehicles drawn to one scale, so a Beetle is bigger than a Mini, as in "
                         "a race; off: each fills its place, as in 1996."},
     {IDC_GLOBE_AFTER_RACE, "After a single race, finished or ended with Esc, the results screen goes back to the globe to choose "
-                           "the next track, instead of the main menu (the 1996 game's way, and the 1996 experience's default)."},
+                           "the next track, instead of the main menu (the 1996 game's way, and the 1996 experience's)."},
     {IDC_QUIET_INTROS, "While a track's spoken introduction plays (commentary on), the menus' own sounds give way to a "
                        "soft click, starting with the globe's OK; the navigation's click still plays."},
     {IDC_MENU_ANIM, "Inverted: only the selected item animates. Original-ish: the selected item stops animating, the rest animate."},

@@ -536,11 +536,10 @@ scenery, and the vehicles, keep smooth lighting.
 ## Data
 
 Fixes to the game's own files: slips in the tracks and models as they
-shipped, which the 1996 game kept. The broken 3D models, Japan's hay bales and
-the cut content (on the Content tab) work with either experience (and on Windows
-95, 98 and ME); the other fixes are the Modern experience's, and their rows are
-there only with it. Every fix is on to begin with, apart from the less
-offensive sky colour; the cut content is off.
+shipped, which the 1996 game kept. The broken 3D models and the cut content (on
+the Content tab) work with either experience (and on Windows 95, 98 and ME); the
+other fixes are the Modern experience's, and their rows are there only with it.
+Every fix is on to begin with; the cut content is off.
 
 The files in your game's folder are never changed. When the game starts, the
 launcher reads each file a fix needs from the game's own archives, checks it
@@ -631,7 +630,7 @@ hoods stay. Made from your own game's files, like the fixes above.
 
 ### Track-specific
 
-**Reinstate Japan's missing hay bales**
+**Reinstate Japan's missing hay bales** (Modern experience)
 
 Seven hay bales and three chevron signs on the outside of a bend on Japan
 were left out of every zone, so the game never drew them and trucks drove
@@ -639,7 +638,7 @@ straight through where they stand. In the copy they're back: drawn, and as
 solid as the bales beside them.
 
 **Less offensive sky colour for Italy, Scotland, Australia, and Russia** (Modern
-experience; off by default)
+experience)
 
 These four tracks have a deep purple sky. Ticked, Italy and Australia take
 Norway's instead (blue overhead, fading to pale at the horizon), and
@@ -677,7 +676,8 @@ ground is solid under the ramps close up. Driving is unchanged.
 
 The tall spire on Mars has warning lights the track animates, but a slip in
 the track's file (a code the game doesn't know) left it plain. The 1996 patch
-notes mention it; the US release had it fixed. Ticked, its lights flash.
+notes mention it; the later Epson promotional release had it fixed. Ticked, its
+lights flash.
 
 **Hawaii and Australia: grass under the palm trees** (Modern experience)
 
@@ -977,12 +977,12 @@ default); the nitro rumble is half as strong.
 
 Which runs the game's menus:
 
-- **Controller / keyboard** (the default): a joystick, a pad or the keyboard,
-  as below, from the first screen. There's no mouse pointer, and the mouse is
-  ignored in the menus.
-- **Mouse (1996):** the mouse, as in 1996, with its pointer. A joystick's
-  button 1 and the keys the 1996 menus had (such as Return and Esc) still work,
-  but nothing below.
+- **Controller / keyboard** (the Modern experience's default): a joystick, a
+  pad or the keyboard, as below, from the first screen. There's no mouse
+  pointer, and the mouse is ignored in the menus.
+- **Mouse (1996)** (the 1996 experience's default): the mouse, as in 1996, with
+  its pointer. A joystick's button 1 and the keys the 1996 menus had (such as
+  Return and Esc) still work, but nothing below.
 - **Auto:** both. The menus start with the mouse; using a joystick, a pad or
   the keyboard's navigation keys hands them over, and moving the mouse hands
   them back (more below).
@@ -1073,8 +1073,7 @@ moves, and anything already playing plays on. The game's sounds are back once
 the introduction ends, or when you start the race or leave the screen. Races
 are never affected. It needs the music; without it there's no introduction.
 
-**Return to globe screen after race** (on by default; off with the 1996
-experience)
+**Return to globe screen after race** (Modern experience; on by default)
 
 After a single race, whether you finished it or ended it with Esc, the results
 screen goes back to the globe, ready to choose the next track, instead of the

@@ -297,8 +297,8 @@ void brr_data_prepare(void)
     if (!brr_renderer_active) {
         for (i = 0, any = 0; i < DATA_FIX_COUNT; i++)
             any |= fix_wanted((int)i);
-        brr_log("data: the Original renderer: only the fixes for both renderers (Japan's hay bales, the cut "
-                "courses)%s", any ? "" : ", none of them on: the game reads its own files, as in 1996");
+        brr_log("data: the Original renderer: only the fixes for both renderers (the cut courses)%s",
+                any ? "" : ", none of them on: the game reads its own files, as in 1996");
         if (!any)
             return;
     }
