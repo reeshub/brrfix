@@ -93,6 +93,7 @@ struct brr_config {
     int menu_navigation;     /* [controller] menu_navigation: the joystick and arrow keys in menus (menunav.c) */
     int menu_animations;     /* [controller] menu_animations: 0 original (the selection still), 1 inverted */
     int menu_still_titles;   /* [controller] still_titles: menu headings held still in the navigation */
+    int globe_after_race;    /* [controller] globe_after_race: a single race's results go back to the globe */
     int cd_volume;           /* [sound] cd_volume: the sound screen's CD volume, as in DOS (music.c) */
     int quiet_intros;        /* [sound] quiet_intros: no menu sounds while a course's spoken introduction plays (sound.c) */
     int language;            /* [display] language: 1-7 (ENG, USA, FRE, GER, ITA, SPA, JAP) */
@@ -290,6 +291,7 @@ void brr_hook_head_jeep(void);         /* thunks.asm: site head_slot_jeep */
 void __cdecl brr_finished_tick(uint8_t *v);
 int __cdecl brr_finished_hit_type(uint8_t *other);
 void brr_hook_finished_tick(void);      /* thunks.asm: site finished_tick */
+void brr_hook_results_next(void);       /* thunks.asm: site results_next_globe */
 void brr_hook_snap_entry(void);         /* thunks.asm: site snap_op_entry */
 void brr_hook_snap_exit(void);          /* thunks.asm: site snap_op_exit */
 void brr_hook_snap_behind(void);        /* thunks.asm: site snap_op_behind */

@@ -828,10 +828,13 @@ static void layout_general(HWND dialog)
 }
 
 /* The Menus tab: the Navigation group as tall as its rows ("Suppress menu sound FX when track
- * intro is playing" is the Modern experience's, the director, 2026-12-03) */
+ * intro is playing" is the Modern experience's, the director, 2026-12-03; "Return to globe
+ * screen after race" both experiences', under it or in its place) */
 static void layout_menus(HWND dialog)
 {
-    place(dialog, IDC_MENU_GROUP, 12, 24, 300, new_renderer(dialog) ? 62 : 48);
+    int modern = new_renderer(dialog);
+    place(dialog, IDC_GLOBE_AFTER_RACE, 18, modern ? 82 : 68, 220, 10);
+    place(dialog, IDC_MENU_GROUP, 12, 24, 300, modern ? 76 : 62);
 }
 
 /* every tab's places for the chosen experience, then the page shown again */
@@ -1290,6 +1293,8 @@ static const struct { int id; const char *text; } tips[] = {
                       "each screen's colours give them (mint, pink, blue, yellow...)."},
     {IDC_RESULTS_SCALE, "The results screen's six vehicles drawn to one scale, so a Beetle is bigger than a Mini, as in "
                         "a race; off: each fills its place, as in 1996."},
+    {IDC_GLOBE_AFTER_RACE, "After a single race, finished or ended with Esc, the results screen goes back to the globe to choose "
+                           "the next track, instead of the main menu (the 1996 game's way, and the 1996 experience's default)."},
     {IDC_QUIET_INTROS, "While a track's spoken introduction plays (commentary on), the menus' own sounds give way to a "
                        "soft click, starting with the globe's OK; the navigation's click still plays."},
     {IDC_MENU_ANIM, "Inverted: only the selected item animates. Original-ish: the selected item stops animating, the rest animate."},

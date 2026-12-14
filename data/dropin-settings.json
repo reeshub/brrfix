@@ -207,6 +207,7 @@
    "choices": [{"value": "original", "number": 0, "label": "Original-ish"}, {"value": "inverted", "number": 1, "label": "Inverted"}],
    "other": 1, "launcher": {"control": "IDC_MENU_ANIM", "list": "menu_animations", "period": "original"}},
   {"section": "controller", "key": "still_titles", "type": "custom", "default": 1, "launcher": {"control": "IDC_MENU_TITLES", "custom": true}},
+  {"section": "controller", "key": "globe_after_race", "type": "int", "default": 1, "launcher": {"control": "IDC_GLOBE_AFTER_RACE", "period": "0"}},
 
   {"section": "log", "key": "log", "type": "int", "default": 0, "launcher": {"control": "IDC_LOG"}},
   {"section": "log", "key": "clock", "type": "int", "default": 1, "field": "log_clock"},

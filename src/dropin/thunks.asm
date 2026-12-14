@@ -162,7 +162,7 @@
         extrn   _brr_data_courses_added:dword
         extrn   _brr_fog_cell:near, _brr_fog_pass:near, _brr_fog_drawn:near, _brr_shade_list_drawn:near
         extrn   _brr_flat_nodes:near
-        public  _brr_hook_snap_entry, _brr_hook_snap_exit, _brr_hook_snap_behind
+        public  _brr_hook_snap_entry, _brr_hook_snap_exit, _brr_hook_snap_behind, _brr_hook_results_next
         extrn   _brr_snap_op:near, _brr_snap_begin:near, _brr_snap_end:near
         extrn   _brr_snap_op_at:dword
         extrn   _brr_fog_fade_add:dword
@@ -1144,6 +1144,20 @@ _brr_hook_display_list:
         call    _brr_fog_drawn
         call    _brr_shade_list_drawn
         popad
+        ret
+
+; Site results_next_globe (results_next_screen 0x40AAFB: MOV EDX,8, the main menu after a single
+; race, a series' last race or a network game) -> CALL here: EDX = 0, the globe, after a single
+; race (game_type 0x1E) played (game_mode 0: not a recording's playback), else 8. A MOV follows,
+; so the flags don't matter ([controller] globe_after_race; the director, 2026-12-14).
+_brr_hook_results_next:
+        mov     edx, 8
+        cmp     word ptr ds:[G_game_type], 1Eh
+        jne     results_next_done
+        cmp     word ptr ds:[G_game_mode], 0
+        jne     results_next_done
+        xor     edx, edx
+results_next_done:
         ret
 
 ; ---- Snapped corners ([display] close_gaps with snap_corners; snap.c) ----

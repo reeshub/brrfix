@@ -1073,6 +1073,14 @@ moves, and anything already playing plays on. The game's sounds are back once
 the introduction ends, or when you start the race or leave the screen. Races
 are never affected. It needs the music; without it there's no introduction.
 
+**Return to globe screen after race** (on by default; off with the 1996
+experience)
+
+After a single race, whether you finished it or ended it with Esc, the results
+screen goes back to the globe, ready to choose the next track, instead of the
+main menu. Your vehicle, driver and logo stay as they were. Tournaments and
+split-screen series go on as before.
+
 **Network and Modem** (Modern experience)
 
 The multi-player screen's Network Play and Modem need DirectPlay's network and
