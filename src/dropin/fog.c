@@ -1239,6 +1239,8 @@ void __cdecl brr_fog_pass(void)
 #define CRACK_BANDS     64
 #define CRACKS_PER_BAND 4096
 #define CRACK_SIMILAR(lo, hi) ((lo) * 4 >= (hi) * 3)    /* the two sides at about the same distance */
+#define CRACK_SEAM(lo, hi)    ((lo) * 4 >= (hi))        /* sky between two pieces: deep in a tunnel, where its walls
+                                                         * are seen edge on, neighbouring pixels can be 1.5 times apart */
 #define CRACK_FARTHER(n, lo)  ((n) * 8 < (lo) * 7)       /* this pixel clearly farther than the nearer side */
 #define STAMP_OTHER     0xFFFFu
 #define OWNER_NONE      0x10000u
@@ -1331,13 +1333,27 @@ static uint32_t owner(size_t at)
 }
 
 /* Whether the pixel at `at` (nearness n, which no object covered) is a crack between the pixels a
- * and b: two different pieces, or a piece and the ground with the sky showing between (not the
- * ground beyond, as under a fence's bottom rail), at about the same distance, this pixel clearly
- * farther; 1, and the nearer of the two in *source */
+ * and b: two different pieces (or one tunnel piece's own polygons), or a piece and the ground with
+ * the sky showing between (not the ground beyond, as under a fence's bottom rail), at about the
+ * same distance (the sky between pieces: within 4 times), this pixel clearly farther; 1, and the
+ * nearer of the two in *source */
+/* Whether a stamp is a tunnel's piece (classes 19, 20, 27): their models have no gaps on purpose,
+ * so a crack between a piece's own polygons is one too (Hawaii's sections, seen from outside) */
+static int tunnel_stamp(uint32_t s)
+{
+    const uint8_t *base = *(const uint8_t *const *)G_scenery_objects;
+    int count = *(const uint16_t *)G_scenery_object_count;
+    int16_t kind;
+    if (!base || !s || s > (uint32_t)count)
+        return 0;
+    memcpy(&kind, base + (size_t)(s - 1) * 39 + 0x22, 2);
+    return kind == 19 || kind == 20 || kind == 27;
+}
+
 static int crack_between(uint32_t n, size_t a, size_t b, uint32_t *source)
 {
     uint32_t oa = owner(a), ob = owner(b), na, nb, lo, hi;
-    if (oa == OWNER_NONE || ob == OWNER_NONE || oa == ob)
+    if (oa == OWNER_NONE || ob == OWNER_NONE || (oa == ob && (oa == OWNER_GROUND || !tunnel_stamp(oa))))
         return 0;
     if ((oa == OWNER_GROUND || ob == OWNER_GROUND) && n)
         return 0;
@@ -1345,7 +1361,9 @@ static int crack_between(uint32_t n, size_t a, size_t b, uint32_t *source)
     nb = nearness(b);
     lo = na < nb ? na : nb;
     hi = na < nb ? nb : na;
-    if (!lo || !CRACK_SIMILAR(lo, hi) || (n && !CRACK_FARTHER(n, lo)))
+    if (!lo || (n && !CRACK_FARTHER(n, lo)))
+        return 0;
+    if (!(n || oa == OWNER_GROUND || ob == OWNER_GROUND ? CRACK_SIMILAR(lo, hi) : CRACK_SEAM(lo, hi)))
         return 0;
     *source = (uint32_t)(na >= nb ? a : b);
     return 1;
@@ -1362,8 +1380,31 @@ static void __cdecl crack_band(void *ctx, int band, int bands)
         for (x = 1; x < view_w - 1 && count < CRACKS_PER_BAND; x++) {
             size_t at = (size_t)y * s + (size_t)x;
             uint32_t n, from;
-            if (st[x] || !(st[x - 1] | st[x + 1] | up[x] | down[x]))
-                continue;  /* an object covered it (a see-through texel included), or no piece beside it */
+            if (st[x]) {  /* an object covered it (a see-through texel included): not a crack, but */
+                size_t k;
+                /* a lone see-through texel of a tunnel's piece, as the texture's edge is sampled
+                 * along a polygon's edge (Italy's mouths: dotted lines of sky down their sloping
+                 * sides), takes a neighbour's: at most one of its four neighbours sky, the
+                 * neighbour drawn by the same piece; tunnels have no see-through parts on purpose
+                 * that small (a bigger see-through area, two or more sky neighbours a pixel, stays) */
+                if (crack_picture[at] != SKY_MARKER
+                    || (crack_picture[at - 1] == SKY_MARKER) + (crack_picture[at + 1] == SKY_MARKER)
+                       + (crack_picture[at - s] == SKY_MARKER) + (crack_picture[at + s] == SKY_MARKER) > 1
+                    || !tunnel_stamp(st[x]))
+                    continue;
+                k = st[x - 1] == st[x] && crack_picture[at - 1] != SKY_MARKER ? at - 1
+                    : st[x + 1] == st[x] && crack_picture[at + 1] != SKY_MARKER ? at + 1
+                    : up[x] == st[x] && crack_picture[at - s] != SKY_MARKER ? at - s
+                    : down[x] == st[x] && crack_picture[at + s] != SKY_MARKER ? at + s : at;
+                if (k != at) {
+                    out[2 * count] = (uint32_t)at;
+                    out[2 * count + 1] = (uint32_t)k;
+                    count++;
+                }
+                continue;
+            }
+            if (!(st[x - 1] | st[x + 1] | up[x] | down[x]))
+                continue;  /* no piece beside it */
             n = nearness(at);
             if (!n && crack_picture[at] != SKY_MARKER)
                 continue;  /* no distance but not the sky: a model's line, an edge pixel */

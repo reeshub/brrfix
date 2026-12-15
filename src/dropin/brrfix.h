@@ -163,7 +163,7 @@ struct brr_config {
     int debug_patch_dump;           /* tests: BRRFIX-PATCHES.TXT, every site's bytes after patching (patch-matrix) */
     int debug_close_ups;            /* tests: with object_detail, the drivers' heads' close-up versions at any distance too */
     int debug_count_pixels;         /* tests: the pixels the engine's span routines fill, every 10 s (shade.c) */
-    int debug_crack_off;            /* tests: 1 = no hairline cracks filled (fog.c), to compare; 2 = fills in red */
+    int debug_crack_off;            /* tests: 1 = no hairline cracks filled (fog.c), to compare; 2 = the fills marked in colour 254 */
     int debug_pace_ab;              /* tests: with the Modern renderer, pace=start and present by turns, 10 s each */
     int debug_near_clip_time;       /* tests: the near-clip check timed (nearclip.c's report) */
     int debug_far_check;            /* tests: the far passes' squares chosen again by testing every one, compared (distance.c) */

@@ -43,7 +43,14 @@
  *    gradients in each segment, which looks inconsistent"): lit smoothly, each piece's corners
  *    take their normals from its own faces alone and the sun's angle to its own yaw, so every
  *    section had a gradient of its own, stepping at each seam. By face, every wall, roof and
- *    floor of a straight run has one shade, the same in every piece. */
+ *    floor of a straight run has one shade, the same in every piece.
+ *  - so are the bridges' pieces (the director, 2026-12-15: "Could the same lighting fix that we
+ *    used for the interior of tunnels also be applied here to make the bridge walls appear as one
+ *    continuous run, lighting-wise? (bridge walls and top coping stones)"): Italy's and Spain's 16
+ *    BRIDGE pieces and Spain's BRIJBIT decks, Mars's BRIDGE and BRIDGEND, Venus's VBRIDGE and
+ *    VBRIDGEN, Kenya's WOODBRIJ, France's NEWBRIJ1 and 2, the Arctic's and Scotland's ICEBRIJ2,
+ *    Germany's and Norway's BR_END and BR_MID: by name (the model cache's), as their classes are
+ *    shared with other scenery; each model's answer kept by its address. */
 #include "brrfix.h"
 #include <string.h>
 
@@ -162,7 +169,55 @@ void __cdecl brr_flat_linked(uint8_t *data)
     }
 }
 
-/* Whether a node's item is one of the level's tunnel pieces (class 19 or 27) */
+/* Whether a model is one of the bridges' pieces, by its name (up to its '.', any case): each
+ * model's answer kept by its address, forgotten when the course changes (brr_flat_nodes) */
+#define BRIDGE_MODELS 64
+static const void *bridge_model[BRIDGE_MODELS];
+static uint8_t bridge_answer[BRIDGE_MODELS];
+static int bridge_next;
+static char bridge_level[9];
+static int bridge_piece(const void *model)
+{
+    static const char *const names[] = {"BRIDGE", "BRIDGEND", "BRIJBIT", "VBRIDGE", "VBRIDGEN", "WOODBRIJ",
+                                        "NEWBRIJ1", "NEWBRIJ2", "ICEBRIJ2", "BR_END", "BR_MID"};
+    const char *name;
+    char upper[16];
+    int i, answer = 0;
+    if (!model)
+        return 0;
+    for (i = 0; i < BRIDGE_MODELS; i++)
+        if (bridge_model[i] == model)
+            return bridge_answer[i];
+    name = brr_model_name(model);
+    for (i = 0; i < (int)sizeof upper - 1 && name[i] && name[i] != '.'; i++)
+        upper[i] = (char)(name[i] >= 'a' && name[i] <= 'z' ? name[i] - 32 : name[i]);
+    upper[i] = 0;
+    for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++)
+        if (!strcmp(upper, names[i]))
+            answer = 1;
+    bridge_model[bridge_next] = model;
+    bridge_answer[bridge_next] = (uint8_t)answer;
+    bridge_next = (bridge_next + 1) % BRIDGE_MODELS;
+    return answer;
+}
+
+/* the kept answers forgotten when the course changes: another course's models reuse addresses */
+static void bridge_course(void)
+{
+    const char *level = (const char *)G_level_name;
+    char now[sizeof bridge_level];
+    int k;
+    for (k = 0; k < (int)sizeof now - 1 && level[k] && level[k] != '.'; k++)
+        now[k] = level[k];
+    now[k] = 0;
+    if (strcmp(now, bridge_level) != 0) {
+        memset(bridge_model, 0, sizeof bridge_model);
+        bridge_next = 0;
+        strcpy(bridge_level, now);
+    }
+}
+
+/* Whether a node's item is one of the level's tunnel pieces (class 19 or 27) or a bridge's piece */
 static int tunnel_piece(const uint8_t *object)
 {
     const uint8_t *base = *(const uint8_t *const *)G_scenery_objects;
@@ -171,7 +226,7 @@ static int tunnel_piece(const uint8_t *object)
     if (!object || !base || object < base || object >= base + (size_t)count * 39 || (size_t)(object - base) % 39)
         return 0;
     memcpy(&kind, object + 0x22, 2);
-    return kind == 19 || kind == 27;
+    return kind == 19 || kind == 27 || bridge_piece(*(const void *const *)(object + 0x18));
 }
 
 /* Site display_list_call, before display_list_draw: each flat object, and each tunnel piece, lit
@@ -182,6 +237,7 @@ void __cdecl brr_flat_nodes(void)
     int count = 0;
     if (!brr_flat_wanted())
         return;
+    bridge_course();
     for (node = *(uint8_t **)(LIST_SENTINEL + 4); node && node != LIST_SENTINEL && count < BRR_RECORDS + BRR_NODES + 16;
          node = *(uint8_t **)(node + 4), count++) {
         uint8_t type = node[0xC];
