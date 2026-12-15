@@ -66,6 +66,9 @@
  * is painted over an object. Within a flat marking's outline the seed is set back as its ground
  * is (fill_marking). The compose's tests (render.c: the ground's light where the ground's
  * distance is at least the depth x 8) still hold where only the seed is.
+ * With [display] ground_culling (off by default: it costs more than it saves), each band also
+ * keeps its rows' least depth-buffer value per 8 columns once seeded (least_rows), and
+ * brr_ground_cull (horizon.c) unlinks the objects whose every pixel would fail the test.
  *
  * Hairline cracks ([display] close_gaps with the ground's depth; the director, 2026-12-14: the
  * hairlines of sky along tunnels' seams and round their mouths, "I'd like to try to find a more
@@ -188,6 +191,16 @@ static int64_t t_pass, t_copy, t_fill, t_cracks;   /* the passes' time, for the 
 static uint32_t timed_frames, timed_triangles;
 static int view_w, view_h, view_stride;
 static double scale_x, scale_y, centre_x, centre_y;
+/* objects behind the ground ([display] ground_culling; horizon.c, brr_ground_cull) */
+#define LEAST_SHIFT 3            /* columns per strip of `least`: 8 */
+static uint16_t *least;          /* per row, per strip: the depth buffer's least value once seeded */
+static size_t least_capacity;
+static int least_strips;         /* strips a row */
+static int culling;              /* this view: `least` made, objects culled */
+static int cull_turn;            /* ground_culling=2: every other view */
+static uint32_t cull_tested, cull_culled, cull_views;
+static int64_t t_cull, list_start, t_list[2];
+static uint32_t list_views[2];   /* views painted without [0] and with [1] culling, for the timing */
 
 void brr_fog_setup(void)
 {
@@ -204,7 +217,9 @@ void brr_fog_setup(void)
     if (light_on)
         brr_log("fog: ground lighting from the level's sun (experimental)%s", shadows_on ? ", with hill shadows" : "");
     if (depth_on)
-        brr_log("fog: the ground in the depth buffer, painted before everything else");
+        brr_log("fog: the ground in the depth buffer, painted before everything else%s",
+                !cfg.ground_culling ? "" : cfg.ground_culling == 2 ? "; objects behind it left out in every other view (timing)"
+                                                                   : "; objects wholly behind it left out");
 }
 
 /* ---- ground lighting: the map's light, once per course ---- */
@@ -597,6 +612,28 @@ static void seed_rows(int b0, int b1)
     }
 }
 
+/* ground_culling: each row's least depth-buffer value per strip of columns, as the list will
+ * find it (seeded, shadows' and markings' set back); a pixel no ground covers keeps the buffer's
+ * clear value, 0, so nothing is culled there */
+static void least_rows(int b0, int b1)
+{
+    int row, s, x;
+    for (row = b0; row < b1; row++) {
+        const uint16_t *d = seed + (size_t)row * (size_t)view_stride;
+        uint16_t *out = least + (size_t)row * (size_t)least_strips;
+        for (s = 0, x = 0; s < least_strips; s++) {
+            int end = x + (1 << LEAST_SHIFT);
+            uint16_t m = 0xFFFF;
+            if (end > view_w)
+                end = view_w;
+            for (; x < end; x++)
+                if (d[x] < m)
+                    m = d[x];
+            out[s] = m;
+        }
+    }
+}
+
 static void fill_rows(int b0, int b1)
 {
     int i, n = 2 * record_count;
@@ -612,6 +649,8 @@ static void fill_rows(int b0, int b1)
     for (i = 0; i < 2 * marking_count; i++)
         if (marking_polys[i].valid)
             fill_marking(&marking_polys[i], b0, b1);
+    if (seed && culling)
+        least_rows(b0, b1);
 }
 
 /* A polygon's span on a row inside it (row0 <= row < row1), as fill_poly finds it: false if none */
@@ -1071,6 +1110,7 @@ void __cdecl brr_fog_pass(void)
     int64_t started = brr_qpc();
     seed = NULL;
     seeded = 0;
+    culling = 0;
     if (!this_view)
         return;
     view_w = VIEW_W;
@@ -1202,6 +1242,19 @@ void __cdecl brr_fog_pass(void)
         if (bands > clear_rows / 8)
             bands = clear_rows / 8 > 0 ? clear_rows / 8 : 1;
         seed = depth_on && DEPTH_BUFFER && clear_rows == view_h ? DEPTH_BUFFER : NULL;
+        culling = 0;
+        if (seed && cfg.ground_culling && (cfg.ground_culling != 2 || (cull_turn ^= 1))) {
+            size_t want;
+            least_strips = (view_w + (1 << LEAST_SHIFT) - 1) >> LEAST_SHIFT;
+            want = (size_t)least_strips * (size_t)view_h;
+            if (want > least_capacity) {
+                if (least)
+                    HeapFree(GetProcessHeap(), 0, least);
+                least = (uint16_t *)HeapAlloc(GetProcessHeap(), 0, want * 2);
+                least_capacity = least ? want : 0;
+            }
+            culling = least != NULL;
+        }
         if (clear_rows > 0)
             brr_threads_run(bands, fill_band, NULL);
         t_fill += brr_qpc() - filling;
@@ -1209,6 +1262,12 @@ void __cdecl brr_fog_pass(void)
             ground_first();
             seeded = 1;
             seeded_frames++;
+            if (culling) {
+                int64_t c = brr_qpc();
+                brr_ground_cull(least, least_strips, LEAST_SHIFT, &cull_tested, &cull_culled);
+                cull_views++;
+                t_cull += brr_qpc() - c;
+            }
             if (stamps && cfg.close_gaps) {
                 stamp_lo = (uint32_t)VIEW_PICTURE;
                 stamp_hi = stamp_lo + (uint32_t)view_stride * (uint32_t)view_h;
@@ -1227,6 +1286,7 @@ void __cdecl brr_fog_pass(void)
     }
     cells = 0;
     t_pass += brr_qpc() - started;
+    list_start = brr_qpc();
 }
 
 /* ---- hairline cracks: each band's fills found first (reading only), then made ----
@@ -1484,6 +1544,10 @@ void __cdecl brr_fog_drawn(void)
     int64_t started = brr_qpc();
     int w, h, vh;
     brr_stamp_live = 0;
+    if (seeded) {  /* display_list_draw's time, with or without the culling */
+        t_list[culling] += started - list_start;
+        list_views[culling]++;
+    }
     if (!this_view || !capacity || view_w != VIEW_W || view_h != VIEW_H)
         return;
     if (seeded && stamps && cfg.close_gaps && cfg.debug_crack_off != 1) {
@@ -1579,6 +1643,20 @@ void brr_fog_report(void)
                 (long)(t_cracks * 1000000 / brr_qpc_freq() / crack_frames));
     t_cracks = 0;
     seeded_frames = crack_frames = crack_total = crack_sky = 0;
+    if (cull_views)
+        brr_log("fog: objects behind the ground: %lu of %lu objects left out a view on average (%lu views); the test "
+                "%ld us a view", (unsigned long)(cull_culled / cull_views), (unsigned long)(cull_tested / cull_views),
+                (unsigned long)cull_views, (long)(t_cull * 1000000 / f / cull_views));
+    if (list_views[0] && list_views[1])
+        brr_log("fog: painting the list: %ld us a view without leaving them out (%lu views), %ld us with (%lu views)",
+                (long)(t_list[0] * 1000000 / f / list_views[0]), (unsigned long)list_views[0],
+                (long)(t_list[1] * 1000000 / f / list_views[1]), (unsigned long)list_views[1]);
+    else if (list_views[0] || list_views[1])
+        brr_log("fog: painting the list: %ld us a view (%lu views)",
+                (long)((t_list[0] + t_list[1]) * 1000000 / f / (list_views[0] + list_views[1])),
+                (unsigned long)(list_views[0] + list_views[1]));
+    cull_tested = cull_culled = cull_views = list_views[0] = list_views[1] = 0;
+    t_cull = t_list[0] = t_list[1] = 0;
     if (timed_frames)
         brr_log("fog: %lu frames, %lu ground polygons drawn a frame; us a frame: the ground's distances %ld (of "
                 "which drawing them, in bands, %ld), the picture's copy %ld", (unsigned long)timed_frames,

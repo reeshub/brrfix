@@ -405,13 +405,15 @@ keep:
 }
 
 /* ---- objects ---- */
-/* The screen rectangle round a sphere (world centre c, radius r): 0 if the near plane cuts it */
-static int sphere_rect(const double c[3], double radius, struct rect *out)
+/* The screen rectangle round a sphere (world centre c, radius r), and its nearest view z: 0 if
+ * the near plane cuts it */
+static int sphere_rect(const double c[3], double radius, struct rect *out, double *near_z)
 {
     double v[3], lo, hi, a, b;
     view_space(c, v);
     if (v[2] - radius < NEAR_Z)
         return 0;
+    *near_z = v[2] - radius;
     a = v[0] + radius;
     b = v[0] - radius;
     hi = centre_x + scale_x * a / (a > 0 ? v[2] - radius : v[2] + radius);
@@ -450,7 +452,7 @@ static double ground_range(const double c[3], double radius)
     return most;
 }
 
-static int object_rect(const uint8_t *object, int fitted, struct rect *out)
+static int object_rect(const uint8_t *object, int fitted, struct rect *out, double *near_z)
 {
     const uint8_t *model = *(const uint8_t *const *)(object + 0x18);
     const uint8_t *parent = *(const uint8_t *const *)(object + 0x14);
@@ -476,7 +478,7 @@ static int object_rect(const uint8_t *object, int fitted, struct rect *out)
             return 0;
         radius += range;
     }
-    return sphere_rect(c, radius, out);
+    return sphere_rect(c, radius, out, near_z);
 }
 
 /* An engine object in a vehicle record or among its parts (vehicles 0x452A90, 7 x 0x395) */
@@ -541,16 +543,14 @@ void __cdecl brr_horizon_drawn(void)
     brr_horizon_draw_time += brr_qpc() - draw_start;
 }
 
-static void cull(void)
+/* The view and camera as the engine will draw with them: 0 if they aren't usable */
+static int camera_setup(void)
 {
-    uint8_t *node;
     int i;
-    if (cfg.debug_horizon_log == 999)
-        return;  /* tests: the hook and the list's drawing time, without culling */
     view_w = VIEW_W;
     view_h = VIEW_H;
     if (view_w <= 0 || view_h <= 0 || view_w > MAX_COLUMNS || !LIST_LAST)
-        return;
+        return 0;
     for (i = 0; i < 9; i++)
         cam_m[i] = CAMERA_MATRIX[i];
     for (i = 0; i < 3; i++)
@@ -559,7 +559,16 @@ static void cull(void)
     scale_y = SCALE_Y;
     centre_x = CENTRE_X;
     centre_y = CENTRE_Y;
-    if (scale_x <= 0 || scale_y <= 0)
+    return scale_x > 0 && scale_y > 0;
+}
+
+static void cull(void)
+{
+    uint8_t *node;
+    int i;
+    if (cfg.debug_horizon_log == 999)
+        return;  /* tests: the hook and the list's drawing time, without culling */
+    if (!camera_setup())
         return;
     pages_check_level();
     for (i = 0; i < view_w; i++) {
@@ -581,6 +590,7 @@ static void cull(void)
             ground(node);
         else if (type == 0 || type == 2 || type == 3 || type == 4 || type == 5 || type == 8) {
             const uint8_t *payload = *(const uint8_t *const *)(node + 0xD);
+            double near_z;
             int ok;
             brr_horizon_objects++;
             if (!payload)
@@ -590,7 +600,7 @@ static void cull(void)
             else if (type == 2)
                 ok = shadow_rect(payload, &r);
             else
-                ok = object_rect(payload, type == 3 || type == 5 || type == 8, &r);
+                ok = object_rect(payload, type == 3 || type == 5 || type == 8, &r, &near_z);
             if (ok && covered(&r)) {
                 unlink_node(node);
                 brr_horizon_objects_culled++;
@@ -606,5 +616,64 @@ static void cull(void)
         brr_log("horizon: view %dx%d, scale %g,%g centre %g,%g, camera %g,%g,%g; h every %d columns:%s", view_w, view_h,
                 scale_x, scale_y, centre_x, centre_y, cam_p[0], cam_p[1], cam_p[2], view_w / 24, text);
         logging--;
+    }
+}
+
+/* ---- objects hidden behind the ground ([display] ground_culling; fog.c, with ground_depth) ----
+ * Once fog.c has seeded the depth buffer with the ground's depth (set back), the list is painted
+ * ground first and every object with the depth test: a pixel is kept only if its depth is at
+ * least the buffer's (span_flat_z 0x443640: CMP, JC). A polygon's pixels take depths stepped
+ * between its edges' (by 2^32 / (width + 1), reciprocal_table), and its edges' between their
+ * corners', so none is nearer than its nearest corner, whose depth is (2^53 - 1) / z in 16.16
+ * (engine_vertex +0x14), the buffer keeping its top half: at most 2^21 / z. An object's corners
+ * are no nearer than its bounding sphere's near side (object_rect's radius, with its margins),
+ * so if the buffer is above that everywhere in the object's screen rectangle, none of its pixels
+ * can pass and it's unlinked: the same picture, without its transform and spans. `least` holds,
+ * per row, per 2^shift columns, the buffer's least value as the list will find it (fog.c);
+ * vehicles, their parts, effects, shadows and logos are never touched. */
+#define DEPTH_ONE 2097152.0  /* 2^21: the depth buffer's value at z = 1 */
+
+static int behind_ground(const struct rect *r, double near_z, const uint16_t *least, int strips, int shift)
+{
+    double bound = DEPTH_ONE / near_z + 2;
+    uint32_t most;
+    int x0 = r->x0 < 0 ? 0 : r->x0, x1 = r->x1 >= view_w ? view_w - 1 : r->x1;
+    int y0 = r->y0 < 0 ? 0 : r->y0, y1 = r->y1 >= view_h ? view_h - 1 : r->y1, s0, s1, y, s;
+    if (x1 < x0 || y1 < y0 || bound >= 65535.0)
+        return 0;
+    most = (uint32_t)bound;  /* a buffer value at or below this could let a pixel through */
+    s0 = x0 >> shift;
+    s1 = x1 >> shift;
+    for (y = y0; y <= y1; y++) {
+        const uint16_t *row = least + (size_t)y * (size_t)strips;
+        for (s = s0; s <= s1; s++)
+            if (row[s] <= most)
+                return 0;
+    }
+    return 1;
+}
+
+void brr_ground_cull(const uint16_t *least, int strips, int shift, uint32_t *tested, uint32_t *culled)
+{
+    uint8_t *node;
+    int count = 0;
+    if (!camera_setup() || ((view_w + (1 << shift) - 1) >> shift) > strips)
+        return;
+    for (node = *(uint8_t **)(LIST_SENTINEL + 4); node && node != LIST_SENTINEL && count < 4096; count++) {
+        uint8_t *next = *(uint8_t **)(node + 4);
+        uint8_t type = node[0xC];
+        if (type == 0 || type == 3 || type == 4 || type == 5 || type == 8) {
+            const uint8_t *payload = *(const uint8_t *const *)(node + 0xD);
+            struct rect r;
+            double near_z;
+            if (payload && !in_vehicle(payload) && object_rect(payload, type == 3 || type == 5 || type == 8, &r, &near_z)) {
+                (*tested)++;
+                if (behind_ground(&r, near_z, least, strips, shift)) {
+                    unlink_node(node);
+                    (*culled)++;
+                }
+            }
+        }
+        node = next;
     }
 }

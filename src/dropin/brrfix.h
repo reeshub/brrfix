@@ -56,6 +56,7 @@ struct brr_config {
     int object_lighting;     /* [display] object_lighting: far objects lit after effects (the game left them unlit) */
     int sort_footprint;      /* [display] sort_footprint: objects drawn in order of their footprint, not their height */
     int ground_depth;        /* [display] ground_depth: the ground in the objects' depth buffer, and painted before them (fog.c) */
+    int ground_culling;      /* [display] ground_culling: objects wholly behind the ground left out (fog.c, horizon.c); 2 = every other view, for timing */
     int ground_perspective;  /* [display] ground_perspective: every textured ground square perspective-correct (persp.c) */
     int object_perspective;  /* [display] object_perspective: objects' textures from fuller-precision u/z (persp.c) */
     int close_gaps;          /* [display] close_gaps: level pieces one unit apart drawn together; exact edge slopes */
@@ -270,6 +271,7 @@ struct brr_fog_view {                     /* fog.c's ground pass, for the compos
 extern int brr_fog_active, brr_fog_horizon, brr_fog_fade_add;
 void brr_fog_setup(void);
 int brr_horizon_wanted(void);              /* horizon.c: horizon culling is on */
+void brr_ground_cull(const uint16_t *least, int strips, int shift, uint32_t *tested, uint32_t *culled);  /* horizon.c */
 int32_t brr_sky_s(int i, int fx, int fy);  /* sky.c: the sky behind final pixels, for the fog */
 int32_t brr_sky_ds(int i);
 uint32_t brr_sky_lut(int i, int32_t s);
