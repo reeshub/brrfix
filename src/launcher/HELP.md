@@ -475,9 +475,10 @@ the edges meet without a line of sky between them (Italy's start grid). With
 Ground in depth buffer on as well, any slit of sky one pixel wide still left
 between two separate pieces (a tunnel's sections, the start's billboards), or
 between a piece and the hillside round it (across the top of a tunnel's
-mouth), is filled with the colour beside it once the picture is drawn. Gaps a
-piece has on purpose, such as between a fence's rails or through a window,
-are left as they are.
+mouth), is filled with the colour beside it once the picture is drawn, as
+are single pinpricks of sky along a tunnel's own edges. Gaps a piece has on
+purpose, such as between a fence's rails or through a window, are left as
+they are.
 
 **Ground in depth buffer** (on by default)
 
@@ -549,11 +550,12 @@ from, so close up they showed gradients that followed nothing in the scene
 one track, the Arctic, by lighting its billboards by face. Ticked, every such
 object (109 of the tracks' models) is lit by face, one shade per surface, as
 Flat object lighting draws it: the billboards' grey panel is one light grey
-where it faces the sun and darker where it faces away. The tunnels' pieces
-are lit by face too: lit smoothly, each section of a long tunnel (Italy's) had
-a gradient of its own, stepping where the sections meet; now each wall, roof
-and floor is one shade all the way through. The rest of the scenery, and the
-vehicles, keep smooth lighting.
+where it faces the sun and darker where it faces away. The tunnels' and
+bridges' pieces are lit by face too: lit smoothly, each section of a long
+tunnel (Italy's) or bridge (Italy's and Spain's) had a gradient of its own,
+stepping where the sections meet; now each wall, roof, floor and coping stone
+is one shade all the way along. The rest of the scenery, and the vehicles,
+keep smooth lighting.
 
 ## Data
 
