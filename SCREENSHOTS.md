@@ -77,6 +77,32 @@ New in-game pause message and "End Race?" confirmation, using the animated menu 
   </tr>
 </table>
 
+## Bugfixes
+
+Extensive fixes for original engine and mapping / modeling bugs.
+
+First up, gapfixes. The original Virtek engine didn't have the precision to be able to place objects tight against each other. It also didn't really support tunnels, with Big Red's developers using a clever workaround to implement them. Unfortunately these issues compounded, resulting in daylight being visible around tunnel entrances and exits:
+
+<table>
+  <tr>
+    <td><img src="media/screenshot-big-red-racing-gapfix1-1996-windows-highres.jpg" alt="Big Red Racing Italy tunnel showing gaps - original 640x480 fullscreen mode" width="100%"><p align="center"><small>Visible gaps in and around tunnels in the original release...</small></p></td>
+    <td><img src="media/screenshot-big-red-racing-gapfix1-modern-windows.jpg" alt="Big Red Racing Italy tunnel showing gaps fixed" width="100%"><p align="center"><small>...patched by Big Red Launcher - lighting fix also shown</small></p></td>
+  </tr>
+  <tr>
+    <td><img src="media/screenshot-big-red-racing-gapfix2-1996-windows-highres.jpg" alt="Big Red Racing Hawaii tunnel showing gaps - original 640x480 fullscreen mode" width="100%"><p align="center"><small>Hawaii's gaps have proven particularly tricky...</small></p></td>
+    <td><img src="media/screenshot-big-red-racing-gapfix2-modern-windows.jpg" alt="Big Red Racing Hawaii tunnel showing gaps fixed" width="100%"><p align="center"><small>...again, patched by Big Red Launcher</small></p></td>
+  </tr>
+</table>
+
+Also, some texturing issues were discovered during testing, which are being addresses on a case-by-case basis:
+
+<table>
+  <tr>
+    <td><img src="media/screenshot-big-red-racing-texturefix1-1996-windows-highres.jpg" alt="Big Red Racing Hawaii palm tree texture - original 640x480 fullscreen mode" width="100%"><p align="center"><small>These palm trees never had their bases coloured...</small></p></td>
+    <td><img src="media/screenshot-big-red-racing-texturefix1-modern-windows.jpg" alt="Big Red Racing Hawaii palm tree texture fixed" width="100%"><p align="center"><small>...but now they do!</small></p></td>
+  </tr>
+</table>
+
 ## Cut Content
 
 Two unlisted tracks were discovered when exploring the game files. These can be re-enabled using Big Red Launcher and then accessed using duplicate USA and England entries on the globe, where the tracks were apparently originally intended to appear.
