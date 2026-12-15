@@ -91,6 +91,7 @@ BEGIN
     AUTOCHECKBOX    "Better draw ord&er", IDC_SORT_FOOT, 18, 126, 144, 10, WS_TABSTOP
     AUTOCHECKBOX    "I&ncrease colour depth", IDC_CONTRAST, 180, 126, 126, 10, WS_TABSTOP
     AUTOCHECKBOX    "Finished co&mpetitors move when hit", IDC_FINISHED_TRUCKS, 18, 140, 144, 10, WS_TABSTOP
+    AUTOCHECKBOX    "All &256 colours", IDC_FULL_PALETTE, 180, 140, 126, 10, WS_TABSTOP
     /* one group since 2026-11-30 (the director: the experimental ones playtested; Horizon
      * culling no longer offered, its setting still read from BRRFIX.INI) */
     GROUPBOX        "Engine fixes", IDC_FIXES_GROUP, 12, 162, 300, 72

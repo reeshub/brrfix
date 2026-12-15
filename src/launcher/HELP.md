@@ -425,6 +425,21 @@ the shadows where they were, so white stays white and nothing is lost. The
 menus and the race dashboard keep their own colours. Untick it for the game's
 own colours.
 
+**All 256 colours** (on by default)
+
+The game draws with 256 colours at a time, but the 1996 Windows version kept
+20 of them (the first 10 and the last 10) for Windows' own colours, which a
+256-colour desktop of the day needed, and showed Windows' greys, reds and
+greens there instead of the game's. The DOS version shows all 256. Ticked, so
+does the Modern experience. The artists left those 20 almost unused (in the
+tracks' palettes they're bright magentas, pure reds, blues and yellows that
+hardly any picture uses), so races look the same: what changes is the odd
+detail (the outline of the drops on Chile's LUBE billboards turns blue) and,
+most of all, Developer's square's picture on the track screen (Content tab),
+which uses them: its sky is lilac to the top instead of ending in bands of red,
+grey and cream, and its yellow and green marks no longer show dark red and
+dark blue.
+
 **Finished competitors move when hit** (on by default; single races and tournaments)
 
 The computer trucks don't drive: they follow laps the developers recorded,

@@ -87,6 +87,7 @@
    "other": 2, "launcher": {"control": "IDC_MENU_HIRES", "list": "menu_model_resolutions", "period": "original", "alias": ["1", "highest"]}},
   {"section": "display", "key": "results_same_scale", "type": "int", "default": 1, "launcher": {"control": "IDC_RESULTS_SCALE", "period": "0"}},
   {"section": "display", "key": "enhanced_contrast", "type": "int", "default": 1, "launcher": {"control": "IDC_CONTRAST", "period": "0"}},
+  {"section": "display", "key": "full_palette", "type": "int", "default": 1, "launcher": {"control": "IDC_FULL_PALETTE", "period": "0"}},
   {"section": "display", "key": "smooth_sky", "type": "int", "default": 1, "hidden": true},
   {"section": "display", "key": "smooth_shading", "type": "int", "default": 1, "hidden": true},
   {"section": "display", "key": "threads", "type": "int", "default": "auto", "keywords": {"auto": 0}, "min": 0, "max": 16,

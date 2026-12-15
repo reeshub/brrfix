@@ -499,6 +499,7 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_CHANNELS_LABEL:
     case IDC_WIDESCREEN:
     case IDC_CONTRAST:
+    case IDC_FULL_PALETTE:
     case IDC_DRAWDIST:
     case IDC_DRAWDIST_LABEL:
     case IDC_WORLD_GROUP:
@@ -770,6 +771,7 @@ static void layout_renderer(HWND dialog)
     grid_check(&g, IDC_SORT_FOOT, 0);
     grid_check(&g, IDC_CONTRAST, 0);
     grid_check(&g, IDC_FINISHED_TRUCKS, 0);  /* the director, 2026-12-11 (the Content tab for a day) */
+    grid_check(&g, IDC_FULL_PALETTE, 0);  /* the director, 2026-12-15 */
     y = grid_end(&g, IDC_WORLD_GROUP);
     grid_start(&g, dialog, y);
     g.right = RENDERER_RIGHT;
@@ -1318,6 +1320,9 @@ static const struct { int id; const char *text; } tips[] = {
                           "when it's hit, as the player's truck does, then brakes to a stop, instead of standing like a wall."},
     {IDC_CONTRAST, "Races with more contrast: the game's colours stop well short of white, so the highlights are "
                    "brightened and the shadows kept. Not the menus or the race dashboard."},
+    {IDC_FULL_PALETTE, "Every colour of the game's palettes, as the DOS version shows them: the 1996 Windows version "
+                       "kept 20 of the 256 for Windows' own colours. Few pictures use them; Developer's square's "
+                       "picture (Content tab) does."},
     {IDC_COLOUR_ANIM, "The colour cycling of four tracks (Hawaii, Italy, Venus and Spain) that the DOS version "
                       "had and the Windows version lost."},
     {IDC_ASPECT, "The shape cnc-ddraw shows the picture at: 4:3, as a 1996 monitor showed the game's 320x200, "

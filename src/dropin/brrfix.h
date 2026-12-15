@@ -86,6 +86,7 @@ struct brr_config {
     int distance_volume;     /* [sound] distance_volume: the effects' full volume range, nearest vehicles first (sound.c) */
     int stereo_pan;          /* [sound] stereo_pan: pans as a balance, not near hard left or right (sound.c) */
     int loop_points;         /* [sound] loop_points: loops play their start-up once, then the loop, as in DOS (loops.c) */
+    int full_palette;        /* [display] full_palette: palettes fill all 256 entries, none kept for Windows' colours */
     int sound_channels;      /* [sound] channels: 8 (the game's), 16 or 32 (the default; sound.c) */
     int object_shading;      /* [display] object_shading: 0 game (smooth near, flat beyond 8 squares), 1 smooth, 2 flat */
     int flat_objects;        /* [display] flat_objects: flat objects lit by face, the billboards' bases dark grey (flatobj.c) */

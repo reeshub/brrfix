@@ -29,6 +29,10 @@ Windows and on Linux/Steam Deck through Proton, and makes it run smoothly:
   removed (kept on Windows 95, 98 and ME, where it works).
 - The colour animation of four tracks (Hawaii, Italy, Venus and Spain), lost in
   the Windows version, restored as in DOS.
+- With the Modern experience, all 256 colours of the game's palettes, as in
+  DOS: the Windows version kept 20 of them for Windows' own colours, which
+  showed in Developer's square's track picture ("All 256 colours", Renderer
+  tab; BRRFIX.INI, [display] full_palette).
 - The main menu says V2.25, the official update you installed (the game
   itself still said V2.24), with Big Red Launcher's version, and its credits
   line at the top includes "Camera / Modern Windows fix by ctrl-alt-rees".

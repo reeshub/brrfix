@@ -3869,6 +3869,162 @@
    "patch": "The set-up's full-screen size check (320x200 -> cooperative level 0x51, 640x480 -> 0x11, else 'Invalid full screen size') from its 640x480 test -> JMP 0x42C782 (level 0x11, DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN) + NOPs, so the screen's own size is accepted"
   },
   {
+   "name": "full_palette_6bit_start",
+   "fix": "full_palette",
+   "address": "0x42D23A",
+   "original": "0A 00 00 00",
+   "code": [
+    {
+     "hex": "00 00 00 00"
+    }
+   ],
+   "patch": "dd_set_palette (0x42D1FC), 6-bit loop: MOV EBX,10 (the first entry filled) -> MOV EBX,0: the game's palette fills every entry, as DOS sends all 256 to the VGA ([display] full_palette, Modern renderer; renderer/world.md section 5.2)"
+  },
+  {
+   "name": "full_palette_6bit_source",
+   "fix": "full_palette",
+   "address": "0x42D23F",
+   "original": "1E 00 00 00",
+   "code": [
+    {
+     "hex": "00 00 00 00"
+    }
+   ],
+   "patch": "dd_set_palette (0x42D1FC), 6-bit loop: MOV ESI,30 (entry 10's offset in the RGB table) -> MOV ESI,0, with the loop's new start"
+  },
+  {
+   "name": "full_palette_6bit_end",
+   "fix": "full_palette",
+   "address": "0x42D282",
+   "original": "F6 00 00 00",
+   "code": [
+    {
+     "hex": "00 01 00 00"
+    }
+   ],
+   "patch": "dd_set_palette (0x42D1FC), 6-bit loop: CMP EAX,246 (the last entry filled 245) -> CMP EAX,256"
+  },
+  {
+   "name": "full_palette_8bit_start",
+   "fix": "full_palette",
+   "address": "0x42D28B",
+   "original": "0A 00 00 00",
+   "code": [
+    {
+     "hex": "00 00 00 00"
+    }
+   ],
+   "patch": "dd_set_palette (0x42D1FC), 8-bit loop: MOV EBX,10 -> MOV EBX,0"
+  },
+  {
+   "name": "full_palette_8bit_source",
+   "fix": "full_palette",
+   "address": "0x42D290",
+   "original": "1E 00 00 00",
+   "code": [
+    {
+     "hex": "00 00 00 00"
+    }
+   ],
+   "patch": "dd_set_palette (0x42D1FC), 8-bit loop: MOV ESI,30 -> MOV ESI,0"
+  },
+  {
+   "name": "full_palette_8bit_end",
+   "fix": "full_palette",
+   "address": "0x42D2CA",
+   "original": "F6 00 00 00",
+   "code": [
+    {
+     "hex": "00 01 00 00"
+    }
+   ],
+   "patch": "dd_set_palette (0x42D1FC), 8-bit loop: CMP EAX,246 -> CMP EAX,256"
+  },
+  {
+   "name": "full_palette_system_low",
+   "fix": "full_palette",
+   "address": "0x42D2F1",
+   "original": "0A",
+   "code": [
+    {
+     "hex": "00"
+    }
+   ],
+   "patch": "dd_set_palette (0x42D1FC): GetSystemPaletteEntries(hdc, 0, 10, entries) -> count 0: Windows' static colours no longer copied over entries 0-9 the first time the palette is made ([display] full_palette, Modern renderer)"
+  },
+  {
+   "name": "full_palette_system_high",
+   "fix": "full_palette",
+   "address": "0x42D304",
+   "original": "0A",
+   "code": [
+    {
+     "hex": "00"
+    }
+   ],
+   "patch": "dd_set_palette (0x42D1FC): GetSystemPaletteEntries(hdc, 246, 10, entries) -> count 0: Windows' static colours no longer copied over entries 246-255 the first time the palette is made ([display] full_palette, Modern renderer)"
+  },
+  {
+   "name": "full_palette_range_first",
+   "fix": "full_palette",
+   "address": "0x42D43E",
+   "original": "0A",
+   "code": [
+    {
+     "hex": "00"
+    }
+   ],
+   "patch": "dd_set_palette_range (0x42D400): CMP EAX,10 (a range starting below 10 moved up to 10, its first colours dropped) -> CMP EAX,0: entries 0-9 set as asked ([display] full_palette, Modern renderer)"
+  },
+  {
+   "name": "full_palette_range_count",
+   "fix": "full_palette",
+   "address": "0x42D470",
+   "original": "EC 00 00 00",
+   "code": [
+    {
+     "hex": "00 01 00 00"
+    }
+   ],
+   "patch": "dd_set_palette_range (0x42D400): CMP EAX,236 (at most 236 entries, so nothing past 245) -> CMP EAX,256"
+  },
+  {
+   "name": "full_palette_range_limit",
+   "fix": "full_palette",
+   "address": "0x42D47A",
+   "original": "EC 00",
+   "code": [
+    {
+     "hex": "00 01"
+    }
+   ],
+   "patch": "dd_set_palette_range (0x42D400): MOV word [ESP],236 (the count cut to 236) -> MOV word [ESP],256"
+  },
+  {
+   "name": "full_palette_range_system_low",
+   "fix": "full_palette",
+   "address": "0x42D546",
+   "original": "0A",
+   "code": [
+    {
+     "hex": "00"
+    }
+   ],
+   "patch": "dd_set_palette_range (0x42D400): GetSystemPaletteEntries(hdc, 0, 10, entries) -> count 0: Windows' static colours no longer copied over entries 0-9 the first time the palette is made ([display] full_palette, Modern renderer)"
+  },
+  {
+   "name": "full_palette_range_system_high",
+   "fix": "full_palette",
+   "address": "0x42D559",
+   "original": "0A",
+   "code": [
+    {
+     "hex": "00"
+    }
+   ],
+   "patch": "dd_set_palette_range (0x42D400): GetSystemPaletteEntries(hdc, 246, 10, entries) -> count 0: Windows' static colours no longer copied over entries 246-255 the first time the palette is made ([display] full_palette, Modern renderer)"
+  },
+  {
    "name": "dd_mode_bpp",
    "fix": "full_colour",
    "address": "0x42C7D8",

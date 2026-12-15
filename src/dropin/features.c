@@ -129,6 +129,9 @@ static int rule(int fix, int *known)
     /* finished computer trucks move when hit ([fixes] finished_trucks, finish.c): the Modern
      * experience's only (the director, 2026-12-11) */
     case FIX_finished_trucks: return cfg.fix_finished_trucks && brr_renderer_active;
+    /* every palette entry the game's, none kept for Windows' 20 static colours ([display]
+     * full_palette; the director, 2026-12-15): the Modern renderer reads the palette itself */
+    case FIX_full_palette: return cfg.full_palette && brr_renderer_active;
     /* the content patches' and the flat objects' hook */
     case FIX_model_link: return cfg.data_model_fixes || brr_flat_wanted() || ((cfg.data_hawaii_palms || cfg.data_egypt) && brr_renderer_active)
                                 || (cfg.sort_footprint && brr_renderer_active);
