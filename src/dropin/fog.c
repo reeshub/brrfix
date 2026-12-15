@@ -433,6 +433,7 @@ struct poly {
     int32_t ya[4], yb[4], xa[4], dx[4];  /* each edge from its top corner; dy = yb - ya > 0 */
     double a, b, c;
     double la, lb, lc;               /* ground lighting: the light across it, la x + lb y + lc */
+    double reach;                    /* a marking's: ground up to this many times nearer is under it (fill_marking) */
     int edges, row0, row1, near_only, valid, x_min, x_max;  /* x_min, x_max: the corners' columns */
 };
 static struct poly *polys;      /* two slots per ground record of the list, in its order */
@@ -475,7 +476,17 @@ static int shadow_count;
 #define FLAT_HEIGHT     16
 #define MARKING_WIDER   2
 #define MARKING_FARTHER (63.0 / 64.0)
-#define MARKING_NEARER  (33.0 / 32.0)  /* ground nearer than the marking by more than this is in front of it */
+/* Ground in front of a marking hides it only if it rises more than MARKING_BURIED units above the
+ * marking's plane: the levels lay markings flat on sloping ground (Australia's start brackets, 512
+ * units long, are up to 10 units under the ground at one end; 80 markings on 17 tracks more than 2),
+ * which the 1996 painter drew over the ground anyway. With w = 2^24 / z, the ground's height above
+ * the plane at a pixel is H (1 - w_marking / w_ground), H the camera's height above the plane, so
+ * ground up to 1 / (1 - BURIED / H) times nearer is under the marking (at most MARKING_REACH_MOST).
+ * A fixed ratio (33/32 until 2026-12-15) let the buried end go to the ground by an amount that
+ * changed with the camera's height: with the ground in the depth buffer, it flickered (the
+ * director, 2026-12-15: "some start line markers flicker (ie Australia at their right hand end)") */
+#define MARKING_BURIED  24.0
+#define MARKING_REACH_MOST 4.0
 static struct poly marking_polys[2 * MAX_MARKINGS];
 static int marking_count;
 static double z_start;          /* the fog's start: nearer everywhere, a polygon has none */
@@ -665,7 +676,7 @@ static void fill_shadow(const struct poly *q, int b0, int b1)
 }
 
 /* A flat marking's rows within b0 to b1 - 1, MARKING_WIDER pixels wider all round than it is drawn
- * (as a shadow's): where there's ground no nearer than the marking by MARKING_NEARER, the ground's
+ * (as a shadow's): where there's ground no nearer than the marking by its reach (MARKING_BURIED), the ground's
  * distance set MARKING_FARTHER of the marking's, so the marking's own depth is always the nearer */
 static void fill_marking(const struct poly *q, int b0, int b1)
 {
@@ -692,7 +703,7 @@ static void fill_marking(const struct poly *q, int b0, int b1)
         v = q->a * x0 + q->b * row + q->c;
         for (x = x0; x < x1; x++, out++, v += q->a) {
             double farther = v * MARKING_FARTHER;
-            if (*out && *out <= v * MARKING_NEARER && *out > farther) {
+            if (*out && *out <= v * q->reach && *out > farther) {
                 *out = (uint16_t)(farther < 1 ? 1 : farther);
                 if (seed) {  /* the marking's own depth always passes, as the compose takes it */
                     uint16_t *s = seed + (out - ground);
@@ -915,7 +926,7 @@ static int marking(const uint8_t *obj, struct poly *slots)
     int count = *(const uint16_t *)G_scenery_object_count, i;
     int16_t shape, pitch, yaw, roll, lx[4], lz[4];
     int32_t corner[4][3], tri[9], at[3];
-    double sp, cp, sy, cy, sr, cr, m0, m2, m3, m5, m6, m8;
+    double sp, cp, sy, cy, sr, cr, m0, m2, m3, m5, m6, m8, reach;
     if (!obj || !base || !info || obj < base || obj >= base + (size_t)count * 39 || (size_t)(obj - base) % 39)
         return 0;
     memcpy(&pitch, obj + 0xC, 2);
@@ -949,11 +960,25 @@ static int marking(const uint8_t *obj, struct poly *slots)
         corner[i][1] = at[1] + (int32_t)(y < 0 ? y - 0.5 : y + 0.5);
         corner[i][2] = at[2] + (int32_t)(z < 0 ? z - 0.5 : z + 0.5);
     }
+    {   /* the camera's height above the marking's plane, and so its reach (MARKING_BURIED) */
+        const volatile int32_t *cam = (const volatile int32_t *)G_camera_position;
+        double ux = corner[1][0] - corner[0][0], uy = corner[1][1] - corner[0][1], uz = corner[1][2] - corner[0][2];
+        double vx = corner[2][0] - corner[0][0], vy = corner[2][1] - corner[0][1], vz = corner[2][2] - corner[0][2];
+        double nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        double length = brr_square_root(nx * nx + ny * ny + nz * nz), h;
+        h = length > 0 ? ((cam[0] - corner[0][0]) * nx + (cam[1] - corner[0][1]) * ny + (cam[2] - corner[0][2]) * nz) / length : 0;
+        if (h < 0)
+            h = -h;
+        reach = h > MARKING_BURIED ? 1.0 / (1.0 - MARKING_BURIED / h) : MARKING_REACH_MOST;
+        if (reach > MARKING_REACH_MOST)
+            reach = MARKING_REACH_MOST;
+    }
     for (i = 0; i < 2; i++) {  /* corners 0 1 2 and 0 2 3 */
         memcpy(tri, corner[0], 12);
         memcpy(tri + 3, corner[1 + i], 12);
         memcpy(tri + 6, corner[2 + i], 12);
         world_triangle(tri, &slots[i]);
+        slots[i].reach = reach;
     }
     return slots[0].valid || slots[1].valid;
 }
