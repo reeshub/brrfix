@@ -1334,6 +1334,9 @@ static const struct { int id; const char *text; } tips[] = {
                        "played almost at full volume); also gives the game's effects volume its full range."},
     {IDC_STEREO_PAN, "Vehicles to the right sound more from the right speaker, smoothly; the game's own panning sent "
                      "anything a little off centre almost entirely to one side."},
+    {IDC_LOOP_POINTS, "Engines, nitros and water noises play their start-up once, then loop only the part marked for "
+                      "looping, as in the DOS version; the Windows version looped each whole recording, start-up "
+                      "included."},
     {IDC_CHANNELS, "How many sounds play at once (Modern experience): the game's 8, or 16 or 32, with every truck's "
                    "engine (the game allowed 3), so more of the field is heard at once. The 1996 experience always "
                    "has the game's 8."},

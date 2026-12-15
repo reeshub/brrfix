@@ -189,6 +189,7 @@ uint32_t __cdecl brr_timer_stop(void)
         brr_clock_stop();
         brr_controller_stop();
         brr_clock_report(1);
+        brr_loops_summary();
         brr_log("TIMER_Shutdown_: count %ld", (long)brr_timer_count);
     }
     return (uint32_t)brr_timer_count;

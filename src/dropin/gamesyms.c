@@ -4,6 +4,7 @@
 
 GC_font_draw_sprite_char_t *GC_font_draw_sprite_char = (GC_font_draw_sprite_char_t *)0x412918;
 GC_atan2_units_t *GC_atan2_units = (GC_atan2_units_t *)0x412A20;
+GC_sound_channel_stop_t *GC_sound_channel_stop = (GC_sound_channel_stop_t *)0x413674;
 GC_vehicle_tick_mode0_t *GC_vehicle_tick_mode0 = (GC_vehicle_tick_mode0_t *)0x41511C;
 GC_sound_play_sample_t *GC_sound_play_sample = (GC_sound_play_sample_t *)0x415A28;
 GC_vehicle_physics_t *GC_vehicle_physics = (GC_vehicle_physics_t *)0x4197F8;
@@ -13,3 +14,4 @@ GC_vehicle_effects_t *GC_vehicle_effects = (GC_vehicle_effects_t *)0x426834;
 GC_sprite_draw_t *GC_sprite_draw = (GC_sprite_draw_t *)0x426D48;
 GC_dd_set_mode_t *GC_dd_set_mode = (GC_dd_set_mode_t *)0x42D044;
 GC_palette_set_t *GC_palette_set = (GC_palette_set_t *)0x42D1E8;
+GC_ds_load_sample_t *GC_ds_load_sample = (GC_ds_load_sample_t *)0x42E9A8;

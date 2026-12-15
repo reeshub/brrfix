@@ -1201,6 +1201,150 @@
    "patch": "ds_set_pan (0x42EC8C): IMUL EDX,EDX,10000; ... IDIV 127; clamp to +-10,000 (the game's pan, the sine of the vehicle's bearing from the camera, -128 to 127, scaled straight to IDirectSoundBuffer::SetPan's -10,000 to 10,000, which is the far speaker's attenuation in hundredths of a decibel: 30 degrees off centre was 50 dB down, nearly hard-panned) -> CALL brr_hook_ds_pan (thunks.asm) + 41 NOPs: brr_ds_pans (sound.c), a balance: the far speaker's level in proportion (half: -6 dB, full: silent), as the DOS version's Miles pans"
   },
   {
+   "name": "loop_load",
+   "fix": "loop_points",
+   "address": "0x41374D",
+   "original": "E8 56 B2 01 00",
+   "code": [
+    {
+     "call": "brr_hook_loop_load"
+    }
+   ],
+   "patch": "sound_channel_play (0x4136BC): CALL ds_load_sample (0x42E9A8: the whole file less its 44-byte header in one static DirectSound buffer, which ds_play then loops whole unless n3 = 1) -> CALL brr_hook_loop_load (thunks.asm): brr_loop_load (loops.c) loads it through ds_load_sample, but a loop (n3 = 0) whose loop points n1..n2 aren't the whole file gets a buffer laid out as DOS plays it: bytes 0 to n1 once (the start-up), then n1 to n2 for ever (written over the start-up once it has played); with n1 = 0 just bytes 0 to n2. Sounds that play once are loaded as before"
+  },
+  {
+   "name": "loop_stop_skid",
+   "fix": "loop_points",
+   "address": "0x415FC9",
+   "original": "E8 A6 D6 FF FF",
+   "code": [
+    {
+     "call": "brr_hook_loop_stop"
+    }
+   ],
+   "patch": "vehicle_sounds (0x415EE0): CALL sound_channel_stop (0x413674; the skid loop, no longer skidding or too far) -> CALL brr_hook_loop_stop (thunks.asm): brr_loop_stop (loops.c) stops as DOS's sound_channel_stop (RACING.EXE 0x39A80) does: a loop laid out for its loop points with n4 = 0 plays to the end of its start-up or of the pass under way, then ends (played on without looping, silence after it, stopped by brr_loops_tick); any other sound is cut, as before. Then sound_channel_stop as before, which frees the channel and its samples"
+  },
+  {
+   "name": "loop_stop_skid_surface",
+   "fix": "loop_points",
+   "address": "0x41600C",
+   "original": "E8 63 D6 FF FF",
+   "code": [
+    {
+     "call": "brr_hook_loop_stop"
+    }
+   ],
+   "patch": "vehicle_sounds (0x415EE0): CALL sound_channel_stop (0x413674; the skid loop, on a new surface) -> CALL brr_hook_loop_stop (thunks.asm): brr_loop_stop (loops.c) stops as DOS's sound_channel_stop (RACING.EXE 0x39A80) does: a loop laid out for its loop points with n4 = 0 plays to the end of its start-up or of the pass under way, then ends (played on without looping, silence after it, stopped by brr_loops_tick); any other sound is cut, as before. Then sound_channel_stop as before, which frees the channel and its samples"
+  },
+  {
+   "name": "loop_stop_ground",
+   "fix": "loop_points",
+   "address": "0x41606F",
+   "original": "E8 00 D6 FF FF",
+   "code": [
+    {
+     "call": "brr_hook_loop_stop"
+    }
+   ],
+   "patch": "vehicle_sounds (0x415EE0): CALL sound_channel_stop (0x413674; the ground loop, no longer rolling or too far) -> CALL brr_hook_loop_stop (thunks.asm): brr_loop_stop (loops.c) stops as DOS's sound_channel_stop (RACING.EXE 0x39A80) does: a loop laid out for its loop points with n4 = 0 plays to the end of its start-up or of the pass under way, then ends (played on without looping, silence after it, stopped by brr_loops_tick); any other sound is cut, as before. Then sound_channel_stop as before, which frees the channel and its samples"
+  },
+  {
+   "name": "loop_stop_ground_surface",
+   "fix": "loop_points",
+   "address": "0x4160B2",
+   "original": "E8 BD D5 FF FF",
+   "code": [
+    {
+     "call": "brr_hook_loop_stop"
+    }
+   ],
+   "patch": "vehicle_sounds (0x415EE0): CALL sound_channel_stop (0x413674; the ground loop, on a new surface) -> CALL brr_hook_loop_stop (thunks.asm): brr_loop_stop (loops.c) stops as DOS's sound_channel_stop (RACING.EXE 0x39A80) does: a loop laid out for its loop points with n4 = 0 plays to the end of its start-up or of the pass under way, then ends (played on without looping, silence after it, stopped by brr_loops_tick); any other sound is cut, as before. Then sound_channel_stop as before, which frees the channel and its samples"
+  },
+  {
+   "name": "loop_stop_engine",
+   "fix": "loop_points",
+   "address": "0x416119",
+   "original": "E8 56 D5 FF FF",
+   "code": [
+    {
+     "call": "brr_hook_loop_stop"
+    }
+   ],
+   "patch": "vehicle_sounds (0x415EE0): CALL sound_channel_stop (0x413674; the engine loop: engine off, too far, or 3 engines already) -> CALL brr_hook_loop_stop (thunks.asm): brr_loop_stop (loops.c) stops as DOS's sound_channel_stop (RACING.EXE 0x39A80) does: a loop laid out for its loop points with n4 = 0 plays to the end of its start-up or of the pass under way, then ends (played on without looping, silence after it, stopped by brr_loops_tick); any other sound is cut, as before. Then sound_channel_stop as before, which frees the channel and its samples"
+  },
+  {
+   "name": "loop_stop_nitro",
+   "fix": "loop_points",
+   "address": "0x41616E",
+   "original": "E8 01 D5 FF FF",
+   "code": [
+    {
+     "call": "brr_hook_loop_stop"
+    }
+   ],
+   "patch": "vehicle_sounds (0x415EE0): CALL sound_channel_stop (0x413674; the nitro loop, the flame out or too far) -> CALL brr_hook_loop_stop (thunks.asm): brr_loop_stop (loops.c) stops as DOS's sound_channel_stop (RACING.EXE 0x39A80) does: a loop laid out for its loop points with n4 = 0 plays to the end of its start-up or of the pass under way, then ends (played on without looping, silence after it, stopped by brr_loops_tick); any other sound is cut, as before. Then sound_channel_stop as before, which frees the channel and its samples"
+  },
+  {
+   "name": "loop_stop_leave_engine",
+   "fix": "loop_points",
+   "address": "0x41674B",
+   "original": "E8 24 CF FF FF",
+   "code": [
+    {
+     "call": "brr_hook_loop_stop"
+    }
+   ],
+   "patch": "sound_stop_vehicles (0x41670C, leaving a race): CALL sound_channel_stop (0x413674; each vehicle's engine loop) -> CALL brr_hook_loop_stop (thunks.asm): brr_loop_stop (loops.c) stops as DOS's sound_channel_stop (RACING.EXE 0x39A80) does: a loop laid out for its loop points with n4 = 0 plays to the end of its start-up or of the pass under way, then ends (played on without looping, silence after it, stopped by brr_loops_tick); any other sound is cut, as before. Then sound_channel_stop as before, which frees the channel and its samples"
+  },
+  {
+   "name": "loop_stop_leave_skid",
+   "fix": "loop_points",
+   "address": "0x41676A",
+   "original": "E8 05 CF FF FF",
+   "code": [
+    {
+     "call": "brr_hook_loop_stop"
+    }
+   ],
+   "patch": "sound_stop_vehicles (0x41670C, leaving a race): CALL sound_channel_stop (0x413674; each vehicle's skid loop) -> CALL brr_hook_loop_stop (thunks.asm): brr_loop_stop (loops.c) stops as DOS's sound_channel_stop (RACING.EXE 0x39A80) does: a loop laid out for its loop points with n4 = 0 plays to the end of its start-up or of the pass under way, then ends (played on without looping, silence after it, stopped by brr_loops_tick); any other sound is cut, as before. Then sound_channel_stop as before, which frees the channel and its samples"
+  },
+  {
+   "name": "loop_stop_leave_ground",
+   "fix": "loop_points",
+   "address": "0x416789",
+   "original": "E8 E6 CE FF FF",
+   "code": [
+    {
+     "call": "brr_hook_loop_stop"
+    }
+   ],
+   "patch": "sound_stop_vehicles (0x41670C, leaving a race): CALL sound_channel_stop (0x413674; each vehicle's ground loop) -> CALL brr_hook_loop_stop (thunks.asm): brr_loop_stop (loops.c) stops as DOS's sound_channel_stop (RACING.EXE 0x39A80) does: a loop laid out for its loop points with n4 = 0 plays to the end of its start-up or of the pass under way, then ends (played on without looping, silence after it, stopped by brr_loops_tick); any other sound is cut, as before. Then sound_channel_stop as before, which frees the channel and its samples"
+  },
+  {
+   "name": "loop_stop_leave_nitro",
+   "fix": "loop_points",
+   "address": "0x4167A7",
+   "original": "E8 C8 CE FF FF",
+   "code": [
+    {
+     "call": "brr_hook_loop_stop"
+    }
+   ],
+   "patch": "sound_stop_vehicles (0x41670C, leaving a race): CALL sound_channel_stop (0x413674; each vehicle's nitro loop) -> CALL brr_hook_loop_stop (thunks.asm): brr_loop_stop (loops.c) stops as DOS's sound_channel_stop (RACING.EXE 0x39A80) does: a loop laid out for its loop points with n4 = 0 plays to the end of its start-up or of the pass under way, then ends (played on without looping, silence after it, stopped by brr_loops_tick); any other sound is cut, as before. Then sound_channel_stop as before, which frees the channel and its samples"
+  },
+  {
+   "name": "loop_cut",
+   "fix": "loop_points",
+   "address": "0x41387B",
+   "original": "E8 F4 FD FF FF",
+   "code": [
+    {
+     "call": "brr_hook_loop_cut"
+    }
+   ],
+   "patch": "sound_stop_all (0x41386C, a level changing): CALL sound_channel_stop (0x413674) -> CALL brr_hook_loop_cut (thunks.asm): brr_loop_cut (loops.c) ends a loop still finishing its pass (sound_channel_stop, its channel already free, would leave it), as DOS's sound_stop_all ends every sample still playing; then sound_channel_stop as before"
+  },
+  {
    "name": "snd_sound_channels_init_413634",
    "fix": "sound_channels",
    "address": "0x413634",

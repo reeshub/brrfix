@@ -83,6 +83,8 @@ static int rule(int fix, int *known)
     case FIX_data: return brr_data_active;  /* the game reads the Data tab's copies (datafix.c) */
     case FIX_distance_volume: return cfg.distance_volume;  /* both renderers */
     case FIX_stereo_pan: return cfg.stereo_pan;
+    /* both experiences: a bugfix (the director, 2026-12-15; loops.c) */
+    case FIX_loop_points: return cfg.loop_points;
     case FIX_sound_channels: return cfg.sound_channels > 8;
     case FIX_quiet_intros: return cfg.quiet_intros && brr_renderer_active;
     case FIX_distance_volume_order: return cfg.distance_volume || cfg.debug_sound_log;  /* the hook carries the sound log too */

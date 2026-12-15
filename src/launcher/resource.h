@@ -86,6 +86,7 @@
 #define IDC_STEREO_PAN   1410
 #define IDC_CHANNELS     1411
 #define IDC_CHANNELS_LABEL 1412
+#define IDC_LOOP_POINTS  1413
 
 /* Input (the Controller tab until 2026-12-03) */
 #define IDC_PAGE_PAD     1500

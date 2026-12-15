@@ -168,6 +168,7 @@
 
   {"section": "sound", "key": "distance_volume", "type": "int", "default": 1, "launcher": {"control": "IDC_DISTANCE_VOL"}},
   {"section": "sound", "key": "stereo_pan", "type": "int", "default": 1, "launcher": {"control": "IDC_STEREO_PAN"}},
+  {"section": "sound", "key": "loop_points", "type": "int", "default": 1, "launcher": {"control": "IDC_LOOP_POINTS"}},
   {"section": "sound", "key": "channels", "type": "custom", "default": "auto",
    "launcher": {"control": "IDC_CHANNELS", "list": "channel_counts", "period": "8", "custom": true,
                 "choices": [["8 (1996)", "8"], ["16", "16"], ["32", "32"]]}},

@@ -85,6 +85,7 @@ struct brr_config {
                               * PATCHNT.DLL); 0 = auto (the processors, up to 9), 1 = the game's thread only */
     int distance_volume;     /* [sound] distance_volume: the effects' full volume range, nearest vehicles first (sound.c) */
     int stereo_pan;          /* [sound] stereo_pan: pans as a balance, not near hard left or right (sound.c) */
+    int loop_points;         /* [sound] loop_points: loops play their start-up once, then the loop, as in DOS (loops.c) */
     int sound_channels;      /* [sound] channels: 8 (the game's), 16 or 32 (the default; sound.c) */
     int object_shading;      /* [display] object_shading: 0 game (smooth near, flat beyond 8 squares), 1 smooth, 2 flat */
     int flat_objects;        /* [display] flat_objects: flat objects lit by face, the billboards' bases dark grey (flatobj.c) */
@@ -414,6 +415,14 @@ void brr_hook_ds_pan(void);                 /* thunks.asm: site ds_pan_curve */
 void brr_sound_setup(void);
 void brr_menu_sounds_tick(void);        /* sound.c: the Modern experience's menu sounds, each menu tick */
 const char *__cdecl brr_sound_play_filter(const char *name);  /* site sound_play_entry */
+void brr_hook_loop_load(void);             /* thunks.asm: site loop_load */
+void brr_hook_loop_stop(void);             /* thunks.asm: sites loop_stop_* */
+void brr_hook_loop_cut(void);              /* thunks.asm: site loop_cut */
+void __cdecl brr_loop_load(int channel, uint8_t *data, int32_t length, const uint8_t *sample);  /* loops.c */
+void __cdecl brr_loop_stop(int channel);
+void __cdecl brr_loop_cut(int channel);
+void brr_loops_tick(void);                 /* loops.c: each menu tick */
+void brr_loops_summary(void);
 extern uint32_t brr_horizon_records, brr_horizon_records_culled, brr_horizon_objects, brr_horizon_objects_culled;
 extern int64_t brr_horizon_time, brr_horizon_frames, brr_horizon_draw_time;
 void __cdecl brr_horizon_drawn(void);

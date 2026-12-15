@@ -117,6 +117,7 @@ static void (*const MENU_AFTER[])(void) = {
     brr_sound_cd_action,        /* music.c: the sound screen's CD volume, which Windows' tick doesn't take */
     brr_pause_tick,             /* pause.c: a race's pause and END RACE? */
     brr_menu_sounds_tick,       /* sound.c: the Modern experience's menu sounds; no Network or Modem */
+    brr_loops_tick,             /* loops.c: loop points' start-ups written over, finishing loops ended */
 };
 
 /* Always: keys.c hides the number keys from the menus (the director, 2026-12-01) */

@@ -321,6 +321,10 @@ extern GC_font_draw_sprite_char_t *GC_font_draw_sprite_char;  /* __watcall */
 typedef int16_t GC_atan2_units_t(int32_t, int32_t);
 #pragma aux GC_atan2_units_t "*" parm [eax] [edx] [ebx] [ecx] value [ax] modify exact [eax edx];
 extern GC_atan2_units_t *GC_atan2_units;  /* __watkeep_bc */
+/* sound_channel_stop, 0x413674: Stops channel EAX if it is in use (0x4529A0) and frees its sample data when the channel owns it... */
+typedef void GC_sound_channel_stop_t(int32_t);
+#pragma aux GC_sound_channel_stop_t "*" parm [eax] [edx] [ebx] [ecx] modify exact [eax];
+extern GC_sound_channel_stop_t *GC_sound_channel_stop;  /* __watkeep_bcd */
 /* vehicle_tick_mode0, 0x41511C: Same instructions as RACING.EXE 00012da8 */
 typedef void GC_vehicle_tick_mode0_t(void *);
 #pragma aux GC_vehicle_tick_mode0_t "*" parm [eax] [edx] [ebx] [ecx] modify exact [eax];
@@ -356,5 +360,9 @@ extern GC_dd_set_mode_t *GC_dd_set_mode;  /* __watkeep_c */
 typedef void GC_palette_set_t(uint8_t *, int16_t, int16_t);
 #pragma aux GC_palette_set_t "*" parm [eax] [edx] [ebx] [ecx] modify exact [eax ebx edx];
 extern GC_palette_set_t *GC_palette_set;  /* __watkeep_c */
+/* ds_load_sample, 0x42E9A8: Loads a sample into effect channel AX (0-7): stops and releases its old buffer, creates a static... */
+typedef void GC_ds_load_sample_t(int16_t, void *, int32_t);
+#pragma aux GC_ds_load_sample_t "*" parm [eax] [edx] [ebx] [ecx] modify exact [eax ebx edx];
+extern GC_ds_load_sample_t *GC_ds_load_sample;  /* __watkeep_c */
 
 #endif

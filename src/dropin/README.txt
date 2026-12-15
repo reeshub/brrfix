@@ -220,7 +220,12 @@ as the DOS version plays them: far trucks are quieter, the game's effects
 volume option works, and the three engines heard at once are the nearest
 trucks'. The stereo works too: the game panned a truck only a little off
 centre almost entirely into one speaker; it now moves smoothly between them
-("Stereo fix (bugfix)"; [sound] stereo_pan). And with the Modern renderer it
+("Stereo fix (bugfix)"; [sound] stereo_pan). Engines, nitros and water noises
+loop as the DOS version loops them: each vehicle's sound lines mark which part
+of a recording repeats, which the Windows version ignored, looping the whole
+recording, so an engine went back to its start-up every couple of seconds; now
+the start-up plays once, then only the loop ("Loop points (bugfix)", on by
+default; [sound] loop_points). And with the Modern renderer it
 has 32 sound channels instead of 8 (or 16, or the game's 8: "Sound channels"),
 with every truck's engine heard instead of 3 ([sound] channels). The 1996
 experience, and so Windows 95, 98 and ME, keeps the game's 8: there each sound

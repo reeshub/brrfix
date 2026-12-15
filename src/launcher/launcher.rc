@@ -113,9 +113,10 @@ BEGIN
     EDITTEXT        IDC_FOLDER, 62, 64, 198, 12, ES_AUTOHSCROLL | WS_TABSTOP
     PUSHBUTTON      "&Browse...", IDC_BROWSE, 264, 63, 42, 14, WS_TABSTOP
     LTEXT           "", IDC_TRACKS, 62, 80, 244, 8
-    GROUPBOX        "Sound effects", IDC_SFX_GROUP, 12, 100, 300, 44
+    GROUPBOX        "Sound effects", IDC_SFX_GROUP, 12, 100, 300, 58
     AUTOCHECKBOX    "Distant vehicles &quieter (bugfix)", IDC_DISTANCE_VOL, 18, 112, 144, 10, WS_TABSTOP
     AUTOCHECKBOX    "&Stereo fix (bugfix)", IDC_STEREO_PAN, 18, 126, 144, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Loop points (bugfix)", IDC_LOOP_POINTS, 18, 140, 144, 10, WS_TABSTOP
     LTEXT           "Sound &channels:", IDC_CHANNELS_LABEL, 180, 114, 56, 8
     COMBOBOX        IDC_CHANNELS, 238, 112, 50, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
 

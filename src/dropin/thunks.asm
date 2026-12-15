@@ -54,6 +54,7 @@
         extrn   _brr_sound_debug:near
         extrn   _brr_sound_debug_on:dword
         extrn   _brr_ds_pans:dword
+        extrn   _brr_loop_load:near, _brr_loop_stop:near, _brr_loop_cut:near
         extrn   _brr_orig_race_tick:dword
         extrn   _brr_orig_race_draw:dword
         extrn   _brr_orig_playback_tick:dword
@@ -143,6 +144,7 @@
         public  _brr_hook_tunnel_section, _brr_hook_tunnel_mouth
         public  _brr_hook_splash_present, _brr_hook_frame_message
         public  _brr_hook_sound_nearest, _brr_hook_ds_pan
+        public  _brr_hook_loop_load, _brr_hook_loop_stop, _brr_hook_loop_cut
         public  _brr_hook_proj_scale, _brr_hook_landscape_width
         public  _brr_backface, _brr_clip_t_x, _brr_clip_t_y, _brr_cull_margin, _brr_shading_restore
         public  _brr_light_texture_vertex
@@ -1122,6 +1124,46 @@ dp_low:
         mov     edx, 127
 dp_high:
         mov     edx, dword ptr [_brr_ds_pans + 127 * 4 + edx * 4]
+        ret
+
+; Site loop_load (sound_channel_play 0x41374D: CALL ds_load_sample, EAX the channel, EDX the
+; samples, EBX their length, ESI the sample's descriptor) -> CALL here: brr_loop_load (loops.c)
+; loads the channel's buffer through ds_load_sample, laid out for the loop points. Every register
+; is kept (the caller reads ECX, which ds_load_sample keeps).
+_brr_hook_loop_load:
+        pushad
+        cld
+        push    esi
+        push    ebx
+        push    edx
+        push    eax
+        call    _brr_loop_load
+        add     esp, 16
+        popad
+        ret
+
+; Sites loop_stop_* (vehicle_sounds' and sound_stop_vehicles' CALL sound_channel_stop, EAX the
+; channel) -> CALL here: brr_loop_stop (loops.c) lets a loop with n4 = 0 finish its pass, as DOS
+; does, and calls sound_channel_stop. Every register is kept (sound_channel_stop keeps EBX, ECX
+; and EDX, and the callers then use ECX or EBX).
+_brr_hook_loop_stop:
+        pushad
+        cld
+        push    eax
+        call    _brr_loop_stop
+        add     esp, 4
+        popad
+        ret
+
+; Site loop_cut (sound_stop_all 0x41387B: CALL sound_channel_stop, EAX the channel) -> CALL here:
+; brr_loop_cut (loops.c) ends a loop still finishing its pass, then calls sound_channel_stop.
+_brr_hook_loop_cut:
+        pushad
+        cld
+        push    eax
+        call    _brr_loop_cut
+        add     esp, 4
+        popad
         ret
 
 ; Site display_list_call (render_view 0x417808: CALL display_list_draw) -> here: horizon culling

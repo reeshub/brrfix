@@ -818,6 +818,18 @@ and only trucks straight ahead were heard from both. Ticked, a truck's sound
 moves smoothly between the speakers as it moves round you (half way to the
 side: the far speaker 6 dB quieter), as the DOS version did.
 
+**Loop points (bugfix)** (on by default)
+
+Each vehicle's sound lines mark which part of a looping sound repeats: an
+engine starts up once, then hums a short loop for as long as it runs. The DOS
+version plays them that way. The Windows version ignored the marks and looped
+the whole recording, so every couple of seconds an engine went back to its
+start-up (the ATV, the Beetle, the hovercraft and others; the nitros and the
+water noises too). Ticked, they play as in DOS: the start-up once, then only
+the loop. Where a sound line asks for it (the nitro of some trucks and of the
+snow plough), a loop that stops plays on to the end of the part it's playing,
+as in DOS, rather than stopping dead. Unticked: as the 1996 Windows version.
+
 **Sound channels** (Modern experience; 32 by default)
 
 The game mixes its sound effects on 8 channels and gathers at most 8 sounds
