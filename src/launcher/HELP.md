@@ -1335,8 +1335,10 @@ published.
 - **Skip this window next time:** starts the game straight away from now on.
   Hold Shift while starting, or start with -setup, to see this window again.
 - **Help** (bottom left): opens this file (or press F1).
-- **Play:** saves the settings and starts the game. The launcher ends with the
-  game; start it again to change something.
+- **Play:** saves the settings and starts the game. Until the game's window
+  appears, a small note says it's starting (saving the settings, then
+  patching the game), which can take a few seconds on some PCs. The launcher
+  ends with the game; start it again to change something.
 - **Save:** saves the settings without starting the game.
 - **Quit:** closes the window without saving.
 

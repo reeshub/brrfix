@@ -14,9 +14,12 @@
  * Proton cnc-ddraw's own name means no DLL override is needed.
  *
  * Settings live in BRRFIX.INI (the drop-in's) and ddraw.ini (cnc-ddraw's). They're
- * changed with WritePrivateProfileStringA, value by value, so comments, layout and keys
- * the launcher doesn't know about are kept. Windows 95 compatible: ANSI functions that
- * Windows 95 has; anything newer is looked up at run time.
+ * changed with WritePrivateProfileStringA, value by value (only those that differ), so comments,
+ * layout and keys the launcher doesn't know about are kept. Windows 95 compatible: ANSI functions
+ * that Windows 95 has; anything newer is looked up at run time.
+ *
+ * From Play until the game's window shows, a small note says the game is starting (saving the
+ * settings, then patching the game), in place of the settings window.
  *
  * Command line: -play starts the game straight away; -setup always shows the window;
  * holding Shift while starting also shows it. Anything else goes to the game. The launcher
@@ -109,6 +112,66 @@ static const struct choice aspects[] = {{"4:3", "4:3"}, {"Square", "square"}, {0
 static int preset_of[2];
 static int shown_fresh = -1;
 
+/* ---- a note while the launcher works: checking the game's files, and starting the game ---- */
+/* Play: the window gives way to the note at once, and the note stays until the game's own window
+ * shows (start_game), as saving, making WINRACEP.EXE and PATCH.DLL's patching (in the game, before
+ * its window) can take seconds, and with nothing on screen players pressed Play again (the
+ * director, 2026-12-15) */
+#define NOTE_SAVING   "Starting Big Red Racing: saving the settings..."
+#define NOTE_PATCHING "Starting Big Red Racing: patching the game..."
+
+static HWND note_window;
+static POINT note_centre;  /* the settings window's centre, for every note after it */
+
+/* the note's own messages, so it stays painted while the launcher works */
+static void note_pump(void)
+{
+    MSG msg;
+    while (note_window && PeekMessageA(&msg, note_window, 0, 0, PM_REMOVE)) {
+        TranslateMessage(&msg);
+        DispatchMessageA(&msg);
+    }
+}
+
+static void note_close(void)
+{
+    if (note_window)
+        DestroyWindow(note_window);
+    note_window = NULL;
+}
+
+/* text in the note, made if need be: centred over the window over, or where the last was, or on
+ * the screen; topmost for the check of the game's files only, so the game's window covers it */
+static void note_show(HWND over, const char *text, int topmost)
+{
+    if (!note_window) {
+        HDC screen = GetDC(NULL);
+        int dpi = screen ? GetDeviceCaps(screen, LOGPIXELSY) : 96, w, h;
+        RECT r;
+        if (screen)
+            ReleaseDC(NULL, screen);
+        w = 340 * dpi / 96;
+        h = 44 * dpi / 96;
+        if (over && GetWindowRect(over, &r)) {
+            note_centre.x = (r.left + r.right) / 2;
+            note_centre.y = (r.top + r.bottom) / 2;
+        } else if (!note_centre.x && !note_centre.y) {
+            note_centre.x = GetSystemMetrics(SM_CXSCREEN) / 2;
+            note_centre.y = GetSystemMetrics(SM_CYSCREEN) / 2;
+        }
+        note_window = CreateWindowExA(WS_EX_TOOLWINDOW | (topmost ? WS_EX_TOPMOST : 0), "STATIC", text,
+                                      WS_POPUP | WS_BORDER | WS_VISIBLE | SS_CENTER | SS_CENTERIMAGE,
+                                      note_centre.x - w / 2, note_centre.y - h / 2, w, h, NULL, NULL,
+                                      GetModuleHandleA(NULL), NULL);
+        if (note_window)
+            SendMessageA(note_window, WM_SETFONT, (WPARAM)GetStockObject(DEFAULT_GUI_FONT), TRUE);
+    } else
+        SetWindowTextA(note_window, text);
+    if (note_window)
+        UpdateWindow(note_window);
+    note_pump();
+}
+
 /* ---- the INI files ---- */
 /* file NULL: just the fallback (the defaults) */
 static void ini_get(const char *file, const char *section, const char *key, const char *fallback, char *out, int size)
@@ -124,9 +187,15 @@ static int ini_flag(const char *section, const char *key, int fallback)
     return (int)GetPrivateProfileIntA(section, key, fallback, brrfix_ini) != 0;
 }
 
+/* Only a value that differs (or is missing: "\1" is no value) is written, as each write rewrites
+ * the whole file, and saving sets about a hundred values */
 static void ini_set(const char *file, const char *section, const char *key, const char *value)
 {
-    WritePrivateProfileStringA(section, key, value, file);
+    char now[MAX_PATH * 2];
+    GetPrivateProfileStringA(section, key, "\1", now, sizeof now, file);
+    if (strcmp(now, value))
+        WritePrivateProfileStringA(section, key, value, file);
+    note_pump();
 }
 
 /* ---- combo boxes ---- */
@@ -1975,7 +2044,9 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
         case IDC_HELPFILE:
             open_help(dialog);
             return TRUE;
-        case IDOK:
+        case IDOK:  /* the note first (above), so there's no window left to press Play in again */
+            note_show(dialog, NOTE_SAVING, 0);
+            ShowWindow(dialog, SW_HIDE);
             save(dialog);
             EndDialog(dialog, IDOK);
             return TRUE;
@@ -2026,9 +2097,16 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
 }
 
 /* ---- checks before starting ---- */
+/* a message box, the note set aside for it (start_game shows it again) */
+static int message_box(const char *text, UINT type)
+{
+    note_close();
+    return MessageBoxA(NULL, text, "Big Red Racing", type);
+}
+
 static int ask(const char *text)
 {
-    return MessageBoxA(NULL, text, "Big Red Racing", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON1) == IDYES;
+    return message_box(text, MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON1) == IDYES;
 }
 
 static int file_contains(const char *path, const char *needle)
@@ -2063,7 +2141,7 @@ static int checks_pass(void)
         else
             wsprintfA(message, "WINRACE.EXE isn't in %s.\n\nPut the game's files there, installed and updated "
                       "to v2.25.", game_folder);
-        MessageBoxA(NULL, message, "Big Red Racing", MB_OK | MB_ICONERROR);
+        message_box(message, MB_OK | MB_ICONERROR);
         return 0;
     }
     if (state == BRR_WIN_OTHER && !ask("WINRACE.EXE isn't the v2.25 version (from the official v2.25 patch). "
@@ -2083,14 +2161,13 @@ static int checks_pass(void)
         return 0;
     wsprintfA(path, "%s\\WINRACEP.EXE", folder);
     if (brr_win_make_copy(game_folder, path, cnc_ddraw, message, sizeof message) < 0) {
-        MessageBoxA(NULL, message, "Big Red Racing", MB_OK | MB_ICONERROR);
+        message_box(message, MB_OK | MB_ICONERROR);
         return 0;
     }
     wsprintfA(path, "%s\\PATCH.DLL", folder);
     if (!file_contains(path, "BRRFIX.INI")) {
-        MessageBoxA(NULL, "PATCH.DLL, Big Red Launcher's fix, isn't next to Big Red Racing.exe, so the game "
-                    "can't start. Copy it there again from the Big Red Launcher zip.", "Big Red Racing",
-                    MB_OK | MB_ICONERROR);
+        message_box("PATCH.DLL, Big Red Launcher's fix, isn't next to Big Red Racing.exe, so the game can't "
+                    "start. Copy it there again from the Big Red Launcher zip.", MB_OK | MB_ICONERROR);
         return 0;
     }
     if (ini_flag("music", "music", 1)) {
@@ -2107,39 +2184,21 @@ static int checks_pass(void)
 #define INSTALLER "Install Game Files.ps1"
 #define GAME_PAGE "https://www.myabandonware.com/game/big-red-racing-2n8"  /* GAMEFILES.INI's, if it has none */
 
-static HWND progress_window;
-
-/* the check's progress, in its small window (kept painted while the check runs) */
+/* the check's progress, in the note (kept painted while the check runs) */
 static void check_progress(int done, int total, void *context)
 {
     char text[96];
     MSG msg;
     (void)context;
-    if (!progress_window)
+    if (!note_window)
         return;
     wsprintfA(text, "Checking the game's files: %d of %d", done, total);
-    SetWindowTextA(progress_window, text);
-    UpdateWindow(progress_window);
+    SetWindowTextA(note_window, text);
+    UpdateWindow(note_window);
     while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
         TranslateMessage(&msg);
         DispatchMessageA(&msg);
     }
-}
-
-static void open_progress(HINSTANCE instance)
-{
-    HDC screen = GetDC(NULL);
-    int dpi = screen ? GetDeviceCaps(screen, LOGPIXELSY) : 96, w, h;
-    if (screen)
-        ReleaseDC(NULL, screen);
-    w = 340 * dpi / 96;
-    h = 44 * dpi / 96;
-    progress_window = CreateWindowExA(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, "STATIC", "Checking the game's files",
-                                      WS_POPUP | WS_BORDER | WS_VISIBLE | SS_CENTER | SS_CENTERIMAGE,
-                                      (GetSystemMetrics(SM_CXSCREEN) - w) / 2, (GetSystemMetrics(SM_CYSCREEN) - h) / 2,
-                                      w, h, NULL, NULL, instance, NULL);
-    if (progress_window)
-        SendMessageA(progress_window, WM_SETFONT, (WPARAM)GetStockObject(DEFAULT_GUI_FONT), TRUE);
 }
 
 /* Until GAMEFILES.INI says the game's files are confirmed: ask to check them (there's no going on
@@ -2149,7 +2208,7 @@ static void open_progress(HINSTANCE instance)
  * suspect a program that starts a PowerShell script), or say what's needed; if some are missing or
  * different, say which, and to delete the Game folder and install them again. Returns 1 to go on,
  * 0 to quit. */
-static int confirm_game_files(HINSTANCE instance)
+static int confirm_game_files(void)
 {
     static const char title[] = "Big Red Launcher";
     struct brr_game_check result;
@@ -2172,11 +2231,9 @@ static int confirm_game_files(HINSTANCE instance)
                     "Press OK to check them now, or Cancel to quit.", title,
                     MB_OKCANCEL | MB_ICONINFORMATION) != IDOK)
         return 0;
-    open_progress(instance);
+    note_show(NULL, "Checking the game's files", 1);
     brr_check_game_files(game_folder, &result, check_progress, NULL);
-    if (progress_window)
-        DestroyWindow(progress_window);
-    progress_window = NULL;
+    note_close();
     if (!result.wrong) {
         WritePrivateProfileStringA("game", "confirmed", "1", gamefiles_ini);
         wsprintfA(message, "All %d of the game's files are there and correct.", result.total);
@@ -2225,12 +2282,43 @@ static int confirm_game_files(HINSTANCE instance)
     return 0;
 }
 
+/* EnumWindows: stops at a shown window of the process whose ID is found[0], setting found[1] */
+static BOOL CALLBACK find_shown(HWND window, LPARAM lparam)
+{
+    DWORD *found = (DWORD *)lparam, id = 0;
+    GetWindowThreadProcessId(window, &id);
+    if (id != found[0] || !IsWindowVisible(window))
+        return TRUE;
+    found[1] = 1;
+    return FALSE;
+}
+
+/* until the game shows a window (its own, or a message), ends, or a minute passes, keeping the note
+ * painted: PATCH.DLL patches the game as it loads, before the game makes its window */
+static void wait_for_window(HANDLE process, DWORD id)
+{
+    DWORD start = GetTickCount(), found[2];
+    MSG msg;
+    for (;;) {
+        found[0] = id;
+        found[1] = 0;
+        EnumWindows(find_shown, (LPARAM)found);
+        if (found[1] || GetTickCount() - start > 60000 || WaitForSingleObject(process, 50) == WAIT_OBJECT_0)
+            return;
+        while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&msg);
+            DispatchMessageA(&msg);
+        }
+    }
+}
+
 static DWORD start_game(const char *arguments)
 {
     char command[MAX_PATH * 2], exe[MAX_PATH], *path;
     STARTUPINFOA startup;
     PROCESS_INFORMATION process;
     DWORD code = 1, size;
+    note_show(NULL, NOTE_PATCHING, 0);  /* again, if a question set it aside */
     /* the game's KEY.DLL is found in the current folder; PATH as well, in case a PC leaves that out */
     size = GetEnvironmentVariableA("PATH", NULL, 0);
     path = (char *)HeapAlloc(GetProcessHeap(), 0, size + MAX_PATH + 2);
@@ -2254,10 +2342,12 @@ static DWORD start_game(const char *arguments)
         if (!FormatMessageA(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, error, 0,
                             text + n, (DWORD)(sizeof text - n), NULL))
             text[n - 2] = 0;
-        MessageBoxA(NULL, text, "Big Red Racing", MB_OK | MB_ICONERROR);
+        message_box(text, MB_OK | MB_ICONERROR);
         return 1;
     }
     CloseHandle(process.hThread);
+    wait_for_window(process.hProcess, process.dwProcessId);
+    note_close();
     /* stay running until the game exits, so Steam counts play time and Proton waits */
     WaitForSingleObject(process.hProcess, INFINITE);
     GetExitCodeProcess(process.hProcess, &code);
@@ -2325,14 +2415,17 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, i
         show_window = 1;
     else if (play)
         show_window = 0;
-    if (!confirm_game_files(instance))
+    if (!confirm_game_files())
         return 1;
     /* The launcher ends with the game, window or not, so Steam goes back to its library
-     * afterwards. With the window, a start the checks refuse brings it back. */
+     * afterwards. With the window, a start the checks refuse brings it back. The note shows from
+     * Play (or, without the window, from here) until the game's window does. */
     for (;;) {
         if (show_window && DialogBoxParamA(instance, MAKEINTRESOURCEA(IDD_SETTINGS), NULL, settings_proc, 0) != IDOK)
             return 0;
+        note_show(NULL, NOTE_PATCHING, 0);
         if (!checks_pass()) {
+            note_close();
             if (!show_window)
                 return 1;
             returning = 1;
