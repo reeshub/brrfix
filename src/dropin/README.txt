@@ -344,7 +344,8 @@ player1_tkl and player2_tkl): player 1 the arrow keys, Space for nitro and Tab
 to respot; player 2 W, S, A, D, Ctrl for nitro and Alt to respot (left or right
 alike). They replace only the 1996 keys (player 1 keypad 0 and right Ctrl;
 player 2 Q, A, R, T, left Alt and left Ctrl); keys chosen in the game's Define
-Controls are kept. Deadzone,
+Controls are kept. With either on, P also pauses a race and carries it on, as
+Pause does, for keyboards without a Pause key. Deadzone,
 sensitivity, the response curve and how to accelerate and brake (triggers, or
 the stick up and down) are in the launcher and in BRRFIX.INI. The pad buzzes when your vehicle takes damage and
 rumbles while its nitro flames show (the launcher's Vibration settings: either

@@ -1349,9 +1349,10 @@ static const struct { int id; const char *text; } tips[] = {
     {IDC_PLAYER2, "Player 2's controls in the game (split screen): Controller (joystick 2) or Keyboard. Set from the "
                   "controllers connected when the launcher opens; you can still change them in the game."},
     {IDC_PLAYER1_TKL, "Player 1's keys for a keyboard without a numeric keypad: the arrow keys, Space for nitro, Tab "
-                      "to respot. Off: the 1996 keys (keypad 0 for nitro, right Ctrl to respot)."},
+                      "to respot; P pauses. Off: the 1996 keys (keypad 0 for nitro, right Ctrl to respot)."},
     {IDC_PLAYER2_TKL, "Player 2's keys for a keyboard without a numeric keypad: W, S, A and D, Ctrl for nitro, Alt to "
-                      "respot (left or right). Off: the 1996 keys (Q, A, R, T, Alt for nitro, Ctrl to respot)."},
+                      "respot (left or right); P pauses. Off: the 1996 keys (Q, A, R, T, Alt for nitro, Ctrl to "
+                      "respot)."},
     {IDC_PADDB, "Opens github.com/mdqinc/SDL_GameControllerDB, the community's list of which button is which on "
                 "hundreds of pads, which the launcher uses for pads without XInput."},
     {IDC_LANGUAGE, "The game's language, as in its window's Language menu."},

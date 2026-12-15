@@ -882,6 +882,10 @@ chosen yourself in the game's Options, Define Controls stay yours: only the
 on one keyboard are close together with these keys; if that doesn't suit you,
 change them in the game. The 1996 experience keeps the game's own keys.
 
+With either box ticked, P also pauses a race and carries it on, as Pause does,
+for keyboards without a Pause key (many laptops). It doesn't if you've made P
+one of your own controls in the game.
+
 ### Controller
 
 **Configure**
@@ -957,10 +961,11 @@ with it; the music plays on.
 
 Switching away from the game during a race (Alt+Tab, the Windows key) pauses
 it, as the Pause key would, so it's waiting for you when you come back: press
-Pause or Start to carry on. In 1996 the game simply stood still while you were
-away, and carried on the moment you came back. If you switch away during the
-countdown and come back before the lights turn green, it doesn't pause.
-Network races, the demo and recordings aren't paused.
+Pause or Start to carry on (or P, with the Modern TKL keyboard mappings). In
+1996 the game simply stood still while you were away, and carried on the
+moment you came back. If you switch away during the countdown and come back
+before the lights turn green, it doesn't pause. Network races, the demo and
+recordings aren't paused.
 
 With the Modern experience, PAUSED shows in the middle of the darkened race
 while it's paused, and Esc or Back doesn't end the race straight away: it
@@ -971,7 +976,7 @@ pauses it and asks END RACE?, with YES and NO (NO is chosen at first).
 - **Esc, Back or B** goes back at once.
 
 Going back carries on with the race, or returns to PAUSED if you'd paused it
-first. While END RACE? is up, Pause and Start do nothing. It animates as the
+first. While END RACE? is up, Pause, P and Start do nothing. It animates as the
 menus do: with Original-ish menu animations the chosen answer holds still and
 the rest moves; with Inverted only the chosen answer moves. During the start's
 countdown, Esc and Back end the race at once, as in 1996, as they do with the
