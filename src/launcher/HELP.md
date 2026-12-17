@@ -390,6 +390,24 @@ What the far things fade into above the horizon is always the sky. Below it:
   misty look where the ground fades into the sky.
 - **Disabled:** no fog, and the game's own darkening with distance, as in 1996.
 
+**Sun lighting** (Medium by default)
+
+One light for the ground and everything on it. Every track has a sun, and in
+1996 a tree, building or vehicle side turned away from it dropped to its
+colour's darkest shade, as if there were no light from the sky, while the
+ground (with Ground lighting) keeps plenty. With sun lighting, objects take the
+same light as the ground: the same sun, the same light from the sky, so a wall
+and a slope facing the same way match. They're still drawn in their own
+painted shades, chosen to match the light. With Hill shadows, a tree, building
+or truck in a hill's shadow is darker too.
+
+How dark the sides away from the sun are, against flat ground in the sun:
+
+- **Strong:** about two-fifths, much as most colours were in 1996.
+- **Medium** (the default): about half.
+- **Soft:** about two-thirds, as the ground's lighting has always been.
+- **Original (1996):** objects lit as in 1996 (and the ground as Soft).
+
 **Ground lighting (sun)** (on by default)
 
 Every track has a sun, which lights the trees, buildings and vehicles, but
@@ -400,11 +418,12 @@ while flat ground in the sun stays as it was painted. It costs about a
 millisecond a picture on a fast PC. The vehicles' shadows lie on the ground
 and are lit with it.
 
-**Hill shadows** (with Ground lighting; on by default)
+**Hill shadows** (with Ground lighting or Sun lighting; on by default)
 
 Hills cast shadows on the ground behind them, away from the sun. The sun is
-low on most tracks (22.5 degrees up), so the shadows are long. Only the
-ground is shaded: trees, buildings and vehicles keep the game's own lighting.
+low on most tracks (22.5 degrees up), so the shadows are long. With Sun
+lighting, trees, buildings and vehicles in a hill's shadow are darker too, all
+of an object at once (by where it stands).
 
 **Better draw order** (on by default)
 

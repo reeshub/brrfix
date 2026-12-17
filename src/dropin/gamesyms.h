@@ -85,6 +85,8 @@
 #define G_model_link 0x445F20  /* Post-load hook of the model cache (EAX = .3DW data): sizes the vertex, flag and vertex-to-face... */
 #define G_engine_set_shading 0x446860  /* Selects the lighting mode (stack arg): keeps only the depth bit of the render flags 0x542008 and... */
 #define G_light_level 0x4468E0  /* Light level 0-255 for one normal (index 0x54B4A0 into 0x54A1E8): rotated by the object matrix... */
+#define G_light_next 0x44694C  /* Virtek engine: the light loop's shared tail, which every light handler (light_add_directional,... */
+#define G_light_add_directional 0x4469C0  /* Light type 0x11 handler (table 0x54A344): directional light; the dot product of the light object... */
 #define G_poly_light_smooth 0x446D70  /* Descriptor lighting set-up (smooth lighting of flat-coloured polygons): per vertex, light_level... */
 #define G_poly_setup_perspective 0x446FF0  /* Per-polygon hook (0x5430D4) for perspective-correct textures (model opcode 6, polygon types 4... */
 #define G_engine_alloc 0x447B60  /* Allocates size bytes (stack arg) with engine_mem_alloc, records the block in the allocation list... */
@@ -202,6 +204,7 @@
 #define G_landscape_walk_grid_x 0x46BBDA  /* landscape_walk: the grid column being walked, from landscape_grid_x_min to landscape_grid_x_max */
 #define G_landscape_map_x_first 0x46BBDC  /* landscape_setup: the map column of the visible area's first grid column (landscape_grid_x_min) */
 #define G_vehicle_model_first_shape 0x46D6D0  /* First shape slot (short) of each vehicle model, from its 'vehicle' line */
+#define G_level_palette 0x477A50  /* The level's palette, MAP.COL (768 bytes), loaded by level_load */
 #define G_land_heights 0x487D50  /* Height map, 256 x 256 bytes (index z cell x 256 + x cell), loaded from the level's MAP.MPH by... */
 #define G_scenery_objects 0x498054  /* Pointer to the level's objects from MAP.DAT (level_load_objects): 39 bytes each, position +0,... */
 #define G_scenery_object_count 0x498572  /* Number (short) of level objects in scenery_objects */
@@ -265,7 +268,9 @@
 #define G_rotation_pitch_index 0x54A308  /* rotation_matrix: the pitch as a byte offset into the sine table, (pitch >> 5) & 0x7FE */
 #define G_rotation_yaw_index 0x54A30C  /* rotation_matrix: the yaw as a byte offset into the sine table */
 #define G_rotation_roll_index 0x54A310  /* rotation_matrix: the roll as a byte offset into the sine table */
+#define G_light_sum 0x54A32C  /* Light gathered for one normal by the light handlers (light_level, capped at 255) */
 #define G_shade_table 0x54A35C  /* Colour x light-level table (rows of 256): the game sets it to its .CG file + 0x200 (0x4130AF;... */
+#define G_light_intensity 0x54A364  /* Intensity (object byte +0x13) of the light being applied */
 #define G_object_view_pos 0x54B480  /* Object position in view space (x, y, z as 16.16 products; z at 0x54B488 also selects the level... */
 #define G_object_radius 0x54B498  /* Bounding radius of the object being culled (model +0) */
 #define G_face_vertex_list 0x54B4A0  /* Current face index, then pointers to its vertex records (normal calculations, light_level) */

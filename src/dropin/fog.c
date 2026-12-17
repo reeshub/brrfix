@@ -152,6 +152,8 @@ int brr_cracks_wanted(void);
 static uint8_t *light_all;    /* ground lighting: per pixel, the ground's brightness x 128 */
 static uint8_t *light;        /* the view being drawn's part of light_all */
 static uint8_t map_light[256 * 256];  /* per map point: its brightness x 128 (z x 256 + x) */
+static uint8_t map_sun[256 * 256];    /* with sun lighting's hill shadows: per map point, the share of the sun its hills leave, x 255 */
+static int sun_map_on;                /* map_sun is worked out (light.c's objects in the hills' shadows) */
 static uint32_t map_key = 0xFFFFFFFFu;  /* what map_light was worked out for */
 static uint8_t *corner_light;  /* per landscape record: its two triangles' corners' brightness (6 bytes) */
 static uint8_t table[65536];  /* fog (0-255) by the nearer of 2^24 / z */
@@ -224,8 +226,12 @@ void brr_fog_setup(void)
 
 /* ---- ground lighting: the map's light, once per course ---- */
 static int32_t round_int(double v);
-#define LIGHT_AMBIENT 0.45      /* brightness with the sun hidden, before the flat ground's is scaled to 1 */
-#define LIGHT_SUN     0.55      /* and what the sun adds, by the cosine of its angle to the slope */
+/* The light model, the objects' too with sun lighting (light.c; docs/LIGHTING.md):
+ *     B = (a + (1 - a) x cos x v) / (a + (1 - a) x sin e),
+ * a the fill light (brightness with the sun hidden, before the flat ground's is scaled to 1), cos
+ * the sun's angle to the slope, v the share of the sun the hills leave, e the sun's elevation.
+ * a is 0.45 unless sun lighting sets it (light.c, brr_light_setup). */
+double brr_ground_fill = 0.45;
 #define SHADOW_SOFT   48.0      /* units of hill above the sun's ray for a full shadow (softer edges) */
 #define LIGHT_MOST    1.35      /* the brightest, so sunlit snow and pale ground don't wash out */
 static double sun_x, sun_y, sun_z;      /* towards the sun: x east, y up, z north */
@@ -249,7 +255,7 @@ static int32_t height_between(int32_t px, int32_t pz)
 static void __cdecl light_band(void *ctx, int band, int bands)
 {
     int z0 = 256 * band / bands, z1 = 256 * (band + 1) / bands, x, z;
-    double flat = LIGHT_AMBIENT + LIGHT_SUN * (sun_y > 0.05 ? sun_y : 0.05);
+    double flat = brr_ground_fill + (1 - brr_ground_fill) * (sun_y > 0.05 ? sun_y : 0.05), lowest = brr_light_least();
     (void)ctx;
     for (z = z0; z < z1; z++)
         for (x = 0; x < 256; x++) {
@@ -260,7 +266,7 @@ static void __cdecl light_band(void *ctx, int band, int bands)
             double facing = (-gx * sun_x + sun_y - gz * sun_z) / length, shade = 0, value;
             if (facing < 0)
                 facing = 0;
-            if (shadows_on && facing > 0 && step_rise > 0) {  /* a hill between the point and the sun */
+            if (((shadows_on && facing > 0) || sun_map_on) && step_rise > 0) {  /* a hill between the point and the sun */
                 int32_t px = x << 16, pz = z << 16, ray = h0 + 8, k;
                 for (k = 1; k < 160 && ray < 4096 + 64; k++) {
                     int32_t over;
@@ -279,7 +285,13 @@ static void __cdecl light_band(void *ctx, int band, int bands)
                     }
                 }
             }
-            value = (LIGHT_AMBIENT + LIGHT_SUN * facing * (1 - shade)) / flat;
+            if (sun_map_on)
+                map_sun[z * 256 + x] = (uint8_t)round_int(255 * (1 - shade));
+            if (!shadows_on)
+                shade = 0;
+            value = (brr_ground_fill + (1 - brr_ground_fill) * facing * (1 - shade)) / flat;
+            if (value < lowest)  /* sun lighting: no darker than the default sun's shade (light.c) */
+                value = lowest;
             value = (value > LIGHT_MOST ? LIGHT_MOST : value) * 128.0;
             if (cfg.debug_light_check == 3)  /* tests: a checkerboard fixed on the map, 3 squares a side */
                 value = (x / 3 + z / 3) & 1 ? 200 : 60;
@@ -290,7 +302,8 @@ static void __cdecl light_band(void *ctx, int band, int bands)
 /* map_light for the course and sun now, if they've changed (a sample of the heights tells) */
 static void map_light_update(void)
 {
-    uint32_t key = ((uint16_t)SUN_PITCH * 65537u ^ (uint16_t)SUN_YAW ^ (uint32_t)shadows_on << 31) + (uint32_t)cfg.debug_light_check, i;
+    uint32_t key = ((uint16_t)SUN_PITCH * 65537u ^ (uint16_t)SUN_YAW ^ (uint32_t)shadows_on << 31 ^ (uint32_t)sun_map_on << 30)
+                 + (uint32_t)cfg.debug_light_check + (uint32_t)round_int(brr_ground_fill * 1000) * 7919u, i;
     double pitch, yaw, rise;
     for (i = 0; i < 65536; i += 61)
         key = key * 31 + LAND_HEIGHTS[i];
@@ -317,12 +330,45 @@ static void map_light_update(void)
             lit += map_light[i] > 140;
             dark += map_light[i] < 110;
         }
-        brr_log("fog: ground lighting: the sun %.1f degrees up, towards %.0f degrees (pitch %d, yaw %d); of the map's "
-                "65536 points %lu brighter and %lu darker than flat ground%s; %ld us",
+        brr_log("fog: ground lighting: the sun %.1f degrees up, towards %.0f degrees (pitch %d, yaw %d); fill light %.2f; "
+                "of the map's 65536 points %lu brighter and %lu darker than flat ground%s%s; %ld us",
                 asin(sun_y) * 57.2957795, atan2(sun_x, sun_z) * 57.2957795, (int)SUN_PITCH, (int)SUN_YAW,
-                (unsigned long)lit, (unsigned long)dark, shadows_on ? " (hill shadows)" : "",
-                (long)((brr_qpc() - t0) * 1000000 / brr_qpc_freq()));
+                brr_ground_fill, (unsigned long)lit, (unsigned long)dark, shadows_on ? " (hill shadows)" : "",
+                sun_map_on ? "; the hills' shadows for objects" : "", (long)((brr_qpc() - t0) * 1000000 / brr_qpc_freq()));
     }
+}
+
+/* Sun lighting (light.c): the map for the course and sun now; the sine of the sun's elevation
+ * (at least 0.05, as the ground's flat brightness takes it) */
+double brr_ground_light_update(void)
+{
+    sun_map_on = brr_light_active && cfg.ground_shadows;
+    map_light_update();
+    return sun_y > 0.05 ? sun_y : 0.05;
+}
+
+/* [debug] light_check=5 (light.c): the map's brightness x 128 and share of sun at map point x, z */
+int brr_ground_light_at(int x, int z, int *sun)
+{
+    *sun = map_sun[(z & 255) * 256 + (x & 255)];
+    return map_light[(z & 255) * 256 + (x & 255)];
+}
+
+/* Sun lighting: the share of the sun the hills leave at world position x, z (512 units a
+ * square), 0-256, between the map's points; 256 without hill shadows */
+int brr_sun_at(int32_t x, int32_t z)
+{
+    int mx = x >> 9, mz = z >> 9, fx = (x & 511) >> 1, fz = (z & 511) >> 1;
+    int a, b, c, d, top, bottom;
+    if (!sun_map_on)
+        return 256;
+    a = map_sun[(mz & 255) * 256 + (mx & 255)];
+    b = map_sun[(mz & 255) * 256 + ((mx + 1) & 255)];
+    c = map_sun[((mz + 1) & 255) * 256 + (mx & 255)];
+    d = map_sun[((mz + 1) & 255) * 256 + ((mx + 1) & 255)];
+    top = a * 256 + (b - a) * fx;
+    bottom = c * 256 + (d - c) * fx;
+    return ((top * 256 + (bottom - top) * fz) >> 16) * 256 / 255;
 }
 
 /* The nearest whole number, without the library's slow conversion (|v| < 2^31) */

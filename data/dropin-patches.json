@@ -4049,6 +4049,18 @@
    "patch": "render_view: CALL sky_draw (0x41A4D0) -> CALL brr_hook_sky_draw: the view's camera and projection recorded, the bands drawn in the marker colour 255, and coloured as a smooth gradient when the frame is presented (sky.c); also where smooth shading (shade.c) starts each view"
   },
   {
+   "name": "light_sun",
+   "fix": "sun_light",
+   "address": "0x54A348",
+   "original": "C0 69 44 00",
+   "code": [
+    {
+     "abs32": "brr_hook_light_sun"
+    }
+   ],
+   "patch": "light_type_handlers' entry for light type 0x11, the sun (light_add_directional 0x4469C0) -> brr_hook_light_sun (thunks.asm): in a race's view with sun lighting, the level B x 128 of the light model the ground uses (light.c), added to light_sum, then light_next (0x44694C); otherwise the game's handler"
+  },
+  {
    "name": "fill_flat_smooth",
    "fix": "shading",
    "address": "0x543120",

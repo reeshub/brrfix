@@ -169,6 +169,8 @@
         extrn   _brr_snap_op_at:dword
         extrn   _brr_fog_fade_add:dword
         extrn   _brr_stamp_live:dword, _brr_stamp_node:near
+        public  _brr_hook_light_sun
+        extrn   _brr_light_on:dword, _brr_light_sun:near
 
         .code
 
@@ -1269,6 +1271,30 @@ _brr_hook_fade_detail:
 fade_detail_value:
         mov     eax, dword ptr ds:[G_detail_level]
         add     eax, dword ptr [_brr_fog_fade_add]
+        ret
+
+; Site light_sun (light_type_handlers 0x54A344's entry for type 0x11, the sun: light_add_directional
+; 0x4469C0) -> here, jumped to by light_level's loop (0x44694A) with EAX the light's transform, ESI
+; the object's matrix, EDI the normal and the loop's count on the stack. In a race's view with sun
+; lighting (light.c, brr_light_on) the level brr_light_sun works out is added to light_sum, and on
+; to the loop's tail light_next (0x44694C), as the game's handler goes; otherwise the game's
+; handler. Every register as it came.
+_brr_hook_light_sun:
+        cmp     dword ptr [_brr_light_on], 0
+        je      short light_sun_game
+        pushad
+        cld
+        push    edi
+        push    esi
+        push    eax
+        call    _brr_light_sun
+        add     esp, 12
+        add     dword ptr ds:[G_light_sum], eax
+        popad
+        push    G_light_next
+        ret
+light_sun_game:
+        push    G_light_add_directional
         ret
 
 ; Site scenery_snap (object_transform 0x448D06: MOV EAX,[ESI]; MOV EBX,[ESI+4]; MOV ECX,[ESI+8],

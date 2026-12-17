@@ -751,6 +751,9 @@ static void palette_colours(void)
     memcpy(shown_palette, p, sizeof shown_palette);
     for (i = 0; i < 256; i++)
         colours[i] = (uint32_t)p[i].peRed << 16 | (uint32_t)p[i].peGreen << 8 | p[i].peBlue;
+    if (brr_light_grey)  /* [debug] light_check=2 with sun lighting: index L is light level L, grey as the ground's */
+        for (i = 0; i < 256; i++)
+            colours[i] = (uint32_t)(127 * i >> 7) * 0x010101u;
 }
 
 /* ---- enhanced contrast ([display] enhanced_contrast; the director's playtest, 2026-11-26) ----
@@ -939,7 +942,7 @@ static void compose32_rows(const struct compose_job *j, int y0, int y1)
                         }
                         if (f->light && f->ground[from] && f->ground[from] >= (uint32_t)f->depth[from] << 3)
                             c = cfg.debug_light_check == 1 ? 0xFF00FFu
-                                : cfg.debug_light_check >= 2 ? lit(0x7F7F7Fu, f->light[from])
+                                : cfg.debug_light_check >= 2 && cfg.debug_light_check <= 4 ? lit(0x7F7F7Fu, f->light[from])
                                 : lit(c, f->light[from]);
                         t = f->fog_on && w < 65536 ? f->table[w] : 0;
                         if (t)
@@ -1909,6 +1912,7 @@ int __cdecl brr_render_before_present(void)
 {
     present_mark = brr_qpc();
     brr_frames_present_begin();
+    brr_light_frame_end();  /* the game's own shade table and light for what's drawn next (light.c) */
     display_list_sample();
     brr_shade_census_report();
     brr_debug_every_frame();

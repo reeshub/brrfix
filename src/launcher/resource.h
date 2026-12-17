@@ -72,6 +72,8 @@
 #define IDC_FINISHED_TRUCKS 1338  /* "Finished competitors move when hit" ([fixes] finished_trucks; the Content tab's Gameplay group for a day) */
 #define IDC_GROUND_DEPTH 1339    /* "Ground in depth buffer" ([display] ground_depth; the director, 2026-12-14) */
 #define IDC_FULL_PALETTE 1340    /* "All 256 colours" ([display] full_palette; the director, 2026-12-15) */
+#define IDC_SUN_LIGHT_LABEL 1341
+#define IDC_SUN_LIGHT    1342    /* "Sun lighting" ([display] sun_lighting; the director, 2026-12-17) */
 
 /* Audio */
 #define IDC_PAGE_AUDIO   1400

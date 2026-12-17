@@ -116,6 +116,7 @@ struct brr_config {
     int player_controls[2];         /* [controller] player1, player2: 0 keyboard, 1 controller, 2 auto */
     int player_tkl[2];              /* [controller] player1_tkl, player2_tkl: the TKL keys (Modern experience) */
     int ground_lighting, ground_shadows;  /* [display]: the ground lit by the level's sun, with hill shadows (fog.c) */
+    int sun_lighting;        /* [display] sun_lighting: 0 off (objects lit as in 1996), 1 strong, 2 medium, 3 soft (light.c) */
     int pad_vibration, pad_nitro_rumble;        /* [controller] vibration (a buzz on damage), nitro_rumble */
     int pad_damage_strength, pad_nitro_strength; /* % of the motors: vibration_intensity, and half of it */
     int debug_pad_test;      /* tests: a simulated pad (half right, full throttle) */
@@ -155,7 +156,8 @@ struct brr_config {
     int debug_lod_log;              /* tests: each model's level-of-detail distances, once (render.c) */
     int debug_sound_log;            /* tests: each vehicle's pan and distance every 2 s (sound.c) */
     int debug_horizon_log;          /* tests: N: the coverage line for N frames from tick 300; 999: no culling, timed (horizon.c) */
-    int debug_light_check;          /* tests: ground lighting's pixels, 1 magenta, 2 grey by their light, 3 a checkerboard fixed on the map (render.c, fog.c) */
+    int debug_light_check;          /* tests: ground lighting's pixels, 1 magenta, 2 grey by their light (and objects, light.c), 3 a checkerboard fixed on the map (render.c, fog.c); 5 sun lighting's checks (light.c) */
+    int debug_light_fill;           /* tests: sun lighting's fill light, in thousandths (0: the setting's) */
     int debug_fog_log;              /* tests: N: the ground pass's distances at seven pixels for N frames from [debug] shot_tick (fog.c) */
     int debug_shot_tick;            /* tests: save the full-colour picture at this race tick */
     int debug_focus_test_tick;      /* tests: at this race tick, WM_ACTIVATEAPP off then on, as Alt+Tab away and back (pause.c) */
@@ -262,7 +264,22 @@ void brr_data_prepare(void);
 extern char brr_data_list[MAX_PATH];   /* the patch list the game reads (site data_patch_list) */
 extern int brr_data_active;            /* copies made: the game reads them */
 extern int brr_data_gaps_everywhere;   /* close_gaps' copy of every level's MAP.DAT is read */
+/* light.c: sun lighting, one light for the ground and every object (the Modern renderer) */
+extern int brr_light_active, brr_light_grey;
+extern volatile uint32_t brr_light_on;     /* thunks.asm: this view's sun is ours */
+int brr_light_wanted(void);
+void brr_light_setup(void);
+double brr_light_least(void);              /* fog.c: the least light, against a horizontal face in sun (0: none) */
+void brr_light_view_begin(void);           /* sky.c: each 3D view's start */
+void brr_light_frame_end(void);            /* render.c: before each frame is shown */
+int32_t __cdecl brr_light_sun(const int32_t *light, const int32_t *matrix, const int16_t *normal);
+void brr_hook_light_sun(void);             /* thunks.asm: site light_sun */
+
 /* fog.c: distance fog (the Modern renderer) */
+extern double brr_ground_fill;             /* the light model's fill light (light.c sets it) */
+double brr_ground_light_update(void);      /* light.c: the map for this course and sun; sin of its elevation */
+int brr_sun_at(int32_t x, int32_t z);      /* light.c: the share of the sun the hills leave there, 0-256 */
+int brr_ground_light_at(int x, int z, int *sun);  /* light.c's checks: the map's light and sun at a point */
 struct brr_fog_view {                     /* fog.c's ground pass, for the compose (render.c) */
     const uint16_t *ground, *depth;
     const uint8_t *snap, *table;

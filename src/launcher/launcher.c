@@ -511,6 +511,8 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_DETAIL_LABEL:
     case IDC_FOG_COLOUR_LABEL:
     case IDC_FOG_COLOUR:
+    case IDC_SUN_LIGHT_LABEL:
+    case IDC_SUN_LIGHT:
     case IDC_HUDSIZE:
     case IDC_HUDSIZE_LABEL:
     case IDC_HUD_GROUP:
@@ -765,7 +767,7 @@ static void layout_renderer(HWND dialog)
     grid_combo(&g, IDC_TEXTURES_LABEL, IDC_TEXTURES, 48, 92, 60);
     grid_combo(&g, IDC_DETAIL_LABEL, IDC_DETAIL, 60, 80, 60);
     grid_combo(&g, IDC_FOG_COLOUR_LABEL, IDC_FOG_COLOUR, 48, 92, 60);
-    grid_next(&g, 1);  /* HUD size's place left empty (the director: no reshuffle) */
+    grid_combo(&g, IDC_SUN_LIGHT_LABEL, IDC_SUN_LIGHT, 60, 80, 60);  /* HUD size's old place (2026-12-17) */
     grid_check(&g, IDC_GROUND_LIGHT, 0);
     grid_check(&g, IDC_GROUND_SHADOWS, 0);
     grid_check(&g, IDC_SORT_FOOT, 0);
@@ -1198,8 +1200,9 @@ static void update_enabled(HWND dialog)
     }
     /* the cut tracks' raceable versions, with either track */
     enable(dialog, IDC_DATA_RACEABLE, checked(dialog, IDC_DATA_TEST1) || checked(dialog, IDC_DATA_CITY3));
-    /* the fog's colour is the fog's */
-    enable(dialog, IDC_GROUND_SHADOWS, checked(dialog, IDC_GROUND_LIGHT));
+    /* the hills' shadows fall on the lit ground, and with sun lighting on the objects too */
+    enable(dialog, IDC_GROUND_SHADOWS, checked(dialog, IDC_GROUND_LIGHT)
+                                       || lstrcmpiA(chosen(dialog, IDC_SUN_LIGHT, sun_lightings), "off") != 0);
     /* the curve is the interpolation's */
     enable(dialog, IDC_INTERP_CURVE, checked(dialog, IDC_INTERP));
     /* pacing needs a frame rate to keep to (clock.c: unlocked, frames go as they come) */
@@ -1269,8 +1272,9 @@ static const struct { int id; const char *text; } tips[] = {
                        "no fences, tunnels or barriers popping out of hills as the camera turns."},
     {IDC_GROUND_LIGHT, "The ground lit by the track's own sun, as trees, buildings and trucks are: "
                        "slopes facing the sun brighter, slopes facing away darker, flat ground as painted."},
-    {IDC_GROUND_SHADOWS, "With Ground lighting: hills cast shadows on the ground behind them, from the track's sun "
-                         "(low on most tracks, so the shadows are long)."},
+    {IDC_GROUND_SHADOWS, "Hills cast shadows behind them, from the track's sun (low on most tracks, so the shadows "
+                         "are long): on the ground with Ground lighting, and on trees, buildings and trucks with Sun "
+                         "lighting."},
     {IDC_DATA_MODELS, "3D models that crash or freeze the game, corrected as they load: Italy's statue and the nitro "
                       "flames (when the camera comes close), and a driver's mouth in the attract demo's close-ups. "
                       "Your game's files are never changed."},
@@ -1407,6 +1411,10 @@ static const struct { int id; const char *text; } tips[] = {
                    "squares, or the options menu's slider. Beyond, it's plain shaded colour, which is quicker."},
     {IDC_LIGHTING, "How trees, buildings and vehicles are lit. Smooth: from their corners, everywhere. Original: "
                    "smooth near, flat beyond 8 squares (they change as they pass). Flat: by face, everywhere."},
+    {IDC_SUN_LIGHT, "One light for the ground and everything on it: trees, buildings and trucks lit by the track's "
+                    "sun with the same light from the sky as the ground, in their own painted shades, and darker in "
+                    "the hills' shadows. How dark the sides away from the sun are: Strong, Medium or Soft. Original: "
+                    "objects lit as in 1996."},
     {IDC_DETAIL, "Which of a model's versions is drawn. Highest: always the most detailed. Matched: picked by its size "
                  "on screen, so fences and barriers don't change shape close up. Original: by distance, for the 1996 "
                  "picture."},
@@ -2006,6 +2014,7 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
         case IDC_DRAWDIST:
         case IDC_FRAMES:
         case IDC_MENU_NAV:
+        case IDC_SUN_LIGHT:
             if (HIWORD(wparam) == CBN_SELCHANGE)
                 update_enabled(dialog);
             return TRUE;

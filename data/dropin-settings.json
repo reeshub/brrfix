@@ -71,6 +71,10 @@
    "launcher": {"control": "IDC_GROUND_LIGHT", "period": "0"}},
   {"section": "display", "key": "ground_shadows", "type": "int", "default": 1, "field": "ground_shadows",
    "launcher": {"control": "IDC_GROUND_SHADOWS", "period": "0"}},
+  {"section": "display", "key": "sun_lighting", "type": "choice", "default": "medium",
+   "choices": [{"value": "strong", "number": 1, "label": "Strong"}, {"value": "medium", "number": 2, "label": "Medium"},
+               {"value": "soft", "number": 3, "label": "Soft"}, {"value": "off", "number": 0, "label": "Original (1996)"}],
+   "other": 2, "launcher": {"control": "IDC_SUN_LIGHT", "list": "sun_lightings", "period": "off"}},
   {"section": "display", "key": "object_lighting", "type": "int", "default": 1},
   {"section": "display", "key": "precise_3d", "type": "int", "default": 1},
   {"section": "display", "key": "ground_perspective", "type": "int", "default": 1, "launcher": {"control": "IDC_GROUND_PERSP"}},
@@ -222,6 +226,7 @@
 
   {"section": "debug", "key": "fog_log", "type": "int", "default": 0, "hidden": true},
   {"section": "debug", "key": "light_check", "type": "int", "default": 0, "hidden": true},
+  {"section": "debug", "key": "light_fill", "type": "milli", "default": "0", "min": 0, "max": 1000, "hidden": true},
   {"section": "debug", "key": "log_mouse", "type": "int", "default": 0},
   {"section": "debug", "key": "focus_test_tick", "type": "int", "default": 0, "hidden": true},
   {"section": "debug", "key": "pad_test", "type": "int", "default": 0},

@@ -55,7 +55,8 @@ static int rule(int fix, int *known)
     case FIX_render_max: return cfg.render_max && brr_renderer_active;
     case FIX_split_screen: return brr_renderer_active;  /* split screen's views as one picture (render.c) */
     case FIX_full_colour: return brr_full_colour;
-    case FIX_sky: return brr_sky_active || brr_shade_active || brr_snap_wanted();  /* the 3D view's start, for all three */
+    case FIX_sky: return brr_sky_active || brr_shade_active || brr_snap_wanted() || brr_light_wanted();  /* the 3D view's start, for all four */
+    case FIX_sun_light: return brr_light_wanted();
     case FIX_shading: return brr_shade_active;
     case FIX_hud: return brr_hud_active;
     case FIX_precise_3d: return cfg.precise_3d && brr_renderer_active;
