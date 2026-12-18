@@ -120,6 +120,7 @@ struct brr_config {
     int tunnel_light;        /* [display] tunnel_light (hidden, 0-100, default 50): with scenery shadows, the share of the sun inside tunnels, percent (shadow.c) */
     int vehicle_shadows;     /* [display] vehicle_shadows (hidden; with ground_shadows and sun lighting): the vehicles cast shadows from the sun, not 1996's hexagons (shadow.c) */
     int ramp_shadows;       /* [display] ramps, decks and platforms take shadows pixel by pixel (fog.c) */
+    int race_fade;          /* [display] a race starts black, its clock held until the shadows are made, then fades in (render.c) */
     int sun_lighting;        /* [display] sun_lighting: 0 off (objects lit as in 1996), 1 strong, 2 medium, 3 soft (light.c) */
     int pad_vibration, pad_nitro_rumble;        /* [controller] vibration (a buzz on damage), nitro_rumble */
     int pad_damage_strength, pad_nitro_strength; /* % of the motors: vibration_intensity, and half of it */
@@ -281,6 +282,8 @@ struct brr_rx {                                /* shadow.c: a ramp's, deck's or 
     float nx, ny, nz;                          /* its normal, either way out */
 };
 int brr_rx_faces(const struct brr_rx **faces); /* shadow.c: this view's, or 0 */
+int brr_shadow_ready(void);                  /* shadow.c: the scenery's shadows made, or none coming (render.c's veil) */
+int brr_veil_holds(void);                    /* render.c: the race's start veil holds the clock (clock.c) */
 int brr_light_wanted(void);
 void brr_light_setup(void);
 double brr_light_least(void);

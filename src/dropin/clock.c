@@ -9,6 +9,8 @@
 #include <mmsystem.h>
 
 static int64_t freq, load_qpc, start_qpc;
+static int64_t held_at;          /* the race's start veil (render.c): the last frame's moment while the count stands */
+static volatile LONG holding;    /* ... and the helper thread leaves the count alone meanwhile */
 static volatile LONG running;
 static HANDLE thread;
 static UINT event_id;
@@ -65,7 +67,8 @@ static DWORD WINAPI updater(LPVOID unused)
 {
     (void)unused;
     while (running) {
-        InterlockedExchange(&brr_timer_count, (LONG)brr_clock_ticks_now());
+        if (!holding)
+            InterlockedExchange(&brr_timer_count, (LONG)brr_clock_ticks_now());
         Sleep(1);
     }
     return 0;
@@ -348,6 +351,17 @@ uint32_t __cdecl brr_clock_read(void)
     else
         this_wait = 0;  /* pace=present: frametime.c counts its own waits */
     brr_frames_moment(moment - load_qpc, pace_present);
+    /* the race's start veil (render.c): the count stands still, its time taken off the clock,
+     * so the race starts where it stood when the veil lifts (no catching up) */
+    if (brr_veil_holds()) {
+        InterlockedExchange(&holding, 1);
+        if (held_at && moment > held_at)
+            start_qpc += moment - held_at;
+        held_at = moment;
+    } else if (held_at) {
+        held_at = 0;
+        InterlockedExchange(&holding, 0);
+    }
     count = ticks_at(moment, &fraction);
     brr_frames_add(FT_WAIT, this_wait);
     frame_fraction_milli = fraction;

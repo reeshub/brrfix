@@ -842,6 +842,7 @@ struct compose_job {
     int fog;      /* the distance fog (fog.c): its buffers for this picture */
     struct brr_fog_view fog_view;
     uint32_t fog_colour;  /* what it fades into where the sky's colours aren't known */
+    int veil;     /* the race's start veil: the picture's brightness, 0-256 (256: untouched) */
 };
 
 /* The fog's distance of a pixel (fog.c): the nearer of the ground's and the objects', as 2^24 / z */
@@ -958,6 +959,87 @@ static void compose32_rows(const struct compose_job *j, int y0, int y1)
     }
 }
 
+/* ---- the race's start veil ----
+ * The director, 2026-12-18: "Is it possible to add a delay and a fade in from black at the
+ * beginning of races? It seems like a convenient way to hide both the second where the lighting
+ * is being calculated and the 'ping' resolution switch as the picture stretches." From a race's
+ * first picture ([display] race_fade=1): black, with the race's clock held (clock.c: the count
+ * stands still, so the countdown waits), until the scenery's shadows are made (shadow.c, on
+ * their own thread) and the picture's size has stood VEIL_SETTLE seconds (DirectDraw re-created
+ * at the race's size, which cnc-ddraw shows stretched for a moment), at most VEIL_MOST seconds;
+ * then the clock runs and the picture fades in over VEIL_FADE seconds. */
+#define VEIL_SETTLE  0.35
+#define VEIL_MOST    4.0
+#define VEIL_FADE    0.6
+static int veil;                 /* 0 none, 1 black (the race's clock held), 2 fading in */
+static int veil_was_race, veil_switches;
+static int64_t veil_began, veil_switched, veil_lifted;
+static uint32_t veil_frames;
+
+/* clock.c, each frame: whether the race's clock stands still */
+int brr_veil_holds(void)
+{
+    return veil == 1 && brr_qpc() - veil_began < (int64_t)(VEIL_MOST * brr_qpc_freq());
+}
+
+/* Each picture composed: the veil's brightness (0-256) */
+static int veil_level(void)
+{
+    int64_t now = brr_qpc(), f = brr_qpc_freq();
+    int race = MENU_SCREEN == SCREEN_RACE;
+    double t;
+    if (race && !veil_was_race && cfg.race_fade) {
+        veil = 1;
+        veil_began = veil_switched = now;
+        veil_switches = mode_switches;
+        veil_frames = 0;
+    }
+    veil_was_race = race;
+    if (!race)
+        veil = 0;
+    if (veil == 1) {
+        veil_frames++;
+        if (mode_switches != veil_switches) {
+            veil_switches = mode_switches;
+            veil_switched = now;
+        }
+        if (now - veil_began < (int64_t)(VEIL_MOST * f)
+            && (!brr_shadow_ready() || now - veil_switched < (int64_t)(VEIL_SETTLE * f) || veil_frames < 3))
+            return 0;
+        veil = 2;
+        veil_lifted = now;
+        brr_log("render: the race's start: black for %ld ms (%lu pictures; the shadows %s), then a fade in",
+                (long)((now - veil_began) * 1000 / f), (unsigned long)veil_frames,
+                brr_shadow_ready() ? "ready" : "not ready: the veil's longest");
+    }
+    if (veil != 2)
+        return 256;
+    t = (double)(now - veil_lifted) / (VEIL_FADE * f);
+    if (t >= 1) {
+        veil = 0;
+        return 256;
+    }
+    return (int)(t * t * (3 - 2 * t) * 256);
+}
+
+/* A band's rows at the veil's brightness */
+static void veil_rows(const struct compose_job *j, int y0, int y1)
+{
+    uint32_t k = (uint32_t)j->veil;
+    int y, x;
+    for (y = y0; y < y1; y++) {
+        uint32_t *o = j->out + (size_t)y * j->out_pitch;
+        if (!k) {
+            fill32(o, 0, j->out_w);
+            continue;
+        }
+        for (x = 0; x < j->out_w; x++) {
+            uint32_t c = o[x];
+            o[x] = ((((c & 0xFF00FFu) * k) >> 8) & 0xFF00FFu) | ((((c & 0x00FF00u) * k) >> 8) & 0x00FF00u);
+        }
+    }
+}
+
 /* Where band b of n starts in the final picture: at the start of a row of the game's picture,
  * so that a band copies repeated rows only from its own */
 static int band_start(const struct compose_job *j, int b, int n)
@@ -989,6 +1071,8 @@ static void __cdecl compose_band(void *ctx, int band, int bands)
                         j->widen ? widen_index : NULL);
     if (j->hud)
         brr_hud_rows(j->out, y0, y1);
+    if (j->veil < 256)
+        veil_rows(j, y0, y1);
 }
 
 /* [debug] threads_check: each picture composed in bands is composed again, as one band on this
@@ -1219,6 +1303,7 @@ int brr_render_compose32(uint32_t *out, int out_w, int out_h, int out_pitch)
     else
         job.hud = shown_hud && brr_hud_prepare(origin, w, h, out_w, out_h, out_pitch, l.x, l.y, l.sx, l.sy, colours, 1);
     in_hud = brr_qpc() - hud_began;
+    job.veil = veil_level();
     bands = brr_threads_bands();
     if (bands > out_h)
         bands = out_h;

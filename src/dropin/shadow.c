@@ -1115,6 +1115,8 @@ static DWORD WINAPI build_thread(LPVOID unused)
 {
     (void)unused;
     build();
+    if (cfg.debug_light_check == 11)  /* [debug] a slow build: the race's start veil holds the clock meanwhile */
+        Sleep(2000);
     InterlockedExchange(&ready, 1);
     return 0;
 }
@@ -1715,6 +1717,12 @@ void brr_shadow_view(double sx, double sy, double cx, double cy)
         vehicles_view();
     view_ready = 1;
     brr_shadow_on = 1;
+}
+
+/* render.c, the race's start veil: whether the scenery's shadows are made, or none are coming */
+int brr_shadow_ready(void)
+{
+    return !brr_shadow_active || !cfg.scenery_shadows || ready;
 }
 
 /* fog.c: this view's receivers (ramps, decks, platforms), or none */
