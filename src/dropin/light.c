@@ -33,7 +33,16 @@
  *    shade_table at it, and the frame's present puts the game's own back (brr_light_frame_end),
  *    so the menus, their models and the globe keep theirs. Smooth shading's corner fractions
  *    follow the table (shade.c checksums it at each view's start, after this).
- * Elsewhere (the menus' models), the game's own handler and table.
+ * The menus' models (2026-12-18, the director: "Apply the new lighting to models in menus as well
+ * if possible - ie the character and vehicle select models and the post-race vehicles";
+ * [display] menu_lighting=1): before each model a menu draws (menu3d.c's brr_menu3d_prepare, the
+ * car and character screens, the results, the logo screen's jeep), a table of the same kind for
+ * the palette on the screen (the DirectDraw palette's entries: each menu picture has its own), and
+ * the same light model, as if the menus' sun (pitch 0x800, 11.25 degrees, from 45: objects.md)
+ * were a default course's, 22.5 degrees up: faces towards it bright, faces away at the fill light.
+ * No shadows. A screen's first models are drawn before it fades in, its palette still black: then
+ * the last table made, or 1996's light if none has been. The globe keeps its own (GLOBE.CG isn't
+ * laid out as DEFAULT.CG).
  *
  * [debug] light_check=2 (with ground lighting's own: the ground grey by its light) makes the
  * objects grey by theirs too: the course table's level L is palette index L, and the picture's
@@ -69,6 +78,13 @@ static double k_fill, k_sun;        /* level = (k_fill + k_sun x dot x v) x I */
 static double k_least;              /* ... but at least k_least x I: the default sun's shade */
 uint32_t brr_light_markings;        /* faces of markings lit as the ground (shadow.c's log) */
 static int runs_lit;                /* how many of RUNS this palette lights (for the log) */
+static uint8_t menu_table[65536];   /* the menus' models' table, for the palette on the screen */
+static const uint8_t *menu_game_table;  /* the game's own while it's in */
+static uint32_t menu_key = 0xFFFFFFFFu;
+static int menu_built;              /* menu_table holds a table */
+static int menu_on;                 /* the model being drawn takes the menus' light (brr_light_sun) */
+static double mk_fill, mk_sun, mk_least;  /* the menus' light model, as k_fill, k_sun and k_least */
+static uint32_t menu_tables, menu_models;
 static int shadows;                 /* v from the hill shadows */
 
 /* DEFAULT.CG's shade ramps, brightest first (formats/graphics.md, "Shade tables: .CG"): the
@@ -126,6 +142,12 @@ void brr_light_setup(void)
     brr_shadow_active = shadows && (cfg.scenery_shadows || cfg.vehicle_shadows) && cfg.ground_lighting
                         && brr_fix_on(FIX_fog) == 1;
     brr_light_grey = brr_light_active && cfg.debug_light_check == 2;
+    {
+        double den = fill + (1 - fill) * SINE_DEFAULT;
+        mk_fill = fill / den * 128.0 / 255.0;
+        mk_sun = (1 - fill) / den * 128.0 / (131072.0 * 255.0);
+        mk_least = fill / den * 128.0 / 255.0;
+    }
     if (brr_light_active)
         brr_log("light: sun lighting, one light for the ground and every object: fill light %.2f%s%s%s", fill,
                 shadows ? ", objects in the hills' shadows darkened" : "",
@@ -190,7 +212,7 @@ static double y_at(const double *y, int first, int last, int c, double level)
  * lettering lost: work/logs/lighting/sheet-CITY1.png); so y1 is the default sun's look (l_ref)
  * up to the least light, the course's own at B = 1 and above, and in between, between the two.
  * A hand-shaded run (painted) is as 1996 shows it, whatever the light. */
-static void build_ramp(const double *y, int first, int last, double l1, double l_ref, int painted)
+static void build_ramp(uint8_t *table, const double *y, int first, int last, double l1, double l_ref, int painted)
 {
     double least = brr_light_least();
     int c, level;
@@ -212,38 +234,47 @@ static void build_ramp(const double *y, int first, int last, double l1, double l
             if (pick > best)  /* never darker as the level rises */
                 pick = best;
             best = pick;
-            course[level * 256 + c] = (uint8_t)pick;
+            table[level * 256 + c] = (uint8_t)pick;
         }
     }
+}
+
+/* A table for a palette's brightnesses y (any scale) and a sun sine_e up: the course's, or the menus' */
+static int build_table(uint8_t *table, const double *y, double sine_e)
+{
+    double l1 = 255.0 * sine_e, l_ref = 255.0 * (sine_e < SINE_DEFAULT ? sine_e : SINE_DEFAULT);
+    int r, c, level, runs = 0;
+    for (c = 0; c < 256; c++)
+        for (level = 0; level < 256; level++)
+            table[level * 256 + c] = (uint8_t)c;
+    for (r = 0; r < 14; r++)
+        build_ramp(table, y, RAMPS[r][0], RAMPS[r][1], l1, l_ref, 0);
+    for (r = 0; r < 2; r++) {
+        int first = RUNS[r][0], last = RUNS[r][1], ramp = y[last] <= 0.85 * y[first];
+        for (c = first; c < last; c++)
+            ramp = ramp && y[c + 1] <= y[c];
+        if (ramp) {
+            build_ramp(table, y, first, last, l1, l_ref, 1);
+            runs++;
+        }
+    }
+    return runs;
 }
 
 /* The course's table */
 static void build(double sine_e)
 {
-    double y[256], l1 = 255.0 * sine_e, l_ref = 255.0 * (sine_e < SINE_DEFAULT ? sine_e : SINE_DEFAULT);
-    int r, c, level;
-    for (c = 0; c < 256; c++) {
-        y[c] = luma(c);
-        for (level = 0; level < 256; level++)
-            course[level * 256 + c] = (uint8_t)c;
-    }
+    double y[256];
+    int c, level;
     runs_lit = 0;
     if (brr_light_grey) {  /* the level itself, for the grey palette */
         for (level = 0; level < 256; level++)
             memset(course + level * 256, level, 256);
         return;
     }
-    for (r = 0; r < 14; r++)
-        build_ramp(y, RAMPS[r][0], RAMPS[r][1], l1, l_ref, 0);
-    for (r = 0; r < 2; r++) {
-        int first = RUNS[r][0], last = RUNS[r][1], ramp = y[last] <= 0.85 * y[first];
-        for (c = first; c < last; c++)
-            ramp = ramp && y[c + 1] <= y[c];
-        if (ramp) {
-            build_ramp(y, first, last, l1, l_ref, 1);
-            runs_lit++;
-        }
-    }
+    for (c = 0; c < 256; c++)
+        y[c] = luma(c);
+    runs_lit = build_table(course, y, sine_e);
 }
 
 /* The course's table and the light model's constants for the sun and palette now */
@@ -289,6 +320,11 @@ void brr_light_view_begin(void)
     int race;
     if (!brr_light_active)
         return;
+    menu_on = 0;
+    if (now == menu_table) {  /* a menu model's, still in */
+        *(const uint8_t *volatile *)G_shade_table = menu_game_table;
+        now = menu_game_table;
+    }
     if (now != course)
         game_table = now;
     race = SPLIT_SCREEN ? VIEW_TARGET == 1 || VIEW_TARGET == 2 : VIEW_TARGET == 0;
@@ -308,10 +344,71 @@ void brr_light_view_begin(void)
 /* Before each frame is shown (render.c): the game's own table and light again, for the menus */
 void brr_light_frame_end(void)
 {
+    static DWORD report_at;
     if (!brr_light_active)
         return;
     if (SHADE_TABLE == course)
         *(const uint8_t *volatile *)G_shade_table = game_table;
+    else if (SHADE_TABLE == menu_table)
+        *(const uint8_t *volatile *)G_shade_table = menu_game_table;
+    brr_light_on = 0;
+    menu_on = 0;
+    if (menu_models && (int32_t)(GetTickCount() - report_at) >= 0) {
+        report_at = GetTickCount() + 10000;
+        brr_log("light: %lu menu models drawn in the menus' sun lighting; %lu tables made for their palettes",
+                (unsigned long)menu_models, (unsigned long)menu_tables);
+        menu_models = 0;
+    }
+}
+
+/* menu3d.c, before each model a menu draws: the menus' light and a table for the palette on the
+ * screen (see the top) */
+void brr_light_menu_model(void)
+{
+    const uint8_t *now = SHADE_TABLE;
+    const PALETTEENTRY *p = (const PALETTEENTRY *)G_dd_palette_entries;
+    static const uint8_t *checked;
+    static int checked_ok;
+    double y[256], most = 0;
+    uint32_t key;
+    int i;
+    menu_on = 0;
+    if (!brr_light_active || !cfg.menu_lighting)
+        return;
+    if (now != menu_table && now != course)
+        menu_game_table = now;
+    if (menu_game_table != checked) {  /* DEFAULT.CG's layout (the menus'), not GLOBE.CG's */
+        checked = menu_game_table;
+        checked_ok = menu_game_table && default_ramps(menu_game_table);
+    }
+    if (!checked_ok)
+        goto game;
+    key = (uint32_t)(uintptr_t)menu_game_table * 31 + (uint32_t)cfg.sun_lighting;
+    for (i = 0; i < 256; i++) {
+        y[i] = 0.299 * p[i].peRed + 0.587 * p[i].peGreen + 0.114 * p[i].peBlue;
+        if (i >= 20 && i <= 238 && y[i] > most)
+            most = y[i];
+        key = key * 31 + ((uint32_t)p[i].peRed | (uint32_t)p[i].peGreen << 8 | (uint32_t)p[i].peBlue << 16);
+    }
+    if (key != menu_key && most >= 64) {  /* a dark palette (before a fade in) keeps the last table */
+        build_table(menu_table, y, SINE_DEFAULT);
+        menu_key = key;
+        menu_built = 1;
+        if (menu_tables++ < 4)
+            brr_log("light: the menus' models lit by the menus' sun as a default course's, a table for the palette "
+                    "on the screen (screen 0x%02X)", (unsigned)*(volatile uint16_t *)G_screen_current);
+    }
+    if (!menu_built)
+        goto game;
+    *(const uint8_t *volatile *)G_shade_table = menu_table;
+    menu_on = 1;
+    brr_light_on = 1;
+    menu_models++;
+    brr_shade_table_check();
+    return;
+game:
+    if (now == menu_table)
+        *(const uint8_t *volatile *)G_shade_table = menu_game_table;
     brr_light_on = 0;
 }
 
@@ -416,6 +513,11 @@ int32_t __cdecl brr_light_sun(const int32_t *light, const int32_t *matrix, const
     int32_t m2 = (matrix[6] * n0 + matrix[7] * n1 + matrix[8] * n2) >> 16;
     int32_t dot = m0 * lx + m1 * ly + m2 * lz, level;
     double v = 1, b;
+    if (menu_on) {  /* a menu's model: no shadows, no markings */
+        b = mk_fill + mk_sun * (dot > 0 ? dot : 0);
+        level = round_int((b > mk_least ? b : mk_least) * LIGHT_INTENSITY);
+        return level < 0 ? 0 : level > 255 ? 255 : level;
+    }
     if (brr_markings_lit && marking_here(matrix)) {  /* B = 1, flat sunlit ground's: the compose lights it */
         brr_light_markings++;
         return round_int(128.0 / 255.0 * LIGHT_INTENSITY);

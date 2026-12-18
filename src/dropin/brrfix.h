@@ -120,6 +120,7 @@ struct brr_config {
     int tunnel_light;        /* [display] tunnel_light (hidden, 0-100, default 50): with scenery shadows, the share of the sun inside tunnels, percent (shadow.c) */
     int vehicle_shadows;     /* [display] vehicle_shadows (hidden; with ground_shadows and sun lighting): the vehicles cast shadows from the sun, not 1996's hexagons (shadow.c) */
     int ramp_shadows;       /* [display] ramps, decks and platforms take shadows pixel by pixel (fog.c) */
+    int menu_lighting;      /* [display] the menus' models in Sun lighting (light.c) */
     int sun_glow;           /* [display] the sky lightens round the sun, with Sun lighting (sky.c) */
     int race_fade;          /* [display] a race starts black, its clock held until the shadows are made, then fades in (render.c) */
     int sun_lighting;        /* [display] sun_lighting: 0 off (objects lit as in 1996), 1 strong, 2 medium, 3 soft (light.c) */
@@ -395,6 +396,8 @@ void __cdecl brr_hook_scn_commit(void);
 void __cdecl brr_hook_scn_end(void);
 extern int brr_modern_window;
 void brr_shade_view_begin(void);
+void brr_shade_table_check(void);            /* shade.c: the corner fractions for the shade table in use */
+void brr_light_menu_model(void);             /* light.c: before each menu model (menu3d.c) */
 void __cdecl brr_shade_list_drawn(void);  /* thunks.asm: after each view's list is painted */
 void brr_stamp_setup(void);                 /* shade.c: the span routines stamp each pixel's piece (fog.c) */
 int brr_cracks_wanted(void);                /* fog.c: the hairline cracks are filled */

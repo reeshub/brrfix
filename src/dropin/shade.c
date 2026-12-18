@@ -431,12 +431,9 @@ void brr_shade_setup(void)
  * shade table. */
 void brr_shade_view_begin(void)
 {
-    static int logged;
     uint8_t *buffer = VIEW_BUFFER, *picture = VIEW_PICTURE;
-    const uint8_t *table = SHADE_TABLE;
     int32_t width = VIEW_WIDTH, height = VIEW_HEIGHT, stride = VIEW_STRIDE, row;
-    uint32_t offset, sum = 0;
-    int i;
+    uint32_t offset;
     if (!brr_shade_active)
         return;
     if (!buffer || picture < buffer || width <= 0 || height <= 0 || stride < width
@@ -452,16 +449,27 @@ void brr_shade_view_begin(void)
         memset(brr_shade_side + offset + (uint32_t)row * (uint32_t)stride, 0, (size_t)width * 2);
         memset(brr_shade_depths + offset + (uint32_t)row * (uint32_t)stride, 0, (size_t)width * 2);
     }
-    if (table) {
-        for (i = 0; i < 16384; i++)
-            sum += ((const uint32_t *)table)[i] * (uint32_t)(i | 1);
-        if ((table != built_table || sum != built_sum) && !cfg.debug_shade_no_corners) {
-            build_vertex_deltas(table);
-            built_table = table;
-            built_sum = sum;
-            if (logged++ < 4)
-                brr_log("shading: corner fractions worked out from the shade table at %p", (const void *)table);
-        }
+    brr_shade_table_check();
+}
+
+/* The corner fractions for the shade table in use, worked out again if it has changed (each
+ * view's start, and light.c's menu models, which take a table of their own) */
+void brr_shade_table_check(void)
+{
+    static int logged;
+    const uint8_t *table = SHADE_TABLE;
+    uint32_t sum = 0;
+    int i;
+    if (!brr_shade_active || !table)
+        return;
+    for (i = 0; i < 16384; i++)
+        sum += ((const uint32_t *)table)[i] * (uint32_t)(i | 1);
+    if ((table != built_table || sum != built_sum) && !cfg.debug_shade_no_corners) {
+        build_vertex_deltas(table);
+        built_table = table;
+        built_sum = sum;
+        if (logged++ < 4)
+            brr_log("shading: corner fractions worked out from the shade table at %p", (const void *)table);
     }
 }
 
