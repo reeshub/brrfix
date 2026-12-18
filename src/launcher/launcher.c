@@ -1274,8 +1274,9 @@ static const struct { int id; const char *text; } tips[] = {
     {IDC_GROUND_LIGHT, "The ground lit by the track's own sun, as trees, buildings and trucks are: "
                        "slopes facing the sun brighter, slopes facing away darker, flat ground as painted."},
     {IDC_GROUND_SHADOWS, "Shadows from the track's sun (low on most tracks, so they're long). Hills cast them on the "
-                         "ground with Ground lighting. With Sun lighting too, buildings, trees, bridges and tunnels "
-                         "cast them as well, and every shadow falls on trees, buildings and trucks as well as the "
+                         "ground with Ground lighting. With Sun lighting too, buildings, trees, bridges, tunnels "
+                         "and the trucks cast them as well (the trucks' soft and their own shape, instead of 1996's "
+                         "black patches), and every shadow falls on trees, buildings and trucks as well as the "
                          "ground."},
     {IDC_DATA_MODELS, "3D models that crash or freeze the game, corrected as they load: Italy's statue and the nitro "
                       "flames (when the camera comes close), and a driver's mouth in the attract demo's close-ups. "

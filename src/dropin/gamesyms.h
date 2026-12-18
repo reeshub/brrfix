@@ -187,6 +187,7 @@
 #define G_camera_view2 0x452A27  /* Camera record for view 2 (split screen: player two's truck; no mouse until F1) */
 #define G_vehicles 0x452A90  /* Vehicle records, 0x395 bytes each, 7 slots; state at +0x30 */
 #define G_sound_channels 0x4544C8  /* 8 slots of 0x1B bytes, one per sound channel: +0 owner (vehicle index, 8 = one-shot, 0xFF =... */
+#define G_object_draw_radius 0x454624  /* Object draw radius in world units, set each view by render_view: isqrt((camera y / 512)^2 +... */
 #define G_controls_current 0x4546BC  /* Pointer to the 7-byte control set used for the vehicle in this physics step: controls_player1 or... */
 #define G_landscape_corner_screen 0x456B60  /* Cache of projected grid corners, 8 bytes (x, y) per point, exactly 64 x 64 points (row stride... */
 #define G_landscape_corner_cam 0x45EB60  /* Cache of camera-space grid corners, 12 bytes (x, y, z) per grid point, filled by the ring... */
@@ -203,7 +204,10 @@
 #define G_landscape_map_x_last 0x46BBD8  /* landscape_setup: the map column of the visible area's last grid column */
 #define G_landscape_walk_grid_x 0x46BBDA  /* landscape_walk: the grid column being walked, from landscape_grid_x_min to landscape_grid_x_max */
 #define G_landscape_map_x_first 0x46BBDC  /* landscape_setup: the map column of the visible area's first grid column (landscape_grid_x_min) */
+#define G_vehicle_type_box 0x46D0B0  /* Per vehicle type, 0x70 bytes: eight bounding-box corners (3 ints each) from the outside model's... */
 #define G_vehicle_model_first_shape 0x46D6D0  /* First shape slot (short) of each vehicle model, from its 'vehicle' line */
+#define G_vehicle_model_parts 0x46D778  /* The .VHC 'wheel' parts (wheels, head, nitro, flames, smoke, explosion): 0x38 bytes each, 15 per... */
+#define G_vehicle_model_part_count 0x473358  /* Number (short) of .VHC 'wheel' parts per model (28 models), reset by vhc_reset */
 #define G_level_palette 0x477A50  /* The level's palette, MAP.COL (768 bytes), loaded by level_load */
 #define G_land_tiles 0x477D50  /* Tile number of each map cell, 256 x 256 bytes from MAP.MPC (level_load); indexes... */
 #define G_land_heights 0x487D50  /* Height map, 256 x 256 bytes (index z cell x 256 + x cell), loaded from the level's MAP.MPH by... */
@@ -278,6 +282,7 @@
 #define G_object_radius 0x54B498  /* Bounding radius of the object being culled (model +0) */
 #define G_face_vertex_list 0x54B4A0  /* Current face index, then pointers to its vertex records (normal calculations, light_level) */
 #define G_poly_centre 0x54B4A4  /* Polygon centre x, y, z (poly_centroid), the point lights use it */
+#define G_node_array 0x54B510  /* Array record of transform nodes (0x6C bytes each; data 0x54B518) used by object_transform;... */
 #define G_section_idata 0x56C000  /* Start of the .idata section, the import table and its slots */
 #define G_imp_mciSendCommandA 0x56C160  /* Import slot of WINMM's mciSendCommandA (the CD music's commands) */
 #define G_imp_CreateWindowExA 0x56C230  /* Import slot of USER32's CreateWindowExA (window_create's call at 0x40143E, the game's only window) */

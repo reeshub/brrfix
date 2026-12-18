@@ -67,7 +67,7 @@
         extrn   _brr_tramp_present:near, _brr_tramp_set_view:near, _brr_tramp_dd_setup:near
         extrn   _brr_tramp_sound_play:near, _brr_sound_play_filter:near
         extrn   _brr_tramp_render_view:near, _brr_tramp_sprite_scaled:near, _brr_tramp_rotation:near
-        extrn   _brr_tramp_split_resize:near
+        extrn   _brr_tramp_split_resize:near, _brr_tramp_shadow_polygon:near
         extrn   _brr_before_present_window:near
         extrn   _brr_display_choice:near
         extrn   _brr_before_joystick:near
@@ -169,7 +169,8 @@
         extrn   _brr_snap_op_at:dword
         extrn   _brr_fog_fade_add:dword
         extrn   _brr_stamp_live:dword, _brr_stamp_node:near
-        public  _brr_hook_light_sun
+        public  _brr_hook_light_sun, _brr_hook_shadow_polygon
+        extrn   _brr_vehicle_shadows_now:dword
         extrn   _brr_light_on:dword, _brr_light_sun:near
 
         .code
@@ -1295,6 +1296,18 @@ _brr_hook_light_sun:
         ret
 light_sun_game:
         push    G_light_add_directional
+        ret
+
+; Site vehicle_shadow_add (display_list_add_polygon 0x42C434's first instructions, its six PUSHes;
+; its only caller is vehicle_draw_shadow 0x4258E0, the vehicles' hexagons) -> JMP here: in a race's
+; view whose vehicles cast shadows from the sun (shadow.c, brr_vehicle_shadows_now) straight back,
+; the triangle not queued; else its own code, from the PUSHes (the trampoline). Every register as
+; it came.
+_brr_hook_shadow_polygon:
+        cmp     dword ptr [_brr_vehicle_shadows_now], 0
+        jne     short shadow_polygon_skip
+        jmp     _brr_tramp_shadow_polygon
+shadow_polygon_skip:
         ret
 
 ; Site scenery_snap (object_transform 0x448D06: MOV EAX,[ESI]; MOV EBX,[ESI+4]; MOV ECX,[ESI+8],

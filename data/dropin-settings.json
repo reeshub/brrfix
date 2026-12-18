@@ -73,6 +73,7 @@
    "launcher": {"control": "IDC_GROUND_SHADOWS", "period": "0"}},
   {"section": "display", "key": "scenery_shadows", "type": "int", "default": 1, "hidden": true},
   {"section": "display", "key": "tunnel_light", "type": "int", "default": 50, "hidden": true},
+  {"section": "display", "key": "vehicle_shadows", "type": "int", "default": 1, "hidden": true},
   {"section": "display", "key": "sun_lighting", "type": "choice", "default": "medium",
    "choices": [{"value": "strong", "number": 1, "label": "Strong"}, {"value": "medium", "number": 2, "label": "Medium"},
                {"value": "soft", "number": 3, "label": "Soft"}, {"value": "off", "number": 0, "label": "Original (1996)"}],

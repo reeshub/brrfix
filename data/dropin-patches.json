@@ -4061,6 +4061,19 @@
    "patch": "light_type_handlers' entry for light type 0x11, the sun (light_add_directional 0x4469C0) -> brr_hook_light_sun (thunks.asm): in a race's view with sun lighting, the level B x 128 of the light model the ground uses (light.c), added to light_sum, then light_next (0x44694C); otherwise the game's handler"
   },
   {
+   "name": "vehicle_shadow_add",
+   "fix": "sun_light",
+   "address": "0x42C434",
+   "original": "53 51 52 56 57 55",
+   "code": [
+    {
+     "jmp": "brr_hook_shadow_polygon"
+    }
+   ],
+   "trampoline": "brr_tramp_shadow_polygon",
+   "patch": "display_list_add_polygon's first instructions (PUSH EBX; PUSH ECX; PUSH EDX; PUSH ESI; PUSH EDI; PUSH EBP) -> JMP brr_hook_shadow_polygon (thunks.asm) and a NOP. Its only caller is vehicle_draw_shadow (0x4258E0), which queues each vehicle's four dark triangles through it. In a race's view whose vehicles cast shadows from the sun (shadow.c, brr_vehicle_shadows_now) straight back, so the triangles aren't queued; vehicle_draw_shadow still runs, and still works out the box's corners before the start (+0x24E), which the physics uses. Otherwise its own code from the PUSHes (the trampoline)"
+  },
+  {
    "name": "fill_flat_smooth",
    "fix": "shading",
    "address": "0x543120",

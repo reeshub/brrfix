@@ -122,12 +122,16 @@ void brr_light_setup(void)
     fill = fill_of(brr_light_active ? cfg.sun_lighting : 0);
     brr_ground_fill = fill;
     shadows = brr_light_active && cfg.ground_shadows;
-    brr_shadow_active = shadows && cfg.scenery_shadows && cfg.ground_lighting && brr_fix_on(FIX_fog) == 1;
+    brr_shadow_active = shadows && (cfg.scenery_shadows || cfg.vehicle_shadows) && cfg.ground_lighting
+                        && brr_fix_on(FIX_fog) == 1;
     brr_light_grey = brr_light_active && cfg.debug_light_check == 2;
     if (brr_light_active)
         brr_log("light: sun lighting, one light for the ground and every object: fill light %.2f%s%s%s", fill,
                 shadows ? ", objects in the hills' shadows darkened" : "",
-                brr_shadow_active ? "; the scenery's shadows on the ground and every object (shadow.c)" : "",
+                !brr_shadow_active ? ""
+                : cfg.scenery_shadows && cfg.vehicle_shadows ? "; the scenery's and the vehicles' shadows on the ground and every object (shadow.c)"
+                : cfg.scenery_shadows ? "; the scenery's shadows on the ground and every object (shadow.c)"
+                : "; the vehicles' shadows on the ground and every object (shadow.c)",
                 brr_light_grey ? "; [debug] light_check=2: objects grey by their light" : "");
 }
 
@@ -293,6 +297,7 @@ void brr_light_view_begin(void)
         brr_shadow_view_begin();  /* the scenery's shadows: the maps for this course (shadow.c) */
     } else {
         brr_shadow_on = 0;
+        brr_vehicle_shadows_now = 0;  /* the hexagons, as in 1996 */
         if (now == course)
             *(const uint8_t *volatile *)G_shade_table = game_table;
         brr_light_on = 0;

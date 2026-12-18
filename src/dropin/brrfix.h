@@ -118,6 +118,7 @@ struct brr_config {
     int ground_lighting, ground_shadows;  /* [display]: the ground lit by the level's sun, with hill shadows (fog.c) */
     int scenery_shadows;     /* [display] scenery_shadows (hidden; with ground_shadows and sun lighting): the scenery's shadows too (shadow.c) */
     int tunnel_light;        /* [display] tunnel_light (hidden, 0-100, default 50): with scenery shadows, the share of the sun inside tunnels, percent (shadow.c) */
+    int vehicle_shadows;     /* [display] vehicle_shadows (hidden; with ground_shadows and sun lighting): the vehicles cast shadows from the sun, not 1996's hexagons (shadow.c) */
     int sun_lighting;        /* [display] sun_lighting: 0 off (objects lit as in 1996), 1 strong, 2 medium, 3 soft (light.c) */
     int pad_vibration, pad_nitro_rumble;        /* [controller] vibration (a buzz on damage), nitro_rumble */
     int pad_damage_strength, pad_nitro_strength; /* % of the motors: vibration_intensity, and half of it */
@@ -273,7 +274,7 @@ int brr_light_wanted(void);
 void brr_light_setup(void);
 double brr_light_least(void);
 /* shadow.c: the scenery's shadows from the sun (lighting stage 2) */
-extern int brr_shadow_active, brr_shadow_on;
+extern int brr_shadow_active, brr_shadow_on, brr_vehicle_shadows_now;
 void brr_shadow_view_begin(void);
 void brr_shadow_view(double scale_x, double scale_y, double centre_x, double centre_y);
 int brr_shadow_square(int square);
@@ -284,6 +285,7 @@ void brr_light_view_begin(void);           /* sky.c: each 3D view's start */
 void brr_light_frame_end(void);            /* render.c: before each frame is shown */
 int32_t __cdecl brr_light_sun(const int32_t *light, const int32_t *matrix, const int16_t *normal);
 void brr_hook_light_sun(void);             /* thunks.asm: site light_sun */
+void brr_hook_shadow_polygon(void);        /* thunks.asm: site vehicle_shadow_add */
 
 /* fog.c: distance fog (the Modern renderer) */
 extern double brr_ground_fill;             /* the light model's fill light (light.c sets it) */

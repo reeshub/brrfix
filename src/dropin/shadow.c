@@ -1,7 +1,8 @@
-/* Scenery shadows: every placed object casts a shadow from the course's own sun, onto the ground
- * pixel by pixel and onto every object corner by corner ([display] ground_shadows, the launcher's
- * "Sun shadows", with sun lighting; [display] scenery_shadows=0, hidden, leaves only the hills';
- * the Modern renderer; docs/LIGHTING.md sections 4.3 and 11).
+/* Scenery and vehicle shadows: every placed object and every vehicle casts a shadow from the
+ * course's own sun, onto the ground pixel by pixel and onto every object corner by corner
+ * ([display] ground_shadows, the launcher's "Sun shadows", with sun lighting; the hidden
+ * [display] scenery_shadows=0 and vehicle_shadows=0 leave either out, both the hills' alone; the
+ * Modern renderer; docs/LIGHTING.md sections 4.3, 4.4, 11 and 12).
  *
  * Once a course and sun (brr_shadow_view_begin notices a new one):
  *  - The sun's map. Every level object (scenery_objects 0x498054, 39 bytes each: position +0,
@@ -35,7 +36,21 @@
  * which isn't in the sun's map) is shaded by a march towards the sun through the hills instead of
  * the ground's hill shadows, the holes under tunnel mouths letting the sun in.
  * No ids: a tunnel's roof shades its own floor. Moving the point off its surface keeps a face
- * from shading itself (the shadow-mapping standard, "normal offset"). */
+ * from shading itself (the shadow-mapping standard, "normal offset").
+ *
+ * The vehicles, each view (brr_shadow_view, before the ground's bands): each vehicle within the
+ * game's draw radius is drawn into a small map of its own seen from the sun (VSIDE x VSIDE texels
+ * round it, VTEXEL units or coarser far away), its body and its casting parts posed as
+ * vehicle_draw poses them, in the versions object_draw would take at its distance; only the faces
+ * towards the sun, which cover a closed shape's shadow. The map is blurred into a soft edge (a
+ * tent, SOFT texels each way) for whatever is farther from the sun than every surface round it (the
+ * ground, mostly); nearer (another vehicle alongside, or the vehicle itself) it is tested texel by
+ * texel. A contact shadow, the sky's light blocked under the vehicle, darkens the ground's fill
+ * light over its footprint, fading as it rises (CONTACT_HEIGHT). Squares its shadows can reach are
+ * marked, so the ground's spans test them only there. With them on, the 1996 hexagons
+ * (vehicle_draw_shadow 0x4258E0, through display_list_add_polygon 0x42C434) aren't queued
+ * (thunks.asm, brr_hook_shadow_polygon), and a vehicle in its cockpit set (the in-car view) isn't
+ * shaded by its own map. */
 #include "brrfix.h"
 #include <math.h>
 #include <string.h>
@@ -72,6 +87,26 @@
 #define MAX_STEPS      100000
 #define W_SCALE        16777216.0  /* the ground's depth plane gives 2^24 / z */
 #define SPAN_STEP      16        /* the ground's pixels between places worked out exactly */
+
+#define VEHICLES       ((const uint8_t *)G_vehicles)
+#define VEHICLE_SIZE   0x395
+#define MAX_VEHICLES   7
+#define MODEL_PARTS    ((const uint8_t *)G_vehicle_model_parts)          /* 0x38 bytes a part, 0x348 a model */
+#define PART_COUNT     ((const volatile int16_t *)G_vehicle_model_part_count)
+#define FIRST_SHAPE    ((const volatile int16_t *)G_vehicle_model_first_shape)
+#define TYPE_BOX       ((const uint8_t *)G_vehicle_type_box)             /* 0x70 bytes a type (model / 2) */
+#define SHAPES         ((const uint8_t *const volatile *)G_shape_table)
+#define NODES          (*(const uint8_t *const volatile *)(G_node_array + 8))  /* the transform nodes, 0x6C bytes each */
+#define NODE_SIZE      0x6C
+#define DRAW_RADIUS    (*(const volatile int32_t *)G_object_draw_radius)
+#define VTEXEL         6.0       /* a vehicle's map: units a texel at least */
+#define VSIDE          96        /* its texels a side */
+#define SOFT           2         /* its shadow's soft edge: texels blurred each way (a tent) */
+#define CONTACT        0.6       /* the contact shadow: the share of the sky's light it takes under a vehicle on the ground */
+#define CONTACT_HEIGHT 400.0     /* ... gone this many units up */
+#define MAX_REACH      6000.0    /* units along the ground a vehicle's shadow is looked for at most */
+#define MAX_OWNERS     16384     /* transform nodes known to belong to a vehicle */
+#define MAX_MARKED     4096      /* map squares a view's vehicle shadows can mark */
 
 int brr_shadow_active;           /* scenery shadows wanted (light.c, brr_light_setup) */
 int brr_shadow_on;               /* this view has them: the maps are made and the camera known */
@@ -143,7 +178,46 @@ static double ground_y(double x, double z)
     return h01 + ((h00 - h01) * (512.0 - fz) + (h11 - h01) * fx) / 512.0;
 }
 
-/* ---- the sun's map ---- */
+/* ---- maps seen from the sun ---- */
+
+/* A vehicle's map, made each view: VSIDE x VSIDE texels round it, VTEXEL units or more */
+struct vmap {
+    double u0, v0;               /* its corner, units across the sun's rays */
+    double texel, inv;           /* units a texel, and 1 / that */
+    int i0, i1, j0, j1;          /* the texels its shadow is in, soft edge included */
+    float most;                  /* the nearest to the sun in it */
+    float depth[VSIDE * VSIDE];  /* per texel the depth towards the sun of its nearest surface, EMPTY where none */
+    float behind[VSIDE * VSIDE]; /* the farthest of those round it (SOFT texels): a point farther still is shaded
+                                    by all of them, so takes the soft edge */
+    uint8_t cover[VSIDE * VSIDE];  /* the share of the texels round it that something covers (255 all), a tent */
+};
+
+/* A point in the map's texels (texel centres at whole numbers) and depth */
+struct sp { double u, v, d; };
+
+/* What a walk through models needs: the course's on the build's thread, the vehicles' on the
+ * game's, so the two can run at once */
+struct caster {
+    double (*vert)[3];           /* the object's vertices in the world */
+    double *drape;               /* a ground-following object's points' heights (model units) */
+    struct sp *proj;             /* a vehicle's: its vertices in its map */
+    int drape_count;
+    double m[9], pos[3];         /* the object's matrix (rotation_matrix's rows) and position */
+    uint32_t ops[18];            /* op n's handler */
+    int pass;                    /* 0: the bounds, 1: drawing */
+    int vehicle;                 /* a vehicle: no ground rule, no sprites */
+    int measure;                 /* its body and wheels: their extent measured */
+    double depth;                /* a vehicle: units from the camera (its models' versions, its map's texels) */
+    struct vmap *target;         /* a vehicle's map, or NULL: the course's tiles */
+    double bound_u0, bound_u1, bound_v0, bound_v1;
+    double ax, az, bx, bz, ox, oz;  /* a vehicle: its level axes and position, for its extent */
+    double lo_a, hi_a, lo_b, hi_b, low_y, top_y;  /* ... and the extent: along them, lowest, highest */
+    uint32_t n_objects, n_polygons, n_sprites, n_flat, n_bad, n_skipped, n_back;
+};
+static double course_vert[MAX_VERTICES][3], course_drape[MAX_VERTICES], vehicle_vert[MAX_VERTICES][3];
+static struct caster course = {course_vert, course_drape, NULL};
+static struct sp vehicle_proj[MAX_VERTICES];
+static struct caster vcast = {vehicle_vert, NULL, vehicle_proj};
 
 static void free_maps(void)
 {
@@ -164,10 +238,25 @@ static void free_maps(void)
 }
 
 /* A texel (in the map's texels) takes depth d if it's nearer the sun than what it holds */
-static void put(int i, int j, float d)
+static void put(struct caster *cs, int i, int j, float d)
 {
     struct sun_tile *t;
     int k;
+    if (cs->target) {
+        struct vmap *vm = cs->target;
+        if (i < 0 || j < 0 || i >= VSIDE || j >= VSIDE)
+            return;
+        k = j * VSIDE + i;
+        if (d > vm->depth[k])
+            vm->depth[k] = d;
+        if (d > vm->most)
+            vm->most = d;
+        if (i < vm->i0) vm->i0 = i;
+        if (i > vm->i1) vm->i1 = i;
+        if (j < vm->j0) vm->j0 = j;
+        if (j > vm->j1) vm->j1 = j;
+        return;
+    }
     if (i < 0 || j < 0 || i >= tiles_u * TILE || j >= tiles_v * TILE)
         return;
     k = (j >> TILE_SHIFT) * tiles_u + (i >> TILE_SHIFT);
@@ -188,9 +277,6 @@ static void put(int i, int j, float d)
     if (d > t->most)
         t->most = d;
 }
-
-/* A point in the map's texels (texel centres at whole numbers) and depth */
-struct sp { double u, v, d; };
 
 static double tu_x, tu_z, tu_0, tv_x, tv_y, tv_z, tv_0;  /* the axes over TEXEL, from the map's corner */
 
@@ -214,47 +300,107 @@ static struct sp to_sun(double x, double y, double z)
     return p;
 }
 
-static void line(struct sp a, struct sp b)
+/* The same in a vehicle's map */
+static struct sp to_vehicle_map(const struct vmap *vm, double x, double y, double z)
 {
-    double du = b.u - a.u, dv = b.v - a.v, n = fabs(du) > fabs(dv) ? fabs(du) : fabs(dv);
-    int steps = (int)ceil(n), k;
-    if (steps < 1)
-        steps = 1;
-    if (steps > 4096)
+    struct sp p;
+    p.u = (x * ux + z * uz - vm->u0) * vm->inv - 0.5;
+    p.v = (x * vx + y * vy + z * vz - vm->v0) * vm->inv - 0.5;
+    p.d = x * dx + y * dy + z * dz;
+    return p;
+}
+
+static void line(struct caster *cs, struct sp a, struct sp b)
+{
+    double du = b.u - a.u, dv = b.v - a.v, n = fabs(du) > fabs(dv) ? fabs(du) : fabs(dv), dd = b.d - a.d, t;
+    int steps, k;
+    if (n > 4096)
         return;
-    for (k = 0; k <= steps; k++) {
-        double t = (double)k / steps;
-        put(round_int(a.u + du * t), round_int(a.v + dv * t), (float)(a.d + (b.d - a.d) * t));
+    steps = floor_int(n) + 1;
+    t = 1.0 / steps;
+    for (k = 0; k <= steps; k++)
+        put(cs, round_int(a.u + du * k * t), round_int(a.v + dv * k * t), (float)(a.d + dd * k * t));
+}
+
+/* A triangle's texels: per row, the run between its edges (the long one, from the top corner to the
+ * bottom one, and the short one on that side of the middle corner), the depth from its plane. Its
+ * edges are drawn too, so a thin one isn't lost between the texels' centres. In a vehicle's map only
+ * a small one's (under 4 texels: 8, twice the cross product), and of those only a long one's; the
+ * rest, mostly the wheels' faces, put their corners and middle */
+static void triangle(struct caster *cs, struct sp a, struct sp b, struct sp c)
+{
+    double area = (b.u - a.u) * (c.v - a.v) - (c.u - a.u) * (b.v - a.v), di, dj, d0, s02, s01, s12;
+    int last_i = cs->target ? VSIDE - 1 : tiles_u * TILE - 1, last_j = cs->target ? VSIDE - 1 : tiles_v * TILE - 1;
+    int j0, j1, j;
+    struct sp p0, p1, p2, t;
+    if (cs->target && fabs(area) < 8.0) {  /* a vehicle's: a small one's corners and middle, a thin one's edges */
+        double reach = fabs(b.u - a.u) + fabs(b.v - a.v) + fabs(c.u - a.u) + fabs(c.v - a.v);
+        if (reach <= 6.0) {
+            put(cs, round_int(a.u), round_int(a.v), (float)a.d);
+            put(cs, round_int(b.u), round_int(b.v), (float)b.d);
+            put(cs, round_int(c.u), round_int(c.v), (float)c.d);
+            put(cs, round_int((a.u + b.u + c.u) * (1.0 / 3)), round_int((a.v + b.v + c.v) * (1.0 / 3)),
+                (float)((a.d + b.d + c.d) * (1.0 / 3)));
+            return;
+        }
+        line(cs, a, b);
+        line(cs, b, c);
+        line(cs, c, a);
+    } else if (!cs->target) {  /* the course's: every one's */
+        line(cs, a, b);
+        line(cs, b, c);
+        line(cs, c, a);
+    }
+    if (fabs(area) < 1e-6)
+        return;
+    di = ((b.d - a.d) * (c.v - a.v) - (c.d - a.d) * (b.v - a.v)) / area;
+    dj = ((c.d - a.d) * (b.u - a.u) - (b.d - a.d) * (c.u - a.u)) / area;
+    d0 = a.d - a.u * di - a.v * dj;
+    p0 = a; p1 = b; p2 = c;  /* by v */
+    if (p1.v < p0.v) { t = p0; p0 = p1; p1 = t; }
+    if (p2.v < p1.v) { t = p1; p1 = p2; p2 = t; }
+    if (p1.v < p0.v) { t = p0; p0 = p1; p1 = t; }
+    if ((p2.v - p0.v) * (fabs(b.u - a.u) + fabs(c.u - a.u) + fabs(c.u - b.u)) > 8.0e6)
+        return;
+    s02 = p2.v - p0.v > 1e-9 ? (p2.u - p0.u) / (p2.v - p0.v) : 0;
+    s01 = p1.v - p0.v > 1e-9 ? (p1.u - p0.u) / (p1.v - p0.v) : 0;
+    s12 = p2.v - p1.v > 1e-9 ? (p2.u - p1.u) / (p2.v - p1.v) : 0;
+    j0 = -floor_int(-p0.v);
+    j1 = floor_int(p2.v) + 1;
+    if (j1 > p2.v) j1--;
+    if (j0 < 0) j0 = 0;
+    if (j1 > last_j) j1 = last_j;
+    for (j = j0; j <= j1; j++) {
+        double xa = p0.u + (j - p0.v) * s02, xb = j < p1.v ? p0.u + (j - p0.v) * s01 : p1.u + (j - p1.v) * s12;
+        double lo = xa < xb ? xa : xb, hi = xa < xb ? xb : xa, d;
+        int i0 = -floor_int(-lo), i1 = floor_int(hi) + 1, i;
+        if (i1 > hi) i1--;
+        if (i0 < 0) i0 = 0;
+        if (i1 > last_i) i1 = last_i;
+        d = d0 + i0 * di + j * dj;
+        if (cs->target && i0 <= i1) {  /* a vehicle's map: straight into its row */
+            struct vmap *vm = cs->target;
+            float *q = vm->depth + j * VSIDE + i0, start = (float)d, end = (float)(d + (i1 - i0) * di);
+            for (i = i0; i <= i1; i++, d += di, q++) {
+                float f = (float)d;
+                if (f > *q)
+                    *q = f;
+            }
+            if (start > vm->most) vm->most = start;  /* the depth along a row is straight: its most at an end */
+            if (end > vm->most) vm->most = end;
+            if (i0 < vm->i0) vm->i0 = i0;
+            if (i1 > vm->i1) vm->i1 = i1;
+            if (j < vm->j0) vm->j0 = j;
+            if (j > vm->j1) vm->j1 = j;
+            continue;
+        }
+        for (i = i0; i <= i1; i++, d += di)
+            put(cs, i, j, (float)d);
     }
 }
 
-static void triangle(struct sp a, struct sp b, struct sp c)
-{
-    double area = (b.u - a.u) * (c.v - a.v) - (c.u - a.u) * (b.v - a.v);
-    int i0, i1, j0, j1, i, j;
-    line(a, b);
-    line(b, c);
-    line(c, a);
-    if (fabs(area) < 1e-6)
-        return;
-    i0 = (int)ceil(a.u < b.u ? (a.u < c.u ? a.u : c.u) : (b.u < c.u ? b.u : c.u));
-    i1 = (int)floor(a.u > b.u ? (a.u > c.u ? a.u : c.u) : (b.u > c.u ? b.u : c.u));
-    j0 = (int)ceil(a.v < b.v ? (a.v < c.v ? a.v : c.v) : (b.v < c.v ? b.v : c.v));
-    j1 = (int)floor(a.v > b.v ? (a.v > c.v ? a.v : c.v) : (b.v > c.v ? b.v : c.v));
-    if ((double)(i1 - i0) * (j1 - j0) > 4.0e6)
-        return;
-    for (j = j0; j <= j1; j++)
-        for (i = i0; i <= i1; i++) {
-            double w0 = ((b.u - i) * (c.v - j) - (c.u - i) * (b.v - j)) / area;
-            double w1 = ((c.u - i) * (a.v - j) - (a.u - i) * (c.v - j)) / area;
-            double w2 = 1.0 - w0 - w1;
-            if (w0 >= 0 && w1 >= 0 && w2 >= 0)
-                put(i, j, (float)(w0 * a.d + w1 * b.d + w2 * c.d));
-        }
-}
-
-/* A sprite: an ellipse hw by hh units, facing the sun, at depth c.d */
-static void ellipse(struct sp c, double hw, double hh)
+/* A sprite: an ellipse hw by hh units, facing the sun, at depth c.d (the course's map) */
+static void ellipse(struct caster *cs, struct sp c, double hw, double hh)
 {
     double ru = hw / TEXEL, rv = hh / TEXEL;
     int i, j;
@@ -264,72 +410,73 @@ static void ellipse(struct sp c, double hw, double hh)
         for (i = (int)ceil(c.u - ru); i <= (int)floor(c.u + ru); i++) {
             double a = (i - c.u) / ru, b = (j - c.v) / rv;
             if (a * a + b * b <= 1.0)
-                put(i, j, (float)c.d);
+                put(cs, i, j, (float)c.d);
         }
-    put(round_int(c.u), round_int(c.v), (float)c.d);
+    put(cs, round_int(c.u), round_int(c.v), (float)c.d);
 }
 
 /* ---- the objects ---- */
 
-static double vert[MAX_VERTICES][3];  /* the object's vertices in the world */
-static double drape[MAX_VERTICES];    /* a ground-following object's points' heights (model units) */
-static int drape_count;
-static double m[9], pos[3];           /* the object's matrix (rotation_matrix's rows) and position */
-static uint32_t ops[18];
-static uint32_t n_objects, n_polygons, n_sprites, n_flat, n_bad, n_skipped;
-static int pass;                      /* 0: the bounds, 1: drawing */
-static double bound_u0, bound_u1, bound_v0, bound_v1;
-
-static int op_of(uint32_t h)
+static int op_of(const struct caster *cs, uint32_t h)
 {
     int k;
     for (k = 0; k < 18; k++)
-        if (ops[k] == h)
+        if (cs->ops[k] == h)
             return k;
     return -1;
 }
 
-static void bound(double x, double y, double z)
+static void bound(struct caster *cs, double x, double y, double z)
 {
     double u = x * ux + z * uz, v = x * vx + y * vy + z * vz;
-    if (u < bound_u0) bound_u0 = u;
-    if (u > bound_u1) bound_u1 = u;
-    if (v < bound_v0) bound_v0 = v;
-    if (v > bound_v1) bound_v1 = v;
+    if (u < cs->bound_u0) cs->bound_u0 = u;
+    if (u > cs->bound_u1) cs->bound_u1 = u;
+    if (v < cs->bound_v0) cs->bound_v0 = v;
+    if (v > cs->bound_v1) cs->bound_v1 = v;
 }
 
 /* A polygon of the program (n corners, as vertex records' offsets) */
-static void polygon(const int32_t *corners, int n)
+static void polygon(struct caster *cs, const int32_t *corners, int n)
 {
     struct sp p[16];
-    int i, low = 1;
+    int i, low = !cs->vehicle;
     if (n < 2 || n > 16)
         return;
     for (i = 0; i < n; i++) {
         uint32_t k = (uint32_t)corners[i] >> 6;
         if (k >= MAX_VERTICES)
             return;
-        if (ground_y(vert[k][0], vert[k][2]) - vert[k][1] >= ON_GROUND)
+        if (low && ground_y(cs->vert[k][0], cs->vert[k][2]) - cs->vert[k][1] >= ON_GROUND)
             low = 0;
     }
     if (low) {
-        n_flat++;
+        cs->n_flat++;
         return;
     }
-    n_polygons++;
+    cs->n_polygons++;
     for (i = 0; i < n; i++) {
-        const double *v = vert[(uint32_t)corners[i] >> 6];
-        if (pass == 0)
-            bound(v[0], v[1], v[2]);
+        const double *v = cs->vert[(uint32_t)corners[i] >> 6];
+        if (cs->pass == 0)
+            bound(cs, v[0], v[1], v[2]);
+        else if (cs->target)
+            p[i] = cs->proj[(uint32_t)corners[i] >> 6];
         else
             p[i] = to_sun(v[0], v[1], v[2]);
     }
-    if (pass == 0)
+    if (cs->pass == 0)
         return;
+    /* a vehicle's faces turned from the sun left out: front faces run clockwise on the screen (y
+     * down; poly_cull_outcodes 0x445C00), and seen from the sun the screen's x is u and its y -v, so
+     * a front face's first three corners turn the other way in u, v. A closed shape's faces towards
+     * the sun cover all of its shadow, and are the nearer to it */
+    if (cs->target && n >= 3 && (p[1].u - p[0].u) * (p[2].v - p[0].v) - (p[2].u - p[0].u) * (p[1].v - p[0].v) > 0) {
+        cs->n_back++;
+        return;
+    }
     if (n == 2)
-        line(p[0], p[1]);
+        line(cs, p[0], p[1]);
     for (i = 1; i + 1 < n; i++)
-        triangle(p[0], p[i], p[i + 1]);
+        triangle(cs, p[0], p[i], p[i + 1]);
 }
 
 static int test(int cond, int state, int value)
@@ -347,12 +494,12 @@ static int test(int cond, int state, int value)
 
 /* Runs a version's program as object_draw would, from op; vertices to the world, polygons to the
  * map (or the bounds). False if an op isn't one of the 18 */
-static int walk(const int32_t *op, int count, int state)
+static int walk(struct caster *cs, const int32_t *op, int count, int state)
 {
     const int32_t *stack[MAX_CALLS];
     int sp = 0, steps, first_points = 1;
     for (steps = 0; steps < MAX_STEPS; steps++) {
-        int k = op_of((uint32_t)op[0]);
+        int k = op_of(cs, (uint32_t)op[0]);
         switch (k) {
         case 0:
             if (sp == 0)
@@ -362,30 +509,44 @@ static int walk(const int32_t *op, int count, int state)
         case 1: {
             int first = op[1], n = op[2], i;
             const int32_t *p = op + 3;
+            const double *m = cs->m;
             for (i = 0; i < n; i++, p += 3) {
                 int v = first + i;
-                double px = p[0] * 0.5, py = p[1] * 0.5, pz = p[2] * 0.5;
+                double px = p[0] * 0.5, py = p[1] * 0.5, pz = p[2] * 0.5, *w;
                 if (v < 0 || v >= MAX_VERTICES || v >= count)
                     continue;
-                if (first_points && first == 0 && i < drape_count)
-                    py = drape[i] * 0.5;
-                vert[v][0] = pos[0] + m[0] * px + m[1] * py + m[2] * pz;
-                vert[v][1] = pos[1] + m[3] * px + m[4] * py + m[5] * pz;
-                vert[v][2] = pos[2] + m[6] * px + m[7] * py + m[8] * pz;
+                if (first_points && first == 0 && i < cs->drape_count)
+                    py = cs->drape[i] * 0.5;
+                w = cs->vert[v];
+                w[0] = cs->pos[0] + m[0] * px + m[1] * py + m[2] * pz;
+                w[1] = cs->pos[1] + m[3] * px + m[4] * py + m[5] * pz;
+                w[2] = cs->pos[2] + m[6] * px + m[7] * py + m[8] * pz;
+                if (cs->target)  /* a vehicle's: once a vertex, not once a polygon's corner */
+                    cs->proj[v] = to_vehicle_map(cs->target, w[0], w[1], w[2]);
+                if (cs->measure) {  /* its extent, for the contact shadow and how far its shadow reaches */
+                    double a = (w[0] - cs->ox) * cs->ax + (w[2] - cs->oz) * cs->az;
+                    double b = (w[0] - cs->ox) * cs->bx + (w[2] - cs->oz) * cs->bz;
+                    if (a < cs->lo_a) cs->lo_a = a;
+                    if (a > cs->hi_a) cs->hi_a = a;
+                    if (b < cs->lo_b) cs->lo_b = b;
+                    if (b > cs->hi_b) cs->hi_b = b;
+                    if (w[1] > cs->low_y) cs->low_y = w[1];
+                    if (w[1] < cs->top_y) cs->top_y = w[1];
+                }
             }
             first_points = 0;
             op += 3 + 3 * n;
             break;
         }
         case 2: case 14:
-            polygon(op + 4, op[1]);
+            polygon(cs, op + 4, op[1]);
             op += 4 + op[1];
             break;
         case 3:
             op += 2 + op[1];
             break;
         case 4: case 6:
-            polygon(op + 3, op[1]);
+            polygon(cs, op + 3, op[1]);
             op += 3 + op[1];
             break;
         case 5:
@@ -414,12 +575,12 @@ static int walk(const int32_t *op, int count, int state)
             break;
         case 13: {
             uint32_t v = (uint32_t)op[1] >> 6;
-            if (v < MAX_VERTICES) {
-                n_sprites++;
-                if (pass == 0)
-                    bound(vert[v][0], vert[v][1], vert[v][2]);
+            if (v < MAX_VERTICES && !cs->vehicle) {  /* a vehicle's sprites are its flames and smoke */
+                cs->n_sprites++;
+                if (cs->pass == 0)
+                    bound(cs, cs->vert[v][0], cs->vert[v][1], cs->vert[v][2]);
                 else
-                    ellipse(to_sun(vert[v][0], vert[v][1], vert[v][2]), op[2], op[3]);
+                    ellipse(cs, to_sun(cs->vert[v][0], cs->vert[v][1], cs->vert[v][2]), op[2], op[3]);
             }
             op += 4;
             break;
@@ -458,50 +619,66 @@ static int ground_class(int c)
     return (c >= 21 && c <= 31) || c == 35 || c == 36;
 }
 
-static void cast(const uint8_t *obj)
+/* rotation_matrix's rows for 16-bit angles (the engine's 1,024-step table) */
+static void angles_matrix(double *m, int pitch, int yaw, int roll)
+{
+    double p = ((uint16_t)pitch >> 6) * (3.14159265358979 / 512.0);
+    double y = ((uint16_t)yaw >> 6) * (3.14159265358979 / 512.0);
+    double r = ((uint16_t)roll >> 6) * (3.14159265358979 / 512.0);
+    double sp_ = sin(p), cp = cos(p), sy_ = sin(y), cy = cos(y), sr = sin(r), cr = cos(r);
+    m[0] = cy * cr + sp_ * sy_ * sr; m[1] = cy * sr - sp_ * sy_ * cr; m[2] = cp * sy_;
+    m[3] = -cp * sr;                 m[4] = cp * cr;                  m[5] = sp_;
+    m[6] = sp_ * cy * sr - sy_ * cr; m[7] = -(sp_ * cy * cr + sy_ * sr); m[8] = cp * cy;
+}
+
+/* a x b, 3 x 3 */
+static void matrix_times(double *out, const double *a, const double *b)
+{
+    int r, c;
+    for (r = 0; r < 3; r++)
+        for (c = 0; c < 3; c++)
+            out[3 * r + c] = a[3 * r] * b[c] + a[3 * r + 1] * b[3 + c] + a[3 * r + 2] * b[6 + c];
+}
+
+static void cast(struct caster *cs, const uint8_t *obj)
 {
     const uint8_t *model = *(const uint8_t *const *)(obj + 0x18);
     int c = *(const int16_t *)(obj + 0x22), state = obj[0x13];
     const int32_t *block, *tpl;
     const char *name;
-    double p, y, r, sp_, cp, sy_, cy, sr, cr;
     if (c == 10 || c == 11 || c == 14 || c == 15 || !model)
         return;
     name = brr_model_name(model);
     if (name[0] == 'C' && name[1] == 'L' && name[2] == 'O' && name[3] == 'U' && name[4] == 'D') {
-        n_skipped++;  /* the clouds: flat cut-outs hung in the sky */
+        cs->n_skipped++;  /* the clouds: flat cut-outs hung in the sky */
         return;
     }
     block = version(model, 0);
     if (!block || block[0] <= 0 || block[0] > MAX_VERTICES) {
-        n_bad++;
+        cs->n_bad++;
         return;
     }
-    pos[0] = *(const int32_t *)(obj + 0);
-    pos[1] = *(const int32_t *)(obj + 4);
-    pos[2] = *(const int32_t *)(obj + 8);
-    p = ((uint16_t)*(const int16_t *)(obj + 0xC) >> 6) * (3.14159265358979 / 512.0);
-    y = ((uint16_t)*(const int16_t *)(obj + 0xE) >> 6) * (3.14159265358979 / 512.0);
-    r = ((uint16_t)*(const int16_t *)(obj + 0x10) >> 6) * (3.14159265358979 / 512.0);
-    sp_ = sin(p); cp = cos(p); sy_ = sin(y); cy = cos(y); sr = sin(r); cr = cos(r);
-    m[0] = cy * cr + sp_ * sy_ * sr; m[1] = cy * sr - sp_ * sy_ * cr; m[2] = cp * sy_;
-    m[3] = -cp * sr;                 m[4] = cp * cr;                  m[5] = sp_;
-    m[6] = sp_ * cy * sr - sy_ * cr; m[7] = -(sp_ * cy * cr + sy_ * sr); m[8] = cp * cy;
-    drape_count = 0;
-    if (ground_class(c) && (tpl = version(model, 1)) != NULL && op_of((uint32_t)tpl[3]) == 1 && tpl[4] == 0) {
+    cs->pos[0] = *(const int32_t *)(obj + 0);
+    cs->pos[1] = *(const int32_t *)(obj + 4);
+    cs->pos[2] = *(const int32_t *)(obj + 8);
+    angles_matrix(cs->m, *(const int16_t *)(obj + 0xC), *(const int16_t *)(obj + 0xE), *(const int16_t *)(obj + 0x10));
+    cs->drape_count = 0;
+    if (ground_class(c) && (tpl = version(model, 1)) != NULL && op_of(cs, (uint32_t)tpl[3]) == 1 && tpl[4] == 0) {
+        double yaw = ((uint16_t)*(const int16_t *)(obj + 0xE) >> 6) * (3.14159265358979 / 512.0);
+        double sy_ = sin(yaw), cy = cos(yaw);
         int n = tpl[5], i;
         const int32_t *q = tpl + 6;
         for (i = 0; i < n && i < MAX_VERTICES; i++, q += 3) {
             double tx = (q[0] >> 1), tz = (q[2] >> 1);
-            double wx = pos[0] + tx * cy + tz * sy_, wz = pos[2] - tx * sy_ + tz * cy;
-            drape[i] = (ground_y(wx, wz) + (q[1] >> 1) - pos[1]) * 2.0;
+            double wx = cs->pos[0] + tx * cy + tz * sy_, wz = cs->pos[2] - tx * sy_ + tz * cy;
+            cs->drape[i] = (ground_y(wx, wz) + (q[1] >> 1) - cs->pos[1]) * 2.0;
         }
-        drape_count = i;
+        cs->drape_count = i;
     }
-    if (pass == 1)
-        n_objects++;
-    if (!walk(block + 3, block[0], state))
-        n_bad++;
+    if (cs->pass == 1)
+        cs->n_objects++;
+    if (!walk(cs, block + 3, block[0], state))
+        cs->n_bad++;
 }
 
 static void sun_axes(void)
@@ -668,26 +845,28 @@ static void build(void)
     int count = OBJECT_COUNT, i, k;
     int64_t t0 = brr_qpc(), t1, t2;
     size_t bytes;
+    struct caster *cs = &course;
     free_maps();
     built = 1;
     for (k = 0; k < 18; k++)
-        ops[k] = MODEL_OPS[k];
-    sun_axes();
-    if (!objects || count <= 0 || sine_e < 0.05)
+        cs->ops[k] = MODEL_OPS[k];
+    if (!objects || count <= 0 || sine_e < 0.05)  /* the sun's axes: brr_shadow_view_begin, before this thread */
         return;
-    n_objects = n_polygons = n_sprites = n_flat = n_bad = n_skipped = 0;
-    bound_u0 = bound_v0 = 1e30;
-    bound_u1 = bound_v1 = -1e30;
-    pass = 0;
+    cs->vehicle = cs->measure = 0;
+    cs->target = NULL;
+    cs->n_objects = cs->n_polygons = cs->n_sprites = cs->n_flat = cs->n_bad = cs->n_skipped = 0;
+    cs->bound_u0 = cs->bound_v0 = 1e30;
+    cs->bound_u1 = cs->bound_v1 = -1e30;
+    cs->pass = 0;
     for (i = 0; i < count; i++)
-        cast(objects + (size_t)i * OBJECT_SIZE);
-    if (bound_u1 < bound_u0)
+        cast(cs, objects + (size_t)i * OBJECT_SIZE);
+    if (cs->bound_u1 < cs->bound_u0)
         return;
-    u_origin = bound_u0 - 2 * TEXEL;
-    v_origin = bound_v0 - 2 * TEXEL;
+    u_origin = cs->bound_u0 - 2 * TEXEL;
+    v_origin = cs->bound_v0 - 2 * TEXEL;
     map_axes();
-    tiles_u = (int)((bound_u1 - u_origin) / (TEXEL * TILE)) + 2;
-    tiles_v = (int)((bound_v1 - v_origin) / (TEXEL * TILE)) + 2;
+    tiles_u = (int)((cs->bound_u1 - u_origin) / (TEXEL * TILE)) + 2;
+    tiles_v = (int)((cs->bound_v1 - v_origin) / (TEXEL * TILE)) + 2;
     if ((double)tiles_u * tiles_v > 4.0e6) {
         brr_log("shadow: the scenery's extent seen from the sun is too big (%d x %d tiles): no scenery shadows",
                 tiles_u, tiles_v);
@@ -699,21 +878,16 @@ static void build(void)
         tiles_u = tiles_v = 0;
         return;
     }
-    n_objects = n_polygons = n_sprites = n_flat = n_bad = n_skipped = 0;
-    pass = 1;
+    cs->n_objects = cs->n_polygons = cs->n_sprites = cs->n_flat = cs->n_bad = cs->n_skipped = 0;
+    cs->pass = 1;
     for (i = 0; i < count; i++)
-        cast(objects + (size_t)i * OBJECT_SIZE);
+        cast(cs, objects + (size_t)i * OBJECT_SIZE);
     t1 = brr_qpc();
     n_shaded_squares = 0;
     ground_band(NULL, 0, 1);  /* on the build's own thread: the pool is the frame's */
     t2 = brr_qpc();
     for (bytes = 0, k = 0; k < tiles_u * tiles_v; k++)
         bytes += tiles[k] ? sizeof **tiles : 0;
-    {
-        double flat = brr_ground_fill + (1 - brr_ground_fill) * (sine_e > 0.05 ? sine_e : 0.05);
-        double least = brr_light_least(), hidden = brr_ground_fill / flat;
-        floor_light = round_int((hidden > least ? hidden : least) * 128.0);
-    }
     if (cfg.debug_light_check == 8) {  /* the ground's map seen from above, every other point: SHADOWS.PGM */
         HANDLE f = CreateFileA("SHADOWS.PGM", GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
         if (f != INVALID_HANDLE_VALUE) {
@@ -734,8 +908,8 @@ static void build(void)
     brr_log("shadow: the scenery's shadows for a sun %.1f degrees up: %lu objects, %lu polygons and %lu sprites cast "
             "(%lu on the ground left out, %lu clouds, %lu models not read); the sun's map %d x %d tiles of %d texels "
             "(%.0f units), %lu KB in use; the ground's map %lu squares; %ld ms and %ld ms",
-            asin(sine_e) * 57.2957795, (unsigned long)n_objects, (unsigned long)n_polygons, (unsigned long)n_sprites,
-            (unsigned long)n_flat, (unsigned long)n_skipped, (unsigned long)n_bad, tiles_u, tiles_v, TILE, TEXEL,
+            asin(sine_e) * 57.2957795, (unsigned long)cs->n_objects, (unsigned long)cs->n_polygons, (unsigned long)cs->n_sprites,
+            (unsigned long)cs->n_flat, (unsigned long)cs->n_skipped, (unsigned long)cs->n_bad, tiles_u, tiles_v, TILE, TEXEL,
             (unsigned long)(bytes / 1024), (unsigned long)n_shaded_squares,
             (long)((t1 - t0) * 1000 / brr_qpc_freq()), (long)((t2 - t1) * 1000 / brr_qpc_freq()));
 }
@@ -768,19 +942,427 @@ static DWORD WINAPI build_thread(LPVOID unused)
     return 0;
 }
 
+/* ---- the vehicles' shadows, each view ---- */
+
+struct piece {                   /* a vehicle's body or one of its parts, posed */
+    const uint8_t *model;
+    int state, measure;
+    double pos[3], m[9];
+};
+
+struct vehicle_shadow {
+    int on;                      /* cast this view */
+    double cx, cz, ax, az, bx, bz, ha, hb;  /* the contact shadow: its centre, the vehicle's level axes, half sizes */
+    double contact;              /* its strength: CONTACT on the ground, less as the vehicle rises */
+    struct vmap map;
+};
+static struct vehicle_shadow vshadows[MAX_VEHICLES];
+static int n_vshadows;           /* how many are on */
+static unsigned all_bits;        /* a bit for each that is */
+static int vehicles_on;          /* this view's vehicles cast shadows */
+static int course_ok;            /* this view has the course's maps */
+int brr_vehicle_shadows_now;     /* this race view's vehicles take ours, not 1996's hexagons (thunks.asm) */
+static uint8_t vmask[65536];     /* per map square, the vehicles whose shadows can reach it (a bit each) */
+static uint16_t marked[MAX_MARKED];
+static int n_marked, mask_full;
+static uint8_t owner[MAX_OWNERS];  /* per transform node, 1 + the vehicle it belongs to, or 0 */
+static uint16_t owned[MAX_VEHICLES * 16];
+static int n_owned;
+static double base_y, step_y_;
+static uint32_t n_vehicle_views, n_vehicles_cast, n_vehicle_polygons, n_vehicle_bad, n_vehicle_back;
+static int64_t vehicle_time;
+
+/* A vehicle's body and the parts that cast (wheels, rudders, fans and rotors; the fixed ones, the
+ * driver's head and the spare wheels, but not on a wreck, which vehicle_wreck_part_draw leaves out),
+ * posed as vehicle_draw (0x4174D4) draws them: the record's model and angles, each part's model,
+ * angles and place (+0x38, 0x20 bytes each, its place in world units from the vehicle's, through the
+ * vehicle's matrix; its matrix the vehicle's x its own, as object_transform combines them). With the
+ * cockpit's set in use (+0x22 = 1: vehicle_cockpit_draw, the in-car view) the outside set instead,
+ * as vehicle_set_model (0x404D88) would make it: the body the model's first shape (+ the colour with
+ * 6 or more), the parts from the type's list as they rest (vehicle_part_model's choice: + the
+ * driver's head for flag 0x40, + the colour for 0x80). The flames, smoke and explosion are lights. */
+static int vehicle_pieces(const uint8_t *v, struct piece *pc)
+{
+    int model = *(const int16_t *)(v + 0x26), set = *(const int16_t *)(v + 0x22), colour = v[0x28];
+    int driver = *(const int16_t *)(v + 0x2E), wreck = *(const int32_t *)(v + 0x38D) < 0, n, count, i, k;
+    const uint8_t *records;
+    double vpos[3], vm[9];
+    if (model < 0 || model >= 28)
+        return 0;
+    for (k = 0; k < 3; k++)
+        vpos[k] = *(const int32_t *)(v + 4 * k);
+    angles_matrix(vm, *(const int16_t *)(v + 0xC), *(const int16_t *)(v + 0xE), *(const int16_t *)(v + 0x10));
+    if (set == 1) {
+        int shapes = *(const int32_t *)(TYPE_BOX + (size_t)(model / 2) * 0x70 + 0x6C);
+        pc[0].model = SHAPES[FIRST_SHAPE[model] + (shapes >= 6 ? colour : 0)];
+    } else
+        pc[0].model = *(const uint8_t *const *)(v + 0x18);
+    if (!pc[0].model)
+        return 0;
+    pc[0].state = v[0x13];
+    pc[0].measure = 1;
+    memcpy(pc[0].pos, vpos, sizeof vpos);
+    memcpy(pc[0].m, vm, sizeof vm);
+    n = 1;
+    count = PART_COUNT[model];
+    records = MODEL_PARTS + (size_t)model * 0x348;
+    for (i = 0; i < count && i < 15; i++) {
+        const uint8_t *rec = records + i * 0x38, *src = set == 1 ? rec : v + 0x38 + i * 0x20;
+        int kind = *(const uint16_t *)(rec + 0x32), flags = rec[0x36];
+        struct piece *p = pc + n;
+        double rel[3], own[9];
+        if (!(kind <= 0x81 || kind == 0x83 || (kind == 0xFF && !wreck)))
+            continue;
+        if (set == 1)
+            p->model = SHAPES[*(const int32_t *)(rec + 0x18) + (flags & 0x40 ? driver : flags & 0x80 ? colour : 0)];
+        else
+            p->model = *(const uint8_t *const *)(src + 0x18);
+        if (!p->model)
+            continue;
+        p->state = src[0x13];
+        p->measure = kind < 0x80;
+        for (k = 0; k < 3; k++)
+            rel[k] = *(const int32_t *)(src + 4 * k);
+        for (k = 0; k < 3; k++)
+            p->pos[k] = vpos[k] + vm[3 * k] * rel[0] + vm[3 * k + 1] * rel[1] + vm[3 * k + 2] * rel[2];
+        angles_matrix(own, *(const int16_t *)(src + 0xC), *(const int16_t *)(src + 0xE), *(const int16_t *)(src + 0x10));
+        matrix_times(p->m, vm, own);
+        n++;
+    }
+    return n;
+}
+
+/* The version object_draw would take at a depth (units): the first whose limit (16.16) reaches it,
+ * or past them all the last */
+static const int32_t *version_at(const uint8_t *model, double depth)
+{
+    const int32_t *entry = (const int32_t *)(model + 0x20);
+    int k;
+    if (entry[0] == -1)
+        return NULL;
+    for (k = 0; k < 16; k++)
+        if (entry[2 * k + 2] == -1 || entry[2 * k] / 65536.0 >= depth)
+            return (const int32_t *)((const uint8_t *)(entry + 2 * k) + entry[2 * k + 1]);
+    return NULL;
+}
+
+static void walk_piece(struct caster *cs, const struct piece *p)
+{
+    const int32_t *block = version_at(p->model, cs->depth);
+    if (!block || block[0] <= 0 || block[0] > MAX_VERTICES) {
+        cs->n_bad++;
+        return;
+    }
+    memcpy(cs->pos, p->pos, sizeof cs->pos);
+    memcpy(cs->m, p->m, sizeof cs->m);
+    cs->measure = p->measure;
+    cs->drape_count = 0;
+    if (!walk(cs, block + 3, block[0], p->state))
+        cs->n_bad++;
+}
+
+/* The soft edge: per texel, the share of the texels round it (a tent SOFT texels each way) that
+ * something covers, and the farthest from the sun of their depths; the map's bounds grow to hold it */
+static void soften(struct vmap *vm)
+{
+    static float row_least[VSIDE * VSIDE];
+    static uint16_t row_sum[VSIDE * VSIDE];
+    const int e = SOFT + 1, total = e * e * e * e;
+    int i0 = vm->i0 - e, i1 = vm->i1 + e, j0 = vm->j0 - e, j1 = vm->j1 + e, i, j, k;
+    if (i0 < 0) i0 = 0;
+    if (j0 < 0) j0 = 0;
+    if (i1 > VSIDE - 1) i1 = VSIDE - 1;
+    if (j1 > VSIDE - 1) j1 = VSIDE - 1;
+    for (j = vm->j0; j <= vm->j1; j++)
+        for (i = i0; i <= i1; i++) {
+            int sum = 0;
+            float least = 1e30f;
+            for (k = -SOFT; k <= SOFT; k++) {
+                int ii = i + k;
+                float d;
+                if (ii < 0 || ii >= VSIDE)
+                    continue;
+                d = vm->depth[j * VSIDE + ii];
+                if (d != EMPTY) {
+                    sum += e - (k < 0 ? -k : k);
+                    if (d < least)
+                        least = d;
+                }
+            }
+            row_sum[j * VSIDE + i] = (uint16_t)sum;
+            row_least[j * VSIDE + i] = least;
+        }
+    for (j = j0; j <= j1; j++)
+        for (i = i0; i <= i1; i++) {
+            int sum = 0;
+            float least = 1e30f;
+            for (k = -SOFT; k <= SOFT; k++) {
+                int jj = j + k;
+                if (jj < vm->j0 || jj > vm->j1)
+                    continue;
+                sum += row_sum[jj * VSIDE + i] * (e - (k < 0 ? -k : k));
+                if (row_least[jj * VSIDE + i] < least)
+                    least = row_least[jj * VSIDE + i];
+            }
+            vm->cover[j * VSIDE + i] = (uint8_t)((sum * 255 + total / 2) / total);
+            vm->behind[j * VSIDE + i] = least;
+        }
+    vm->i0 = i0;
+    vm->i1 = i1;
+    vm->j0 = j0;
+    vm->j1 = j1;
+}
+
+/* The share of the sun (0-1) a vehicle's map leaves at a point (its texels u, v and its depth towards
+ * the sun, the bias added: vehicle_share works them out from a world point). Farther from the sun than
+ * everything round it (the ground and whatever else is under a vehicle): the soft edge; else
+ * (another vehicle alongside, or the vehicle itself) a 2 x 2 test of its depths */
+static double vehicle_sample(const struct vmap *vm, double u, double v, double d)
+{
+    double fu, fv, lit = 0;
+    int i, j, k;
+    if (d >= vm->most)
+        return 1;
+    i = floor_int(u);
+    j = floor_int(v);
+    if (i < vm->i0 || j < vm->j0 || i >= vm->i1 || j >= vm->j1)
+        return 1;
+    fu = u - i;
+    fv = v - j;
+    k = j * VSIDE + i;
+    if (d < vm->behind[k] && d < vm->behind[k + 1] && d < vm->behind[k + VSIDE] && d < vm->behind[k + VSIDE + 1]) {
+        double c = (vm->cover[k] * (1 - fu) + vm->cover[k + 1] * fu) * (1 - fv)
+                   + (vm->cover[k + VSIDE] * (1 - fu) + vm->cover[k + VSIDE + 1] * fu) * fv;
+        return 1 - c * (1.0 / 255.0);
+    }
+    if (vm->depth[k] <= d) lit += (1 - fu) * (1 - fv);
+    if (vm->depth[k + 1] <= d) lit += fu * (1 - fv);
+    if (vm->depth[k + VSIDE] <= d) lit += (1 - fu) * fv;
+    if (vm->depth[k + VSIDE + 1] <= d) lit += fu * fv;
+    return lit;
+}
+
+static double vehicle_share(const struct vmap *vm, double x, double y, double z)
+{
+    return vehicle_sample(vm, (x * ux + z * uz - vm->u0) * vm->inv - 0.5, (x * vx + y * vy + z * vz - vm->v0) * vm->inv - 0.5,
+                          x * dx + y * dy + z * dz + BIAS);
+}
+
+static void mark_box(double x0, double z0, double x1, double z1, int bit)
+{
+    int a0 = (int)floor(x0 / 512.0), a1 = (int)floor(x1 / 512.0), b0 = (int)floor(z0 / 512.0), b1 = (int)floor(z1 / 512.0), a, b;
+    if (a0 < 0) a0 = 0;
+    if (b0 < 0) b0 = 0;
+    if (a1 > 255) a1 = 255;
+    if (b1 > 255) b1 = 255;
+    for (b = b0; b <= b1; b++)
+        for (a = a0; a <= a1; a++) {
+            int sq = b * 256 + a;
+            if (!vmask[sq]) {
+                if (n_marked < MAX_MARKED)
+                    marked[n_marked++] = (uint16_t)sq;
+                else
+                    mask_full = 1;
+            }
+            vmask[sq] |= (uint8_t)bit;
+        }
+}
+
+/* Its map seen from the sun (its extent first, so the map's texels can be small: VTEXEL units, or
+ * more for a big vehicle), the soft edge, the contact shadow, and the map squares its shadow can reach */
+static void cast_vehicle(int slot, double depth)
+{
+    struct vehicle_shadow *vs = vshadows + slot;
+    struct vmap *vm = &vs->map;
+    struct caster *cs = &vcast;
+    struct piece pc[16];
+    const uint8_t *v = VEHICLES + (size_t)slot * VEHICLE_SIZE;
+    int n = vehicle_pieces(v, pc), k;
+    double len, texel, extent, gy, gap, fade, reach, radius, hlen, step_x, step_z, t;
+    vs->on = 0;
+    if (n == 0)
+        return;
+    /* its level axes: the model's z (its length) on the level, and across it */
+    cs->bx = pc[0].m[2];
+    cs->bz = pc[0].m[8];
+    len = sqrt(cs->bx * cs->bx + cs->bz * cs->bz);
+    if (len < 0.2) {  /* nose up or down: its y instead */
+        cs->bx = pc[0].m[1];
+        cs->bz = pc[0].m[7];
+        len = sqrt(cs->bx * cs->bx + cs->bz * cs->bz);
+    }
+    if (len < 1e-6)
+        return;
+    cs->bx /= len;
+    cs->bz /= len;
+    cs->ax = cs->bz;
+    cs->az = -cs->bx;
+    cs->ox = pc[0].pos[0];
+    cs->oz = pc[0].pos[2];
+    cs->lo_a = cs->lo_b = cs->top_y = 1e30;
+    cs->hi_a = cs->hi_b = cs->low_y = -1e30;
+    cs->vehicle = 1;
+    cs->depth = depth;
+    cs->n_polygons = cs->n_bad = cs->n_back = 0;
+    /* the map round it: the type's collision box (vehicle_type_box, its 8 corners from the outside
+     * model's .FT, in units from the vehicle's place), a quarter more and 64 units for the wheels
+     * and parts; seen from the sun, a vehicle stays inside its sphere */
+    {
+        const int32_t *box = (const int32_t *)(TYPE_BOX + (size_t)(*(const int16_t *)(v + 0x26) / 2) * 0x70);
+        double most = 0, cu, cv;
+        for (k = 0; k < 8; k++) {
+            double r = (double)box[3 * k] * box[3 * k] + (double)box[3 * k + 1] * box[3 * k + 1] + (double)box[3 * k + 2] * box[3 * k + 2];
+            if (r > most)
+                most = r;
+        }
+        extent = 2 * (sqrt(most) * 1.25 + 64);
+        if (extent > 4000)
+            return;
+        cu = pc[0].pos[0] * ux + pc[0].pos[2] * uz;
+        cv = pc[0].pos[0] * vx + pc[0].pos[1] * vy + pc[0].pos[2] * vz;
+        texel = extent / (VSIDE - 2 * (SOFT + 3));
+        if (texel < VTEXEL)
+            texel = VTEXEL;
+        if (texel < depth / 600.0)  /* a far one coarser: VTEXEL units 3,600 away, 10 at 6,000 */
+            texel = depth / 600.0;
+        vm->texel = texel;
+        vm->inv = 1.0 / texel;
+        vm->u0 = cu - VSIDE * 0.5 * texel;
+        vm->v0 = cv - VSIDE * 0.5 * texel;
+    }
+    for (k = 0; k < VSIDE * VSIDE; k++)
+        vm->depth[k] = EMPTY;
+    vm->most = EMPTY;
+    vm->i0 = vm->j0 = VSIDE;
+    vm->i1 = vm->j1 = -1;
+    cs->target = vm;
+    cs->pass = 1;
+    for (k = 0; k < n; k++)
+        walk_piece(cs, pc + k);
+    n_vehicle_polygons += cs->n_polygons;
+    n_vehicle_back += cs->n_back;
+    n_vehicle_bad += cs->n_bad;
+    if (vm->i1 < vm->i0 || cs->hi_a < cs->lo_a)
+        return;
+    soften(vm);
+    /* the contact shadow: the footprint of its body and wheels, fading as it rises */
+    vs->ax = cs->ax;
+    vs->az = cs->az;
+    vs->bx = cs->bx;
+    vs->bz = cs->bz;
+    vs->cx = cs->ox + (cs->lo_a + cs->hi_a) * 0.5 * cs->ax + (cs->lo_b + cs->hi_b) * 0.5 * cs->bx;
+    vs->cz = cs->oz + (cs->lo_a + cs->hi_a) * 0.5 * cs->az + (cs->lo_b + cs->hi_b) * 0.5 * cs->bz;
+    vs->ha = (cs->hi_a - cs->lo_a) * 0.5;
+    vs->hb = (cs->hi_b - cs->lo_b) * 0.5;
+    if (vs->ha < 16) vs->ha = 16;
+    if (vs->hb < 16) vs->hb = 16;
+    gy = ground_y(vs->cx, vs->cz);
+    gap = gy - cs->low_y;  /* y down: its lowest point's height over the ground */
+    fade = gap <= 0 ? 1 : gap >= CONTACT_HEIGHT ? 0 : (1 - gap / CONTACT_HEIGHT) * (1 - gap / CONTACT_HEIGHT);
+    vs->contact = CONTACT * fade;
+    /* the squares: along the ground away from the sun, as far as its top's shadow falls on level
+     * ground, and half as far again for slopes falling away */
+    radius = sqrt(vs->ha * vs->ha + vs->hb * vs->hb) + (SOFT + 2) * texel + 64;
+    hlen = sqrt(dx * dx + dz * dz);
+    reach = hlen < 1e-6 ? 0 : (gy - cs->top_y) * hlen / sine_e * 1.5 + 128;
+    if (reach < 0) reach = 0;
+    if (reach > MAX_REACH) reach = MAX_REACH;
+    step_x = hlen < 1e-6 ? 0 : -dx / hlen;
+    step_z = hlen < 1e-6 ? 0 : -dz / hlen;
+    for (t = 0;; t += 256) {
+        double px, pz;
+        if (t > reach)
+            t = reach;
+        px = vs->cx + step_x * t;
+        pz = vs->cz + step_z * t;
+        mark_box(px - radius, pz - radius, px + radius, pz + radius, 1 << slot);
+        if (t >= reach)
+            break;
+    }
+    vs->on = 1;
+}
+
+/* The transform nodes of a vehicle and its parts (each record's +0x1C, an offset into node_array's
+ * data, 0x6C bytes a node), so a corner being lit can be known as one of its own */
+static void own(const uint8_t *v, int slot)
+{
+    int i;
+    for (i = -1; i < 15; i++) {
+        uint32_t off = *(const uint32_t *)((i < 0 ? v : v + 0x38 + i * 0x20) + 0x1C), idx;
+        if (!off || off % NODE_SIZE)
+            continue;
+        idx = off / NODE_SIZE;
+        if (idx >= MAX_OWNERS || n_owned >= MAX_VEHICLES * 16)
+            continue;
+        owner[idx] = (uint8_t)(slot + 1);
+        owned[n_owned++] = (uint16_t)idx;
+    }
+}
+
+/* The vehicle whose node a matrix is (the sun's handler's: a node's +0x20), or -1 */
+static int owner_of(const int32_t *matrix)
+{
+    const uint8_t *nodes = NODES;
+    uint32_t off = (uint32_t)((const uint8_t *)matrix - 0x20 - nodes), idx;
+    if (!nodes || off % NODE_SIZE)
+        return -1;
+    idx = off / NODE_SIZE;
+    return idx < MAX_OWNERS ? (int)owner[idx] - 1 : -1;
+}
+
+/* Each view: every vehicle in the game's draw radius (render_in_object_radius's, so none casts
+ * that isn't drawn) cast afresh. In split screen each view casts its own (the views draw at
+ * different times, the vehicles' blends between ticks with them: interp.c) */
+static void vehicles_view(void)
+{
+    int slot, k;
+    int64_t t0 = brr_qpc();
+    double radius = DRAW_RADIUS > 0 ? DRAW_RADIUS : 12000.0;
+    if (mask_full)
+        memset(vmask, 0, sizeof vmask);
+    else
+        for (k = 0; k < n_marked; k++)
+            vmask[marked[k]] = 0;
+    n_marked = mask_full = 0;
+    for (k = 0; k < n_owned; k++)
+        owner[owned[k]] = 0;
+    n_owned = n_vshadows = 0;
+    all_bits = 0;
+    for (k = 0; k < 18; k++)
+        vcast.ops[k] = MODEL_OPS[k];
+    for (slot = 0; slot < MAX_VEHICLES; slot++) {
+        const uint8_t *v = VEHICLES + (size_t)slot * VEHICLE_SIZE;
+        double ex = *(const int32_t *)(v + 0) - cam[0], ez = *(const int32_t *)(v + 8) - cam[2];
+        vshadows[slot].on = 0;
+        if (*(const int16_t *)(v + 0x26) < 0 || ex * ex + ez * ez > radius * radius)
+            continue;
+        cast_vehicle(slot, sqrt(ex * ex + ez * ez));
+        if (vshadows[slot].on) {
+            n_vshadows++;
+            all_bits |= 1u << slot;
+            own(v, slot);
+        }
+    }
+    n_vehicles_cast += (uint32_t)n_vshadows;
+    n_vehicle_views++;
+    vehicle_time += brr_qpc() - t0;
+}
+
 /* light.c, at the start of each race view (after the ground's map is ready): the maps for this
  * course, made on a thread of their own the first time (the race doesn't wait: about a second on
- * Italy, so the scenery's shadows come in during the countdown), and no camera yet */
+ * Italy, so the scenery's shadows come in during the countdown), and no camera yet. Whether the
+ * vehicles cast ours is known now, before render_view adds them and their hexagons to the list */
 void brr_shadow_view_begin(void)
 {
     uint32_t key;
     brr_shadow_on = 0;
     view_ready = 0;
+    vehicles_on = 0;
+    brr_vehicle_shadows_now = 0;
     if (!brr_shadow_active)
         return;
     key = course_key();
     if (key != built_key) {
-        DWORD id;
         if (worker) {  /* a build still going (a race left within a second): let it finish first */
             WaitForSingleObject(worker, INFINITE);
             CloseHandle(worker);
@@ -788,22 +1370,32 @@ void brr_shadow_view_begin(void)
         }
         InterlockedExchange(&ready, 0);
         built_key = key;
-        worker = CreateThread(NULL, 0, build_thread, NULL, 0, &id);  /* 9x needs somewhere for the ID */
-        if (!worker)
-            build_thread(NULL);
+        sun_axes();
+        if (cfg.scenery_shadows) {
+            DWORD id;
+            worker = CreateThread(NULL, 0, build_thread, NULL, 0, &id);  /* 9x needs somewhere for the ID */
+            if (!worker)
+                build_thread(NULL);
+        } else
+            free_maps();
     } else if (worker && ready) {
         CloseHandle(worker);
         worker = NULL;
     }
+    vehicles_on = cfg.vehicle_shadows && sine_e >= 0.05;
+    brr_vehicle_shadows_now = vehicles_on;
     LIGHTS_NEED_CENTRE = 1;  /* flat-lit faces' centres for the sun's handler (light.c) */
 }
 
 /* fog.c, the ground's pass, each view: the camera (as snap.c and fog.c's world_triangle take it)
- * and the projection */
+ * and the projection; the vehicles' shadows */
 void brr_shadow_view(double sx, double sy, double cx, double cy)
 {
     int r, c;
-    if (!brr_shadow_active || !ready || !tiles || !brr_light_on)
+    if (!brr_shadow_active || !brr_light_on)
+        return;
+    course_ok = ready && tiles;
+    if (!course_ok && !vehicles_on)
         return;
     for (r = 0; r < 3; r++) {
         double length = sqrt((double)CAMERA_MATRIX[3 * r] * CAMERA_MATRIX[3 * r]
@@ -823,79 +1415,185 @@ void brr_shadow_view(double sx, double sy, double cx, double cy)
     centre_y = cy;
     inv_scale_y = 1.0 / sy;
     base_x = axis[2][0] - cx / sx * axis[0][0];
+    base_y = axis[2][1] - cx / sx * axis[0][1];
     base_z = axis[2][2] - cx / sx * axis[0][2];
     step_x_ = axis[0][0] / sx;
+    step_y_ = axis[0][1] / sx;
     step_z_ = axis[0][2] / sx;
+    {
+        double flat = brr_ground_fill + (1 - brr_ground_fill) * (sine_e > 0.05 ? sine_e : 0.05);
+        double least = brr_light_least(), hidden = brr_ground_fill / flat;
+        floor_light = round_int((hidden > least ? hidden : least) * 128.0);
+    }
+    if (vehicles_on)
+        vehicles_view();
     view_ready = 1;
     brr_shadow_on = 1;
 }
 
-/* fog.c: whether map square z x 256 + x has the scenery's shadows */
+/* fog.c: whether map square z x 256 + x has the scenery's or a vehicle's shadows */
 int brr_shadow_square(int square)
 {
-    return ground_map[square & 0xFFFF] != NULL;
+    square &= 0xFFFF;
+    return (course_ok && ground_map[square] != NULL) || vmask[square];
 }
+
+/* The contact shadows' edge: a rounded square (|a|^4 + |b|^4 against the vehicle's half sizes),
+ * full inside CONTACT_IN, nothing outside CONTACT_OUT, smooth between */
+#define CONTACT_IN     0.13      /* 0.6 of the way out, ^4 */
+#define CONTACT_OUT    1.46      /* 1.1 of the way out, ^4 */
 
 /* fog.c, fill_poly: a ground polygon's row from x0 to x1 - 1, its light at out (x 128), its
  * depth plane w = wa x + wb row + wc (2^24 / z): each pixel's light towards the floor by the
- * share of the sun the ground's map gives at its place */
+ * share of the sun the ground's map and the vehicles' maps give at its place, and the floor itself
+ * darkened under a vehicle by its contact shadow */
 void brr_shadow_span(uint8_t *out, int x0, int x1, int row, double wa, double wb, double wc)
 {
     double w_row = wb * row + wc, fy = (row - centre_y) * inv_scale_y;
     double bx = base_x + fy * axis[1][0], sx = step_x_, bz = base_z + fy * axis[1][2], sz = step_z_;
-    int k = x0, lowest = floor_light;
-    int32_t gx, gz;
+    double by = base_y + fy * axis[1][1], sy = step_y_;
+    int k = x0, lowest = floor_light, scenery = course_ok, na;
+    int32_t gx, gy, gz;
+    struct run {                 /* a vehicle's shadow along a run of pixels: start and step a pixel */
+        const struct vmap *map;
+        int cast, contact;
+        double u, du, v, dv, d, dd, a, da, b, db, strength;
+    } runs[MAX_VEHICLES];
     /* the place at pixel x, in 16-unit steps, 16.16; exact every SPAN_STEP pixels, straight between */
-#define PLACE(x, ox, oz) do { double w_ = wa * (x) + w_row, z_ = W_SCALE / (w_ > 1 ? w_ : 1); \
-        ox = round_int((cam[0] + z_ * (bx + (x) * sx)) * 4096.0); oz = round_int((cam[2] + z_ * (bz + (x) * sz)) * 4096.0); } while (0)
+#define PLACE(x, ox, oy, oz) do { double w_ = wa * (x) + w_row, z_ = W_SCALE / (w_ > 1 ? w_ : 1); \
+        ox = round_int((cam[0] + z_ * (bx + (x) * sx)) * 4096.0); oy = round_int((cam[1] + z_ * (by + (x) * sy)) * 4096.0); \
+        oz = round_int((cam[2] + z_ * (bz + (x) * sz)) * 4096.0); } while (0)
     n_spans++;
     n_span_pixels += (uint32_t)(x1 - x0);
-    PLACE(k, gx, gz);
+    PLACE(k, gx, gy, gz);
     while (k < x1) {
         int n = x1 - k < SPAN_STEP ? x1 - k : SPAN_STEP, i;
-        int32_t ex, ez, step_x, step_z;
-        PLACE(k + n, ex, ez);
-        if (((gx ^ ex) | (gz ^ ez)) >> 21 == 0 && !ground_map[((gz >> 21) & 255) * 256 + ((gx >> 21) & 255)]) {
-            k += n;  /* both ends in one square without shadows: so is everything between */
+        int32_t ex, ey, ez, step_x, step_y, step_z;
+        PLACE(k + n, ex, ey, ez);
+        step_x = (ex - gx) / n;
+        step_y = (ey - gy) / n;
+        step_z = (ez - gz) / n;
+        /* the vehicles whose shadows can be in this run: their map's texels, depth and contact
+         * shadow at both ends (straight between, as the place), the run kept only where it can
+         * meet the map's texels, isn't nearer the sun than all of it, or meets the footprint */
+        na = 0;
+        if (n_vshadows) {
+            unsigned bits = vmask[((gz >> 21) & 255) * 256 + ((gx >> 21) & 255)] | vmask[((ez >> 21) & 255) * 256 + ((ex >> 21) & 255)];
+            if ((unsigned)((gx >> 21) - (ex >> 21) + 1) > 2u || (unsigned)((gz >> 21) - (ez >> 21) + 1) > 2u)
+                bits = all_bits;  /* far away, a run over squares between its ends */
+            if (bits) {
+                double ax_ = gx * (1.0 / 4096.0), ay_ = gy * (1.0 / 4096.0), az_ = gz * (1.0 / 4096.0);
+                double bx_ = ex * (1.0 / 4096.0), by_ = ey * (1.0 / 4096.0), bz_ = ez * (1.0 / 4096.0), per = 1.0 / n;
+                int b;
+                for (b = 0; bits; b++, bits >>= 1) {
+                    const struct vehicle_shadow *vs = vshadows + b;
+                    const struct vmap *vm = &vs->map;
+                    struct run *r = runs + na;
+                    double u0, u1, v0, v1, d0, d1;
+                    if (!(bits & 1))
+                        continue;
+                    u0 = (ax_ * ux + az_ * uz - vm->u0) * vm->inv - 0.5;
+                    u1 = (bx_ * ux + bz_ * uz - vm->u0) * vm->inv - 0.5;
+                    v0 = (ax_ * vx + ay_ * vy + az_ * vz - vm->v0) * vm->inv - 0.5;
+                    v1 = (bx_ * vx + by_ * vy + bz_ * vz - vm->v0) * vm->inv - 0.5;
+                    d0 = ax_ * dx + ay_ * dy + az_ * dz + BIAS;
+                    d1 = bx_ * dx + by_ * dy + bz_ * dz + BIAS;
+                    r->cast = !((u0 < vm->i0 && u1 < vm->i0) || (u0 >= vm->i1 && u1 >= vm->i1)
+                                || (v0 < vm->j0 && v1 < vm->j0) || (v0 >= vm->j1 && v1 >= vm->j1)
+                                || (d0 >= vm->most && d1 >= vm->most));
+                    r->contact = 0;
+                    if (vs->contact > 0) {
+                        double a0 = ((ax_ - vs->cx) * vs->ax + (az_ - vs->cz) * vs->az) / vs->ha;
+                        double a1 = ((bx_ - vs->cx) * vs->ax + (bz_ - vs->cz) * vs->az) / vs->ha;
+                        double b0 = ((ax_ - vs->cx) * vs->bx + (az_ - vs->cz) * vs->bz) / vs->hb;
+                        double b1 = ((bx_ - vs->cx) * vs->bx + (bz_ - vs->cz) * vs->bz) / vs->hb;
+                        r->contact = !((a0 > 1.1 && a1 > 1.1) || (a0 < -1.1 && a1 < -1.1) || (b0 > 1.1 && b1 > 1.1) || (b0 < -1.1 && b1 < -1.1));
+                        r->a = a0;
+                        r->da = (a1 - a0) * per;
+                        r->b = b0;
+                        r->db = (b1 - b0) * per;
+                        r->strength = vs->contact;
+                    }
+                    if (!r->cast && !r->contact)
+                        continue;
+                    r->map = vm;
+                    r->u = u0;
+                    r->du = (u1 - u0) * per;
+                    r->v = v0;
+                    r->dv = (v1 - v0) * per;
+                    r->d = d0;
+                    r->dd = (d1 - d0) * per;
+                    na++;
+                }
+            }
+        }
+        if (!na && !(scenery && (ground_map[((gz >> 21) & 255) * 256 + ((gx >> 21) & 255)]
+                                 || ground_map[((ez >> 21) & 255) * 256 + ((ex >> 21) & 255)]))
+            && ((gx ^ ex) | (gz ^ ez)) >> 21 == 0) {
+            k += n;  /* in one square without the scenery's shadows, and no vehicle's near */
             out += n;
             gx = ex;
+            gy = ey;
             gz = ez;
             continue;
         }
-        step_x = (ex - gx) / n;
-        step_z = (ez - gz) / n;
         for (i = 0; i < n; i++, k++, out++, gx += step_x, gz += step_z) {
-            int32_t ti = gx >> 16, tj = gz >> 16, fx, fz, s, top, bottom;
-            const uint8_t *t;
-            if (*out <= lowest)
-                continue;
-            t = ground_map[((tj >> 5) & 255) * 256 + ((ti >> 5) & 255)];
-            if (!t)
-                continue;
-            t += (tj & 31) * GROUND_SIDE + (ti & 31);
-            if (*(const uint16_t *)t == 0xFFFF && *(const uint16_t *)(t + GROUND_SIDE) == 0xFFFF)
-                continue;  /* all four round it in the sun */
-            fx = (gx & 0xFFFF) >> 8;
-            fz = (gz & 0xFFFF) >> 8;
-            top = t[0] * 256 + (t[1] - t[0]) * fx;
-            bottom = t[GROUND_SIDE] * 256 + (t[GROUND_SIDE + 1] - t[GROUND_SIDE]) * fx;
-            s = (top * 256 + (bottom - top) * fz) >> 16;  /* 0-255 */
-            s += s >> 7;                                  /* 0-256 */
-            *out = (uint8_t)(lowest + (((*out - lowest) * s) >> 8));
+            int32_t ti = gx >> 16, tj = gz >> 16, s = 256, c = 256, o = *out;
+            const uint8_t *t = scenery ? ground_map[((tj >> 5) & 255) * 256 + ((ti >> 5) & 255)] : NULL;
+            int q;
+            if (t && o > lowest) {
+                t += (tj & 31) * GROUND_SIDE + (ti & 31);
+                if (*(const uint16_t *)t != 0xFFFF || *(const uint16_t *)(t + GROUND_SIDE) != 0xFFFF) {
+                    int32_t fx = (gx & 0xFFFF) >> 8, fz = (gz & 0xFFFF) >> 8;
+                    int32_t top = t[0] * 256 + (t[1] - t[0]) * fx;
+                    int32_t bottom = t[GROUND_SIDE] * 256 + (t[GROUND_SIDE + 1] - t[GROUND_SIDE]) * fx;
+                    s = (top * 256 + (bottom - top) * fz) >> 16;  /* 0-255 */
+                    s += s >> 7;                                  /* 0-256 */
+                }
+            }
+            for (q = 0; q < na; q++) {
+                const struct run *r = runs + q;
+                if (r->cast && o > lowest && s > 0) {
+                    int32_t v = round_int(256.0 * vehicle_sample(r->map, r->u + i * r->du, r->v + i * r->dv, r->d + i * r->dd));
+                    if (v < s)
+                        s = v;
+                }
+                if (r->contact) {
+                    double ea = r->a + i * r->da, eb = r->b + i * r->db, e4;
+                    ea *= ea;
+                    eb *= eb;
+                    e4 = ea * ea + eb * eb;
+                    if (e4 < CONTACT_OUT) {
+                        double f = e4 <= CONTACT_IN ? 1 : (CONTACT_OUT - e4) / (CONTACT_OUT - CONTACT_IN);
+                        int32_t cc = round_int(256.0 * (1 - r->strength * f * f * (3 - 2 * f)));
+                        if (cc < c)
+                            c = cc;
+                    }
+                }
+            }
+            if (s < 256 || c < 256) {
+                if (o <= lowest)
+                    o = (o * c) >> 8;
+                else
+                    o = ((lowest * c) >> 8) + (((o - lowest) * s) >> 8);
+                *out = (uint8_t)o;
+            }
         }
         gx = ex;
+        gy = ey;
         gz = ez;
     }
 #undef PLACE
 }
 
-/* light.c, the sun's handler: the share of the sun (0-1) the scenery and the hills leave at the
- * corner or face being lit; matrix the object's (its world position at [-3], [-1]), n its normal
- * (world, into the surface, any length) */
+/* light.c, the sun's handler: the share of the sun (0-1) the scenery, the vehicles and the hills
+ * leave at the corner or face being lit; matrix the object's (its world position at [-3], [-1]), n
+ * its normal (world, into the surface, any length). A vehicle drawn in its cockpit set (the in-car
+ * view) isn't shaded by its own map: its outside model, which casts, isn't the one drawn */
 double brr_shadow_share(const int32_t *matrix, double nx, double ny, double nz)
 {
     double v[3], w[3], s, h;
-    int r;
+    int r, flat;
     if (!view_ready)
         return brr_sun_at(matrix[-3], matrix[-1]) / 256.0;
     v[0] = POLY_CENTRE[0];
@@ -910,12 +1608,28 @@ double brr_shadow_share(const int32_t *matrix, double nx, double ny, double nz)
             check_most = e;
         check_far += e > 4096;
     }
+    /* markings and the like (lying flat within ON_GROUND units of the ground, facing up: the normal
+     * into the surface points down) are lit a face or a few corners at a time, too coarse for a
+     * vehicle's small shadow: one corner under a car darkened a grid box's whole bar. They keep
+     * the scenery's shadows, and the vehicles' fall on the ground round them */
+    flat = ny > 0.9 * sqrt(nx * nx + ny * ny + nz * nz) && ground_y(w[0], w[2]) - w[1] < ON_GROUND;
     /* off the surface: the normal points into it, 512 long through the Q15 matrix >> 16, so 256 */
     w[0] -= nx * (NORMAL_OFFSET / 256.0);
     w[1] -= ny * (NORMAL_OFFSET / 256.0);
     w[2] -= nz * (NORMAL_OFFSET / 256.0);
     n_tested++;
-    s = share_at(w[0], w[1], w[2]);
+    s = course_ok ? share_at(w[0], w[1], w[2]) : 1;
+    if (n_vshadows && s > 0 && !flat) {
+        int skip = owner_of(matrix), b;
+        if (skip >= 0 && *(const int16_t *)(VEHICLES + (size_t)skip * VEHICLE_SIZE + 0x22) != 1)
+            skip = -1;
+        for (b = 0; b < MAX_VEHICLES; b++)
+            if (vshadows[b].on && b != skip) {
+                double t = vehicle_share(&vshadows[b].map, w[0], w[1], w[2]);
+                if (t < s)
+                    s = t;
+            }
+    }
     n_shaded += s < 1;
     h = under_hills(w[0], w[1], w[2]);
     if (h >= 0) {
@@ -933,11 +1647,19 @@ void brr_shadow_report(void)
         return;
     report_at = now + 10000;
     if (n_tested)
-        brr_log("shadow: %lu corners and faces tested against the scenery's shadows, %lu of them in one; "
+        brr_log("shadow: %lu corners and faces tested against the scenery's and the vehicles' shadows, %lu of them in one; "
                 "%lu under the hills (tunnels)", (unsigned long)n_tested, (unsigned long)n_shaded, (unsigned long)n_buried);
     if (n_spans)
         brr_log("shadow: the ground's rows tested: %lu, %lu pixels", (unsigned long)n_spans, (unsigned long)n_span_pixels);
+    if (n_vehicle_views)
+        brr_log("shadow: the vehicles' shadows: %lu views, %.1f vehicles cast a view, %lu polygons a view, %lu of them "
+                "turned from the sun (%lu models not read), %.2f ms a view", (unsigned long)n_vehicle_views,
+                (double)n_vehicles_cast / n_vehicle_views, (unsigned long)(n_vehicle_polygons / n_vehicle_views),
+                (unsigned long)(n_vehicle_back / n_vehicle_views),
+                (unsigned long)n_vehicle_bad, (double)vehicle_time * 1000.0 / brr_qpc_freq() / n_vehicle_views);
     n_spans = n_span_pixels = 0;
+    n_vehicle_views = n_vehicles_cast = n_vehicle_polygons = n_vehicle_bad = n_vehicle_back = 0;
+    vehicle_time = 0;
     if (n_tested && cfg.debug_light_check == 6)
         brr_log("shadow: [debug] light_check=6: corners from their object's place: %.0f units on average, at most %.0f; "
                 "%lu over 4096", check_sum / n_tested, check_most, (unsigned long)check_far);

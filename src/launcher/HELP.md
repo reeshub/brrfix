@@ -425,8 +425,11 @@ up), so the shadows are long. Hills cast them on the ground behind them. With
 Sun lighting, every building, tree, bridge, tunnel and sign casts one too, from
 the same sun, and the shadows fall on everything: the ground, the scenery and
 the vehicles. A truck driving under a bridge or past a tall building goes into
-its shade, and a tunnel is dark inside. The vehicles' own shadows are still the
-1996 ones for now.
+its shade, and a tunnel is dark inside. The vehicles cast soft, see-through
+shadows of their own shape, in the same direction, onto the ground, the
+scenery and each other, instead of 1996's black patches; a soft darkening
+right under each one keeps it on the ground and fades as it jumps. Your own
+truck casts one in the in-car view too.
 
 **Better draw order** (on by default)
 
