@@ -67,6 +67,7 @@ static int course_ok;               /* the table is built and the game's ramps a
 static double fill;                 /* a */
 static double k_fill, k_sun;        /* level = (k_fill + k_sun x dot x v) x I */
 static double k_least;              /* ... but at least k_least x I: the default sun's shade */
+uint32_t brr_light_markings;        /* faces of markings lit as the ground (shadow.c's log) */
 static int runs_lit;                /* how many of RUNS this palette lights (for the log) */
 static int shadows;                 /* v from the hill shadows */
 
@@ -382,6 +383,30 @@ static void check_light(int32_t lx, int32_t ly, int32_t lz, const int32_t *matri
 /* brr_hook_light_sun (thunks.asm): the sun's level for one normal, added to light_sum. light: the
  * light's transform (object_transform: its matrix from +0x20, the forward axis +0x28, +0x34,
  * +0x40); matrix: the object's (its position the three numbers before it); normal: 3 x 16 bits */
+/* Whether the object at matrix (its world position just before it) is one of this view's flat
+ * markings (fog.c): those are drawn in full sun and take the ground's light in the compose. The
+ * handler is called face after face for an object, so the last answer is kept */
+static int marking_here(const int32_t *matrix)
+{
+    static const int32_t *last;
+    static int32_t last_x, last_z;
+    static int last_answer;
+    int32_t x = matrix[-3], z = matrix[-1];
+    int i;
+    if (matrix == last && x == last_x && z == last_z)
+        return last_answer;
+    last = matrix;
+    last_x = x;
+    last_z = z;
+    last_answer = 0;
+    for (i = 0; i < brr_marking_n; i++)
+        if (brr_marking_xz[2 * i] == x && brr_marking_xz[2 * i + 1] == z) {
+            last_answer = 1;
+            break;
+        }
+    return last_answer;
+}
+
 int32_t __cdecl brr_light_sun(const int32_t *light, const int32_t *matrix, const int16_t *normal)
 {
     int32_t lx = light[10] >> 6, ly = light[13] >> 6, lz = light[16] >> 6;
@@ -391,6 +416,10 @@ int32_t __cdecl brr_light_sun(const int32_t *light, const int32_t *matrix, const
     int32_t m2 = (matrix[6] * n0 + matrix[7] * n1 + matrix[8] * n2) >> 16;
     int32_t dot = m0 * lx + m1 * ly + m2 * lz, level;
     double v = 1, b;
+    if (brr_markings_lit && marking_here(matrix)) {  /* B = 1, flat sunlit ground's: the compose lights it */
+        brr_light_markings++;
+        return round_int(128.0 / 255.0 * LIGHT_INTENSITY);
+    }
     if (brr_shadow_on && dot > 0)  /* the scenery's and the hills' shadows at this corner or face (shadow.c) */
         v = brr_shadow_share(matrix, m0, m1, m2);
     else if (shadows)

@@ -212,6 +212,8 @@ struct caster {
     double bound_u0, bound_u1, bound_v0, bound_v1;
     double ax, az, bx, bz, ox, oz;  /* a vehicle: its level axes and position, for its extent */
     double lo_a, hi_a, lo_b, hi_b, low_y, top_y;  /* ... and the extent: along them, lowest, highest */
+    int collect;                 /* the course: this object's faces are kept as receivers too */
+    int box_i0, box_i1, box_j0, box_j1;  /* the course: the texels the object put (knocked down, below) */
     uint32_t n_objects, n_polygons, n_sprites, n_flat, n_bad, n_skipped, n_back;
 };
 static double course_vert[MAX_VERTICES][3], course_drape[MAX_VERTICES], vehicle_vert[MAX_VERTICES][3];
@@ -219,9 +221,130 @@ static struct caster course = {course_vert, course_drape, NULL};
 static struct sp vehicle_proj[MAX_VERTICES];
 static struct caster vcast = {vehicle_vert, NULL, vehicle_proj};
 
+/* Receivers (2026-12-18, the director: "The lack of shadows on ramps is very jarring. Could this
+ * be implemented?"): the faces of the ramps, decks and platforms (classes 17, 18, 23 and 25), which
+ * the trucks drive on, kept in the world as the build walks them. Lit a corner at a time, a big
+ * face can't show a truck's shadow; so the ground's pass (fog.c) fills these faces itself each
+ * view and works out their shadows pixel by pixel, as the ground's, and their corners take only
+ * the hills' shadows here. The objects are found again by their place (a small table) */
+#define RX_CLASS(c)  ((c) == 17 || (c) == 18 || (c) == 23 || (c) == 25)
+#define RX_MOST      16384     /* faces kept at most */
+#define RX_HASH      4096      /* the objects' table: a power of two, well over their number */
+static struct brr_rx *rx_faces;
+static int rx_count, rx_cap, rx_objects;
+static int32_t rx_at[RX_HASH][2];
+static uint8_t rx_used[RX_HASH];
+
+static unsigned rx_slot(int32_t x, int32_t z)
+{
+    return (((uint32_t)x * 2654435761u) ^ ((uint32_t)z * 40503u)) >> 12 & (RX_HASH - 1);
+}
+
+static void rx_add_object(int32_t x, int32_t z)
+{
+    unsigned h = rx_slot(x, z), k;
+    if (rx_objects >= RX_HASH / 2)
+        return;
+    for (k = 0; k < RX_HASH; k++, h = (h + 1) & (RX_HASH - 1)) {
+        if (!rx_used[h]) {
+            rx_used[h] = 1;
+            rx_at[h][0] = x;
+            rx_at[h][1] = z;
+            rx_objects++;
+            return;
+        }
+        if (rx_at[h][0] == x && rx_at[h][1] == z)
+            return;
+    }
+}
+
+static int rx_object(int32_t x, int32_t z)
+{
+    unsigned h = rx_slot(x, z), k;
+    if (!rx_objects)
+        return 0;
+    for (k = 0; k < RX_HASH && rx_used[h]; k++, h = (h + 1) & (RX_HASH - 1))
+        if (rx_at[h][0] == x && rx_at[h][1] == z)
+            return 1;
+    return 0;
+}
+
+/* A receiver's face: its corners in the world and its normal (Newell's, either way out) */
+static void rx_add_face(const struct caster *cs, const int32_t *corners, int n)
+{
+    struct brr_rx *f;
+    int i;
+    if (n < 3 || n > BRR_RX_CORNERS || rx_count >= RX_MOST)
+        return;
+    if (rx_count >= rx_cap) {
+        int cap = rx_cap ? rx_cap * 2 : 1024;
+        struct brr_rx *grown = (struct brr_rx *)HeapAlloc(GetProcessHeap(), 0, sizeof *rx_faces * (size_t)cap);
+        if (!grown)
+            return;
+        if (rx_faces) {
+            memcpy(grown, rx_faces, sizeof *rx_faces * (size_t)rx_count);
+            HeapFree(GetProcessHeap(), 0, rx_faces);
+        }
+        rx_faces = grown;
+        rx_cap = cap;
+    }
+    f = rx_faces + rx_count;
+    f->n = n;
+    f->nx = f->ny = f->nz = 0;
+    for (i = 0; i < n; i++) {
+        const double *a = cs->vert[(uint32_t)corners[i] >> 6], *b = cs->vert[(uint32_t)corners[(i + 1) % n] >> 6];
+        f->c[i][0] = (float)a[0];
+        f->c[i][1] = (float)a[1];
+        f->c[i][2] = (float)a[2];
+        f->nx += (float)((a[1] - b[1]) * (a[2] + b[2]));
+        f->ny += (float)((a[2] - b[2]) * (a[0] + b[0]));
+        f->nz += (float)((a[0] - b[0]) * (a[1] + b[1]));
+    }
+    rx_count++;
+}
+
+/* Knocked down (2026-12-18, the director: "Shadows of destructible items ... remain after the item
+ * has been destroyed. If it's easier, just destroy the shadow when the item gets destroyed as
+ * they're cut down to ground level anyway."): the objects a truck knocks over (class 4, state bit
+ * 0x40) or sets playing their hit animation (classes 5 and 9: 0x40, then 0x60-0x7E; road signs,
+ * cones, the moon markers, RIG3's sheep) are cast standing at the build. Each view the ground's
+ * pass looks at their state bytes; when one goes down (or is stood up again, at a restart on the
+ * same course) the texels it put are cleared, every other object over them that is standing is
+ * cast again, and the ground's map is worked out again for the squares whose points fall there */
+#define DOWN_CLASS(c)  ((c) == 4 || (c) == 5 || (c) == 9)
+#define DOWN(state)    (((state) & 0x40) != 0)
+struct down_box { int32_t i0, i1, j0, j1; };
+static struct down_box *boxes;   /* per object: the texels it put (i0 > i1: none) */
+static int n_boxes;
+static int *downable;            /* the objects of DOWN_CLASS that put any */
+static uint8_t *was_down;        /* ... and whether each was down when last looked at */
+static int n_downable;
+static int recasting;            /* cast: casting again over a cleared box, not building */
+static float (*corner_uv)[2];    /* the ground's corners (257 x 257) in the sun's map, where there are any */
+static uint32_t n_downed, n_stood, n_recast, n_resquared, n_relit, n_reshaded;
+static int64_t downed_time;
+
 static void free_maps(void)
 {
     int i;
+    if (boxes)
+        HeapFree(GetProcessHeap(), 0, boxes);
+    if (downable)
+        HeapFree(GetProcessHeap(), 0, downable);
+    if (was_down)
+        HeapFree(GetProcessHeap(), 0, was_down);
+    if (corner_uv)
+        HeapFree(GetProcessHeap(), 0, corner_uv);
+    boxes = NULL;
+    downable = NULL;
+    was_down = NULL;
+    corner_uv = NULL;
+    n_boxes = n_downable = 0;
+    if (rx_faces)
+        HeapFree(GetProcessHeap(), 0, rx_faces);
+    rx_faces = NULL;
+    rx_count = rx_cap = rx_objects = 0;
+    memset(rx_used, 0, sizeof rx_used);
     if (tiles) {
         for (i = 0; i < tiles_u * tiles_v; i++)
             if (tiles[i])
@@ -259,6 +382,10 @@ static void put(struct caster *cs, int i, int j, float d)
     }
     if (i < 0 || j < 0 || i >= tiles_u * TILE || j >= tiles_v * TILE)
         return;
+    if (i < cs->box_i0) cs->box_i0 = i;
+    if (i > cs->box_i1) cs->box_i1 = i;
+    if (j < cs->box_j0) cs->box_j0 = j;
+    if (j > cs->box_j1) cs->box_j1 = j;
     k = (j >> TILE_SHIFT) * tiles_u + (i >> TILE_SHIFT);
     t = tiles[k];
     if (!t) {
@@ -442,6 +569,12 @@ static void polygon(struct caster *cs, const int32_t *corners, int n)
     int i, low = !cs->vehicle;
     if (n < 2 || n > 16)
         return;
+    if (cs->collect) {
+        for (i = 0; i < n; i++)
+            if ((uint32_t)corners[i] >> 6 >= MAX_VERTICES)
+                return;
+        rx_add_face(cs, corners, n);
+    }
     for (i = 0; i < n; i++) {
         uint32_t k = (uint32_t)corners[i] >> 6;
         if (k >= MAX_VERTICES)
@@ -645,6 +778,8 @@ static void cast(struct caster *cs, const uint8_t *obj)
     const uint8_t *model = *(const uint8_t *const *)(obj + 0x18);
     int c = *(const int16_t *)(obj + 0x22), state = obj[0x13];
     const int32_t *block, *tpl;
+    if (DOWN_CLASS(c) && DOWN(state))
+        state = obj[0x26];  /* standing: the state the race starts with (scenery_objects_reset) */
     const char *name;
     if (c == 10 || c == 11 || c == 14 || c == 15 || !model)
         return;
@@ -677,8 +812,12 @@ static void cast(struct caster *cs, const uint8_t *obj)
     }
     if (cs->pass == 1)
         cs->n_objects++;
+    cs->collect = cs == &course && cs->pass == 1 && !recasting && cfg.ramp_shadows && RX_CLASS(c);
+    if (cs->collect)
+        rx_add_object(*(const int32_t *)(obj + 0), *(const int32_t *)(obj + 8));
     if (!walk(cs, block + 3, block[0], state))
         cs->n_bad++;
+    cs->collect = 0;
 }
 
 static void sun_axes(void)
@@ -793,6 +932,39 @@ static int reaches(double i0, double i1, double j0, double j1, double d)
 
 static uint32_t n_shaded_squares;
 
+/* One square of the ground's map (GROUND_POINTS shares of the sun) into buffer; whether any is shaded */
+static int ground_square(int sx, int sz, uint8_t *buffer)
+{
+    struct sp c[4];
+    double lo_u = 1e30, hi_u = -1e30, lo_v = 1e30, hi_v = -1e30, low_d = 1e30;
+    double h00 = height_at(sx, sz), h10 = height_at(sx + 1, sz), h01 = height_at(sx, sz + 1), h11 = height_at(sx + 1, sz + 1);
+    int k, i, j, shaded = 0;
+    for (k = 0; k < 4; k++) {
+        int cx = sx + (k & 1), cz = sz + (k >> 1);
+        c[k] = to_sun(cx * 512.0, height_at(cx, cz) - LIFT_GROUND, cz * 512.0);
+        if (c[k].u < lo_u) lo_u = c[k].u;
+        if (c[k].u > hi_u) hi_u = c[k].u;
+        if (c[k].v < lo_v) lo_v = c[k].v;
+        if (c[k].v > hi_v) hi_v = c[k].v;
+        if (c[k].d < low_d) low_d = c[k].d;
+    }
+    if (!reaches(lo_u - 1, hi_u + 1, lo_v - 1, hi_v + 1, low_d))
+        return 0;
+    for (j = 0; j < GROUND_SIDE; j++)
+        for (i = 0; i < GROUND_SIDE; i++) {
+            double x = sx * 512.0 + i * 16.0, z = sz * 512.0 + j * 16.0, fx = i * 16.0, fz = j * 16.0, y;
+            int s;
+            if (fz < fx)  /* ground_y, in this square */
+                y = h10 + ((h00 - h10) * (512.0 - fx) + (h11 - h10) * fz) / 512.0;
+            else
+                y = h01 + ((h00 - h01) * (512.0 - fz) + (h11 - h01) * fx) / 512.0;
+            s = round_int(255.0 * share_at(x, y - LIFT_GROUND, z));
+            buffer[j * GROUND_SIDE + i] = (uint8_t)s;
+            shaded |= s < 255;
+        }
+    return shaded;
+}
+
 /* The ground's map for the squares in a band of rows (on any of the pool's threads) */
 static void __cdecl ground_band(void *ctx, int band, int bands)
 {
@@ -800,35 +972,8 @@ static void __cdecl ground_band(void *ctx, int band, int bands)
     uint8_t buffer[GROUND_POINTS];
     (void)ctx;
     for (sz = z0; sz < z1; sz++)
-        for (sx = 0; sx < 256; sx++) {
-            struct sp c[4];
-            double lo_u = 1e30, hi_u = -1e30, lo_v = 1e30, hi_v = -1e30, low_d = 1e30;
-            double h00 = height_at(sx, sz), h10 = height_at(sx + 1, sz), h01 = height_at(sx, sz + 1), h11 = height_at(sx + 1, sz + 1);
-            int k, i, j, shaded = 0;
-            for (k = 0; k < 4; k++) {
-                int cx = sx + (k & 1), cz = sz + (k >> 1);
-                c[k] = to_sun(cx * 512.0, height_at(cx, cz) - LIFT_GROUND, cz * 512.0);
-                if (c[k].u < lo_u) lo_u = c[k].u;
-                if (c[k].u > hi_u) hi_u = c[k].u;
-                if (c[k].v < lo_v) lo_v = c[k].v;
-                if (c[k].v > hi_v) hi_v = c[k].v;
-                if (c[k].d < low_d) low_d = c[k].d;
-            }
-            if (!reaches(lo_u - 1, hi_u + 1, lo_v - 1, hi_v + 1, low_d))
-                continue;
-            for (j = 0; j < GROUND_SIDE; j++)
-                for (i = 0; i < GROUND_SIDE; i++) {
-                    double x = sx * 512.0 + i * 16.0, z = sz * 512.0 + j * 16.0, fx = i * 16.0, fz = j * 16.0, y;
-                    int s;
-                    if (fz < fx)  /* ground_y, in this square */
-                        y = h10 + ((h00 - h10) * (512.0 - fx) + (h11 - h10) * fz) / 512.0;
-                    else
-                        y = h01 + ((h00 - h01) * (512.0 - fz) + (h11 - h01) * fx) / 512.0;
-                    s = round_int(255.0 * share_at(x, y - LIFT_GROUND, z));
-                    buffer[j * GROUND_SIDE + i] = (uint8_t)s;
-                    shaded |= s < 255;
-                }
-            if (shaded) {
+        for (sx = 0; sx < 256; sx++)
+            if (ground_square(sx, sz, buffer)) {
                 uint8_t *t = (uint8_t *)HeapAlloc(GetProcessHeap(), 0, GROUND_POINTS);
                 if (t) {
                     memcpy(t, buffer, GROUND_POINTS);
@@ -836,7 +981,6 @@ static void __cdecl ground_band(void *ctx, int band, int bands)
                     InterlockedIncrement((volatile LONG *)&n_shaded_squares);
                 }
             }
-        }
 }
 
 static void build(void)
@@ -880,8 +1024,39 @@ static void build(void)
     }
     cs->n_objects = cs->n_polygons = cs->n_sprites = cs->n_flat = cs->n_bad = cs->n_skipped = 0;
     cs->pass = 1;
-    for (i = 0; i < count; i++)
+    boxes = (struct down_box *)HeapAlloc(GetProcessHeap(), 0, sizeof *boxes * (size_t)count);
+    n_boxes = boxes ? count : 0;
+    for (i = 0; i < count; i++) {
+        cs->box_i0 = cs->box_j0 = 0x7FFFFFFF;
+        cs->box_i1 = cs->box_j1 = -0x7FFFFFFF;
         cast(cs, objects + (size_t)i * OBJECT_SIZE);
+        if (boxes) {
+            boxes[i].i0 = cs->box_i0;
+            boxes[i].i1 = cs->box_i1;
+            boxes[i].j0 = cs->box_j0;
+            boxes[i].j1 = cs->box_j1;
+        }
+    }
+    for (k = i = 0; i < n_boxes; i++)  /* the objects that can be knocked down */
+        if (DOWN_CLASS(*(const int16_t *)(objects + (size_t)i * OBJECT_SIZE + 0x22)) && boxes[i].i0 <= boxes[i].i1)
+            k++;
+    if (k) {
+        downable = (int *)HeapAlloc(GetProcessHeap(), 0, sizeof *downable * (size_t)k);
+        was_down = (uint8_t *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, (size_t)k);
+        if (downable && was_down)
+            for (i = 0; i < n_boxes; i++)
+                if (DOWN_CLASS(*(const int16_t *)(objects + (size_t)i * OBJECT_SIZE + 0x22)) && boxes[i].i0 <= boxes[i].i1)
+                    downable[n_downable++] = i;
+    }
+    if (n_downable) {
+        corner_uv = (float (*)[2])HeapAlloc(GetProcessHeap(), 0, sizeof *corner_uv * 257 * 257);
+        if (corner_uv)
+            for (k = 0; k <= 256 * 257 + 256; k++) {
+                struct sp p = to_sun((k % 257) * 512.0, height_at(k % 257, k / 257) - LIFT_GROUND, (k / 257) * 512.0);
+                corner_uv[k][0] = (float)p.u;
+                corner_uv[k][1] = (float)p.v;
+            }
+    }
     t1 = brr_qpc();
     n_shaded_squares = 0;
     ground_band(NULL, 0, 1);  /* on the build's own thread: the pool is the frame's */
@@ -905,6 +1080,8 @@ static void build(void)
             CloseHandle(f);
         }
     }
+    brr_log("shadow: %d faces of %d ramps, decks and platforms take their shadows pixel by pixel; "
+            "%d objects that can be knocked down cast theirs until they are", rx_count, rx_objects, n_downable);
     brr_log("shadow: the scenery's shadows for a sun %.1f degrees up: %lu objects, %lu polygons and %lu sprites cast "
             "(%lu on the ground left out, %lu clouds, %lu models not read); the sun's map %d x %d tiles of %d texels "
             "(%.0f units), %lu KB in use; the ground's map %lu squares; %ld ms and %ld ms",
@@ -940,6 +1117,113 @@ static DWORD WINAPI build_thread(LPVOID unused)
     build();
     InterlockedExchange(&ready, 1);
     return 0;
+}
+
+/* An object went down or stood up: the texels it put (and one round them) cleared, every standing
+ * object over them cast again, and the ground's squares whose points fall there worked out again
+ * (on the game's thread, before the ground's bands; nothing else reads the maps meanwhile) */
+static void redo_box(struct down_box b)
+{
+    const uint8_t *objects = OBJECTS;
+    struct caster *cs = &course;
+    uint8_t buffer[GROUND_POINTS];
+    int a, i, j, sx, sz;
+    b.i0 = b.i0 > 0 ? b.i0 - 1 : 0;
+    b.j0 = b.j0 > 0 ? b.j0 - 1 : 0;
+    b.i1 = b.i1 + 1 < tiles_u * TILE ? b.i1 + 1 : tiles_u * TILE - 1;
+    b.j1 = b.j1 + 1 < tiles_v * TILE ? b.j1 + 1 : tiles_v * TILE - 1;
+    if (b.i0 > b.i1 || b.j0 > b.j1)
+        return;
+    for (j = b.j0; j <= b.j1; j++)
+        for (i = b.i0; i <= b.i1; i++) {
+            struct sun_tile *t = tiles[(j >> TILE_SHIFT) * tiles_u + (i >> TILE_SHIFT)];
+            if (t)
+                t->depth[(j & (TILE - 1)) * TILE + (i & (TILE - 1))] = EMPTY;  /* its most stays: only a bound */
+        }
+    recasting = 1;
+    cs->pass = 1;
+    cs->target = NULL;
+    cs->vehicle = cs->measure = 0;
+    for (a = 0; a < n_boxes; a++) {
+        const uint8_t *o = objects + (size_t)a * OBJECT_SIZE;
+        const struct down_box *q = &boxes[a];
+        if (q->i0 > b.i1 || q->i1 < b.i0 || q->j0 > b.j1 || q->j1 < b.j0)
+            continue;
+        if (DOWN_CLASS(*(const int16_t *)(o + 0x22)) && DOWN(o[0x13]))
+            continue;
+        cast(cs, o);
+        n_recast++;
+    }
+    recasting = 0;
+    if (!corner_uv)
+        return;
+    for (sz = 0; sz < 256; sz++)
+        for (sx = 0; sx < 256; sx++) {
+            const float *c0 = corner_uv[sz * 257 + sx], *c1 = c0 + 2, *c2 = corner_uv[(sz + 1) * 257 + sx], *c3 = c2 + 2;
+            double lo_u = c0[0], hi_u = c0[0], lo_v = c0[1], hi_v = c0[1];
+            uint8_t *t;
+            const float *c[3];
+            int k, shaded;
+            c[0] = c1; c[1] = c2; c[2] = c3;
+            for (k = 0; k < 3; k++) {
+                if (c[k][0] < lo_u) lo_u = c[k][0];
+                if (c[k][0] > hi_u) hi_u = c[k][0];
+                if (c[k][1] < lo_v) lo_v = c[k][1];
+                if (c[k][1] > hi_v) hi_v = c[k][1];
+            }
+            if (hi_u + 2 < b.i0 || lo_u - 2 > b.i1 || hi_v + 2 < b.j0 || lo_v - 2 > b.j1)
+                continue;
+            n_resquared++;
+            t = ground_map[sz * 256 + sx];
+            shaded = ground_square(sx, sz, buffer);
+            for (k = 0; k < GROUND_POINTS; k++) {  /* the points lit again, or shaded again (the log) */
+                int was = t ? t[k] : 255, now = shaded ? buffer[k] : 255;
+                n_relit += now > was + 64;
+                n_reshaded += now + 64 < was;
+            }
+            if (shaded) {
+                if (!t)
+                    t = (uint8_t *)HeapAlloc(GetProcessHeap(), 0, GROUND_POINTS);
+                if (t) {
+                    memcpy(t, buffer, GROUND_POINTS);
+                    ground_map[sz * 256 + sx] = t;
+                }
+            } else if (t) {
+                HeapFree(GetProcessHeap(), 0, t);
+                ground_map[sz * 256 + sx] = NULL;
+            }
+        }
+}
+
+/* Each view: the objects that went down or stood up since the last */
+static void knocked_down(void)
+{
+    const uint8_t *objects = OBJECTS;
+    int k;
+    if (!n_downable || !objects || OBJECT_COUNT != n_boxes)
+        return;
+    for (k = 0; k < n_downable; k++) {
+        int d = DOWN(objects[(size_t)downable[k] * OBJECT_SIZE + 0x13]);
+        int64_t t0;
+        if (d == was_down[k])
+            continue;
+        if (cfg.debug_light_check == 10) {  /* [debug] each logged, the shadows kept: before and after */
+            const uint8_t *o = objects + (size_t)downable[k] * OBJECT_SIZE;
+            brr_log("shadow: [debug] light_check=10: object %d (class %d, %s) at %ld, %ld %s at tick %ld",
+                    downable[k], *(const int16_t *)(o + 0x22), brr_model_name(*(const uint8_t *const *)(o + 0x18)),
+                    (long)*(const int32_t *)(o + 0), (long)*(const int32_t *)(o + 8), d ? "down" : "up", (long)*GAME_TICK_COUNT);
+            was_down[k] = (uint8_t)d;
+            continue;
+        }
+        t0 = brr_qpc();
+        was_down[k] = (uint8_t)d;
+        if (d)
+            n_downed++;
+        else
+            n_stood++;
+        redo_box(boxes[downable[k]]);
+        downed_time += brr_qpc() - t0;
+    }
 }
 
 /* ---- the vehicles' shadows, each view ---- */
@@ -1395,6 +1679,8 @@ void brr_shadow_view(double sx, double sy, double cx, double cy)
     if (!brr_shadow_active || !brr_light_on)
         return;
     course_ok = ready && tiles;
+    if (course_ok)
+        knocked_down();
     if (!course_ok && !vehicles_on)
         return;
     for (r = 0; r < 3; r++) {
@@ -1429,6 +1715,13 @@ void brr_shadow_view(double sx, double sy, double cx, double cy)
         vehicles_view();
     view_ready = 1;
     brr_shadow_on = 1;
+}
+
+/* fog.c: this view's receivers (ramps, decks, platforms), or none */
+int brr_rx_faces(const struct brr_rx **faces)
+{
+    *faces = rx_faces;
+    return course_ok && rx_faces ? rx_count : 0;
 }
 
 /* fog.c: whether map square z x 256 + x has the scenery's or a vehicle's shadows */
@@ -1612,6 +1905,8 @@ double brr_shadow_share(const int32_t *matrix, double nx, double ny, double nz)
      * into the surface points down) are lit a face or a few corners at a time, too coarse for a
      * vehicle's small shadow: one corner under a car darkened a grid box's whole bar. They keep
      * the scenery's shadows, and the vehicles' fall on the ground round them */
+    if (course_ok && rx_object(matrix[-3], matrix[-1]))  /* a ramp, deck or platform: its shadows per pixel (fog.c) */
+        return brr_sun_at(round_int(w[0]), round_int(w[2])) / 256.0;
     flat = ny > 0.9 * sqrt(nx * nx + ny * ny + nz * nz) && ground_y(w[0], w[2]) - w[1] < ON_GROUND;
     /* off the surface: the normal points into it, 512 long through the Q15 matrix >> 16, so 256 */
     w[0] -= nx * (NORMAL_OFFSET / 256.0);
@@ -1651,12 +1946,23 @@ void brr_shadow_report(void)
                 "%lu under the hills (tunnels)", (unsigned long)n_tested, (unsigned long)n_shaded, (unsigned long)n_buried);
     if (n_spans)
         brr_log("shadow: the ground's rows tested: %lu, %lu pixels", (unsigned long)n_spans, (unsigned long)n_span_pixels);
+    if (brr_light_markings)
+        brr_log("shadow: %lu faces of flat markings drawn in full sun and lit as the ground", (unsigned long)brr_light_markings);
+    brr_light_markings = 0;
     if (n_vehicle_views)
         brr_log("shadow: the vehicles' shadows: %lu views, %.1f vehicles cast a view, %lu polygons a view, %lu of them "
                 "turned from the sun (%lu models not read), %.2f ms a view", (unsigned long)n_vehicle_views,
                 (double)n_vehicles_cast / n_vehicle_views, (unsigned long)(n_vehicle_polygons / n_vehicle_views),
                 (unsigned long)(n_vehicle_back / n_vehicle_views),
                 (unsigned long)n_vehicle_bad, (double)vehicle_time * 1000.0 / brr_qpc_freq() / n_vehicle_views);
+    if (n_downed || n_stood)
+        brr_log("shadow: %lu objects knocked down took their shadows with them, %lu stood up again; %lu objects cast "
+                "again, %lu ground squares worked out again (%lu points lit again, %lu shaded again), %.2f ms each",
+                (unsigned long)n_downed, (unsigned long)n_stood, (unsigned long)n_recast, (unsigned long)n_resquared,
+                (unsigned long)n_relit, (unsigned long)n_reshaded,
+                (double)downed_time * 1000.0 / brr_qpc_freq() / (n_downed + n_stood));
+    n_downed = n_stood = n_recast = n_resquared = n_relit = n_reshaded = 0;
+    downed_time = 0;
     n_spans = n_span_pixels = 0;
     n_vehicle_views = n_vehicles_cast = n_vehicle_polygons = n_vehicle_bad = n_vehicle_back = 0;
     vehicle_time = 0;

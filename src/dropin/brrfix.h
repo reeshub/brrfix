@@ -119,6 +119,7 @@ struct brr_config {
     int scenery_shadows;     /* [display] scenery_shadows (hidden; with ground_shadows and sun lighting): the scenery's shadows too (shadow.c) */
     int tunnel_light;        /* [display] tunnel_light (hidden, 0-100, default 50): with scenery shadows, the share of the sun inside tunnels, percent (shadow.c) */
     int vehicle_shadows;     /* [display] vehicle_shadows (hidden; with ground_shadows and sun lighting): the vehicles cast shadows from the sun, not 1996's hexagons (shadow.c) */
+    int ramp_shadows;       /* [display] ramps, decks and platforms take shadows pixel by pixel (fog.c) */
     int sun_lighting;        /* [display] sun_lighting: 0 off (objects lit as in 1996), 1 strong, 2 medium, 3 soft (light.c) */
     int pad_vibration, pad_nitro_rumble;        /* [controller] vibration (a buzz on damage), nitro_rumble */
     int pad_damage_strength, pad_nitro_strength; /* % of the motors: vibration_intensity, and half of it */
@@ -270,6 +271,16 @@ extern int brr_data_gaps_everywhere;   /* close_gaps' copy of every level's MAP.
 /* light.c: sun lighting, one light for the ground and every object (the Modern renderer) */
 extern int brr_light_active, brr_light_grey;
 extern volatile uint32_t brr_light_on;     /* thunks.asm: this view's sun is ours */
+extern int brr_markings_lit, brr_marking_n;   /* fog.c: this view's flat markings, lit as the ground */
+extern int32_t brr_marking_xz[];
+extern uint32_t brr_light_markings;          /* light.c: marking faces lit as the ground, for the log */
+#define BRR_RX_CORNERS 8
+struct brr_rx {                                /* shadow.c: a ramp's, deck's or platform's face */
+    int n;
+    float c[BRR_RX_CORNERS][3];                /* its corners in the world */
+    float nx, ny, nz;                          /* its normal, either way out */
+};
+int brr_rx_faces(const struct brr_rx **faces); /* shadow.c: this view's, or 0 */
 int brr_light_wanted(void);
 void brr_light_setup(void);
 double brr_light_least(void);
