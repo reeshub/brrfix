@@ -947,7 +947,8 @@ static void compose32_rows(const struct compose_job *j, int y0, int y1)
                                 : lit(c, f->light[from]);
                         t = f->fog_on && w < 65536 ? f->table[w] : 0;
                         if (t)
-                            c = blend256(c, view >= 0 ? brr_sky_lut(view, fog_s + fog_ds * a) : j->fog_colour,
+                            c = blend256(c, view >= 0 ? brr_sky_glow(view, left + a, y, brr_sky_lut(view, fog_s + fog_ds * a))
+                                                      : j->fog_colour,
                                          t + (t >> 7));
                     }
                     for (k = 0; k < b - a; k++)

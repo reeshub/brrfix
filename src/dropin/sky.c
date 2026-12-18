@@ -18,8 +18,18 @@
  * the frame is presented, every marker pixel gets the sky's colour for its own direction:
  * the elevation is worked out from the model above, at the final picture's resolution, and
  * the colour is blended between the bands' colours (the live palette's, at each band's
- * middle), so the sky is a smooth gradient however much it is enlarged. */
+ * middle), so the sky is a smooth gradient however much it is enlarged.
+ *
+ * The sun's glow (2026-12-18, the director: "erring on the side of a sun glow in the sky", then
+ * "Add the sun glow as discussed"; [display] sun_glow=1, with Sun lighting): the sky lightens
+ * towards a warm white round the course's sun, where the light comes from (the light record's
+ * angles, as the ground's and the objects' lighting and the shadows take them). Each view keeps
+ * the direction towards the sun in its own view space (the camera's matrix, as the shadows' rays
+ * use it), and each sky pixel's direction (x, y, 1) from the view's projection; the glow is
+ * looked up by the cosine of the angle between them: a core of about 5 degrees and a faint halo
+ * of about 20. The fog's far ground fades into the same glowing sky, so the horizon has no seam. */
 #include "brrfix.h"
+#include <math.h>
 #include <stddef.h>
 #include <string.h>
 
@@ -71,12 +81,59 @@ struct sky_view {
     uint32_t lut[LUT_SIZE];
     struct lut_key key;                /* what lut was made from */
     int lut_valid, lut_build;          /* lut_build: make it again this frame */
+    int glow;                          /* the sun's glow in this view */
+    float sun_x, sun_y, sun_z;         /* ... towards the sun, in view space (y down) */
+    float gx, gx0, gy, gy0;            /* a final pixel's direction: x = fx gx + gx0, y = fy gy + gy0, z = 1 */
 };
 static struct sky_view views[VIEWS];
 static int view_count, presented;      /* presented: the next sky_draw starts a new frame */
 static uint32_t frames_logged;
 uint32_t sky_luts_built, sky_luts_kept;  /* the views' colour tables made and kept, for the log */
 static int layout_sx, layout_sy, layout_lx, layout_ly;  /* the last brr_sky_begin's enlargement */
+
+#define CAMERA_MATRIX  ((const volatile int32_t *)G_camera_matrix)
+#define GLOW_STEPS     65536
+#define GLOW_COLOUR    0xFFFAEEu  /* a warm white */
+static uint8_t glow_table[GLOW_STEPS];  /* the glow (0-255) by (1 - cos) x 32767.5 */
+static int glow_made;
+
+static void glow_make(void)
+{
+    int i;
+    for (i = 0; i < GLOW_STEPS; i++) {
+        double c = 1.0 - i / 32767.5, a, g;
+        if (c < -1)
+            c = -1;
+        a = acos(c) * 57.2957795;  /* degrees from the sun */
+        g = 0.50 * exp(-(a / 5.0) * (a / 5.0)) + 0.20 * exp(-a / 20.0);
+        if (a > 90)
+            g = 0;
+        glow_table[i] = (uint8_t)(g >= 1 ? 255 : g * 255.0 + 0.5);
+    }
+    glow_made = 1;
+}
+
+/* A colour lightened by the glow at a final pixel's direction */
+static uint32_t glow_at(const struct sky_view *v, float x, float y, uint32_t c)
+{
+    float d = x * v->sun_x + y * v->sun_y + v->sun_z, cosine;
+    uint32_t g, r, gr, b;
+    int k;
+    if (d <= 0)
+        return c;
+    cosine = d / (float)sqrt((double)(x * x + y * y + 1.0f));
+    k = (int)((1.0f - cosine) * 32767.5f);
+    g = glow_table[k < 0 ? 0 : k >= GLOW_STEPS ? GLOW_STEPS - 1 : k];
+    if (!g)
+        return c;
+    r = (c >> 16) & 0xFF;
+    gr = (c >> 8) & 0xFF;
+    b = c & 0xFF;
+    r += ((GLOW_COLOUR >> 16) - r) * g >> 8;
+    gr += (((GLOW_COLOUR >> 8) & 0xFF) - gr) * g >> 8;
+    b += ((GLOW_COLOUR & 0xFF) - b) * g >> 8;
+    return r << 16 | gr << 8 | b;
+}
 
 /* sky_draw (0x41A4D0, stdcall) is called as GC_sky_draw (gamesyms.c: through a variable holding
  * its address, as Watcom compiles a call through a constant address cast to a function pointer
@@ -134,6 +191,26 @@ static void record(int16_t *ground, int16_t *sky)
     }
     v->bands = n_ground + n_sky;
     v->ground_bands = n_ground;
+    v->glow = 0;
+    if (brr_light_on && cfg.sun_glow) {  /* a race's view with Sun lighting (brr_light_view_begin, just before) */
+        double d[3], s[3];
+        int r;
+        brr_sun_direction(d);
+        for (r = 0; r < 3; r++) {
+            double x = CAMERA_MATRIX[3 * r], y = CAMERA_MATRIX[3 * r + 1], z = CAMERA_MATRIX[3 * r + 2];
+            double length = sqrt(x * x + y * y + z * z);
+            s[r] = length > 0 ? (x * d[0] + y * d[1] + z * d[2]) / length : 0;
+        }
+        v->sun_x = (float)s[0];
+        v->sun_y = (float)s[1];
+        v->sun_z = (float)s[2];
+        v->glow = d[1] < 0;  /* a sun above the horizon */
+        if (!glow_made) {
+            glow_make();
+            brr_log("sky: the sun's glow, round a sun %.1f degrees up (towards it in the first view: %.2f, %.2f, %.2f)",
+                    asin(-d[1]) * 57.2957795, s[0], s[1], s[2]);
+        }
+    }
 }
 
 /* Site sky_draw_call (through brr_hook_sky_draw, thunks.asm): render_view's call of sky_draw */
@@ -268,6 +345,10 @@ int brr_sky_begin(const uint8_t *picture, int pic_w, int pic_h, int pitch, int s
         }
         if (s_max - s_min < 1e-6)
             s_max = s_min + 1e-6;
+        v->gx = (float)(1.0 / (sx * v->psx));
+        v->gx0 = (float)(((0.5 - lx) / sx - 0.5 - v->ox - v->cx) / v->psx);
+        v->gy = (float)(1.0 / (sy * v->psy));
+        v->gy0 = (float)(((0.5 - ly) / sy - 0.5 - v->oy - v->cy) / v->psy);
         v->s_min = s_min;
         v->s_max = s_max;
         scale = (LUT_SIZE - 1) / (s_max - s_min) * 65536.0;
@@ -366,11 +447,28 @@ void brr_sky_span(uint32_t *out, int fx, int fy, int count, int i)
 {
     const struct sky_view *v = &views[i];
     int32_t s = (int32_t)((double)v->s0 + (double)v->ds_dx * fx + (double)v->ds_dy * fy);
+    if (v->glow) {
+        float x = fx * v->gx + v->gx0, y = fy * v->gy + v->gy0;
+        while (count-- > 0) {
+            int32_t k = s >> 16;
+            *out++ = glow_at(v, x, y, v->lut[k < 0 ? 0 : k >= LUT_SIZE ? LUT_SIZE - 1 : k]);
+            s += v->ds_dx;
+            x += v->gx;
+        }
+        return;
+    }
     while (count-- > 0) {
         int32_t k = s >> 16;
         *out++ = v->lut[k < 0 ? 0 : k >= LUT_SIZE ? LUT_SIZE - 1 : k];
         s += v->ds_dx;
     }
+}
+
+/* For the fog (render.c): the sky's colour c behind final pixel (fx, fy), with the sun's glow */
+uint32_t brr_sky_glow(int i, int fx, int fy, uint32_t c)
+{
+    const struct sky_view *v = &views[i];
+    return v->glow ? glow_at(v, fx * v->gx + v->gx0, fy * v->gy + v->gy0, c) : c;
 }
 
 /* For the fog (render.c): the sky's colour behind a final pixel, as brr_sky_span gives it, a row

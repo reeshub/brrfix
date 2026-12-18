@@ -120,6 +120,7 @@ struct brr_config {
     int tunnel_light;        /* [display] tunnel_light (hidden, 0-100, default 50): with scenery shadows, the share of the sun inside tunnels, percent (shadow.c) */
     int vehicle_shadows;     /* [display] vehicle_shadows (hidden; with ground_shadows and sun lighting): the vehicles cast shadows from the sun, not 1996's hexagons (shadow.c) */
     int ramp_shadows;       /* [display] ramps, decks and platforms take shadows pixel by pixel (fog.c) */
+    int sun_glow;           /* [display] the sky lightens round the sun, with Sun lighting (sky.c) */
     int race_fade;          /* [display] a race starts black, its clock held until the shadows are made, then fades in (render.c) */
     int sun_lighting;        /* [display] sun_lighting: 0 off (objects lit as in 1996), 1 strong, 2 medium, 3 soft (light.c) */
     int pad_vibration, pad_nitro_rumble;        /* [controller] vibration (a buzz on damage), nitro_rumble */
@@ -320,6 +321,8 @@ void brr_ground_cull(const uint16_t *least, int strips, int shift, uint32_t *tes
 int32_t brr_sky_s(int i, int fx, int fy);  /* sky.c: the sky behind final pixels, for the fog */
 int32_t brr_sky_ds(int i);
 uint32_t brr_sky_lut(int i, int32_t s);
+uint32_t brr_sky_glow(int i, int fx, int fy, uint32_t c);  /* sky.c: c with the sun's glow at a final pixel */
+void brr_sun_direction(double *d);           /* shadow.c: towards the course's sun, world (y down) */
 void brr_fog_view_begin(void);
 void __cdecl brr_fog_cell(void);
 void __cdecl brr_fog_pass(void);

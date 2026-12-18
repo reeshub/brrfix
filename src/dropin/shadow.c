@@ -1719,6 +1719,15 @@ void brr_shadow_view(double sx, double sy, double cx, double cy)
     brr_shadow_on = 1;
 }
 
+/* sky.c, the sun's glow: towards the course's sun, in the world (y down), as sun_axes has it */
+void brr_sun_direction(double *d)
+{
+    double pitch = SUN_PITCH * 3.14159265358979 / 32768.0, yaw = SUN_YAW * 3.14159265358979 / 32768.0;
+    d[0] = -cos(pitch) * sin(yaw);
+    d[1] = -sin(pitch);
+    d[2] = -cos(pitch) * cos(yaw);
+}
+
 /* render.c, the race's start veil: whether the scenery's shadows are made, or none are coming */
 int brr_shadow_ready(void)
 {
