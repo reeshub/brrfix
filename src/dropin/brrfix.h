@@ -116,6 +116,8 @@ struct brr_config {
     int player_controls[2];         /* [controller] player1, player2: 0 keyboard, 1 controller, 2 auto */
     int player_tkl[2];              /* [controller] player1_tkl, player2_tkl: the TKL keys (Modern experience) */
     int ground_lighting, ground_shadows;  /* [display]: the ground lit by the level's sun, with hill shadows (fog.c) */
+    int scenery_shadows;     /* [display] scenery_shadows (hidden; with ground_shadows and sun lighting): the scenery's shadows too (shadow.c) */
+    int tunnel_light;        /* [display] tunnel_light (hidden, 0-100, default 50): with scenery shadows, the share of the sun inside tunnels, percent (shadow.c) */
     int sun_lighting;        /* [display] sun_lighting: 0 off (objects lit as in 1996), 1 strong, 2 medium, 3 soft (light.c) */
     int pad_vibration, pad_nitro_rumble;        /* [controller] vibration (a buzz on damage), nitro_rumble */
     int pad_damage_strength, pad_nitro_strength; /* % of the motors: vibration_intensity, and half of it */
@@ -269,7 +271,15 @@ extern int brr_light_active, brr_light_grey;
 extern volatile uint32_t brr_light_on;     /* thunks.asm: this view's sun is ours */
 int brr_light_wanted(void);
 void brr_light_setup(void);
-double brr_light_least(void);              /* fog.c: the least light, against a horizontal face in sun (0: none) */
+double brr_light_least(void);
+/* shadow.c: the scenery's shadows from the sun (lighting stage 2) */
+extern int brr_shadow_active, brr_shadow_on;
+void brr_shadow_view_begin(void);
+void brr_shadow_view(double scale_x, double scale_y, double centre_x, double centre_y);
+int brr_shadow_square(int square);
+void brr_shadow_span(uint8_t *out, int x0, int x1, int row, double wa, double wb, double wc);
+double brr_shadow_share(const int32_t *matrix, double nx, double ny, double nz);
+void brr_shadow_report(void);              /* fog.c: the least light, against a horizontal face in sun (0: none) */
 void brr_light_view_begin(void);           /* sky.c: each 3D view's start */
 void brr_light_frame_end(void);            /* render.c: before each frame is shown */
 int32_t __cdecl brr_light_sun(const int32_t *light, const int32_t *matrix, const int16_t *normal);

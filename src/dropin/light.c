@@ -122,10 +122,12 @@ void brr_light_setup(void)
     fill = fill_of(brr_light_active ? cfg.sun_lighting : 0);
     brr_ground_fill = fill;
     shadows = brr_light_active && cfg.ground_shadows;
+    brr_shadow_active = shadows && cfg.scenery_shadows && cfg.ground_lighting && brr_fix_on(FIX_fog) == 1;
     brr_light_grey = brr_light_active && cfg.debug_light_check == 2;
     if (brr_light_active)
-        brr_log("light: sun lighting, one light for the ground and every object: fill light %.2f%s%s", fill,
+        brr_log("light: sun lighting, one light for the ground and every object: fill light %.2f%s%s%s", fill,
                 shadows ? ", objects in the hills' shadows darkened" : "",
+                brr_shadow_active ? "; the scenery's shadows on the ground and every object (shadow.c)" : "",
                 brr_light_grey ? "; [debug] light_check=2: objects grey by their light" : "");
 }
 
@@ -288,7 +290,9 @@ void brr_light_view_begin(void)
     if (race && game_table && course_ready()) {
         *(const uint8_t *volatile *)G_shade_table = course;
         brr_light_on = 1;
+        brr_shadow_view_begin();  /* the scenery's shadows: the maps for this course (shadow.c) */
     } else {
+        brr_shadow_on = 0;
         if (now == course)
             *(const uint8_t *volatile *)G_shade_table = game_table;
         brr_light_on = 0;
@@ -382,7 +386,9 @@ int32_t __cdecl brr_light_sun(const int32_t *light, const int32_t *matrix, const
     int32_t m2 = (matrix[6] * n0 + matrix[7] * n1 + matrix[8] * n2) >> 16;
     int32_t dot = m0 * lx + m1 * ly + m2 * lz, level;
     double v = 1, b;
-    if (shadows)
+    if (brr_shadow_on && dot > 0)  /* the scenery's and the hills' shadows at this corner or face (shadow.c) */
+        v = brr_shadow_share(matrix, m0, m1, m2);
+    else if (shadows)
         v = brr_sun_at(matrix[-3], matrix[-1]) / 256.0;
     if (cfg.debug_light_check == 5)
         check_light(lx, ly, lz, matrix, v, m1, dot);

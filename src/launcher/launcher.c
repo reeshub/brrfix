@@ -1200,7 +1200,8 @@ static void update_enabled(HWND dialog)
     }
     /* the cut tracks' raceable versions, with either track */
     enable(dialog, IDC_DATA_RACEABLE, checked(dialog, IDC_DATA_TEST1) || checked(dialog, IDC_DATA_CITY3));
-    /* the hills' shadows fall on the lit ground, and with sun lighting on the objects too */
+    /* the hills' shadows fall on the lit ground, and with sun lighting on the objects too, with the
+     * scenery's shadows as well */
     enable(dialog, IDC_GROUND_SHADOWS, checked(dialog, IDC_GROUND_LIGHT)
                                        || lstrcmpiA(chosen(dialog, IDC_SUN_LIGHT, sun_lightings), "off") != 0);
     /* the curve is the interpolation's */
@@ -1272,9 +1273,10 @@ static const struct { int id; const char *text; } tips[] = {
                        "no fences, tunnels or barriers popping out of hills as the camera turns."},
     {IDC_GROUND_LIGHT, "The ground lit by the track's own sun, as trees, buildings and trucks are: "
                        "slopes facing the sun brighter, slopes facing away darker, flat ground as painted."},
-    {IDC_GROUND_SHADOWS, "Hills cast shadows behind them, from the track's sun (low on most tracks, so the shadows "
-                         "are long): on the ground with Ground lighting, and on trees, buildings and trucks with Sun "
-                         "lighting."},
+    {IDC_GROUND_SHADOWS, "Shadows from the track's sun (low on most tracks, so they're long). Hills cast them on the "
+                         "ground with Ground lighting. With Sun lighting too, buildings, trees, bridges and tunnels "
+                         "cast them as well, and every shadow falls on trees, buildings and trucks as well as the "
+                         "ground."},
     {IDC_DATA_MODELS, "3D models that crash or freeze the game, corrected as they load: Italy's statue and the nitro "
                       "flames (when the camera comes close), and a driver's mouth in the attract demo's close-ups. "
                       "Your game's files are never changed."},

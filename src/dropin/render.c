@@ -1811,6 +1811,7 @@ void brr_display_list_report(void)
     brr_edge_squares = 0;
     brr_far_report();
     brr_fog_report();
+    brr_shadow_report();
     brr_flat_report();
     brr_near_clip_report();
     if (brr_count_unlit)

@@ -205,6 +205,7 @@
 #define G_landscape_map_x_first 0x46BBDC  /* landscape_setup: the map column of the visible area's first grid column (landscape_grid_x_min) */
 #define G_vehicle_model_first_shape 0x46D6D0  /* First shape slot (short) of each vehicle model, from its 'vehicle' line */
 #define G_level_palette 0x477A50  /* The level's palette, MAP.COL (768 bytes), loaded by level_load */
+#define G_land_tiles 0x477D50  /* Tile number of each map cell, 256 x 256 bytes from MAP.MPC (level_load); indexes... */
 #define G_land_heights 0x487D50  /* Height map, 256 x 256 bytes (index z cell x 256 + x cell), loaded from the level's MAP.MPH by... */
 #define G_scenery_objects 0x498054  /* Pointer to the level's objects from MAP.DAT (level_load_objects): 39 bytes each, position +0,... */
 #define G_scenery_object_count 0x498572  /* Number (short) of level objects in scenery_objects */
@@ -262,6 +263,7 @@
 #define G_vertex_normals 0x54A1E4  /* Vertex normals (8 bytes each) of the current level of detail, for smooth lighting */
 #define G_light_normals 0x54A1E8  /* Normal array light_level reads: face_normals or vertex_normals */
 #define G_vertices 0x54A1F8  /* The vertex array's data (vertex_array +8): the 64-byte vertex records (engine_vertex)... */
+#define G_model_ops 0x54A210  /* Model opcode handlers: 0x54A210 = header opcode 0 (model_link_texture), 0x54A214 + 4 x n =... */
 #define G_camera_matrix 0x54A2B0  /* Camera rotation (3x3, the transpose built by view_setup); also read by the landscape code (0x41D24C) */
 #define G_camera_position 0x54A2D4  /* Camera world position x, y, z (view_setup) */
 #define G_rotation_sin_a 0x54A304  /* rotation_matrix: the sine of its first angle, left for its callers */
@@ -270,6 +272,7 @@
 #define G_rotation_roll_index 0x54A310  /* rotation_matrix: the roll as a byte offset into the sine table */
 #define G_light_sum 0x54A32C  /* Light gathered for one normal by the light handlers (light_level, capped at 255) */
 #define G_shade_table 0x54A35C  /* Colour x light-level table (rows of 256): the game sets it to its .CG file + 0x200 (0x4130AF;... */
+#define G_lights_need_centre 0x54A360  /* Set by engine_add_light for light types 0x12 and up: the lighting set-ups then compute polygon... */
 #define G_light_intensity 0x54A364  /* Intensity (object byte +0x13) of the light being applied */
 #define G_object_view_pos 0x54B480  /* Object position in view space (x, y, z as 16.16 products; z at 0x54B488 also selects the level... */
 #define G_object_radius 0x54B498  /* Bounding radius of the object being culled (model +0) */

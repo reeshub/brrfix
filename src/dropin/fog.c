@@ -156,6 +156,7 @@ static uint8_t map_sun[256 * 256];    /* with sun lighting's hill shadows: per m
 static int sun_map_on;                /* map_sun is worked out (light.c's objects in the hills' shadows) */
 static uint32_t map_key = 0xFFFFFFFFu;  /* what map_light was worked out for */
 static uint8_t *corner_light;  /* per landscape record: its two triangles' corners' brightness (6 bytes) */
+static uint16_t *record_square;  /* per landscape record: its map square, z x 256 + x (the scenery's shadows) */
 static uint8_t table[65536];  /* fog (0-255) by the nearer of 2^24 / z */
 static size_t capacity, depth_capacity;
 static int table_r0 = -1, table_r1 = -1;
@@ -425,6 +426,8 @@ void __cdecl brr_fog_cell(void)
         index = record_index(record);
         mx = (WALK_CAMERA_X >> 9) + brr_far_shift_x + (cell & 63) - 31;
         mz = (WALK_CAMERA_Z >> 9) + brr_far_shift_z + 32 - (cell >> 6);
+        if (index >= 0)  /* its corners are map points (mx, mz) to (mx + 1, mz - 1) */
+            record_square[index] = (uint16_t)(((mz - 1) & 255) * 256 + (mx & 255));
     }
     for (t = 0; t < 2; t++) {
         uint8_t *tri = record + (t ? 0x65 : 0x0D);
@@ -496,6 +499,7 @@ struct poly {
     double la, lb, lc;               /* ground lighting: the light across it, la x + lb y + lc */
     double reach;                    /* a marking's: ground up to this many times nearer is under it (fill_marking) */
     int edges, row0, row1, near_only, valid, x_min, x_max;  /* x_min, x_max: the corners' columns */
+    int shadowed;                    /* its map square has the scenery's shadows (shadow.c) */
 };
 static struct poly *polys;      /* two slots per ground record of the list, in its order */
 static uint32_t *poly_rows;     /* each slot's rows, first << 16 | end (0: nothing to draw), for the bands' scan;
@@ -853,7 +857,7 @@ static void fill_poly(const struct poly *q, int row, int end, int b0, int b1)
                 continue;
             out = ground + (size_t)row * (size_t)view_stride + x0;
             if (light_on) {  /* the light along the row, in 16.16 */
-                uint8_t *lo = light + (size_t)row * (size_t)view_stride + x0;
+                uint8_t *lo = light + (size_t)row * (size_t)view_stride + x0, *first = lo;
                 double start = (q->la * x0 + q->lb * row + q->lc) * 65536.0, step = q->la * 65536.0;
                 int32_t acc, inc;
                 if (start > 2.0e9) start = 2.0e9;
@@ -867,6 +871,8 @@ static void fill_poly(const struct poly *q, int row, int end, int b0, int b1)
                     *lo++ = (uint8_t)(v > 255 ? 255 : v < 0 ? 0 : v);
                     acc += inc;
                 }
+                if (q->shadowed && !q->near_only)  /* the scenery's shadows (shadow.c) */
+                    brr_shadow_span(first, x0, x1, row, q->a, q->b, q->c);
             }
             if (q->near_only) {
                 fill16(out, 0xFFFF, (size_t)(x1 - x0));
@@ -908,6 +914,7 @@ static void __cdecl prepare_band(void *ctx, int band, int bands)
         int t, index = light_on && corner_light ? record_index(records[k]) : -1;
         triangle(records[k] + 0x0D, &polys[2 * k], index >= 0 ? corner_light + index * 6 : NULL);
         triangle(records[k] + 0x65, &polys[2 * k + 1], index >= 0 ? corner_light + index * 6 + 3 : NULL);
+        polys[2 * k].shadowed = polys[2 * k + 1].shadowed = index >= 0 && brr_shadow_on && brr_shadow_square(record_square[index]);
         for (t = 2 * k; t < 2 * k + 2; t++)
             poly_rows[t] = polys[t].valid ? (uint32_t)polys[t].row0 << 16 | (uint32_t)polys[t].row1
                                             | (polys[t].near_only ? 0 : 0x80000000u) : 0;
@@ -1166,6 +1173,8 @@ void __cdecl brr_fog_pass(void)
     scale_y = SCALE_Y;
     centre_x = CENTRE_X;
     centre_y = CENTRE_Y;
+    if (light_on)
+        brr_shadow_view(scale_x, scale_y, centre_x, centre_y);  /* the scenery's shadows (shadow.c) */
     view_offset = SPLIT_SCREEN && VIEW_PICTURE > VIEW_BUFFER ? (size_t)(VIEW_PICTURE - VIEW_BUFFER) : 0;
     need = view_offset + (size_t)view_stride * (size_t)view_h;
     if (view_w <= 0 || view_h <= 0 || view_w > MAX_VIEW_W || view_stride < view_w || scale_x <= 0 || scale_y <= 0
@@ -1200,8 +1209,11 @@ void __cdecl brr_fog_pass(void)
     }
     if (light_on && !corner_light) {
         corner_light = (uint8_t *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, (size_t)BRR_RECORDS * 6);
-        if (!corner_light)
+        record_square = (uint16_t *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, (size_t)BRR_RECORDS * 2);
+        if (!corner_light || !record_square) {
+            corner_light = NULL;
             return;
+        }
     }
     if (SPLIT_SCREEN && need > depth_capacity) {
         if (depth_all)

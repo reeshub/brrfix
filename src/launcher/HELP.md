@@ -398,8 +398,8 @@ colour's darkest shade, as if there were no light from the sky, while the
 ground (with Ground lighting) keeps plenty. With sun lighting, objects take the
 same light as the ground: the same sun, the same light from the sky, so a wall
 and a slope facing the same way match. They're still drawn in their own
-painted shades, chosen to match the light. With Hill shadows, a tree, building
-or truck in a hill's shadow is darker too.
+painted shades, chosen to match the light. With Sun shadows, a tree, building
+or truck in a hill's or a building's shadow is darker too.
 
 How dark the sides away from the sun are, against flat ground in the sun:
 
@@ -418,12 +418,15 @@ while flat ground in the sun stays as it was painted. It costs about a
 millisecond a picture on a fast PC. The vehicles' shadows lie on the ground
 and are lit with it.
 
-**Hill shadows** (with Ground lighting or Sun lighting; on by default)
+**Sun shadows** (with Ground lighting or Sun lighting; on by default)
 
-Hills cast shadows on the ground behind them, away from the sun. The sun is
-low on most tracks (22.5 degrees up), so the shadows are long. With Sun
-lighting, trees, buildings and vehicles in a hill's shadow are darker too, all
-of an object at once (by where it stands).
+Shadows from the track's sun. The sun is low on most tracks (22.5 degrees
+up), so the shadows are long. Hills cast them on the ground behind them. With
+Sun lighting, every building, tree, bridge, tunnel and sign casts one too, from
+the same sun, and the shadows fall on everything: the ground, the scenery and
+the vehicles. A truck driving under a bridge or past a tall building goes into
+its shade, and a tunnel is dark inside. The vehicles' own shadows are still the
+1996 ones for now.
 
 **Better draw order** (on by default)
 
