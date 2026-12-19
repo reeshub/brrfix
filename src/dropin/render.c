@@ -857,6 +857,17 @@ static uint32_t fog_w(const struct brr_fog_view *f, size_t at)
     return g > d ? g : d;
 }
 
+/* A receiver's pixel (fog.c: a ramp's, deck's or platform's face, 2^24 / z = rx; 0 none) is the
+ * face's own where the engine's depth there (d, x 8) is the face's, within a 32nd and a step of the
+ * depth's rounding: not where something else was drawn in front, or where a see-through texel shows
+ * what lies behind (the director, 2026-12-19: Kenya's bridge, "the transparent part is no longer
+ * fully transparent") */
+static int rx_same(uint32_t rx, uint32_t d)
+{
+    uint32_t slack = (rx >> 5) + 8;
+    return rx && d + slack >= rx && d <= rx + slack;
+}
+
 /* Ground lighting (fog.c): a colour at a brightness of l / 128 */
 static uint32_t lit(uint32_t c, uint32_t l)
 {
@@ -946,7 +957,11 @@ static void compose32_rows(const struct compose_job *j, int y0, int y1)
                             if (x + 1 < cols && (n = fog_w(f, here + 1)) > w) { w = n; from = here + 1; }
                             if (row > fog_lo && (n = fog_w(f, here - in_pitch)) > w) { w = n; from = here - in_pitch; }
                         }
-                        if (f->light && f->ground[from] && f->ground[from] >= (uint32_t)f->depth[from] << 3)
+                        if (f->light && f->rx_w && rx_same(f->rx_w[from], (uint32_t)f->depth[from] << 3))
+                            c = cfg.debug_light_check == 1 ? 0x00FFFFu
+                                : cfg.debug_light_check >= 2 && cfg.debug_light_check <= 4 ? lit(0x7F7F7Fu, f->rx_light[from])
+                                : lit(c, f->rx_light[from]);
+                        else if (f->light && f->ground[from] && f->ground[from] >= (uint32_t)f->depth[from] << 3)
                             c = cfg.debug_light_check == 1 ? 0xFF00FFu
                                 : cfg.debug_light_check >= 2 && cfg.debug_light_check <= 4 ? lit(0x7F7F7Fu, f->light[from])
                                 : lit(c, f->light[from]);

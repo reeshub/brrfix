@@ -151,6 +151,8 @@ static uint32_t stamp_lo, stamp_hi;  /* the view's picture */
 int brr_cracks_wanted(void);
 static uint8_t *light_all;    /* ground lighting: per pixel, the ground's brightness x 128 */
 static uint8_t *light;        /* the view being drawn's part of light_all */
+static uint16_t *rx_w_all, *rx_w;  /* the receivers' faces (ramps, decks, platforms): their 2^24 / z, 0 = none */
+static uint8_t *rx_l_all, *rx_l;   /* ... and the share of their light the shadows leave, x 128 */
 static uint8_t map_light[256 * 256];  /* per map point: its brightness x 128 (z x 256 + x) */
 static uint8_t map_sun[256 * 256];    /* with sun lighting's hill shadows: per map point, the share of the sun its hills leave, x 255 */
 static int sun_map_on;                /* map_sun is worked out (light.c's objects in the hills' shadows) */
@@ -589,18 +591,22 @@ static int shadow_count;
 static struct poly marking_polys[2 * MAX_MARKINGS];
 static int marking_count;
 int brr_markings_lit;                     /* this view's markings are lit as the ground (light.c) */
-/* The receivers (shadow.c: ramps, decks and platforms): their faces filled here, nearer than the
- * ground, with the share of their light the scenery's and the vehicles' shadows leave, x 128 (the
- * engine lights them with the hills' shadows alone, and the compose multiplies), and their
- * distance MARKING_NEARER of their own, so their pixels take it. Their corners are where the
+/* The receivers (shadow.c: ramps, decks and platforms): their faces filled here into buffers of
+ * their own (rx_w, rx_l), where they're in front of the ground, with the share of their light the
+ * scenery's and the vehicles' shadows leave, x 128 (the engine lights them with the hills' shadows
+ * alone, and the compose multiplies), and their distance. The compose gives a pixel that share
+ * only where the engine's depth there is the face's own (RX_SAME in render.c): the ground or water
+ * seen through a see-through texel (Kenya's bridge, between its slats: the director, 2026-12-19)
+ * keeps the ground's light, and a truck on the deck keeps its own. Their corners are where the
  * engine draws them: with solid joins every corner of theirs is drawn from one place, and its
  * pixel this view is the engine's (weld.c, brr_weld_receiver), as are those of the corners its
  * edges gained (brr_weld_receiver_edge), so a face covers just the pixels drawn (filled from its
- * own arithmetic, it missed a pixel here and there along its edges: a dotted unlit line).
- * Before solid joins ([debug] old_gaps) the engine drew bigger copies (close_gaps, joins.c),
- * whose rims went without shadows */
+ * own arithmetic, it missed a pixel here and there along its edges: a dotted unlit line). Before
+ * solid joins ([debug] old_gaps) the engine drew bigger copies (close_gaps, joins.c), whose rims
+ * go without shadows */
 #define MAX_RX_POLYS 4096
 static struct poly rx_polys[MAX_RX_POLYS];
+static float rx_normal[MAX_RX_POLYS][3];  /* each one's face's normal, out towards the camera, unit length */
 static int rx_poly_count;
 static uint32_t rx_faces_drawn, rx_views;
 static volatile uint32_t marking_census[4];  /* [debug] light_check=9: no ground, ground in front, set; lit by us */
@@ -798,7 +804,7 @@ static void fill16(uint16_t *out, uint16_t v, size_t count)
 static void fill_poly(const struct poly *q, int row, int end, int b0, int b1);
 static void fill_shadow(const struct poly *q, int b0, int b1);
 static void fill_marking(const struct poly *q, int b0, int b1);
-static void fill_receiver(const struct poly *q, int b0, int b1);
+static void fill_receiver(const struct poly *q, const float *normal, int b0, int b1);
 
 /* The engine's depth buffer for rows b0 to b1 - 1: the ground's depth where it has one, set back */
 static void seed_rows(int b0, int b1)
@@ -853,7 +859,7 @@ static void fill_rows(int b0, int b1)
         if (marking_polys[i].valid)
             fill_marking(&marking_polys[i], b0, b1);
     for (i = 0; i < rx_poly_count; i++)
-        fill_receiver(&rx_polys[i], b0, b1);
+        fill_receiver(&rx_polys[i], rx_normal[i], b0, b1);
     if (seed && culling)
         least_rows(b0, b1);
 }
@@ -961,7 +967,7 @@ static void fill_marking(const struct poly *q, int b0, int b1)
                         marking_census[3]++;
                 } else if (run >= 0) {
                     if (brr_shadow_on)
-                        brr_shadow_span(lo + run, run, x, row, q->a, q->b, q->c);
+                        brr_shadow_span(lo + run, run, x, row, q->a, q->b, q->c, NULL);
                     run = -1;
                 }
             }
@@ -994,17 +1000,18 @@ static void fill_marking(const struct poly *q, int b0, int b1)
 }
 
 /* A receiver's face (a ramp's, deck's or platform's), rows b0 to b1 - 1: where it's nearer than
- * the ground, its distance (MARKING_NEARER of its own: the compose then takes its pixels' light)
- * and the share of its light the shadows leave, x 128 */
-static void fill_receiver(const struct poly *q, int b0, int b1)
+ * the ground and the other receivers, its distance (rx_w: the compose gives the share only where
+ * the engine's depth is the face's own) and the share of its light the shadows leave, x 128 (rx_l) */
+static void fill_receiver(const struct poly *q, const float *normal, int b0, int b1)
 {
     int row = q->row0 > b0 ? q->row0 : b0, end = q->row1 < b1 ? q->row1 : b1;
     double least = brr_light_least() * 128.0;
     uint8_t before[MAX_VIEW_W];
     for (; row < end; row++) {
         int32_t a, b, x, run = -1;
-        uint16_t *g = ground + (size_t)row * (size_t)view_stride;
-        uint8_t *lo = light + (size_t)row * (size_t)view_stride;
+        const uint16_t *g = ground + (size_t)row * (size_t)view_stride;
+        uint16_t *rw = rx_w + (size_t)row * (size_t)view_stride;
+        uint8_t *lo = rx_l + (size_t)row * (size_t)view_stride;
         double w;
         if (!span_at(q, row, &a, &b))
             continue;
@@ -1012,16 +1019,16 @@ static void fill_receiver(const struct poly *q, int b0, int b1)
         if (b > view_w) b = view_w;
         w = q->a * a + q->b * row + q->c;
         for (x = a; x <= b; x++, w += q->a) {
-            if (x < b && w > g[x]) {  /* in front of the ground (or none) */
-                double l = q->la * x + q->lb * row + q->lc, nearer = w * MARKING_NEARER;
+            if (x < b && w > g[x] && w > rw[x]) {  /* in front of the ground (or none) and the other receivers */
+                double l = q->la * x + q->lb * row + q->lc;
                 before[x] = (uint8_t)(l > 255 ? 255 : l < 1 ? 1 : round_int(l));
                 lo[x] = before[x];
-                g[x] = (uint16_t)(nearer > W_MAX ? W_MAX : nearer < 1 ? 1 : nearer);
+                rw[x] = (uint16_t)(w > W_MAX ? W_MAX : w < 1 ? 1 : w);
                 if (run < 0)
                     run = x;
             } else if (run >= 0) {
                 int32_t k;
-                brr_shadow_span(lo + run, run, x, row, q->a, q->b, q->c);
+                brr_shadow_span(lo + run, run, x, row, q->a, q->b, q->c, normal);
                 for (k = run; k < x; k++) {  /* what's left of its light, as a share */
                     double left = lo[k] < least && before[k] >= least ? least : lo[k];
                     int32_t share = round_int(128.0 * left / before[k]);
@@ -1078,7 +1085,7 @@ static void fill_poly(const struct poly *q, int row, int end, int b0, int b1)
                     acc += inc;
                 }
                 if (q->shadowed && !q->near_only)  /* the scenery's shadows (shadow.c) */
-                    brr_shadow_span(first, x0, x1, row, q->a, q->b, q->c);
+                    brr_shadow_span(first, x0, x1, row, q->a, q->b, q->c, NULL);
             }
             if (q->near_only) {
                 fill16(out, 0xFFFF, (size_t)(x1 - x0));
@@ -1135,6 +1142,8 @@ static void __cdecl fill_band(void *ctx, int band, int bands)
     fill16(ground + (size_t)b0 * (size_t)view_stride, 0, (size_t)(b1 - b0) * (size_t)view_stride);
     if (seed && stamps)
         fill16(stamps + (size_t)b0 * (size_t)view_stride, 0, (size_t)(b1 - b0) * (size_t)view_stride);
+    if (rx_w)
+        fill16(rx_w + (size_t)b0 * (size_t)view_stride, 0, (size_t)(b1 - b0) * (size_t)view_stride);
     fill_rows(b0, b1);
 }
 
@@ -1287,8 +1296,12 @@ static void receivers(double reach)
                 three[1] = ring_light[k];
                 three[2] = ring_light[k + 1];
                 triangle(at, &rx_polys[rx_poly_count], three);
-                if (rx_polys[rx_poly_count].valid)
+                if (rx_polys[rx_poly_count].valid) {  /* its face's normal too, for the sun's map (shadow.c) */
+                    rx_normal[rx_poly_count][0] = (float)(nx / length);
+                    rx_normal[rx_poly_count][1] = (float)(ny / length);
+                    rx_normal[rx_poly_count][2] = (float)(nz / length);
                     rx_poly_count++;
+                }
             }
             rx_faces_drawn++;
             continue;
@@ -1301,8 +1314,12 @@ static void receivers(double reach)
             memcpy(tri + 3, corner[k], 12);
             memcpy(tri + 6, corner[k + 1], 12);
             world_triangle_lit(tri, &rx_polys[rx_poly_count], three);
-            if (rx_polys[rx_poly_count].valid)
+            if (rx_polys[rx_poly_count].valid) {
+                rx_normal[rx_poly_count][0] = (float)(nx / length);
+                rx_normal[rx_poly_count][1] = (float)(ny / length);
+                rx_normal[rx_poly_count][2] = (float)(nz / length);
                 rx_poly_count++;
+            }
         }
         rx_faces_drawn++;
     }
@@ -1529,14 +1546,25 @@ void __cdecl brr_fog_pass(void)
             HeapFree(GetProcessHeap(), 0, snap_all);
         if (light_all)
             HeapFree(GetProcessHeap(), 0, light_all);
+        if (rx_w_all)
+            HeapFree(GetProcessHeap(), 0, rx_w_all);
+        if (rx_l_all)
+            HeapFree(GetProcessHeap(), 0, rx_l_all);
+        rx_w_all = NULL;
+        rx_l_all = NULL;
         dirty_rows[0] = dirty_rows[1] = 1 << 15;
         if (stamps_all)
             HeapFree(GetProcessHeap(), 0, stamps_all);
         ground_all = (uint16_t *)HeapAlloc(GetProcessHeap(), 0, need * 2);
         snap_all = (uint8_t *)HeapAlloc(GetProcessHeap(), 0, need);
         light_all = light_on ? (uint8_t *)HeapAlloc(GetProcessHeap(), 0, need) : NULL;
+        if (light_on) {  /* zeroed: rows no band has cleared yet hold no receivers */
+            rx_w_all = (uint16_t *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, need * 2);
+            rx_l_all = (uint8_t *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, need);
+        }
         stamps_all = brr_cracks_wanted() ? (uint16_t *)HeapAlloc(GetProcessHeap(), 0, need * 2) : NULL;
-        capacity = ground_all && snap_all && (light_all || !light_on) && (stamps_all || !brr_cracks_wanted()) ? need : 0;
+        capacity = ground_all && snap_all && (light_all || !light_on) && ((rx_w_all && rx_l_all) || !light_on)
+                   && (stamps_all || !brr_cracks_wanted()) ? need : 0;
         if (!capacity)
             return;
     }
@@ -1558,6 +1586,8 @@ void __cdecl brr_fog_pass(void)
     }
     ground = ground_all + view_offset;
     light = light_all ? light_all + view_offset : NULL;
+    rx_w = light_all && rx_w_all ? rx_w_all + view_offset : NULL;
+    rx_l = light_all && rx_l_all ? rx_l_all + view_offset : NULL;
     stamps = stamps_all ? stamps_all + view_offset : NULL;
     /* full at the edge: the far passes keep squares whose centre is within the distance (a
      * square's nearest part 106 units nearer), the game's rings end 1 square either side of it */
@@ -2050,6 +2080,8 @@ int brr_fog_frame(const uint8_t *origin, int w, int h, int pitch, struct brr_fog
     out->snap = snap_all;
     out->table = table;
     out->light = light_on ? light_all : NULL;
+    out->rx_w = light_on ? rx_w_all : NULL;
+    out->rx_light = light_on ? rx_l_all : NULL;
     out->fog_on = fog_on;
     for (i = 0; i < 2; i++) {
         out->y0[i] = frame.drawn[i] ? frame.top[i] : 0;
