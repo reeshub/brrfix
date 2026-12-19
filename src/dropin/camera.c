@@ -7,7 +7,8 @@
  *    rates, so it flicks between 0 and 2 degrees about 35 times a second;
  *  - with camera_smoothing > 0, a time-based low-pass filter on height, pitch and roll
  *    (yaw follows four times faster) takes out the truck's own jitter, which the camera
- *    is welded to.
+ *    is welded to;
+ *  - with [camera] tunnels, kept out of the hill over a tunnel (tunnels.c, brr_tunnel_camera).
  * The result goes into the global camera position and angles the renderer reads (no
  * tick code reads them); the game's own values are put back after the race is drawn. */
 #include "brrfix.h"
@@ -143,6 +144,7 @@ void __cdecl brr_after_camera_update(uint32_t record)
         CAMERA_ANGLES[2] = (int16_t)(int32_t)wrap_angle(v->roll);
         frames_smoothed++;
     }
+    brr_tunnel_camera(record, CAMERA_POS, CAMERA_ANGLES);  /* tunnels.c: [camera] tunnels */
     brr_debug_camera_pin();  /* debug.c: [debug] camera_at */
 }
 

@@ -144,6 +144,7 @@ struct brr_config {
     int camera_smoothing;    /* experimental, 0 = off; time constant in tenths of a tick */
     int camera_roll_fix;     /* [camera] roll_fix, 1 by default (0 = off): mode-4 roll over 7 ticks */
     int camera_mouse_per_tick;  /* [camera] mouse_per_tick: the mouse's movement once per camera tick (camera.c; Modern) */
+    int camera_tunnels;      /* [camera] tunnels, 1 by default: the drawn camera kept out of the hill over a tunnel (tunnels.c) */
     int interp_curve;        /* [interpolation] curve: a curve through three physics steps (interp.c; Modern) */
     int log, log_clock, log_state, log_camera, check_restore;
     int debug_ignore_exe_checksum;  /* tests only: check the patch sites even if the file differs */
@@ -474,6 +475,7 @@ void brr_hook_tunnel_section(void);        /* thunks.asm: sites tunnel_order_sec
 void brr_hook_tunnel_mouth(void);
 int __cdecl brr_tunnel_near(const uint8_t *obj);  /* tunnels.c */
 void brr_tunnel_fade(const uint8_t *obj, int index);
+void brr_tunnel_camera(uint32_t record, int32_t *pos, int16_t *angles);  /* tunnels.c: [camera] tunnels */
 extern volatile uint32_t brr_tunnel_go;
 void brr_hook_display_list(void);          /* thunks.asm: site display_list_call */
 void __cdecl brr_horizon_cull(void);       /* horizon.c */

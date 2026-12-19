@@ -167,6 +167,7 @@
   {"section": "camera", "key": "fine_angles", "type": "int", "default": 1},
   {"section": "camera", "key": "roll_fix", "type": "int", "default": 1, "field": "camera_roll_fix"},
   {"section": "camera", "key": "mouse_per_tick", "type": "int", "default": 1, "field": "camera_mouse_per_tick"},
+  {"section": "camera", "key": "tunnels", "type": "int", "default": 1, "field": "camera_tunnels"},
   {"section": "camera", "key": "smoothing", "type": "int", "default": 50, "field": "camera_smoothing", "min": 0, "max": 1000,
    "launcher": {"control": "IDC_SMOOTHING", "list": "smoothings", "period": "0",
                 "choices": [["Off", "0"], ["Light", "25"], ["Medium", "50"], ["Strong", "100"]]}},
