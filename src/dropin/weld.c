@@ -157,6 +157,10 @@ int brr_weld_wanted(void)
     return cfg.close_gaps && !cfg.debug_old_gaps && brr_renderer_active;
 }
 
+/* [debug] weld_check (tests): the piece logged in detail (P << 8), and the race tick (T << 20) */
+static int detail_piece(void) { return (cfg.debug_weld_check >> 8) & 0xFFF; }
+static int detail_tick(void) { return cfg.debug_weld_check >> 20; }
+
 /* ---- small helpers ---- */
 
 static void *alloc(uint32_t size)
@@ -364,6 +368,18 @@ void brr_weld_ground(int mx, int mz, int view_space, const int32_t *v)
         y = v[1];
     }
     g = &ground[(mz & 255) * 256 + (mx & 255)];
+    if (detail_tick() && *GAME_TICK_COUNT == detail_tick()
+        && detail_piece() < n_pieces) {  /* tests: the detail piece's map points */
+        const struct piece *p = &pieces[detail_piece()];
+        int i;
+        for (i = 0; i < p->n_entries; i++)
+            if (points[entries[p->first_entry + i].point].map == (mz & 255) * 256 + (mx & 255)) {
+                brr_log("weld: ground %d,%d, view %lu: %s %ld,%ld,%ld pixel %ld,%ld%s", mx & 255, mz & 255,
+                        (unsigned long)n_views, view_space ? "view" : "screen", (long)v[0], (long)v[1],
+                        view_space ? (long)v[2] : 0L, (long)x, (long)y, g->stamp == stamp ? " (again)" : "");
+                break;
+            }
+    }
     g->x = x;
     g->y = y;
     g->stamp = stamp;
@@ -445,10 +461,11 @@ void __cdecl brr_weld_op(void)
         }
         if (fill_record(&points[e->point], r))
             n_corner_draws++;
-        if ((cfg.debug_weld_check >> 8) == (int)(p - pieces) && n_views < 4) {
+        if (detail_piece() == (int)(p - pieces)
+            && (detail_tick() ? *GAME_TICK_COUNT == detail_tick() : n_views < 4)) {
             const struct point *q = &points[e->point];
-            brr_log("weld: piece %d, view %lu: record %d: view %ld,%ld,%ld pixel %ld,%ld; the ground's %ld,%ld (%s)",
-                    (int)(p - pieces), (unsigned long)n_views, e->record, (long)*(const int32_t *)r,
+            brr_log("weld: piece %d, view %lu, tick %ld: record %d: view %ld,%ld,%ld pixel %ld,%ld; the ground's %ld,%ld (%s)",
+                    (int)(p - pieces), (unsigned long)n_views, (long)*GAME_TICK_COUNT, e->record, (long)*(const int32_t *)r,
                     (long)*(const int32_t *)(r + 4), (long)(*(const int32_t *)(r + 8) >> 16),
                     (long)*(const int32_t *)(r + 0x10), (long)*(const int32_t *)(r + 0xC),
                     q->map >= 0 ? (long)ground[q->map].x : -1L, q->map >= 0 ? (long)ground[q->map].y : -1L,
@@ -1653,18 +1670,18 @@ static void build(void)
             if (pieces[i].n_entries || pieces[i].n_splits)
                 brr_log("weld: piece %d: %d shared corners, %d polygons gaining corners", i, pieces[i].n_entries,
                         pieces[i].n_splits);
-    if ((cfg.debug_weld_check >> 8) > 0 && (cfg.debug_weld_check >> 8) < n_pieces) {  /* one piece in detail */
-        const struct piece *p = &pieces[cfg.debug_weld_check >> 8];
+    if (detail_piece() > 0 && detail_piece() < n_pieces) {  /* one piece in detail */
+        const struct piece *p = &pieces[detail_piece()];
         for (i = 0; i < p->n_entries; i++) {
             const struct entry *e = &entries[p->first_entry + i];
             const struct point *q = &points[e->point];
             brr_log("weld: piece %d: op %p record %d: shared corner %d at %ld,%ld,%ld (map %ld)%s",
-                    cfg.debug_weld_check >> 8, (const void *)e->op, e->record, e->point, (long)q->w[0], (long)q->w[1],
+                    detail_piece(), (const void *)e->op, e->record, e->point, (long)q->w[0], (long)q->w[1],
                     (long)q->w[2], (long)q->map, e->moved ? ", moved" : "");
         }
         for (i = 0; i < n_gvs; i++)
-            if (gvs[i].obj == (cfg.debug_weld_check >> 8))
-                brr_log("weld: piece %d: op %p record %d at %.1f,%.1f,%.1f%s", cfg.debug_weld_check >> 8,
+            if (gvs[i].obj == detail_piece())
+                brr_log("weld: piece %d: op %p record %d at %.1f,%.1f,%.1f%s", detail_piece(),
                         (const void *)gvs[i].op, gvs[i].record, gvs[i].w[0], gvs[i].w[1], gvs[i].w[2],
                         gvs[i].exact ? " (exact)" : "");
     }

@@ -516,8 +516,10 @@ static void make_table(int r0, int r1)
 
 /* A ground polygon ready to draw: its edges (from the top corner of each, x and its step per
  * row), its rows, and w across it (w = a x + b y + c), or the near value throughout */
+#define MAX_EDGES 8  /* a triangle cut at the near plane (4 corners), then at the screen's 4 edges */
 struct poly {
-    int32_t ya[4], yb[4], xa[4], dx[4];  /* each edge from its top corner; dy = yb - ya > 0 */
+    int32_t ya[MAX_EDGES], yb[MAX_EDGES];  /* each edge from its top corner; dy = yb - ya > 0 */
+    int32_t x16[MAX_EDGES], step[MAX_EDGES];  /* its x at row ya and its step a row, 16.16, as the engine walks it */
     double a, b, c;
     double la, lb, lc;               /* ground lighting: the light across it, la x + lb y + lc */
     double reach;                    /* a marking's: ground up to this many times nearer is under it (fill_marking) */
@@ -601,25 +603,128 @@ int brr_marking_n;                        /* and where they are: their objects' 
 int32_t brr_marking_xz[2 * MAX_MARKINGS];
 static double z_start;          /* the fog's start: nearer everywhere, a polygon has none */
 
+/* The engine's arithmetic, for the polygons below to cover exactly its pixels */
+static int64_t trunc_div64(int64_t n, int64_t d)  /* IDIV: rounded towards 0 */
+{
+    uint64_t q = (uint64_t)(n < 0 ? -n : n) / (uint64_t)(d < 0 ? -d : d);
+    return (n < 0) != (d < 0) ? -(int64_t)q : (int64_t)q;
+}
+
+static int64_t floor_shift64(int64_t v, int bits)  /* SAR, SHRD: rounded down */
+{
+    return v >= 0 ? v >> bits : -((-v + ((int64_t)1 << bits) - 1) >> bits);
+}
+
+static int32_t floor_shift32(int32_t v, int bits)
+{
+    return v >= 0 ? v >> bits : ~((~v) >> bits);
+}
+
+static int precise_clip, precise_edges;  /* sites clip_x_t ... (precise_3d) and edge_slope_* (close_gaps) are on */
+
+/* Where the edge from corner (oc, oo) beyond the screen's edge to (ic, io) inside meets it, as
+ * clip_edge_x (0x4431C0) and clip_edge_y (0x443250) place it: from the corner outside, the
+ * fraction t = (oc - edge) << 16 / (oc - ic) rounded towards 0, then the other coordinate
+ * oo + ((io - oo) x t) >> 16 (sites clip_*_t and clip_*_lerp: the same in 64 bits) */
+static void clip_point(int32_t oc, int32_t oo, int32_t ic, int32_t io, int32_t edge, int32_t *rc, int32_t *ro)
+{
+    int32_t d = oc - ic, t;
+    if (d == 0) {  /* level: never with one corner either side */
+        *rc = oc;
+        *ro = oo;
+        return;
+    }
+    if (precise_clip) {
+        t = (int32_t)trunc_div64((int64_t)(oc - edge) * 65536, d);
+        *ro = (int32_t)floor_shift64((int64_t)(io - oo) * t, 16) + oo;
+    } else {
+        t = (int32_t)((uint32_t)(oc - edge) << 16) / d;
+        *ro = floor_shift32((int32_t)((uint32_t)(io - oo) * (uint32_t)t), 16) + oo;
+    }
+    *rc = edge;
+}
+
+/* The engine's screen clipping (poly_clip_and_fill 0x442AFA and poly_output_unlit: the left and
+ * right edges, then the top and the bottom, each only if a corner is beyond it): each run of
+ * corners beyond an edge (x < 0, x >= the view's width, y < 0, y >= its height) becomes two
+ * corners on it, one where the edge from the run's first corner to its neighbour inside meets it
+ * and one where the edge from its last does. The edges from the remaining corners to the new
+ * ones are those the engine fills, a pixel or so from the lines to the corners off screen (the
+ * new corners are whole pixels): drawn without the cut, a ground triangle beside an object would
+ * cover a pixel the engine leaves to the object, or leave it one the object doesn't draw, along
+ * every edge the screen's edge cuts. n corners in ring order; the new count, 0 if none is left */
+static int clip_to_view(int32_t *x, int32_t *y, int n)
+{
+    int side;
+    for (side = 0; side < 4; side++) {
+        int32_t *c = side < 2 ? x : y, *o = side < 2 ? y : x;
+        int32_t edge = side == 1 ? view_w : side == 3 ? view_h : 0;
+        int32_t nc[2 * MAX_EDGES], no[2 * MAX_EDGES];
+        int out[MAX_EDGES], i, count = 0, m = 0;
+        for (i = 0; i < n; i++) {
+            out[i] = (side & 1) ? c[i] >= edge : c[i] < edge;
+            count += out[i];
+        }
+        if (!count)
+            continue;
+        if (count == n)
+            return 0;  /* wholly beyond it: dropped */
+        for (i = 0; i < n; i++) {
+            int before = (i + n - 1) % n, after = (i + 1) % n;
+            if (!out[i]) {
+                nc[m] = c[i];
+                no[m++] = o[i];
+                continue;
+            }
+            if (!out[before]) {
+                clip_point(c[i], o[i], c[before], o[before], edge, &nc[m], &no[m]);
+                m++;
+            }
+            if (!out[after]) {
+                clip_point(c[i], o[i], c[after], o[after], edge, &nc[m], &no[m]);
+                m++;
+            }
+        }
+        if (m > MAX_EDGES)
+            return 0;  /* not convex: never for these */
+        memcpy(c, nc, sizeof *c * (size_t)m);
+        memcpy(o, no, sizeof *o * (size_t)m);
+        n = m;
+    }
+    return n;
+}
+
 /* One convex screen polygon (n corners in whole pixels, y down, facing the camera) into its slot,
- * the view depth z at each corner given; w = 2^24 / z is affine across it (from its first three) */
-static void add_polygon(struct poly *q, const int32_t *x, const int32_t *y, const double *z, const double *l, int n)
+ * the view depth z at each corner given; w = 2^24 / z is affine across it (from its first three).
+ * Its edges are cut at the screen's edges and stepped as the engine does (edge_scan 0x442CE0 and
+ * edge_scan_no_depth 0x442E10: x from the top corner's, x << 16, a step of dx x (2^32 / dy, the
+ * reciprocal table's, halved) >> 15 a row; sites edge_slope_*, or the game's dx x (that >> 15)),
+ * so each row's span is the engine's to the pixel */
+static void add_polygon(struct poly *q, const int32_t *x_in, const int32_t *y_in, const double *z, const double *l, int n)
 {
     double det, w[3];
-    int32_t ymin = y[0], ymax = y[0];
+    int32_t x[MAX_EDGES], y[MAX_EDGES], ymin, ymax;
     int i;
-    det = (double)(x[1] - x[0]) * (y[2] - y[0]) - (double)(x[2] - x[0]) * (y[1] - y[0]);
-    if (det == 0)
+    det = (double)(x_in[1] - x_in[0]) * (y_in[2] - y_in[0]) - (double)(x_in[2] - x_in[0]) * (y_in[1] - y_in[0]);
+    if (det == 0 || n > 4)
         return;
     q->near_only = 1;
-    q->x_min = q->x_max = x[0];
     for (i = 0; i < n; i++) {
+        x[i] = x_in[i];
+        y[i] = y_in[i];
+        if (z[i] > z_start || light_on || depth_on)
+            q->near_only = 0;
+    }
+    n = clip_to_view(x, y, n);
+    if (n < 3)
+        return;
+    ymin = ymax = y[0];
+    q->x_min = q->x_max = x[0];
+    for (i = 1; i < n; i++) {
         if (y[i] < ymin) ymin = y[i];
         if (y[i] > ymax) ymax = y[i];
         if (x[i] < q->x_min) q->x_min = x[i];
         if (x[i] > q->x_max) q->x_max = x[i];
-        if (z[i] > z_start || light_on || depth_on)
-            q->near_only = 0;
     }
     q->row0 = ymin < 0 ? 0 : ymin;  /* rows from the top corner's to the bottom one's, not included */
     q->row1 = ymax > view_h ? view_h : ymax;
@@ -628,30 +733,34 @@ static void add_polygon(struct poly *q, const int32_t *x, const int32_t *y, cons
     q->edges = 0;
     for (i = 0; i < n; i++) {
         int j = (i + 1) % n, k = q->edges;
-        int32_t ya = y[i], yb = y[j], xa = x[i], xb = x[j];
+        int32_t ya = y[i], yb = y[j], xa = x[i], xb = x[j], dy;
+        uint32_t half;
         if (ya == yb)
             continue;
         if (ya > yb) {
             int32_t t = ya; ya = yb; yb = t;
             t = xa; xa = xb; xb = t;
         }
+        dy = yb - ya;
+        half = (dy < RECIPROCALS ? brr_reciprocals[dy] : 0xFFFFFFFFu / (uint32_t)dy) >> 1;
         q->ya[k] = ya;
         q->yb[k] = yb;
-        q->xa[k] = xa;
-        q->dx[k] = xb - xa;
+        q->x16[k] = (int32_t)((uint32_t)xa << 16);
+        q->step[k] = precise_edges ? (int32_t)floor_shift64((int64_t)(xb - xa) * half, 15)
+                                   : (xb - xa) * (int32_t)(half >> 15);
         q->edges++;
     }
-    if (!q->near_only) {
+    if (!q->near_only) {  /* from the corners as given: the plane is the same, cut or not */
         for (i = 0; i < 3; i++)
             w[i] = z[i] > 0 ? W_SCALE / z[i] : W_MAX;
-        q->a = ((w[1] - w[0]) * (y[2] - y[0]) - (w[2] - w[0]) * (y[1] - y[0])) / det;
-        q->b = ((double)(x[1] - x[0]) * (w[2] - w[0]) - (double)(x[2] - x[0]) * (w[1] - w[0])) / det;
-        q->c = w[0] - q->a * x[0] - q->b * y[0];
+        q->a = ((w[1] - w[0]) * (y_in[2] - y_in[0]) - (w[2] - w[0]) * (y_in[1] - y_in[0])) / det;
+        q->b = ((double)(x_in[1] - x_in[0]) * (w[2] - w[0]) - (double)(x_in[2] - x_in[0]) * (w[1] - w[0])) / det;
+        q->c = w[0] - q->a * x_in[0] - q->b * y_in[0];
     }
     if (light_on) {
-        q->la = ((l[1] - l[0]) * (y[2] - y[0]) - (l[2] - l[0]) * (y[1] - y[0])) / det;
-        q->lb = ((double)(x[1] - x[0]) * (l[2] - l[0]) - (double)(x[2] - x[0]) * (l[1] - l[0])) / det;
-        q->lc = l[0] - q->la * x[0] - q->lb * y[0];
+        q->la = ((l[1] - l[0]) * (y_in[2] - y_in[0]) - (l[2] - l[0]) * (y_in[1] - y_in[0])) / det;
+        q->lb = ((double)(x_in[1] - x_in[0]) * (l[2] - l[0]) - (double)(x_in[2] - x_in[0]) * (l[1] - l[0])) / det;
+        q->lc = l[0] - q->la * x_in[0] - q->lb * y_in[0];
     }
     q->valid = 1;
 }
@@ -677,16 +786,9 @@ static void fill16(uint16_t *out, uint16_t v, size_t count)
         *(uint16_t *)o = v;
 }
 
-/* n / d rounded down (d > 0) */
-static int32_t floor_quotient(int32_t n, int32_t d)
-{
-    int32_t q = n / d;
-    return (n % d != 0 && n < 0) ? q - 1 : q;
-}
-
 /* The polygons' rows from b0 to b1 - 1 into the ground buffer, in the list's order, as the
  * engine's fill rule fills them (rows top to bottom, pixels from floor(left) to floor(right),
- * where each edge crosses the row: exactly, in whole numbers, stepped row by row); a polygon
+ * where each edge crosses the row, stepped as the engine steps it: add_polygon); a polygon
  * nearer than the fog everywhere as the near value, 0xFFFF */
 static void fill_poly(const struct poly *q, int row, int end, int b0, int b1);
 static void fill_shadow(const struct poly *q, int b0, int b1);
@@ -759,9 +861,7 @@ static int span_at(const struct poly *q, int row, int32_t *x0, int32_t *x1)
     *x1 = -0x7FFFFFFF;
     for (e = 0; e < q->edges; e++)
         if (row >= q->ya[e] && row < q->yb[e]) {
-            int64_t n = (int64_t)q->dx[e] * (row - q->ya[e]), dy = q->yb[e] - q->ya[e];
-            int64_t f = n / dy - (n % dy != 0 && n < 0);  /* rounded down, as fill_poly's stepping */
-            int32_t x = q->xa[e] + (int32_t)(f > 0x3FFFFFFF ? 0x3FFFFFFF : f < -0x3FFFFFFF ? -0x3FFFFFFF : f);
+            int32_t x = floor_shift32(q->x16[e] + (row - q->ya[e]) * q->step[e], 16);  /* as fill_poly steps it */
             if (x < *x0) *x0 = x;
             if (x > *x1) *x1 = x;
         }
@@ -933,45 +1033,24 @@ static void fill_poly(const struct poly *q, int row, int end, int b0, int b1)
 {
     {
         int e, edges;
-        int32_t ex[4], rem[4], div[4], mod[4], dy[4];
+        int32_t ex[MAX_EDGES];
         if (end <= b0 || row >= b1 || row >= end)
             return;
         if (row < b0) row = b0;
         if (end > b1) end = b1;
         edges = q->edges;
-        for (e = 0; e < edges; e++) {  /* x = xa + floor(dx (row - ya) / dy) at the first row it's used */
-            int32_t t = row > q->ya[e] ? row - q->ya[e] : 0;
-            double prod = (double)q->dx[e] * t;
-            dy[e] = q->yb[e] - q->ya[e];
-            div[e] = floor_quotient(q->dx[e], dy[e]);
-            mod[e] = q->dx[e] - div[e] * dy[e];
-            if (prod > 2.0e9 || prod < -2.0e9) {
-                int32_t f = round_int(prod / dy[e] - 0.4999999);
-                ex[e] = q->xa[e] + f;
-                rem[e] = round_int(prod - (double)f * dy[e]);
-                if (rem[e] < 0) rem[e] = 0;
-                if (rem[e] >= dy[e]) rem[e] = dy[e] - 1;
-            } else {
-                int32_t whole = round_int(prod);  /* a product of whole numbers: exact */
-                int32_t f = floor_quotient(whole, dy[e]);
-                ex[e] = q->xa[e] + f;
-                rem[e] = whole - f * dy[e];
-            }
-        }
+        for (e = 0; e < edges; e++)  /* each edge's x at the first row it's used, 16.16 */
+            ex[e] = q->x16[e] + (row > q->ya[e] ? row - q->ya[e] : 0) * q->step[e];
         for (; row < end; row++) {
             int32_t x0 = 0x7FFFFFFF, x1 = -0x7FFFFFFF;
             int k;
             uint16_t *out;
             for (e = 0; e < edges; e++)  /* the edges this row crosses, half-open in y */
                 if (row >= q->ya[e] && row < q->yb[e]) {
-                    if (ex[e] < x0) x0 = ex[e];
-                    if (ex[e] > x1) x1 = ex[e];
-                    ex[e] += div[e];
-                    rem[e] += mod[e];
-                    if (rem[e] >= dy[e]) {
-                        rem[e] -= dy[e];
-                        ex[e]++;
-                    }
+                    int32_t x = floor_shift32(ex[e], 16);
+                    if (x < x0) x0 = x;
+                    if (x > x1) x1 = x;
+                    ex[e] += q->step[e];
                 }
             if (x0 < 0) x0 = 0;
             if (x1 > view_w) x1 = view_w;
@@ -1366,6 +1445,8 @@ void __cdecl brr_fog_pass(void)
     view_w = VIEW_W;
     view_h = VIEW_H;
     view_stride = VIEW_STRIDE;
+    precise_clip = brr_fix_on(FIX_precise_3d) == 1;
+    precise_edges = brr_fix_on(FIX_close_gaps) == 1;
     scale_x = SCALE_X;
     scale_y = SCALE_Y;
     centre_x = CENTRE_X;
@@ -1811,6 +1892,17 @@ static void fill_cracks(void)
         const uint32_t *f = crack_fills + (size_t)b * CRACKS_PER_BAND * 2;
         for (i = 0; i < crack_counts[b]; i++) {
             uint32_t at = f[2 * i], from = f[2 * i + 1];
+            static int crack_logs = 200;
+            if ((cfg.debug_weld_check & 16) && crack_logs > 0) {  /* tests: what each crack left showed */
+                size_t s = (size_t)view_stride;
+                crack_logs--;
+                brr_log("crack: tick %ld at %lu,%lu: colour %d%s, ground %u, depth %u; stamps %u %u | %u %u, "
+                        "depths %u %u | %u %u, grounds %u %u | %u %u", (long)*GAME_TICK_COUNT,
+                        (unsigned long)(at % s), (unsigned long)(at / s), picture[at],
+                        picture[at] == SKY_MARKER ? " (sky)" : "", ground[at], depth[at], stamps[at - 1],
+                        stamps[at + 1], stamps[at - s], stamps[at + s], depth[at - 1], depth[at + 1], depth[at - s],
+                        depth[at + s], ground[at - 1], ground[at + 1], ground[at - s], ground[at + s]);
+            }
             crack_sky += picture[at] == SKY_MARKER;
             picture[at] = picture[from];
             depth[at] = depth[from];
