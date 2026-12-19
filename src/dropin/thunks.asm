@@ -649,8 +649,9 @@ py_ok:
 ; back faces, in 64 bits. On entry, as at the site: EAX = x2 - x0, EDX = y1 - y0, EDI = x1,
 ; EBX = x0, ECX = y0, ESI = the third vertex (y at +0Ch). Leaves SF the result's sign for the
 ; game's JS; EAX, EBX, EDX and EDI are reloaded after it. While a level has polygons with gained
-; corners (solid joins, brr_weld_rings), brr_weld_facing (weld.c) may answer instead: a ring
-; holding one faces as its whole outline does, as its first three corners can lie in a line.
+; corners (solid joins, brr_weld_rings), brr_weld_facing (weld.c) may answer instead: a ring the
+; near clipper started again that holds one faces as its whole outline does, as its first three
+; corners can then lie in a line.
 _brr_backface:
         sub     edi, ebx
         mov     ebx, dword ptr [esi + 0Ch]

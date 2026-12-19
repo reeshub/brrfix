@@ -271,6 +271,7 @@
 #define G_poly_desc 0x5430D0  /* Pointer to the current fill descriptor +4: lighting set-up, edge routine, span routine */
 #define G_poly_setup_hook 0x5430D4  /* Per-polygon hook run before clipping: poly_setup_perspective for perspective-textured polygons,... */
 #define G_fill_descriptors 0x5430E0  /* Fill descriptors, 16 bytes each (mode dword, lighting set-up, edge routine, span routine) in... */
+#define G_clip_vertex_pool 0x543410  /* 64-byte vertex records created by the clippers (count 0x54A078, reset per polygon); also the... */
 #define G_span_pixels_left 0x54A15C  /* Pixels left in the current span (span fillers) */
 #define G_vertex_normals 0x54A1E4  /* Vertex normals (8 bytes each) of the current level of detail, for smooth lighting */
 #define G_light_normals 0x54A1E8  /* Normal array light_level reads: face_normals or vertex_normals */

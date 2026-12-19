@@ -63,10 +63,11 @@
  *     in row order between the polygon's own corners (keep_rows): the engine's fill walks each side
  *     down the screen, and a pixel's rounding along a long, nearly level edge had sent a side back
  *     up (Germany's start line lost wedges).
- *   - Sites backface_model and backface_polygon (thunks.asm, brr_backface): a ring holding a new
- *     corner faces as its whole outline does (brr_weld_facing). The engine takes the first three
- *     corners, and once the near clipper had trimmed a corner behind the camera those could be
- *     three along one edge: a piece seen from above with a corner behind the camera was dropped.
+ *   - Sites backface_model and backface_polygon (thunks.asm, brr_backface): a ring the near
+ *     clipper started again that holds a new corner faces as its whole outline does
+ *     (brr_weld_facing). The engine takes the first three corners, and once the clipper had
+ *     trimmed a corner behind the camera those could be three along one edge: a piece seen from
+ *     above with a corner behind the camera was dropped.
  * Pieces whose corners all lie apart stay as the engine draws them. Drawing only: collisions,
  * the race and the level's records are as they were; the models aren't changed. The ground is
  * never moved. */
@@ -78,6 +79,7 @@ double brr_square_root(double v);      /* angles.c */
 
 #define OBJECT_SIZE   39
 #define RECORD        64          /* the engine's vertex records */
+#define CLIP_POOL     256         /* the clippers' records (clip_vertex_pool 0x543410) */
 #define TOL           8.0         /* model units: different pieces' corners this close are one */
 #define ON_EDGE       2.0         /* model units: a corner this near an edge's line lies on it */
 #define END_CLEAR     8.0         /* ... if it's more than this from both its ends */
@@ -515,9 +517,9 @@ void brr_weld_view_begin(void)
     if (n_views && (int32_t)(GetTickCount() - report_at) >= 0) {
         brr_log("weld: %lu views: %lu shared corners drawn (%lu tied to the ground's edge), %lu polygons drawn with "
                 "corners gained (%lu of those corners kept in row order, moved at most %lu rows), %lu ground pixels "
-                "noted, %lu receivers' corners where they're drawn (%lu at the engine's own pixel); %lu facing tests "
-                "by the whole outline (%lu kept that the first three corners would have dropped, %lu dropped that "
-                "they'd have kept)",
+                "noted, %lu receivers' corners where they're drawn (%lu at the engine's own pixel); %lu clipped "
+                "polygons facing by their whole outline (%lu kept that the first three corners would have dropped, "
+                "%lu dropped that they'd have kept)",
                 (unsigned long)n_views, (unsigned long)n_corner_draws, (unsigned long)n_tied,
                 (unsigned long)n_split_draws, (unsigned long)n_rows_kept, (unsigned long)most_rows_kept,
                 (unsigned long)n_ground_pixels, (unsigned long)n_received, (unsigned long)n_received_pixels,
@@ -785,15 +787,21 @@ int32_t *__cdecl brr_weld_split(const int32_t *op)
  * ours the first can be three along one edge that gained corners, in a line, and the product's
  * sign was whatever the pixels' rounding made it: a piece seen from above with a corner behind
  * the camera was dropped whole (Germany's start grid, the attract demo's 50th picture: the ground
- * showed through). So a ring holding a gained corner (a record of ours, in the pool) faces as its
- * whole outline does, by the sign of its area, in 64 bits (a corner on the near plane can lie
- * millions of pixels off the screen). HIGH is the product's high dword, returned as it is for any
- * other ring; for ours, -1 (turned away) or 0 */
+ * showed through). So a ring the clipper started again (at a record of its pool) that holds a
+ * gained corner (a record of ours, in our pool) faces as its whole outline does, by the sign of
+ * its area, in 64 bits (a corner on the near plane can lie millions of pixels off the screen).
+ * Other rings keep the engine's test, a product of 0 drawn: their first three are outline_start's,
+ * and an outline's area is no surer for a sliver a pixel or two wide, which the engine draws.
+ * HIGH is the product's high dword, returned as it is for those; for ours, -1 (turned away) or 0 */
 int32_t __cdecl brr_weld_facing(const uint8_t *third, int32_t high)
 {
     const uint8_t *lo = pool, *hi = pool + pool_used, *r = third;
+    const uint8_t *start = *(const uint8_t *const *)(*(const uint8_t *const *)(third + 0x2C) + 0x2C);
     int64_t area = 0;
     int n = 0;
+    if (start < (const uint8_t *)G_clip_vertex_pool
+        || start >= (const uint8_t *)G_clip_vertex_pool + CLIP_POOL * RECORD)
+        return high;
     while (r < lo || r >= hi) {  /* a ring has 31 corners at most (poly_cull_outcodes) */
         r = *(const uint8_t *const *)(r + 0x28);
         if (r == third || ++n == 32)

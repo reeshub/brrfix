@@ -3403,7 +3403,7 @@
      "call": "brr_backface"
     }
    ],
-   "patch": "Modern renderer, [display] precise_3d or close_gaps. poly_cull_outcodes (model polygons): IMUL EAX,EDX; SUB EDI,EBX; MOV EBX,[ESI+0xC]; SUB EBX,ECX; IMUL EDI,EBX; SUB EDI,EAX (the screen cross product, 32 bits) -> CALL brr_backface (thunks.asm) and NOPs: the same in 64 bits, its sign for the JS after. With corners far off screen the 32-bit product's sign was wrong: faces dropped or back faces drawn. With solid joins, a ring holding a gained corner faces by its whole outline (weld.c, brr_weld_facing): after the near clipper trims a corner behind the camera, the first three corners can lie along one edge"
+   "patch": "Modern renderer, [display] precise_3d or close_gaps. poly_cull_outcodes (model polygons): IMUL EAX,EDX; SUB EDI,EBX; MOV EBX,[ESI+0xC]; SUB EBX,ECX; IMUL EDI,EBX; SUB EDI,EAX (the screen cross product, 32 bits) -> CALL brr_backface (thunks.asm) and NOPs: the same in 64 bits, its sign for the JS after. With corners far off screen the 32-bit product's sign was wrong: faces dropped or back faces drawn. With solid joins, a ring the near clipper started again that holds a gained corner faces by its whole outline (weld.c, brr_weld_facing): after the clipper trims a corner behind the camera, the first three corners can lie along one edge"
   },
   {
    "name": "backface_polygon",

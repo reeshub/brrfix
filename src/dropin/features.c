@@ -60,8 +60,9 @@ static int rule(int fix, int *known)
     case FIX_shading: return brr_shade_active;
     case FIX_hud: return brr_hud_active;
     case FIX_precise_3d: return cfg.precise_3d && brr_renderer_active;
-    /* the facing tests in 64 bits; with solid joins, a polygon with gained corners by its whole
-     * outline (weld.c, brr_weld_facing), so with close_gaps whatever precise_3d says */
+    /* the facing tests in 64 bits; with solid joins, a polygon with gained corners that the near
+     * clipper cut by its whole outline (weld.c, brr_weld_facing), so with close_gaps whatever
+     * precise_3d says */
     case FIX_facing: return (cfg.precise_3d && brr_renderer_active) || brr_weld_wanted();
     case FIX_object_lighting: return cfg.object_lighting && brr_renderer_active;
     case FIX_sort_footprint: return cfg.sort_footprint && brr_renderer_active;
