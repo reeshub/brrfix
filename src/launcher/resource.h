@@ -36,6 +36,7 @@
 #define IDC_HUDSIZE_LABEL 1239
 #define IDC_HUD_GROUP    1240
 #define IDC_HUD_COLOUR   1241  /* "HUD colour fix" ([display] hud_colour_fix) */
+#define IDC_HUD_ART      1242  /* "New HUD art" ([display] hud_art) */
 
 /* Renderer */
 #define IDC_PAGE_RENDERER 1300

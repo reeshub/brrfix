@@ -67,6 +67,7 @@ BEGIN
     LTEXT           "HUD si&ze:", IDC_HUDSIZE_LABEL, 180, 100, 56, 8
     COMBOBOX        IDC_HUDSIZE, 238, 98, 68, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
     AUTOCHECKBOX    "HUD &colour fix", IDC_HUD_COLOUR, 180, 116, 126, 10, WS_TABSTOP
+    AUTOCHECKBOX    "New &HUD art", IDC_HUD_ART, 180, 130, 126, 10, WS_TABSTOP
 
     /* Renderer (launcher.c, layout_renderer: the 1996 experience shows Camera smoothness and
      * Engine fixes' colour animation) */

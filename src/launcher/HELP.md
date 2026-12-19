@@ -289,6 +289,14 @@ Moon. DAMAGE uses a white that's the same everywhere. Ticked, the three
 messages use DAMAGE's white too, on every track. Untick it for the game's own
 look.
 
+**New HUD art** (on by default)
+
+The place (1st, 2nd...), FINAL LAP, MISSED CHECK, WRONG WAY, DAMAGE and the
+nitro bottles or bar are redrawn as crisp pixel art in white with a black
+outline, like the menus' letters, arrows and tick boxes, and the map's grey
+edges become plain white and black. The results screen's places use the new
+digits too. The lap counter is the game's own. Untick it for the game's art.
+
 ## Renderer
 
 How the race world and the pictures are drawn. With the 1996 experience (and

@@ -9,6 +9,7 @@ GC_vehicle_tick_mode0_t *GC_vehicle_tick_mode0 = (GC_vehicle_tick_mode0_t *)0x41
 GC_sound_play_sample_t *GC_sound_play_sample = (GC_sound_play_sample_t *)0x415A28;
 GC_vehicle_physics_t *GC_vehicle_physics = (GC_vehicle_physics_t *)0x4197F8;
 GC_sky_draw_t *GC_sky_draw = (GC_sky_draw_t *)0x41A4D0;
+GC_mem_alloc_t *GC_mem_alloc = (GC_mem_alloc_t *)0x420FD0;
 GC_tape_drive_vehicle_t *GC_tape_drive_vehicle = (GC_tape_drive_vehicle_t *)0x4247E0;
 GC_vehicle_effects_t *GC_vehicle_effects = (GC_vehicle_effects_t *)0x426834;
 GC_sprite_draw_t *GC_sprite_draw = (GC_sprite_draw_t *)0x426D48;
