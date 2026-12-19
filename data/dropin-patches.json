@@ -2810,7 +2810,7 @@
   },
   {
    "name": "fog_cell",
-   "fix": "fog",
+   "fix": "ground_cells",
    "address": "0x42BC54",
    "original": "53 52 8B 15 F4 D6 52 00",
    "code": [
@@ -4302,40 +4302,76 @@
    "patch": "[sound] quiet_intros=1 (both renderers). sound_play_sample's first instructions (PUSH EBX; PUSH ECX; PUSH EDX; PUSH ESI; PUSH EDI) -> JMP brr_hook_sound_play (thunks.asm): while a course's spoken introduction plays, away from races, brr_sound_play_allowed (sound.c) says no and the sample isn't played (every menu sound, and the selection's click, goes through here); otherwise sound_play_sample runs as before from 0x415A2D"
   },
   {
-   "name": "snap_op_entry",
-   "fix": "snap_corners",
+   "name": "corner_op_entry",
+   "fix": "corner_ops",
    "address": "0x4412F0",
    "original": "8B 7E 04 8B C7",
    "code": [
     {
-     "jmp": "brr_hook_snap_entry"
+     "jmp": "brr_hook_corner_entry"
     }
    ],
-   "patch": "Modern renderer, [display] close_gaps with snap_corners (hidden, on by default). The engine gives each corner a whole pixel, and an edge two polygons share fills without a crack only if both have the same pixels at its ends; an object's corner on a ground corner is projected apart (model_op_vertices from view space x 256, the near ground's view-space path from whole units), so they landed a pixel apart and the sky showed through where the ground has a hole under the object (the start grids' markings). While a view's list is painted, snap.c gives an object's corner on a ground corner (within 2 units of a map point and a unit of the ground corner noted there as the list was built, from fog.c's fog_cell) the pixel the engine gives that ground corner. Drawing only. model_op_vertices' start: MOV EDI,[ESI+4]; MOV EAX,EDI -> JMP brr_hook_snap_entry (thunks.asm): the op's address kept for its exits, the same two, on at 0x4412F5"
+   "patch": "Modern renderer, [display] close_gaps. The engine gives each corner a whole pixel, and an edge two polygons share fills without a crack only if both have the same pixels at its ends; a corner two level pieces share is worked out through each piece's own matrix (and a corner on the ground through the ground's sums), so they landed a pixel apart and the sky showed through. Solid joins (weld.c) give each such corner one place, worked out once per view from the camera for every piece that has it, or the pixel the ground gives its map point; with [debug] old_gaps=1, snap.c's snapped corners instead (the ground's pixel for an object's corner on a ground corner). Drawing only. model_op_vertices' start: MOV EDI,[ESI+4]; MOV EAX,EDI -> JMP brr_hook_corner_entry (thunks.asm): the op's address kept for its exits, the same two, on at 0x4412F5"
   },
   {
-   "name": "snap_op_exit",
-   "fix": "snap_corners",
+   "name": "corner_op_exit",
+   "fix": "corner_ops",
    "address": "0x4413F5",
    "original": "FF 26 90 90 90",
    "code": [
     {
-     "jmp": "brr_hook_snap_exit"
+     "jmp": "brr_hook_corner_exit"
     }
    ],
-   "patch": "Modern renderer, [display] close_gaps with snap_corners (hidden, on by default). The engine gives each corner a whole pixel, and an edge two polygons share fills without a crack only if both have the same pixels at its ends; an object's corner on a ground corner is projected apart (model_op_vertices from view space x 256, the near ground's view-space path from whole units), so they landed a pixel apart and the sky showed through where the ground has a hole under the object (the start grids' markings). While a view's list is painted, snap.c gives an object's corner on a ground corner (within 2 units of a map point and a unit of the ground corner noted there as the list was built, from fog.c's fog_cell) the pixel the engine gives that ground corner. Drawing only. model_op_vertices' exit after the last corner: JMP [ESI] (and 3 NOPs) -> JMP brr_hook_snap_exit: the op's corners snapped (brr_snap_op), then JMP [ESI]"
+   "patch": "Modern renderer, [display] close_gaps. The engine gives each corner a whole pixel, and an edge two polygons share fills without a crack only if both have the same pixels at its ends; a corner two level pieces share is worked out through each piece's own matrix (and a corner on the ground through the ground's sums), so they landed a pixel apart and the sky showed through. Solid joins (weld.c) give each such corner one place, worked out once per view from the camera for every piece that has it, or the pixel the ground gives its map point; with [debug] old_gaps=1, snap.c's snapped corners instead (the ground's pixel for an object's corner on a ground corner). Drawing only. model_op_vertices' exit after the last corner: JMP [ESI] (and 3 NOPs) -> JMP brr_hook_corner_exit: the op's shared corners from their one place (brr_weld_op) or its corners snapped (brr_snap_op), then JMP [ESI]"
   },
   {
-   "name": "snap_op_behind",
-   "fix": "snap_corners",
+   "name": "corner_op_behind",
+   "fix": "corner_ops",
    "address": "0x441400",
    "original": "5E 58 59 83 C7 40",
    "code": [
     {
-     "jmp": "brr_hook_snap_behind"
+     "jmp": "brr_hook_corner_behind"
     }
    ],
-   "patch": "Modern renderer, [display] close_gaps with snap_corners (hidden, on by default). The engine gives each corner a whole pixel, and an edge two polygons share fills without a crack only if both have the same pixels at its ends; an object's corner on a ground corner is projected apart (model_op_vertices from view space x 256, the near ground's view-space path from whole units), so they landed a pixel apart and the sky showed through where the ground has a hole under the object (the start grids' markings). While a view's list is painted, snap.c gives an object's corner on a ground corner (within 2 units of a map point and a unit of the ground corner noted there as the list was built, from fog.c's fog_cell) the pixel the engine gives that ground corner. Drawing only. model_op_vertices after a corner behind the near plane: POP ESI; POP EAX; POP ECX; ADD EDI,40h -> JMP brr_hook_snap_behind and a NOP: the same, then the loop's DEC ECX; JNZ 0x441304, leaving through brr_hook_snap_exit after the last corner"
+   "patch": "Modern renderer, [display] close_gaps. The engine gives each corner a whole pixel, and an edge two polygons share fills without a crack only if both have the same pixels at its ends; a corner two level pieces share is worked out through each piece's own matrix (and a corner on the ground through the ground's sums), so they landed a pixel apart and the sky showed through. Solid joins (weld.c) give each such corner one place, worked out once per view from the camera for every piece that has it, or the pixel the ground gives its map point; with [debug] old_gaps=1, snap.c's snapped corners instead (the ground's pixel for an object's corner on a ground corner). Drawing only. model_op_vertices after a corner behind the near plane: POP ESI; POP EAX; POP ECX; ADD EDI,40h -> JMP brr_hook_corner_behind and a NOP: the same, then the loop's DEC ECX; JNZ 0x441304, leaving through brr_hook_corner_exit after the last corner"
+  },
+  {
+   "name": "weld_poly_flat",
+   "fix": "solid_joins",
+   "address": "0x441640",
+   "original": "B8 E0 30 54 00",
+   "code": [
+    {
+     "jmp": "brr_hook_weld_flat"
+    }
+   ],
+   "patch": "Modern renderer, [display] close_gaps. Where another piece's corner, or the ground's corner beside a hole in it (Hawaii's tunnels, the start grids), lies part-way along a level piece's edge, the piece's edge is one straight line between its end pixels and the neighbour's a chain through that corner's pixel, and pixels between the two belong to neither: the sky showed through. Solid joins (weld.c) give such a polygon the corners along its edges, once a level: as its op starts, our copy runs instead, the same op with the gained corners in its outline (their records ours, worked out each view as the shared corners are), then a jump back past the polygon. The models aren't changed. model_op_poly_flat (op 2): MOV EAX,0x5430E0 (its fill descriptors) -> JMP brr_hook_weld_flat (thunks.asm): an op whose address hashes where a polygon has gained corners asks brr_weld_split for our copy (ESI to it, JMP [ESI]); otherwise the MOV and on at 0x441645"
+  },
+  {
+   "name": "weld_poly_textured",
+   "fix": "solid_joins",
+   "address": "0x4417E0",
+   "original": "B8 20 33 54 00",
+   "code": [
+    {
+     "jmp": "brr_hook_weld_textured"
+    }
+   ],
+   "patch": "Modern renderer, [display] close_gaps. Where another piece's corner, or the ground's corner beside a hole in it (Hawaii's tunnels, the start grids), lies part-way along a level piece's edge, the piece's edge is one straight line between its end pixels and the neighbour's a chain through that corner's pixel, and pixels between the two belong to neither: the sky showed through. Solid joins (weld.c) give such a polygon the corners along its edges, once a level: as its op starts, our copy runs instead, the same op with the gained corners in its outline (their records ours, worked out each view as the shared corners are), then a jump back past the polygon. The models aren't changed. model_op_poly_textured (op 6): MOV EAX,0x543320 -> JMP brr_hook_weld_textured: as weld_poly_flat; our copy starts with its own op 5 (the polygon's texture slot and the outline's texels, a gained corner's from along its edge)"
+  },
+  {
+   "name": "weld_poly_stipple",
+   "fix": "solid_joins",
+   "address": "0x441890",
+   "original": "B8 40 31 54 00",
+   "code": [
+    {
+     "jmp": "brr_hook_weld_stipple"
+    }
+   ],
+   "patch": "Modern renderer, [display] close_gaps. Where another piece's corner, or the ground's corner beside a hole in it (Hawaii's tunnels, the start grids), lies part-way along a level piece's edge, the piece's edge is one straight line between its end pixels and the neighbour's a chain through that corner's pixel, and pixels between the two belong to neither: the sky showed through. Solid joins (weld.c) give such a polygon the corners along its edges, once a level: as its op starts, our copy runs instead, the same op with the gained corners in its outline (their records ours, worked out each view as the shared corners are), then a jump back past the polygon. The models aren't changed. model_op_poly_stipple (op 14): MOV EAX,0x543140 -> JMP brr_hook_weld_stipple: as weld_poly_flat"
   },
   {
    "name": "results_next_globe",

@@ -66,7 +66,7 @@ static DWORD report_at;
 
 int brr_snap_wanted(void)
 {
-    return cfg.close_gaps && cfg.snap_corners && brr_renderer_active;
+    return cfg.close_gaps && cfg.snap_corners && brr_renderer_active && !brr_weld_wanted();  /* solid joins replace it */
 }
 
 /* sky.c, as each 3D view starts: its ground corners are noted from here on */

@@ -376,8 +376,8 @@ void __cdecl brr_join_stretch(void)
     i = (int)(offset / OBJECT_SIZE);
     if (cfg.data_tunnel_order)
         brr_tunnel_fade(obj, i);
-    if (!cfg.data_join_runs && !cfg.data_tunnel_joins && !cfg.close_gaps)
-        return;
+    if ((!cfg.data_join_runs && !cfg.data_tunnel_joins && !cfg.close_gaps) || brr_weld_wanted())
+        return;  /* nothing to stretch; or solid joins (weld.c), where the pieces meet as they are */
     if (base != table_base || count != table_count || !pieces || !same_record(&pieces[i], obj))
         build(base, count);
     if (!pieces || i >= table_count)

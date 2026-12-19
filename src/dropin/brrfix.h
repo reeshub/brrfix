@@ -175,7 +175,11 @@ struct brr_config {
     int debug_patch_dump;           /* tests: BRRFIX-PATCHES.TXT, every site's bytes after patching (patch-matrix) */
     int debug_close_ups;            /* tests: with object_detail, the drivers' heads' close-up versions at any distance too */
     int debug_count_pixels;         /* tests: the pixels the engine's span routines fill, every 10 s (shade.c) */
-    int debug_crack_off;            /* tests: 1 = no hairline cracks filled (fog.c), to compare; 2 = the fills marked in colour 254 */
+    int debug_crack_off;            /* tests: 1 = no hairline cracks filled (fog.c), to compare; 2 = the fills marked in colour 254
+                                     * (with solid joins too, where nothing is filled: the cracks left, marked) */
+    int debug_old_gaps;             /* tests: close_gaps as before solid joins (snap.c, joins.c's stretching, the crack filling) */
+    int debug_weld_check;           /* tests: solid joins (weld.c): 1 its corners' pixels against the engine's, logged;
+                                     * 2 no corners gained; 4 no shared corners; 8 each piece's, logged */
     int debug_pace_ab;              /* tests: with the Modern renderer, pace=start and present by turns, 10 s each */
     int debug_near_clip_time;       /* tests: the near-clip check timed (nearclip.c's report) */
     int debug_far_check;            /* tests: the far passes' squares chosen again by testing every one, compared (distance.c) */
@@ -183,6 +187,16 @@ struct brr_config {
 
 extern struct brr_config cfg;
 int brr_snap_wanted(void);  /* snap.c */
+/* weld.c: solid joins ([display] close_gaps) */
+int brr_weld_wanted(void);
+void brr_weld_view_begin(void);
+void brr_weld_level(void);
+void brr_weld_ground(int mx, int mz, int view_space, const int32_t *v);
+int brr_weld_noting(void);
+void __cdecl brr_weld_op(void);
+int32_t *__cdecl brr_weld_split(const int32_t *op);
+void __cdecl brr_weld_list_begin(void);
+void __cdecl brr_weld_list_end(void);
 uint8_t *brr_archive_file(const char *archive, const char *name, uint32_t *size);  /* datafix.c */
 void brr_snap_view_begin(void);
 void brr_snap_ground(int mx, int mz, const int32_t *v);
@@ -346,9 +360,12 @@ void __cdecl brr_finished_tick(uint8_t *v);
 int __cdecl brr_finished_hit_type(uint8_t *other);
 void brr_hook_finished_tick(void);      /* thunks.asm: site finished_tick */
 void brr_hook_results_next(void);       /* thunks.asm: site results_next_globe */
-void brr_hook_snap_entry(void);         /* thunks.asm: site snap_op_entry */
-void brr_hook_snap_exit(void);          /* thunks.asm: site snap_op_exit */
-void brr_hook_snap_behind(void);        /* thunks.asm: site snap_op_behind */
+void brr_hook_corner_entry(void);       /* thunks.asm: site corner_op_entry */
+void brr_hook_corner_exit(void);        /* thunks.asm: site corner_op_exit */
+void brr_hook_corner_behind(void);      /* thunks.asm: site corner_op_behind */
+void brr_hook_weld_flat(void);          /* thunks.asm: site weld_poly_flat */
+void brr_hook_weld_textured(void);      /* thunks.asm: site weld_poly_textured */
+void brr_hook_weld_stipple(void);       /* thunks.asm: site weld_poly_stipple */
 void brr_hook_finished_hit(void);       /* thunks.asm: site finished_hit */
 void brr_hook_finished_controls(void);  /* thunks.asm: site finished_controls */
 

@@ -270,6 +270,8 @@
   {"section": "debug", "key": "close_ups", "type": "int", "default": 0},
   {"section": "debug", "key": "count_pixels", "type": "int", "default": 0},
   {"section": "debug", "key": "crack_off", "type": "int", "default": 0},
+  {"section": "debug", "key": "old_gaps", "type": "int", "default": 0},
+  {"section": "debug", "key": "weld_check", "type": "int", "default": 0},
   {"section": "debug", "key": "pace_ab", "type": "int", "default": 0},
   {"section": "debug", "key": "far_check", "type": "int", "default": 0},
   {"section": "debug", "key": "near_clip_time", "type": "int", "default": 0},

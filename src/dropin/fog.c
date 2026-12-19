@@ -435,10 +435,11 @@ void __cdecl brr_fog_cell(void)
     static const int around[4] = {0, 1, 64, 65};
     uint8_t *record = LIST_WRITE;
     int cell = LANDSCAPE_CELL, t, k, c, index = -1, mx = 0, mz = 0;
-    if (!this_view || !record || cell < 0 || cell + 65 >= GRID_CORNERS)
+    if ((!this_view && !brr_weld_noting()) || !record || cell < 0 || cell + 65 >= GRID_CORNERS)
         return;
-    cells++;
-    if (light_on && corner_light) {  /* the square's map point: grid (gx, gy) is map (cx + gx - 31, cz + 32 - gy) */
+    if (this_view)
+        cells++;
+    if (this_view && light_on && corner_light) {  /* the square's map point: grid (gx, gy) is map (cx + gx - 31, cz + 32 - gy) */
         index = record_index(record);
         mx = (WALK_CAMERA_X >> 9) + brr_far_shift_x + (cell & 63) - 31;
         mz = (WALK_CAMERA_Z >> 9) + brr_far_shift_z + 32 - (cell >> 6);
@@ -468,9 +469,15 @@ void __cdecl brr_fog_cell(void)
                     }
                 }
             }
-            if (camera_space && found >= 0)  /* snapped corners (snap.c): the ground corner at this map point */
-                brr_snap_ground((WALK_CAMERA_X >> 9) + brr_far_shift_x + (cell & 63) - 31 + (found & 1),
-                                (WALK_CAMERA_Z >> 9) + brr_far_shift_z + 32 - (cell >> 6) - (found >> 1), v + 3 * k);
+            if (found >= 0) {  /* the ground's corner at this map point, for the pieces' corners on it */
+                int gx = (WALK_CAMERA_X >> 9) + brr_far_shift_x + (cell & 63) - 31 + (found & 1);
+                int gz = (WALK_CAMERA_Z >> 9) + brr_far_shift_z + 32 - (cell >> 6) - (found >> 1);
+                brr_weld_ground(gx, gz, camera_space, v + 3 * k);  /* solid joins (weld.c) */
+                if (camera_space)  /* snapped corners (snap.c, [debug] old_gaps) */
+                    brr_snap_ground(gx, gz, v + 3 * k);
+            }
+            if (!this_view)  /* only solid joins' notes: the pass is off */
+                continue;
             if (index >= 0)
                 corner_light[index * 6 + t * 3 + k] = found < 0 ? 128
                     : map_light[((mz - (found >> 1)) & 255) * 256 + ((mx + (found & 1)) & 255)];
@@ -1598,7 +1605,9 @@ static int crack_bands;
 
 int brr_cracks_wanted(void)
 {
-    return brr_fog_active && cfg.ground_depth && cfg.close_gaps && brr_renderer_active;
+    /* solid joins (weld.c) leave none to fill; with crack_off=2 the cracks left are marked (tests) */
+    return brr_fog_active && cfg.ground_depth && cfg.close_gaps && brr_renderer_active
+           && (!brr_weld_wanted() || cfg.debug_crack_off == 2);
 }
 
 /* thunks.asm, sites fade_* during the list's painting: the node about to be drawn */

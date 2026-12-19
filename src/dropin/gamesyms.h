@@ -52,6 +52,9 @@
 #define G_dd_blit_to_window 0x42CD2C  /* Windowed present: Blt (+0x14) of the back surface 0x52D714 onto the primary at the window's... */
 #define G_object_draw 0x4410C0  /* Draws an engine object (0x20-byte record, stack arg): object_transform, object_cull_sphere on... */
 #define G_model_op_vertices 0x4412F0  /* Model opcode 1 (op, first index, count, count x XYZ): rotates each vertex by 0x542BA0, adds the... */
+#define G_model_op_poly_flat 0x441640  /* Model opcode 2 (op, n, colour, face, n vertex offsets): links the vertex records into a ring,... */
+#define G_model_op_poly_textured 0x4417E0  /* Model opcode 6 (op, n, face, n vertex offsets): textured polygon with the UVs from opcode 5,... */
+#define G_model_op_poly_stipple 0x441890  /* Model opcode 14 (op, n, colour, face, offsets): as model_op_poly_flat but with descriptors... */
 #define G_engine_draw_polygon 0x441BB0  /* Draws one polygon record: +0 type (low byte 0-12) plus 0x100 world or 0x200 view coordinates... */
 #define G_poly_clip_and_fill 0x442AFA  /* Second half of poly_output (also entered after near clipping): runs the per-polygon hook... */
 #define G_clip_poly_near 0x443330  /* Entered by poly_output/poly_output_unlit when vertices lie behind the near plane: runs the... */
