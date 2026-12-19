@@ -245,21 +245,22 @@ void brr_tunnel_fade(const uint8_t *obj, int index)
  * from below (left out): sky, with the tunnel's inside below it, as if roofless. Within 64 units
  * under the roof the near plane cuts the roof away over the camera: sky again. The follow camera
  * gets there: in a tunnel it hangs 90 above the truck (camera.md, "Mode 4 in a tunnel"), and
- * Hawaii's helicopters fly in tunnels 400 tall; coming in from the air it closes on that height by
- * an eighth of the gap a camera tick, so it enters through the hill; and when the truck leaves,
- * the game lifts it out above the hill at once, which the smoothing and the interpolation draw as
- * a climb through the rock.
+ * Hawaii's helicopters fly in tunnels 400 tall; and as the truck leaves a tunnel, the camera
+ * behind it, still inside, climbs back toward its preset's height over the truck through the rock
+ * (on the higher Elasticam presets, F2: 700 and 1,400, for up to half a second).
  *
- * So, for drawing only (the game's camera and everything the race reads are as they were): while
- * the drawn camera is over a roofed piece's footprint (classes 19, 20, 27, 28 with a ceiling in
- * their .FT profile), it's kept ROOF_CLEAR under the roof if the truck it watches is in that
- * tunnel, or if the camera itself was under that tunnel's roof in the last picture (the truck has
- * gone out ahead of it: it follows it out through the portal, not up through the rock). Past each
- * open end of such a tunnel the limit rises by as much as the camera is past it, for RAMP_LENGTH,
- * so it's brought down as it comes in rather than at the portal, and climbs no steeper than that
- * as it leaves. Otherwise a camera inside the hill goes out of it the nearer way, under the roof
- * or GROUND_CLEAR over the ground. Lowered or raised, it's turned to look at the same point above
- * the truck. */
+ * So, with the Modern renderer and for drawing only (the game's camera and everything the race
+ * reads are as they were): while the drawn camera is over a roofed piece's footprint (classes 19,
+ * 20, 27, 28 with a ceiling in their .FT profile), it's kept ROOF_CLEAR under the roof if the
+ * truck it watches is in that tunnel, or if the camera itself was under that tunnel's roof in the
+ * last picture and the truck hasn't gone up over its hill (the truck has gone out ahead of it: it
+ * follows it out through the portal, not up through the rock). Past each open end of such a
+ * tunnel the limit rises by as much as the camera is past it, for RAMP_LENGTH, so it's brought
+ * down as it comes in rather than at the portal, and climbs no steeper than that as it leaves.
+ * A camera inside the hill otherwise goes under the roof if the truck is coming up to an open end
+ * at the tunnel's height (the limit rising past that end in the same way), and else GROUND_CLEAR
+ * over the ground, as the game keeps cameras. Lowered or raised, it's turned to look at the same
+ * point above the truck. */
 #define ROOF_CLEAR    72      /* world units under a roof: the near plane (64) and a little */
 #define GROUND_CLEAR  50      /* over the ground, as camera_keep_above_ground keeps it */
 #define RAMP_LENGTH   2048    /* how far past an open end the limit reaches */
@@ -326,34 +327,31 @@ static int against(const struct tunnel *t, int32_t x, int32_t z, float *past, in
     return 1;
 }
 
-/* whether x, z is over the footprint of one of a run's roofed pieces */
-static int over_run(int run, int32_t x, int32_t z)
+/* The y the camera at x, y, z should be drawn at (y itself if it's clear), given its truck (at
+ * tx, ty, tz, in tunnel run truck_run or -1) and *run: the run whose roof the camera was under in
+ * the last picture (or -1), which it sets for this one: the run it's under, or the one whose open
+ * end it's within RAMP_LENGTH of and kept by. A run is the camera's to keep to while the truck is
+ * in it, or comes up to an open end of it under its roof's height (within RAMP_LENGTH, between its
+ * sides), or the camera was under its roof, unless the truck has since gone up over its hill. */
+static int32_t camera_clear_y(int32_t x, int32_t y, int32_t z, int truck_run, int32_t tx, int32_t ty,
+                              int32_t tz, int *run)
 {
+    int32_t ramp_y = y, limit, ground, roof;
+    int i, held = *run, coming = -1, ramp_run = -1;
     float past;
-    int32_t roof_y;
-    int i;
-    for (i = 0; i < tunnel_count; i++)
-        if (tunnels[i].run == run && against(&tunnels[i], x, z, &past, &roof_y) && past <= 0)
-            return 1;
-    return 0;
-}
-
-/* The y the camera at x, y, z should be drawn at (y itself if it's clear), given its truck's run
- * (or -1) and x, z, and *run: the run whose roof the camera was under in the last picture (or -1),
- * which it sets for this one: the run it's under, or the one whose open end it's within
- * RAMP_LENGTH of and kept by */
-static int32_t camera_clear_y(int32_t x, int32_t y, int32_t z, int truck_run, int32_t truck_x,
-                              int32_t truck_z, int *run)
-{
-    int32_t ramp_y = y, limit, ground;
-    int i, held = *run, ramp_run = -1;
-    float past;
-    if (held >= 0 && held != truck_run && over_run(held, truck_x, truck_z))
-        held = -1;  /* the truck has gone up over that tunnel's hill: the camera goes after it */
+    for (i = 0; i < tunnel_count; i++) {  /* where the truck is against the tunnels */
+        const struct tunnel *t = &tunnels[i];
+        if (!against(t, tx, tz, &past, &roof))
+            continue;
+        if (past <= 0 && ty < roof && t->run == held && held != truck_run)
+            held = -1;  /* the truck has gone up over that tunnel's hill: the camera goes after it */
+        if (past > 0 && past < RAMP_LENGTH && ty > roof && coming < 0)
+            coming = t->run;  /* the truck in front of an open end, at the tunnel's height */
+    }
     *run = -1;
     for (i = 0; i < tunnel_count; i++) {
         const struct tunnel *t = &tunnels[i];
-        int keep = t->run == truck_run || t->run == held;
+        int keep = t->run == truck_run || t->run == held, nearby = keep || t->run == coming;
         if (!against(t, x, z, &past, &limit))
             continue;
         limit += ROOF_CLEAR;
@@ -365,13 +363,13 @@ static int32_t camera_clear_y(int32_t x, int32_t y, int32_t z, int truck_run, in
             ground = ground_y(x, z) - GROUND_CLEAR;
             if (y <= ground)
                 return y;  /* over the hill */
-            if (limit - y > y - ground)
-                return ground;
+            if (!nearby)
+                return ground;  /* in the hill, the truck elsewhere: out over the hill, as the game keeps it */
             *run = t->run;
-            return limit;
+            return limit;  /* in the hill, the truck coming to the tunnel: under the roof */
         }
-        if (keep && past < RAMP_LENGTH) {  /* past an open end of the truck's tunnel, or the camera's */
-            ramp_run = t->run;
+        if (nearby && past < RAMP_LENGTH) {  /* past an open end of a tunnel it keeps to */
+            ramp_run = keep ? t->run : ramp_run;
             limit -= (int32_t)past;
             if (y < limit && limit > ramp_y)
                 ramp_y = limit;
@@ -389,7 +387,8 @@ void brr_tunnel_camera(uint32_t record, int32_t *pos, int16_t *angles)
     int mode = *(const uint16_t *)camera, truck_run = -1;
     int32_t vx, vy, vz, y, aim;
     double r, before, after, pitch;
-    if (!cfg.camera_tunnels || mode == 1 || mode == 3)  /* in the cab; the trackside points ([data] cameras) */
+    /* not with the Original renderer (frozen: SPEC), in the cab (mode 1) or at the trackside points (mode 3) */
+    if (!cfg.camera_tunnels || !brr_renderer_active || mode == 1 || mode == 3)
         return;
     vehicle = *(const uint8_t *const *)(camera + 0x40);
     if (!vehicle || !ensure_built())
@@ -404,7 +403,7 @@ void brr_tunnel_camera(uint32_t record, int32_t *pos, int16_t *angles)
     vz = i32(vehicle + 8);
     if (vehicle[0x2DB])  /* in_tunnel (scenery_tunnel_check) */
         truck_run = run_at(vx, vy, vz);
-    y = camera_clear_y(pos[0], pos[1], pos[2], truck_run, vx, vz, &roof_run[record == G_camera_view2]);
+    y = camera_clear_y(pos[0], pos[1], pos[2], truck_run, vx, vy, vz, &roof_run[record == G_camera_view2]);
     if (y == pos[1])
         return;
     /* looking at the same point: the aim's height over the truck (+0x54, blended as camera_mode4 does) */
