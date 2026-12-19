@@ -140,6 +140,13 @@ struct split {                 /* a polygon drawn with corners gained */
     uint8_t *fix_at;           /* the stream's dwords that hold a gained corner's offset ... */
     uint8_t *fix_extra;        /* ... and which */
     int n_extras, n_fixes;
+    /* a textured one's texels, worked out as it's drawn from those the op 5 that ran set (a
+     * billboard picks one of six pictures by its state, each branch with its own op 5, all
+     * before the one op 6): outline corner q takes the texels of the polygon's corners uv_a[q]
+     * and uv_b[q], uv_t[q] / 65536 of the way from a to b */
+    uint8_t *uv_a, *uv_b;
+    uint16_t *uv_t;
+    int n_uv;
 };
 
 struct piece {                 /* a level object's part of it */
@@ -658,6 +665,16 @@ int32_t *__cdecl brr_weld_split(const int32_t *op)
         if (!fill_record(&points[s->extras[i].point], r))
             return NULL;  /* too far to matter: the polygon as it is */
         *(int32_t *)(r + 0x30) = s->extras[i].light;
+    }
+    if (s->n_uv) {  /* the texels the op 5 that ran left for this polygon (u, v << 16, by corner) */
+        const int32_t *live = *(const int32_t *const *)G_poly_uv_list_ptr;
+        int32_t *t = s->stream + 3;
+        for (i = 0; i < s->n_uv; i++) {
+            const int32_t *a = live + 2 * s->uv_a[i], *b = live + 2 * s->uv_b[i];
+            int64_t f = s->uv_t[i];
+            t[2 * i] = a[0] + (int32_t)(((int64_t)(b[0] - a[0]) * f + 32768) >> 16);
+            t[2 * i + 1] = a[1] + (int32_t)(((int64_t)(b[1] - a[1]) * f + 32768) >> 16);
+        }
     }
     n_split_draws++;
     if (cfg.debug_weld_check & 8)
@@ -1943,29 +1960,43 @@ static int make_split(const struct pending *pd, struct split *s)
         return 0;
     s->n_extras = n_extras;
     s->made_for = NULL;
+    s->n_uv = 0;
     for (j = 0; j < m; j++)
         if (extra_of[j] >= 0) {
             s->extras[extra_of[j]].point = -1 - pd->outline[j];
             s->extras[extra_of[j]].light = pd->light[j];
         }
-    if (p->kind == 6) {  /* op 5's like (ours: thunks.asm), the same texture slot and the outline's
-                          * texels, 16.16 (a gained corner's lie between whole texels; rounded, a
-                          * start grid's squares bent); then op 6, then the texels' pointer back */
+    if (p->kind == 6) {  /* op 5's like (ours: thunks.asm): the outline's texels, 16.16 (a gained
+                          * corner's lie between whole texels; rounded, a start grid's squares
+                          * bent), from the op 5 that ran (brr_weld_split); then op 6, then the
+                          * texels' pointer back */
         const int32_t *uv = p->uvs;
         int32_t *t = stream;
+        s->uv_a = (uint8_t *)from_pool((uint32_t)m);
+        s->uv_b = (uint8_t *)from_pool((uint32_t)m);
+        s->uv_t = (uint16_t *)from_pool(2 * (uint32_t)m);
+        if (!s->uv_a || !s->uv_b || !s->uv_t)
+            return 0;
+        s->n_uv = m;
         t[0] = (int32_t)(uintptr_t)brr_op_texels_fine;
-        t[1] = (int32_t)(((const uint8_t *)(uv + 1) + uv[1]) - (const uint8_t *)(t + 1));
+        t[1] = 0;  /* (op 5's texture offset: unused, the texture is the one the op 5 that ran set) */
         t[2] = m;
-        for (q = 0; q < m; q++) {
+        for (q = 0; q < m; q++) {  /* as the walk's op 5 has them, until drawn */
             int o;
             j = (pd->start + q) % m;
             o = pd->outline[j];
             if (o >= 0) {
+                s->uv_a[q] = s->uv_b[q] = (uint8_t)o;
+                s->uv_t[q] = 0;
                 t[3 + 2 * q] = uv[3 + 2 * o] * 65536;
                 t[4 + 2 * q] = uv[4 + 2 * o] * 65536;
             } else {  /* along its edge, from corner a to the next */
                 int a = pd->from[j], b = (a + 1) % n;
                 double tt = pd->t[j];
+                int32_t f = nearest(65536.0 * tt);
+                s->uv_a[q] = (uint8_t)a;
+                s->uv_b[q] = (uint8_t)b;
+                s->uv_t[q] = (uint16_t)(f < 0 ? 0 : f > 65535 ? 65535 : f);
                 t[3 + 2 * q] = nearest(65536.0 * (uv[3 + 2 * a] + tt * (uv[3 + 2 * b] - uv[3 + 2 * a])));
                 t[4 + 2 * q] = nearest(65536.0 * (uv[4 + 2 * a] + tt * (uv[4 + 2 * b] - uv[4 + 2 * a])));
             }

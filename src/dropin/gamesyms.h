@@ -263,7 +263,6 @@
 #define G_poly_ring 0x542B70  /* Current polygon: pointer to its first (after culling, topmost) vertex record; the vertices form... */
 #define G_poly_colour 0x542B74  /* Current polygon colour, or the shade-table row or base its span routine looks colours up in (set... */
 #define G_poly_last_near 0x542B78  /* Last vertex of the current polygon found behind the near plane; clip_poly_near starts from it */
-#define G_poly_texture 0x542B80  /* Current texture (model opcodes 5 and 12) or the polygon record +4 colour/texture... */
 #define G_poly_uv_list_ptr 0x542B98  /* Where textured polygons take per-vertex u, v: 0x543030 (model opcode 5), or the polygon record data */
 #define G_object_view_matrix 0x542BA0  /* 3x3 matrix taking the current object into view space (camera x object, object_draw); translation... */
 #define G_uv_list 0x543030  /* Up to 16 per-vertex (u, v) pairs for the next textured polygon (model opcode 5) */

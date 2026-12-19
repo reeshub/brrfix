@@ -1310,14 +1310,13 @@ weld_stipple_ask:
 ; corners): rounded, a start grid's half-texel came to 17 units and bent its squares (the
 ; director, 2026-12-19: "odd warped parts where it curves"). brr_op_texels_fine is op 5 with
 ; them 16.16 already, read where they stand (poly_uv_list_ptr 0x542B98, which op 6 reads: [op,
-; texture offset, n, n x (u, v)], as op 5); brr_op_texels_back, after op 6, points that back at
-; uv_list for the polygons after, as engine_draw_polygon leaves it. EDI is left alone (op 5's
-; own scratch).
+; texture offset, n, n x (u, v)], as op 5), worked out from those the op 5 that ran set
+; (brr_weld_split), whose texture it keeps: a billboard picks one of six pictures by its state,
+; each branch with its own op 5 before the one op 6. brr_op_texels_back, after op 6, points that
+; back at uv_list for the polygons after, as engine_draw_polygon leaves it. EDI is left alone
+; (op 5's own scratch).
 _brr_op_texels_fine:
         add     esi, 4
-        mov     eax, dword ptr [esi]
-        mov     eax, dword ptr [esi + eax]
-        mov     dword ptr ds:[G_poly_texture], eax
         mov     ecx, dword ptr [esi + 4]
         lea     eax, [esi + 8]
         mov     dword ptr ds:[G_poly_uv_list_ptr], eax
