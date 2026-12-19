@@ -140,11 +140,9 @@ int brr_renderer_decide(int cnc_ddraw)
         brr_log("render: the original renderer ([display] renderer=original)");
         return 0;
     }
-    if (GetVersion() & 0x80000000u) {
-        brr_log("render: the new renderer is for Windows 2000 onwards, Wine and Proton; "
-                "on Windows 95, 98 and ME the game keeps its original renderer");
-        return 0;
-    }
+    if (GetVersion() & 0x80000000u)  /* allowed since 2026-12-19, for testing: it still needs cnc-ddraw */
+        brr_log("render: the Modern renderer on Windows 95, 98 or ME: made for Windows 2000 onwards, "
+                "Wine and Proton");
     if (!find_screen_size()) {
         brr_log("render: can't read the screen's resolution; the original renderer instead");
         return 0;

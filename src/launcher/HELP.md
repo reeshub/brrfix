@@ -47,8 +47,10 @@ starts straight away.
 ## General
 
 Who made Big Red Launcher, what it does, and two experiences to choose from,
-one above the other (not on Windows 95, 98 or ME, which have only the 1996 experience,
-and start with its settings):
+one above the other. Windows 95, 98 and ME start with the 1996 experience; the
+Modern experience is there to try, after a warning, as it's meant for modern PCs
+(it needs cnc-ddraw for its own pictures, which those versions can't load, so
+there the game draws with the 1996 renderer):
 
 - **1996 experience:** the original experience patched to add modern Windows /
   wine / proton support, critical bugfixes, optional camera fixes, optional
@@ -150,7 +152,7 @@ experience, above), so with fewer rows it's a little bigger on the screen.
 Split-screen races fill the same picture: each player's view is its full width
 and half its height.
 
-With the 1996 experience (and on Windows 95, 98 and ME):
+With the 1996 experience:
 
 - **Low (320x200) (1996)** (the 1996 experience's default): as the game starts.
 - **High (640x480) (1996):** the game's own sharper mode, which it only offered
@@ -905,9 +907,9 @@ about 16 squares away. With Log ticked (Advanced tab), BRRFIX.LOG notes each
 new most channels playing at once.
 
 The 1996 experience always has the game's 8, as in 1996, so the setting
-isn't shown with it. That includes Windows 95, 98 and ME, which have only the
-1996 experience: there DirectSound mixes every sound playing at once on the
-processor, so on a 1990s PC more sounds would cost speed.
+isn't shown with it. On Windows 95, 98 and ME DirectSound mixes every sound
+playing at once on the processor, so on a 1990s PC more sounds would cost
+speed: that's one reason they start with the 1996 experience.
 
 ## Input
 
