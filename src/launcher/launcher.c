@@ -476,11 +476,12 @@ static void set_title(HWND dialog)
     }
 }
 
-/* Whether the Modern experience is chosen (Windows 95, 98 and ME have only the 1996 one) */
+/* Whether the Modern experience is chosen (on Windows 95, 98 and ME too since 2026-12-19, after a
+ * warning: the director, to see whether fast 9x PCs gain from it) */
 static int new_renderer(HWND dialog)
 {
     (void)dialog;
-    return !windows_9x && modern;
+    return modern;
 }
 
 /* The director's renderer split (2026-11-15), the experiences since 2026-12-01: the 1996
@@ -1651,15 +1652,18 @@ static void save(HWND dialog)
     static const char *const preset_names[5] = {"boxing", "maintas", "aspect_ratio", "shader", "d3d9_filter"};
     const struct row *r;
     for (r = rows; r->id; r++)
-        if (!(r->flags & ROW_NOT_9X) || !windows_9x)
+        if (!(r->flags & ROW_NOT_9X) || !windows_9x || modern)
             ini_set(brrfix_ini, r->section, r->key,
                     r->list ? chosen(dialog, r->id, r->list) : checked(dialog, r->id) ? "1" : "0");
     {   /* the experience's renderer, and Max's part of the height (only when a Max size is chosen) */
         int resolution = chosen_resolution(dialog), max = resolution > RES_MAX;
         ini_set(brrfix_ini, "display", "resolution", resolution == RES_LOW ? "low" : "high");
-        /* on Windows 95, 98 and ME too, where it says the 1996 experience's settings are saved */
+        /* on Windows 95, 98 and ME too, where it says the settings were saved there; Modern there
+         * also writes [launcher] legacy_modern=1, so the next start keeps it (see WM_INITDIALOG) */
         ini_set(brrfix_ini, "display", "renderer", modern ? "new" : "original");
-        if (!windows_9x)
+        if (windows_9x)
+            ini_set(brrfix_ini, "launcher", "legacy_modern", modern ? "1" : "0");
+        if (!windows_9x || modern)
             ini_set(brrfix_ini, "display", "render_resolution", max ? "max" : "original");
         if (max) {
             char part[8];
@@ -1671,7 +1675,7 @@ static void save(HWND dialog)
         preset_of[fresh_now] = preset;
     preset = preset_of[fresh_now];
     ini_set(brrfix_ini, "display", "fullscreen_scaling", presets[preset_of[0]].value);
-    if (!windows_9x)
+    if (!windows_9x || modern)
         ini_set(brrfix_ini, "display", "modern_scaling", presets[preset_of[1]].value);
     GetDlgItemTextA(dialog, IDC_FOLDER, text, sizeof text);
     ini_set(brrfix_ini, "music", "folder", text[0] ? text : DEFAULT_MUSIC_FOLDER);
@@ -1946,13 +1950,15 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
         set_title(dialog);
         show_version(dialog);
         load(dialog, FROM_FILES);
-        /* Windows 95, 98 and ME have only the 1996 experience, and start with its settings (the
-         * director, 2026-12-01) until the launcher has saved them there (renderer=original; the
-         * zip's BRRFIX.INI says new). The settings the experiences leave alone stay the file's. */
+        /* Windows 95, 98 and ME start with the 1996 experience's settings (the director,
+         * 2026-12-01) until the launcher has saved there: renderer=original, or the Modern
+         * experience chosen there after its warning (renderer=new with legacy_modern=1; the
+         * zip's BRRFIX.INI says new without it). The settings the experiences leave alone stay
+         * the file's. */
         if (windows_9x) {
             char renderer[16];
             ini_get(brrfix_ini, "display", "renderer", DEFAULT_DISPLAY_RENDERER, renderer, sizeof renderer);
-            if (lstrcmpiA(renderer, "original"))
+            if (lstrcmpiA(renderer, "original") && !ini_flag("launcher", "legacy_modern", 0))
                 load(dialog, PERIOD_DEFAULTS);
         }
         {  /* each player's controls from the controllers connected now (changeable before Play) */
@@ -1961,13 +1967,10 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
             fill(dialog, IDC_PLAYER2, player2_controls, pads >= 2 ? "controller" : "keyboard");
         }
         add_tips(dialog);
-        if (windows_9x) {  /* no cnc-ddraw (DirectDraw does full screen itself), no XInput, no Modern renderer */
+        if (windows_9x) {  /* no cnc-ddraw (DirectDraw does full screen itself), no XInput; both
+                            * experiences shown since 2026-12-19, Modern after a warning */
             static const int not_here[] = {IDC_SCALING_GROUP, IDC_PRESET, IDC_PRESET_LABEL, IDC_ASPECT,
-                                           IDC_ASPECT_LABEL, IDC_CHECK_UPDATES,
-                                           /* the experiences: only the 1996 one runs here (the
-                                            * director, 2026-12-01: the group hidden) */
-                                           IDC_DEFAULTS_GROUP, IDC_PERIOD, IDC_PERIOD_TEXT, IDC_MODERN,
-                                           IDC_MODERN_TEXT};
+                                           IDC_ASPECT_LABEL, IDC_CHECK_UPDATES};
             for (i = 0; i < sizeof not_here / sizeof not_here[0]; i++)
                 hide_for_good(dialog, not_here[i]);
             for (i = 0; i < sizeof pad_controls / sizeof pad_controls[0]; i++)
@@ -2096,6 +2099,13 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
             return TRUE;
         case IDC_PERIOD:  /* every setting the experience's, its renderer, and the window to fit */
         case IDC_MODERN:
+            /* Windows 95, 98 and ME: the Modern experience only after a warning (the director,
+             * 2026-12-19, his words) */
+            if (LOWORD(wparam) == IDC_MODERN && windows_9x
+                && MessageBoxA(dialog, "Are you sure? This option is intended for modern systems only - "
+                                       "hope you have a fast PC!", "Big Red Launcher",
+                               MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES)
+                return TRUE;
             load(dialog, LOWORD(wparam) == IDC_MODERN ? MODERN_DEFAULTS : PERIOD_DEFAULTS);
             fit_window(dialog);
             MessageBoxA(dialog, modern ? "Modern experience loaded." : "1996 experience loaded.", "Big Red Launcher",

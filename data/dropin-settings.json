@@ -3,6 +3,7 @@
  "settings": [
   {"section": "launcher", "key": "game", "type": "launcher", "default": "Game"},
   {"section": "launcher", "key": "skip", "type": "launcher", "default": 0, "launcher": {"control": "IDC_SKIP", "keep": true}},
+  {"section": "launcher", "key": "legacy_modern", "type": "launcher", "default": 0, "hidden": true},
   {"section": "launcher", "key": "check_updates", "type": "launcher", "default": 1, "launcher": {"control": "IDC_CHECK_UPDATES", "keep": true}},
 
   {"section": "fixes", "key": "vga", "type": "int", "default": 1, "field": "fix_vga"},
