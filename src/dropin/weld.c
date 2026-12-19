@@ -50,7 +50,8 @@
  *     the same pixel. A corner on a map point takes the pixel the ground gives it in this view
  *     (fog.c's fog_cell notes each one as the list is made), as the ground can't move; a corner
  *     tied to the ground's edge goes a pixel past that edge's line, onto the ground's side, unless
- *     the hole is drawn as ground.
+ *     the hole is drawn as ground (ours, or a hole tile with a texture of its own) wherever the
+ *     ground is.
  *   - Sites weld_poly_*: as a polygon op with new corners starts (model_op_poly_flat 0x441640,
  *     model_op_poly_textured 0x4417E0, model_op_poly_stipple 0x441890), our copy of it runs
  *     instead: the same op (colour, face, texture and texel coordinates), its outline with the new
@@ -62,6 +63,10 @@
  *     in row order between the polygon's own corners (keep_rows): the engine's fill walks each side
  *     down the screen, and a pixel's rounding along a long, nearly level edge had sent a side back
  *     up (Germany's start line lost wedges).
+ *   - Sites backface_model and backface_polygon (thunks.asm, brr_backface): a ring holding a new
+ *     corner faces as its whole outline does (brr_weld_facing). The engine takes the first three
+ *     corners, and once the near clipper had trimmed a corner behind the camera those could be
+ *     three along one edge: a piece seen from above with a corner behind the camera was dropped.
  * Pieces whose corners all lie apart stay as the engine draws them. Drawing only: collisions,
  * the race and the level's records are as they were; the models aren't changed. The ground is
  * never moved. */
@@ -121,7 +126,7 @@ struct tie {                   /* a hole's edge in the ground, with a shared cor
     uint16_t a, b;             /* its map points (z x 256 + x) */
     uint16_t q[2];             /* the drawn square's other two: the ground's side */
     uint16_t hole;             /* the hole's square (z x 256 + x) ... */
-    uint8_t filled, pad;       /* ... and whether it's drawn as ground (make_fills) */
+    uint8_t filled, pad;       /* ... and whether it's drawn as ground (make_fills, or a tile with a texture) */
 };
 
 struct entry {                 /* a drawn piece's corner that is a shared one */
@@ -218,7 +223,9 @@ static uint32_t stamp;
 static int level_on;           /* this view's level has its table */
 static int painting;           /* ... and its list is being painted */
 
-static uint32_t n_corner_draws, n_split_draws, n_views, n_ground_pixels, n_tied, n_rows_kept;
+static uint32_t n_corner_draws, n_split_draws, n_views, n_ground_pixels, n_tied, n_rows_kept, most_rows_kept;
+static uint32_t n_outlines, n_outlines_kept, n_outlines_dropped;  /* brr_weld_facing */
+uint32_t brr_weld_rings;       /* thunks.asm: nonzero while a level's polygons may have gained corners */
 static uint32_t check_same, check_one, check_more, check_most;
 static DWORD report_at;
 
@@ -331,9 +338,11 @@ static int64_t ceil_div(int64_t n, int64_t d)
 
 #define TIE_MOST 4  /* pixels a tied corner may move; more, and something else is wrong: left as it is */
 
-/* The holes drawn as ground (make_fills) are drawn wherever the ground is: the textured writers draw
- * them, and the ground is textured as far as it's drawn (texture_distance=draw, the default). With
- * a shorter texture distance the flat writers leave them out beyond it, as holes */
+/* The holes drawn as ground are drawn wherever the ground is: ours (make_fills) and the hole tiles
+ * with a texture of their own (SNOW2's and SNOW3's since 1996, CITY1's with the Data tab's ramps'
+ * ground) are drawn by the textured writers, and the ground is textured as far as it's drawn
+ * (texture_distance=draw, the default). With a shorter texture distance the flat writers leave them
+ * out beyond it, as holes */
 static int fills_everywhere(void)
 {
     return !(cfg.debug_weld_check & 64) && brr_far_distance > 0 && brr_draw_texture >= (uint32_t)brr_far_distance;
@@ -482,6 +491,7 @@ static void unapply_fills(void)
 void brr_weld_view_begin(void)
 {
     level_on = painting = 0;
+    brr_weld_rings = 0;
     if (!brr_weld_wanted())
         return;
     if (!ground) {
@@ -501,19 +511,25 @@ void brr_weld_view_begin(void)
         n_views++;
         apply_fills();
     }
+    brr_weld_rings = level_on && n_splits > 0 && pool_used > 0;
     if (n_views && (int32_t)(GetTickCount() - report_at) >= 0) {
         brr_log("weld: %lu views: %lu shared corners drawn (%lu tied to the ground's edge), %lu polygons drawn with "
-                "corners gained (%lu of those corners kept in row order), %lu ground pixels noted, %lu receivers' "
-                "corners where they're drawn (%lu at the engine's own pixel)", (unsigned long)n_views,
-                (unsigned long)n_corner_draws, (unsigned long)n_tied, (unsigned long)n_split_draws,
-                (unsigned long)n_rows_kept, (unsigned long)n_ground_pixels, (unsigned long)n_received,
-                (unsigned long)n_received_pixels);
+                "corners gained (%lu of those corners kept in row order, moved at most %lu rows), %lu ground pixels "
+                "noted, %lu receivers' corners where they're drawn (%lu at the engine's own pixel); %lu facing tests "
+                "by the whole outline (%lu kept that the first three corners would have dropped, %lu dropped that "
+                "they'd have kept)",
+                (unsigned long)n_views, (unsigned long)n_corner_draws, (unsigned long)n_tied,
+                (unsigned long)n_split_draws, (unsigned long)n_rows_kept, (unsigned long)most_rows_kept,
+                (unsigned long)n_ground_pixels, (unsigned long)n_received, (unsigned long)n_received_pixels,
+                (unsigned long)n_outlines, (unsigned long)n_outlines_kept, (unsigned long)n_outlines_dropped);
         if (cfg.debug_weld_check & 1)
             brr_log("weld: check: shared corners where their pieces have them, against the engine's own pixel: "
                     "%lu the same, %lu a pixel apart, %lu more (at most %lu)", (unsigned long)check_same,
                     (unsigned long)check_one, (unsigned long)check_more, (unsigned long)check_most);
-        n_views = n_corner_draws = n_split_draws = n_ground_pixels = n_tied = n_rows_kept = n_received = 0;
+        n_views = n_corner_draws = n_split_draws = n_ground_pixels = n_tied = n_rows_kept = most_rows_kept = 0;
+        n_received = 0;
         n_received_pixels = 0;
+        n_outlines = n_outlines_kept = n_outlines_dropped = 0;
         check_same = check_one = check_more = check_most = 0;
         report_at = GetTickCount() + 10000;
     }
@@ -669,9 +685,8 @@ void __cdecl brr_weld_op(void)
  * the line goes up where the side goes down, and the fill lost a wedge of the polygon and left
  * streaks under it (Germany's start line, "odd warped parts where it curves"). So between two of
  * the polygon's own corners its gained ones keep their order down the screen: each row between
- * those two corners' rows, and none above the one before it (or below, up the screen). A corner
- * moved a row lies a pixel off its neighbour's at most; columns are left as they are. Corners
- * behind the near plane are left to the clipper */
+ * those two corners' rows, and none above the one before it (or below, up the screen); columns
+ * are left as they are. Corners behind the near plane are left to the clipper */
 static int on_screen(const uint8_t *r)
 {
     return (*(const int32_t *)(r + 8) >> 8) >= NEAR_Z;
@@ -703,6 +718,9 @@ static void keep_rows(const struct split *s, uint8_t *v)
                     if (ya <= yb ? want < last : want > last)
                         want = last;
                     if (want != *y) {
+                        uint32_t moved = (uint32_t)(want > *y ? want - *y : *y - want);
+                        if (moved > most_rows_kept)
+                            most_rows_kept = moved;
                         *y = want;
                         n_rows_kept++;
                     }
@@ -756,6 +774,45 @@ int32_t *__cdecl brr_weld_split(const int32_t *op)
     if (cfg.debug_weld_check & 8)
         log_piece(p, 1, s->n_extras);
     return s->stream;
+}
+
+/* thunks.asm, _brr_backface (sites backface_model and backface_polygon), while brr_weld_rings is
+ * set: which way the ring through THIRD, the facing test's third corner, faces. The engine takes
+ * the screen cross product of a ring's first three corners (outline_start picks ours so they
+ * aren't in a line). But the near clipper (clip_poly_near 0x443330) starts the ring again: with
+ * one corner behind the camera, at the second of the two corners it made on the near plane, then
+ * the two after it; with more, at the two it made, then the first corner in front. In a copy of
+ * ours the first can be three along one edge that gained corners, in a line, and the product's
+ * sign was whatever the pixels' rounding made it: a piece seen from above with a corner behind
+ * the camera was dropped whole (Germany's start grid, the attract demo's 50th picture: the ground
+ * showed through). So a ring holding a gained corner (a record of ours, in the pool) faces as its
+ * whole outline does, by the sign of its area, in 64 bits (a corner on the near plane can lie
+ * millions of pixels off the screen). HIGH is the product's high dword, returned as it is for any
+ * other ring; for ours, -1 (turned away) or 0 */
+int32_t __cdecl brr_weld_facing(const uint8_t *third, int32_t high)
+{
+    const uint8_t *lo = pool, *hi = pool + pool_used, *r = third;
+    int64_t area = 0;
+    int n = 0;
+    while (r < lo || r >= hi) {  /* a ring has 31 corners at most (poly_cull_outcodes) */
+        r = *(const uint8_t *const *)(r + 0x28);
+        if (r == third || ++n == 32)
+            return high;
+    }
+    r = third;
+    n = 0;
+    do {
+        const uint8_t *next = *(const uint8_t *const *)(r + 0x28);
+        area += (int64_t)*(const int32_t *)(r + 0x10) * *(const int32_t *)(next + 0x0C)
+                - (int64_t)*(const int32_t *)(next + 0x10) * *(const int32_t *)(r + 0x0C);
+        r = next;
+    } while (r != third && ++n < 32);
+    n_outlines++;
+    if (area >= 0 && high < 0)
+        n_outlines_kept++;
+    else if (area < 0 && high >= 0)
+        n_outlines_dropped++;
+    return area < 0 ? -1 : 0;
 }
 
 /* ---- making a level's table ---- */
@@ -1579,7 +1636,7 @@ static void make_ties(void)
                 tie->hole = (uint16_t)((hole_low ? line - 1 : line) * 256 + c0);
             else
                 tie->hole = (uint16_t)(c0 * 256 + (hole_low ? line - 1 : line));
-            tie->filled = 0;
+            tie->filled = TEXTURE[TILES[tie->hole]] < 0xC0;  /* the textured writers draw it already */
             drawn_low = !hole_low;  /* the drawn square's far side: the line - 1, or the line + 1 */
             for (k = 0; k < 2; k++) {
                 int f = drawn_low ? line - 1 : line + 1;

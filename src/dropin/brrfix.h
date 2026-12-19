@@ -202,6 +202,8 @@ void brr_weld_ground(int mx, int mz, int view_space, const int32_t *v);
 int brr_weld_noting(void);
 void __cdecl brr_weld_op(void);
 int32_t *__cdecl brr_weld_split(const int32_t *op);
+int32_t __cdecl brr_weld_facing(const uint8_t *third, int32_t high);  /* thunks.asm, brr_backface */
+extern uint32_t brr_weld_rings;
 void __cdecl brr_weld_list_begin(void);
 void __cdecl brr_weld_list_end(void);
 int brr_weld_receiver(float *corner, int32_t *screen, int32_t *id);  /* fog.c: a receiver's corner where it's drawn, and its pixel */
@@ -591,7 +593,7 @@ extern int32_t brr_proj_scale;
 int __cdecl brr_landscape_width(int q);
 void brr_hook_proj_scale(void);             /* thunks.asm: sites proj_scale_store, landscape_width */
 void brr_hook_landscape_width(void);
-void brr_backface(void);                   /* thunks.asm: [display] precise_3d, object_lighting */
+void brr_backface(void);                   /* thunks.asm: [display] precise_3d or close_gaps */
 void brr_project_x(void);
 void brr_hook_lod(void);                   /* thunks.asm: site lod_select; render.c */
 void brr_hook_fit_depth(void);              /* thunks.asm: site fit_depth */

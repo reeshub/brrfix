@@ -20,7 +20,7 @@
         extrn   _brr_reciprocals:dword
         extrn   _brr_proj_scale:dword
         extrn   _brr_count_project:dword
-        extrn   _brr_count_backface:dword
+        extrn   _brr_count_backface:dword, _brr_weld_rings:dword
         extrn   _brr_count_clip:dword
         extrn   _brr_count_unlit:dword
         extrn   _brr_shading_threshold:near
@@ -169,7 +169,7 @@
         extrn   _brr_snap_op_at:dword
         public  _brr_hook_weld_flat, _brr_hook_weld_textured, _brr_hook_weld_stipple
         public  _brr_op_texels_fine, _brr_op_texels_back
-        extrn   _brr_weld_op:near, _brr_weld_split:near, _brr_weld_list_begin:near, _brr_weld_list_end:near
+        extrn   _brr_weld_op:near, _brr_weld_split:near, _brr_weld_list_begin:near, _brr_weld_list_end:near, _brr_weld_facing:near
         extrn   _brr_weld_op_at:dword, _brr_weld_hash:byte
         extrn   _brr_fog_fade_add:dword
         extrn   _brr_stamp_live:dword, _brr_stamp_node:near
@@ -648,7 +648,9 @@ py_ok:
 ; 0x445E39): the screen cross product (x1 - x0)(y2 - y0) - (x2 - x0)(y1 - y0), whose sign drops
 ; back faces, in 64 bits. On entry, as at the site: EAX = x2 - x0, EDX = y1 - y0, EDI = x1,
 ; EBX = x0, ECX = y0, ESI = the third vertex (y at +0Ch). Leaves SF the result's sign for the
-; game's JS; EAX, EBX, EDX and EDI are reloaded after it.
+; game's JS; EAX, EBX, EDX and EDI are reloaded after it. While a level has polygons with gained
+; corners (solid joins, brr_weld_rings), brr_weld_facing (weld.c) may answer instead: a ring
+; holding one faces as its whole outline does, as its first three corners can lie in a line.
 _brr_backface:
         sub     edi, ebx
         mov     ebx, dword ptr [esi + 0Ch]
@@ -666,9 +668,22 @@ _brr_backface:
         jns     bf_same
         inc     dword ptr [_brr_count_backface]
 bf_same:
+        cmp     dword ptr [_brr_weld_rings], 0
+        jne     bf_ring
+bf_sign:
         test    edx, edx                        ; SF: the true sign, for the game's JS
         mov     edi, edx
         ret
+bf_ring:
+        pushad
+        cld
+        push    edx
+        push    esi
+        call    _brr_weld_facing
+        add     esp, 8
+        mov     dword ptr [esp + 20], eax       ; pushad's EDX: the sign to go by
+        popad
+        jmp     bf_sign
 
 ; Sites clip_x_t (clip_edge_x 0x4431F9) and clip_y_t (clip_edge_y 0x443289): the fraction of the
 ; edge at the screen's edge, (v0 - edge) x 65536 / (v0 - v1), with the dividend in 64 bits (the
