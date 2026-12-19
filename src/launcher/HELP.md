@@ -689,15 +689,17 @@ ground, which cut into the bottom of the view (England's road-level shots, two
 of Wet & Wild's). In the copies they're raised just clear of the ground; the
 low shots stay low. Only what that view shows changes.
 
-**Reinstate character hair colour (bugfix)** (Modern experience)
+**Reinstate driver colours (bugfix)** (Modern experience)
 
 On the driver screen, Derek "Rabid Dog" Simpkins's hair and Georgio
 Macchio's hat take the colour you pick, but in races they were always red:
 the game's race files only had the red versions, very visible on China's
 boats. Ticked, the race versions are copied in the other five colours, as the
 driver screen's own versions differ, and each driver's head matches the
-vehicle's colour, in races and on the vehicle and logo screens. Made from your
-own game's files, like the fixes above.
+vehicle's colour, in races and on the vehicle and logo screens. The dinghy's
+driver (the U.S.A., India and China water courses), the one driver whose suit
+was grey rather than the vehicle's colour, wears the vehicle's colour too; the
+shoes stay grey. Made from your own game's files, like the fixes above.
 
 **Tidy the start lights' glow** (Modern experience)
 

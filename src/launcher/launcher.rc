@@ -211,7 +211,7 @@ BEGIN
     AUTOCHECKBOX    "Close track &gaps", IDC_DATA_GAPS, 18, 80, 288, 10, WS_TABSTOP
     AUTOCHECKBOX    "Fix track &collision data", IDC_DATA_COLLISION, 18, 94, 288, 10, WS_TABSTOP
     AUTOCHECKBOX    "Fix &trackside camera positions", IDC_DATA_CAMERAS, 18, 108, 288, 10, WS_TABSTOP
-    AUTOCHECKBOX    "Reinstate character ha&ir colour (bugfix)", IDC_DATA_HAIR, 18, 122, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Reinstate dr&iver colours (bugfix)", IDC_DATA_HAIR, 18, 122, 288, 10, WS_TABSTOP
     AUTOCHECKBOX    "Tidy the start lights' gl&ow", IDC_DATA_LIGHTS, 18, 136, 288, 10, WS_TABSTOP
     GROUPBOX        "Track-specific", IDC_DATA_LEVELS, 12, 136, 300, 100
     AUTOCHECKBOX    "Reinstate &Japan's missing hay bales", IDC_DATA_BALES, 18, 148, 288, 10, WS_TABSTOP
