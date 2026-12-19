@@ -16,7 +16,7 @@ new ones are. Click a tab, or use the arrow keys while the tabs are selected
 (as they are when the window opens). This file follows the same order. The
 window follows Windows' display scaling, so it stays sharp at 125% and more;
 it's as tall as the chosen experience's settings need, and on Windows 95, 98
-and ME it fits a 640x480 screen.
+and ME it fits an 800x600 screen.
 
 ## Before the first start
 

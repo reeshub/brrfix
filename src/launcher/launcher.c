@@ -939,8 +939,9 @@ static void layout_all(HWND dialog)
 
 /* The tabs as tall as the tallest page the chosen experience shows here (its lowest control, 6
  * units above the tabs' bottom, as at their sides), the controls under them and the window moved
- * to match: on Windows 95, 98 and ME, whose pages are shorter, the window is too, and fits a
- * 640x480 screen; on Windows 2000 onwards it's as tall as the experience's pages need (the
+ * to match: on Windows 95, 98 and ME, whose pages are shorter, the window is too, and fits an
+ * 800x600 screen (the director, 2026-12-19; 640x480 until then, before 9x offered the Modern
+ * experience: 486x448 with the 1996 experience, 486x520 with Modern); on Windows 2000 onwards it's as tall as the experience's pages need (the
  * director, 2026-11-27: bigger than 640x480 allows, if need be), and changes when the experience
  * does (the director, 2026-12-01), staying centred where it was. Measured with GetWindowRect only
  * (the game imports it, so Windows 95 has it): the window's inside starts where the tabs' screen
