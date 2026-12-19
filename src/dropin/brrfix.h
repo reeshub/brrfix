@@ -184,8 +184,9 @@ struct brr_config {
     int debug_weld_check;           /* tests: solid joins (weld.c): 1 its corners' pixels against the engine's, logged;
                                      * 2 no corners gained; 4 no shared corners; 8 each piece's, logged; 16 the cracks
                                      * left, logged (fog.c, with crack_off=2); 32 corners along the ground's edge left
-                                     * untied; 64 holes in the ground left as they are; P << 8 piece P in detail (its corners
-                                     * in the first views, or at race tick T with T << 20 added) */
+                                     * untied; 64 holes in the ground left as they are; 128 gained corners left where they
+                                     * fall, not kept in row order; P << 8 piece P in detail (its corners in the first
+                                     * views, or at race tick T with T << 20 added) */
     int debug_pace_ab;              /* tests: with the Modern renderer, pace=start and present by turns, 10 s each */
     int debug_near_clip_time;       /* tests: the near-clip check timed (nearclip.c's report) */
     int debug_far_check;            /* tests: the far passes' squares chosen again by testing every one, compared (distance.c) */

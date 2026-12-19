@@ -49,7 +49,8 @@
  *     (x 256, x scale / z, truncated). Every piece sharing a corner gets the very same record, so
  *     the same pixel. A corner on a map point takes the pixel the ground gives it in this view
  *     (fog.c's fog_cell notes each one as the list is made), as the ground can't move; a corner
- *     tied to the ground's edge goes a pixel past that edge's line, onto the ground's side.
+ *     tied to the ground's edge goes a pixel past that edge's line, onto the ground's side, unless
+ *     the hole is drawn as ground.
  *   - Sites weld_poly_*: as a polygon op with new corners starts (model_op_poly_flat 0x441640,
  *     model_op_poly_textured 0x4417E0, model_op_poly_stipple 0x441890), our copy of it runs
  *     instead: the same op (colour, face, texture and texel coordinates), its outline with the new
@@ -57,7 +58,10 @@
  *     of ours (thunks.asm, brr_op_texels_fine), so a new corner's are where its edge has them:
  *     op 5 takes whole texels, and a start grid's half-texel, 17 units, bent its squares
  *     (2026-12-19). The new corners' records are ours, filled from
- *     their shared corners in the same way, lit by the normal of the nearer old corner.
+ *     their shared corners in the same way, lit by the normal of the nearer old corner, and kept
+ *     in row order between the polygon's own corners (keep_rows): the engine's fill walks each side
+ *     down the screen, and a pixel's rounding along a long, nearly level edge had sent a side back
+ *     up (Germany's start line lost wedges).
  * Pieces whose corners all lie apart stay as the engine draws them. Drawing only: collisions,
  * the race and the level's records are as they were; the models aren't changed. The ground is
  * never moved. */
@@ -116,6 +120,8 @@ struct point {                 /* a shared corner */
 struct tie {                   /* a hole's edge in the ground, with a shared corner part-way along it */
     uint16_t a, b;             /* its map points (z x 256 + x) */
     uint16_t q[2];             /* the drawn square's other two: the ground's side */
+    uint16_t hole;             /* the hole's square (z x 256 + x) ... */
+    uint8_t filled, pad;       /* ... and whether it's drawn as ground (make_fills) */
 };
 
 struct entry {                 /* a drawn piece's corner that is a shared one */
@@ -147,6 +153,9 @@ struct split {                 /* a polygon drawn with corners gained */
     uint8_t *uv_a, *uv_b;
     uint16_t *uv_t;
     int n_uv;
+    /* its outline as drawn: m corners, their offsets at stream[offs_at ...], gained ones marked */
+    int m, offs_at;
+    uint8_t *gained;
 };
 
 struct piece {                 /* a level object's part of it */
@@ -209,7 +218,7 @@ static uint32_t stamp;
 static int level_on;           /* this view's level has its table */
 static int painting;           /* ... and its list is being painted */
 
-static uint32_t n_corner_draws, n_split_draws, n_views, n_ground_pixels, n_tied;
+static uint32_t n_corner_draws, n_split_draws, n_views, n_ground_pixels, n_tied, n_rows_kept;
 static uint32_t check_same, check_one, check_more, check_most;
 static DWORD report_at;
 
@@ -322,6 +331,14 @@ static int64_t ceil_div(int64_t n, int64_t d)
 
 #define TIE_MOST 4  /* pixels a tied corner may move; more, and something else is wrong: left as it is */
 
+/* The holes drawn as ground (make_fills) are drawn wherever the ground is: the textured writers draw
+ * them, and the ground is textured as far as it's drawn (texture_distance=draw, the default). With
+ * a shorter texture distance the flat writers leave them out beyond it, as holes */
+static int fills_everywhere(void)
+{
+    return !(cfg.debug_weld_check & 64) && brr_far_distance > 0 && brr_draw_texture >= (uint32_t)brr_far_distance;
+}
+
 /* A shared corner part-way along a hole's edge in the ground. The ground's edge is one straight line
  * between its map points' pixels (it can't gain corners); the pieces' edges bend through the
  * corner's own pixel, up to a pixel to either side of that line, and on the hole's side the sky
@@ -329,7 +346,9 @@ static int64_t ceil_div(int64_t n, int64_t d)
  * goes a pixel past the ground's line, onto the ground's side: the pieces then overlap the ground's
  * edge instead of falling short of it. Across a mostly level line it moves up or down, along a mostly
  * upright one left or right, as the engine fills a polygon row by row. Pixels as the ground has
- * them this view; unchanged if it doesn't have them all */
+ * them this view; unchanged if it doesn't have them all. Not where the hole is drawn as ground
+ * (fills_everywhere): there the pixel past the line only bent the piece's edge, which the ground's
+ * own corners along it (gained, on the ground's pixels) leave on the line */
 static void tie_to_ground(const struct tie *t, int32_t *sx, int32_t *sy)
 {
     const struct ground_pixel *a = &ground[t->a], *b = &ground[t->b], *q = NULL;
@@ -418,7 +437,8 @@ static int fill_record(const struct point *p, uint8_t *r)
         sx = (int32_t)((uint32_t)(x >> 8) * (uint32_t)SCALE_X) / z8 + CENTRE_X;
         sy = (int32_t)((uint32_t)(y >> 8) * (uint32_t)SCALE_Y) / z8 + CENTRE_Y;
     }
-    if (p->tie >= 0 && p->map < 0 && ground && !(cfg.debug_weld_check & 32))
+    if (p->tie >= 0 && p->map < 0 && ground && !(cfg.debug_weld_check & 32)
+        && !(ties[p->tie].filled && fills_everywhere()))
         tie_to_ground(&ties[p->tie], &sx, &sy);
     *(int32_t *)(r + 0x10) = sx;
     *(int32_t *)(r + 0x0C) = sy;
@@ -483,15 +503,17 @@ void brr_weld_view_begin(void)
     }
     if (n_views && (int32_t)(GetTickCount() - report_at) >= 0) {
         brr_log("weld: %lu views: %lu shared corners drawn (%lu tied to the ground's edge), %lu polygons drawn with "
-                "corners gained, %lu ground pixels noted, %lu receivers' corners where they're drawn (%lu at the "
-                "engine's own pixel)", (unsigned long)n_views, (unsigned long)n_corner_draws, (unsigned long)n_tied,
-                (unsigned long)n_split_draws, (unsigned long)n_ground_pixels, (unsigned long)n_received,
+                "corners gained (%lu of those corners kept in row order), %lu ground pixels noted, %lu receivers' "
+                "corners where they're drawn (%lu at the engine's own pixel)", (unsigned long)n_views,
+                (unsigned long)n_corner_draws, (unsigned long)n_tied, (unsigned long)n_split_draws,
+                (unsigned long)n_rows_kept, (unsigned long)n_ground_pixels, (unsigned long)n_received,
                 (unsigned long)n_received_pixels);
         if (cfg.debug_weld_check & 1)
             brr_log("weld: check: shared corners where their pieces have them, against the engine's own pixel: "
                     "%lu the same, %lu a pixel apart, %lu more (at most %lu)", (unsigned long)check_same,
                     (unsigned long)check_one, (unsigned long)check_more, (unsigned long)check_most);
-        n_views = n_corner_draws = n_split_draws = n_ground_pixels = n_tied = n_received = n_received_pixels = 0;
+        n_views = n_corner_draws = n_split_draws = n_ground_pixels = n_tied = n_rows_kept = n_received = 0;
+        n_received_pixels = 0;
         check_same = check_one = check_more = check_most = 0;
         report_at = GetTickCount() + 10000;
     }
@@ -639,6 +661,58 @@ void __cdecl brr_weld_op(void)
     }
 }
 
+/* The engine fills a polygon row by row between a left and a right side, each walked from its top
+ * corner down (edge_scan): a side must only go down the screen. Gained corners lie on their edge's
+ * line in the world, but on the screen each has its own pixel (a ground corner the ground's, any
+ * other its own projection), which can fall a pixel off the line between the polygon's own corners;
+ * across a long, nearly level edge (a start grid's, seen from its side) that pixel above or below
+ * the line goes up where the side goes down, and the fill lost a wedge of the polygon and left
+ * streaks under it (Germany's start line, "odd warped parts where it curves"). So between two of
+ * the polygon's own corners its gained ones keep their order down the screen: each row between
+ * those two corners' rows, and none above the one before it (or below, up the screen). A corner
+ * moved a row lies a pixel off its neighbour's at most; columns are left as they are. Corners
+ * behind the near plane are left to the clipper */
+static int on_screen(const uint8_t *r)
+{
+    return (*(const int32_t *)(r + 8) >> 8) >= NEAR_Z;
+}
+
+static void keep_rows(const struct split *s, uint8_t *v)
+{
+    const int32_t *offs = s->stream + s->offs_at;
+    int m = s->m, first, a;
+    for (first = 0; first < m && s->gained[first]; first++)
+        ;
+    if (first == m)
+        return;
+    a = first;
+    do {
+        int b = (a + 1) % m, k;
+        while (s->gained[b])
+            b = (b + 1) % m;
+        if (b != (a + 1) % m && on_screen(v + offs[a]) && on_screen(v + offs[b])) {
+            int32_t ya = *(const int32_t *)(v + offs[a] + 0xC), yb = *(const int32_t *)(v + offs[b] + 0xC);
+            int32_t lo = ya < yb ? ya : yb, hi = ya < yb ? yb : ya, last = ya;
+            for (k = (a + 1) % m; k != b; k = (k + 1) % m)
+                if (!on_screen(v + offs[k]))
+                    break;
+            if (k == b)
+                for (k = (a + 1) % m; k != b; k = (k + 1) % m) {
+                    int32_t *y = (int32_t *)(v + offs[k] + 0xC);
+                    int32_t want = *y < lo ? lo : *y > hi ? hi : *y;
+                    if (ya <= yb ? want < last : want > last)
+                        want = last;
+                    if (want != *y) {
+                        *y = want;
+                        n_rows_kept++;
+                    }
+                    last = want;
+                }
+        }
+        a = b;
+    } while (a != first);
+}
+
 /* thunks.asm, sites weld_poly_*: a polygon op that may have gained corners; our copy, or NULL */
 int32_t *__cdecl brr_weld_split(const int32_t *op)
 {
@@ -676,6 +750,8 @@ int32_t *__cdecl brr_weld_split(const int32_t *op)
             t[2 * i + 1] = a[1] + (int32_t)(((int64_t)(b[1] - a[1]) * f + 32768) >> 16);
         }
     }
+    if (!(cfg.debug_weld_check & 128))
+        keep_rows(s, v);
     n_split_draws++;
     if (cfg.debug_weld_check & 8)
         log_piece(p, 1, s->n_extras);
@@ -1499,6 +1575,11 @@ static void make_ties(void)
             tie = &ties[n_ties];
             tie->a = (uint16_t)(az * 256 + ax);
             tie->b = (uint16_t)(bz * 256 + bx);
+            if (axis)
+                tie->hole = (uint16_t)((hole_low ? line - 1 : line) * 256 + c0);
+            else
+                tie->hole = (uint16_t)(c0 * 256 + (hole_low ? line - 1 : line));
+            tie->filled = 0;
             drawn_low = !hole_low;  /* the drawn square's far side: the line - 1, or the line + 1 */
             for (k = 0; k < 2; k++) {
                 int f = drawn_low ? line - 1 : line + 1;
@@ -1739,6 +1820,12 @@ static void make_fills(void)
         }
     n_fills = k;
     stat_fills = n_fills;
+    for (i = 0; i < n_ties; i++)  /* a hole drawn as ground needs no corner tied to its edge */
+        for (k = 0; k < n_fills; k++)
+            if (fills[k].cell == ties[i].hole) {
+                ties[i].filled = 1;
+                break;
+            }
 done:
     release(deep);
 }
@@ -1961,6 +2048,10 @@ static int make_split(const struct pending *pd, struct split *s)
     s->n_extras = n_extras;
     s->made_for = NULL;
     s->n_uv = 0;
+    s->m = m;
+    s->gained = (uint8_t *)from_pool((uint32_t)m);
+    if (!s->gained)
+        return 0;
     for (j = 0; j < m; j++)
         if (extra_of[j] >= 0) {
             s->extras[extra_of[j]].point = -1 - pd->outline[j];
@@ -2013,8 +2104,10 @@ static int make_split(const struct pending *pd, struct split *s)
         stream[3] = op[3];          /* the face */
         offs = stream + 4;
     }
+    s->offs_at = (int)(offs - stream);
     for (q = 0; q < m; q++) {
         j = (pd->start + q) % m;
+        s->gained[q] = extra_of[j] >= 0;
         if (extra_of[j] >= 0) {
             offs[q] = 0;  /* filled in as it's drawn */
             s->fix_at[f] = (uint8_t)((offs + q) - stream);
