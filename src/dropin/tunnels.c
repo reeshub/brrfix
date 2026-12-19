@@ -247,7 +247,7 @@ void brr_tunnel_fade(const uint8_t *obj, int index)
  * gets there: in a tunnel it hangs 90 above the truck (camera.md, "Mode 4 in a tunnel"), and
  * Hawaii's helicopters fly in tunnels 400 tall; and as the truck leaves a tunnel, the camera
  * behind it, still inside, climbs back toward its preset's height over the truck through the rock
- * (on the higher Elasticam presets, F2: 700 and 1,400, for up to half a second).
+ * (on the higher Elasticam presets, F2: 700 and 1,400, for up to a third of a second).
  *
  * So, with the Modern renderer and for drawing only (the game's camera and everything the race
  * reads are as they were): while the drawn camera is over a roofed piece's footprint (classes 19,

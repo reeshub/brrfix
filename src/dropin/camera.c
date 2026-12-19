@@ -24,7 +24,7 @@
  * cuts, so any move is one; elsewhere a move of more than CUT_DISTANCE in a frame (the follow
  * camera, which the tick moves every second tick, was seen moving up to about 320 in one), or
  * another truck watched (F1). Smoothed across, a cut to a trackside point higher up a hill drew
- * the camera inside the hill for a third of a second: sky (Germany's demo at tick 3,400, 560
+ * the camera inside the hill for up to a sixth of a second: sky (Germany's demo at tick 3,400, 560
  * units under) */
 #define CUT_DISTANCE 1024.0f
 
