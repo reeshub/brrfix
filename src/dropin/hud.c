@@ -40,22 +40,13 @@
  * HUD are darkened behind it.
  *
  * The new HUD art ([display] hud_art, the default; the director, 2026-12-19: the HUD "really
- * showing its age" beside the menus' crisp letters): the place, its suffix, the messages and the
- * nitro in crisp white with a black outline (colours 16 and 19, the same in every track's
- * palette). The lettering is the game's own, cleaned up as the map is (the director, the same
- * day: "Could the original graphics perhaps be cleaned up in the same way that you've done for
- * the track?"): each grey made white or black. The nitro's bottles and bar frame are our own
- * (HUDART.txt, drawn by brr.py hud-art; the game's are red dots). The game's HUD bank
- * (GAMEVGA.SPR, hud_sprites) is replaced the first time the HUD is drawn by a copy with those
- * changes, in memory from the game's own allocator (mem_alloc), so the game's
- * shutdown frees it as it would have freed its own; the game reads the sizes from it too (the
- * suffix beside the digit, DAMAGE's digits), and the results screen's places (results_draw_column
- * draws hud_sprites' digits) take the new digits as well. The map keeps the level's own
- * (TOPMAP.SPR): while the HUD draws, a copy of it with its greys made plain (17 white, 18 black),
- * and the nitro bar's fill (colour 48) is laid white. The lap counter (the small font) is the
- * game's (the director: it "looks good and should be left alone"). */
+ * showing its age" beside the menus' crisp letters): for now only the map, the level's own
+ * (TOPMAP.SPR) drawn, while the HUD draws, from a copy with its greys made plain (17, its edges'
+ * smoothing, white; 18 black), so it is crisp white with a black outline as the menus' letters are
+ * (the director: "The track still looks great"). New lettering and nitro were tried the same day
+ * (a 5x7 pixel font, then the game's own letters cleaned up the same way) and put on hold: the
+ * rest of the HUD is the game's. */
 #include "brrfix.h"
-#include "hudart.h"
 #include <string.h>
 
 #define VIEW_W        (*(volatile int16_t *)G_view_record)
@@ -69,9 +60,7 @@
 #define RACE_PAUSED   (*(volatile int32_t *)G_race_paused)   /* race_paused: Break, or a pad's Start */
 #define FONTS         ((void *const volatile *)G_fonts) /* fonts: 8 slots (fonts_load) */
 #define FONT_GLYPHS   ((const volatile uint8_t *)G_font_heights) /* character -> glyph + 0x20 */
-#define HUD_SPRITES   (*(uint8_t *volatile *)G_hud_sprites)  /* GAMEVGA.SPR (game_load_sprites) */
 #define TOPMAP        (*(uint8_t *volatile *)G_topmap_sprites)  /* the level's TOPMAP.SPR, or 0 */
-#define NITRO_BAR_COLOUR 0x30      /* hud_draw_nitro's bar (draw_fill_rect_640) */
 #define ART_WHITE 16
 #define ART_BLACK 19
 #define HUD_W 320
@@ -120,7 +109,6 @@ static int16_t saved_w, saved_h;
 static int32_t saved_hires;
 static uint8_t *saved_target;
 static int art_on;                 /* [display] hud_art with our HUD */
-static uint8_t *art_bank;          /* the HUD bank with the new art in it, once made */
 static uint8_t *saved_topmap;      /* the level's map, while the HUD draws with our copy */
 static uint8_t *map_copy, *map_orig;  /* the copy with its greys made plain; the map it was made from */
 static size_t map_size, map_cap;
@@ -156,7 +144,7 @@ void brr_hud_setup(void)
             cfg.hud_large ? "large" : "small", "square pixels");
     art_on = cfg.hud_art != 0;
     if (art_on)
-        brr_log("hud: the new HUD art (%d sprites; [display] hud_art)", (int)(sizeof hud_art / sizeof hud_art[0]));
+        brr_log("hud: the map in plain white and black ([display] hud_art)");
 }
 
 /* A sprite bank's size: its count (16 bits), the sprites' offsets (32 bits each), then each
@@ -172,92 +160,6 @@ static size_t bank_size(const uint8_t *bank)
             end = e;
     }
     return end;
-}
-
-static const struct hud_art_sprite *art_sprite(int index)
-{
-    size_t i;
-    for (i = 0; i < sizeof hud_art / sizeof hud_art[0]; i++)
-        if (hud_art[i].index == index)
-            return &hud_art[i];
-    return NULL;
-}
-
-/* The game's lettering, cleaned up as the map is: the place's digits and suffixes (0-13), WRONG
- * WAY, FINAL LAP, MISSED CHECK (0x14, 0x15, 0x28), DAMAGE:, % and its digits (0x19-0x24) */
-static int art_cleaned(int index)
-{
-    return index <= 13 || index == 0x14 || index == 0x15 || index == 0x28 || (index >= 0x19 && index <= 0x24);
-}
-
-/* Each pixel white or black: the light grey (17) and the bright half of the grey ramp (32-39)
- * white, the dark grey (18) and the ramp's dark half (40-47, its outline) black */
-static void clean_sprite(uint8_t *s)
-{
-    uint8_t *p = s + 8;
-    size_t n = (size_t)*(const uint16_t *)s * *(const uint16_t *)(s + 2), k;
-    for (k = 0; k < n; k++) {
-        uint8_t v = p[k];
-        if (v == 17 || (v >= 32 && v <= 39))
-            p[k] = ART_WHITE;
-        else if (v == 18 || (v >= 40 && v <= 47))
-            p[k] = ART_BLACK;
-    }
-}
-
-/* The game's HUD bank replaced by one with the new art in it (the rest of its sprites copied, its
- * lettering cleaned up) */
-static void art_install(void)
-{
-    const uint8_t *orig = HUD_SPRITES;
-    int count, own, i;
-    size_t size, at;
-    uint8_t *bank;
-    if (!orig || orig == art_bank)
-        return;
-    own = count = *(const uint16_t *)orig;
-    for (i = 0; i < (int)(sizeof hud_art / sizeof hud_art[0]); i++)
-        if (hud_art[i].index >= count)
-            count = hud_art[i].index + 1;
-    size = 2 + 4 * (size_t)count;
-    for (i = 0; i < count; i++) {
-        const struct hud_art_sprite *a = art_sprite(i);
-        const uint8_t *s = orig + *(const int32_t *)(orig + 2 + 4 * i);
-        size += 8 + (a ? (size_t)a->w * a->h : i < own ? (size_t)*(const uint16_t *)s * *(const uint16_t *)(s + 2) : 0);
-    }
-    bank = (uint8_t *)GC_mem_alloc((uint32_t)size);
-    if (!bank) {
-        brr_log("hud: no memory for the new HUD art; the game's");
-        art_on = 0;
-        return;
-    }
-    *(uint16_t *)bank = (uint16_t)count;
-    at = 2 + 4 * (size_t)count;
-    for (i = 0; i < count; i++) {
-        const struct hud_art_sprite *a = art_sprite(i);
-        *(int32_t *)(bank + 2 + 4 * i) = (int32_t)at;
-        if (a) {
-            *(int16_t *)(bank + at) = a->w;
-            *(int16_t *)(bank + at + 2) = a->h;
-            bank[at + 4] = (uint8_t)a->w;  /* drawn at 320x200, not for 640 */
-            bank[at + 5] = bank[at + 6] = bank[at + 7] = 0;
-            memcpy(bank + at + 8, a->pixels, (size_t)a->w * a->h);
-            at += 8 + (size_t)a->w * a->h;
-        } else if (i < own) {
-            const uint8_t *s = orig + *(const int32_t *)(orig + 2 + 4 * i);
-            size_t n = 8 + (size_t)*(const uint16_t *)s * *(const uint16_t *)(s + 2);
-            memcpy(bank + at, s, n);
-            if (art_cleaned(i))
-                clean_sprite(bank + at);
-            at += n;
-        } else {
-            memset(bank + at, 0, 8);
-            at += 8;
-        }
-    }
-    HUD_SPRITES = bank;  /* the game's own bank is left (game_free_buffers frees this one) */
-    art_bank = bank;
-    brr_log("hud: the HUD bank (%d sprites) now with the new art in it, %u bytes", count, (unsigned)size);
 }
 
 /* While the HUD draws, the level's map as a copy with its greys made plain: the light grey
@@ -515,10 +417,8 @@ void __cdecl brr_hud_begin(int first)
     VIEW_HIRES = 0;
     VIEW_TARGET = layer_of(cur, OTHER);
     touched[cur][OTHER] = 1;  /* anything drawn before a sprite (text) lands here */
-    if (art_on) {
-        art_install();
+    if (art_on)
         map_swap();
-    }
     brr_hud_drawing = 1;
 }
 
@@ -891,8 +791,6 @@ void brr_hud_rows(void *out, int y0, int y1)
                 int grey;
                 if (!v)
                     continue;
-                if (art_on && i == NITRO && v == NITRO_BAR_COLOUR)
-                    v = ART_WHITE;  /* the nitro bar's fill, white in the new art's frame */
                 grey = message_fix && i == MESSAGE && v >= GREY_FIRST && v < GREY_FIRST + GREYS;
                 if (grey && !colours)
                     v = message_indices[v - GREY_FIRST];

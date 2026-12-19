@@ -145,7 +145,6 @@
 #define G_mouse_client_pos 0x44BBE4  /* Last client-area mouse position (lParam: x low word, y high word), mouse_client_message */
 #define G_mouse_x 0x44BBEC  /* The display's mouse x (short) used by the menus (0x4274FC): client x, or screen x in capture... */
 #define G_mouse_y 0x44BBEE  /* The display's mouse y (short) */
-#define G_hud_sprites 0x44BC48  /* GAMEVGA.SPR sprite bank from INGAME.WAP (game_load_sprites): the race HUD at 320x200 */
 #define G_topmap_sprites 0x44BC50  /* The level map sprites TOPMAP.SPR, loaded by the 'topmap' keyword (0 by default) */
 #define G_credits_line 0x44BCE0  /* Index n of the next credits line (CRED_n, 0-27; KNOWLEDGE) */
 #define G_credits_last_tick 0x44BCE4  /* tick_count when the ticker last changed line; credits_tick calls credits_next 128 ticks later */
@@ -355,10 +354,6 @@ extern GC_vehicle_physics_t *GC_vehicle_physics;  /* __watkeep_bcd */
 /* sky_draw, 0x41A4D0: sky_draw(ground_bands, sky_bands) (stdcall; render_view stage 3): looking down more than 13,000... */
 typedef void __stdcall GC_sky_draw_t(int16_t *, int16_t *);
 extern GC_sky_draw_t *GC_sky_draw;  /* __stdcall */
-/* mem_alloc, 0x420FD0: The game's malloc wrapper: malloc (0x42FA1E) and, if that fails, the fatal language message... */
-typedef void * GC_mem_alloc_t(uint32_t);
-#pragma aux GC_mem_alloc_t "*" parm [eax] [edx] [ebx] [ecx] value [eax] modify exact [eax];
-extern GC_mem_alloc_t *GC_mem_alloc;  /* __watkeep_bcd */
 /* tape_drive_vehicle, 0x4247E0: One tape step for a state-0 truck (vehicle_tick_mode0, even ticks after the start): its tape... */
 typedef void GC_tape_drive_vehicle_t(void *);
 #pragma aux GC_tape_drive_vehicle_t "*" parm [eax] [edx] [ebx] [ecx] modify exact [eax];

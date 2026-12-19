@@ -291,12 +291,8 @@ look.
 
 **New HUD art** (on by default)
 
-The place (1st, 2nd...), FINAL LAP, MISSED CHECK, WRONG WAY, DAMAGE and the
-map are shown in crisp white with a black outline, like the menus' letters,
-arrows and tick boxes: the game's own lettering, with its blurry grey edges
-made plain white or black. The nitro bottles and bar are redrawn to match. The
-results screen's places use the cleaned-up digits too. The lap counter is the
-game's own. Untick it for the game's art as it was.
+The map is drawn in crisp white with a black outline, like the menus' letters,
+its blurry grey edges made plain. Untick it for the game's own map.
 
 ## Renderer
 
