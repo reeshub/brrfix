@@ -296,7 +296,7 @@ extern int brr_shadow_active, brr_shadow_on, brr_vehicle_shadows_now;
 void brr_shadow_view_begin(void);
 void brr_shadow_view(double scale_x, double scale_y, double centre_x, double centre_y);
 int brr_shadow_square(int square);
-void brr_shadow_span(uint8_t *out, int x0, int x1, int row, double wa, double wb, double wc);
+void brr_shadow_span(uint8_t *out, int x0, int x1, int row, double wa, double wb, double wc, const float *normal);
 double brr_shadow_share(const int32_t *matrix, double nx, double ny, double nz);
 void brr_shadow_report(void);              /* fog.c: the least light, against a horizontal face in sun (0: none) */
 void brr_light_view_begin(void);           /* sky.c: each 3D view's start */
@@ -314,6 +314,8 @@ struct brr_fog_view {                     /* fog.c's ground pass, for the compos
     const uint16_t *ground, *depth;
     const uint8_t *snap, *table;
     const uint8_t *light;                 /* ground lighting: the ground's brightness x 128, or NULL */
+    const uint16_t *rx_w;                 /* the receivers' faces (ramps, decks, platforms): 2^24 / z, 0 none, or NULL */
+    const uint8_t *rx_light;              /* ... and the share of their light the shadows leave, x 128 */
     int fog_on;
     int y0[2], y1[2];                     /* each view's rows the buffers hold, y0 to y1 - 1 */
 };
