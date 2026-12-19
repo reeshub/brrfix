@@ -47,10 +47,11 @@ starts straight away.
 ## General
 
 Who made Big Red Launcher, what it does, and two experiences to choose from,
-one above the other. Windows 95, 98 and ME start with the 1996 experience; the
-Modern experience is there to try, after a warning, as it's meant for modern PCs
-(it needs cnc-ddraw for its own pictures, which those versions can't load, so
-there the game draws with the 1996 renderer):
+one above the other. Windows 95, 98 and ME have only the 1996 experience, unless
+BRRFIX.INI says allow_modern_on_legacy=1 (in [launcher]): then they still start
+with it, and the Modern experience is there to try, after a warning, as it's
+meant for modern PCs (it needs cnc-ddraw for its own pictures, which those
+versions can't load, so there the game still draws with the 1996 renderer):
 
 - **1996 experience:** the original experience patched to add modern Windows /
   wine / proton support, critical bugfixes, optional camera fixes, optional

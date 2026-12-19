@@ -3,6 +3,7 @@
  "settings": [
   {"section": "launcher", "key": "game", "type": "launcher", "default": "Game"},
   {"section": "launcher", "key": "skip", "type": "launcher", "default": 0, "launcher": {"control": "IDC_SKIP", "keep": true}},
+  {"section": "launcher", "key": "allow_modern_on_legacy", "type": "int", "default": 0, "min": 0, "max": 1},
   {"section": "launcher", "key": "legacy_modern", "type": "launcher", "default": 0, "hidden": true},
   {"section": "launcher", "key": "check_updates", "type": "launcher", "default": 1, "launcher": {"control": "IDC_CHECK_UPDATES", "keep": true}},
 
