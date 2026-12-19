@@ -57,6 +57,9 @@
 static char folder[MAX_PATH], game_folder[MAX_PATH], brrfix_ini[MAX_PATH], ddraw_ini[MAX_PATH];
 static char gamefiles_ini[MAX_PATH];
 static int windows_9x;
+/* Windows 95, 98 and ME offer the Modern experience too ([launcher] allow_modern_on_legacy=1;
+ * the director, 2026-12-19: off by default, for testing); read as the window opens */
+static int legacy_modern_allowed;
 /* the experience chosen: 1 the Modern one (the Modern renderer), 0 the 1996 one (the Original
  * renderer); from [display] renderer, and set by the General tab's buttons */
 static int modern;
@@ -476,12 +479,13 @@ static void set_title(HWND dialog)
     }
 }
 
-/* Whether the Modern experience is chosen (on Windows 95, 98 and ME too since 2026-12-19, after a
- * warning: the director, to see whether fast 9x PCs gain from it) */
+/* Whether the Modern experience is chosen (on Windows 95, 98 and ME only with [launcher]
+ * allow_modern_on_legacy=1, after a warning: the director, 2026-12-19, to see whether fast 9x
+ * PCs gain from it) */
 static int new_renderer(HWND dialog)
 {
     (void)dialog;
-    return modern;
+    return modern && (!windows_9x || legacy_modern_allowed);
 }
 
 /* The director's renderer split (2026-11-15), the experiences since 2026-12-01: the 1996
@@ -1653,7 +1657,7 @@ static void save(HWND dialog)
     static const char *const preset_names[5] = {"boxing", "maintas", "aspect_ratio", "shader", "d3d9_filter"};
     const struct row *r;
     for (r = rows; r->id; r++)
-        if (!(r->flags & ROW_NOT_9X) || !windows_9x || modern)
+        if (!(r->flags & ROW_NOT_9X) || !windows_9x || new_renderer(dialog))
             ini_set(brrfix_ini, r->section, r->key,
                     r->list ? chosen(dialog, r->id, r->list) : checked(dialog, r->id) ? "1" : "0");
     {   /* the experience's renderer, and Max's part of the height (only when a Max size is chosen) */
@@ -1661,10 +1665,10 @@ static void save(HWND dialog)
         ini_set(brrfix_ini, "display", "resolution", resolution == RES_LOW ? "low" : "high");
         /* on Windows 95, 98 and ME too, where it says the settings were saved there; Modern there
          * also writes [launcher] legacy_modern=1, so the next start keeps it (see WM_INITDIALOG) */
-        ini_set(brrfix_ini, "display", "renderer", modern ? "new" : "original");
+        ini_set(brrfix_ini, "display", "renderer", fresh_now ? "new" : "original");
         if (windows_9x)
-            ini_set(brrfix_ini, "launcher", "legacy_modern", modern ? "1" : "0");
-        if (!windows_9x || modern)
+            ini_set(brrfix_ini, "launcher", "legacy_modern", fresh_now ? "1" : "0");
+        if (!windows_9x || fresh_now)
             ini_set(brrfix_ini, "display", "render_resolution", max ? "max" : "original");
         if (max) {
             char part[8];
@@ -1676,7 +1680,7 @@ static void save(HWND dialog)
         preset_of[fresh_now] = preset;
     preset = preset_of[fresh_now];
     ini_set(brrfix_ini, "display", "fullscreen_scaling", presets[preset_of[0]].value);
-    if (!windows_9x || modern)
+    if (!windows_9x || fresh_now)
         ini_set(brrfix_ini, "display", "modern_scaling", presets[preset_of[1]].value);
     GetDlgItemTextA(dialog, IDC_FOLDER, text, sizeof text);
     ini_set(brrfix_ini, "music", "folder", text[0] ? text : DEFAULT_MUSIC_FOLDER);
@@ -1950,16 +1954,17 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
         SendMessageA(dialog, WM_SETICON, ICON_BIG, (LPARAM)LoadIconA(GetModuleHandleA(NULL), MAKEINTRESOURCEA(IDI_APP)));
         set_title(dialog);
         show_version(dialog);
+        legacy_modern_allowed = windows_9x && ini_flag("launcher", "allow_modern_on_legacy", 0);
         load(dialog, FROM_FILES);
         /* Windows 95, 98 and ME start with the 1996 experience's settings (the director,
          * 2026-12-01) until the launcher has saved there: renderer=original, or the Modern
-         * experience chosen there after its warning (renderer=new with legacy_modern=1; the
-         * zip's BRRFIX.INI says new without it). The settings the experiences leave alone stay
-         * the file's. */
+         * experience chosen there after its warning, where allow_modern_on_legacy=1 (renderer=new
+         * with legacy_modern=1; the zip's BRRFIX.INI says new without it). The settings the
+         * experiences leave alone stay the file's. */
         if (windows_9x) {
             char renderer[16];
             ini_get(brrfix_ini, "display", "renderer", DEFAULT_DISPLAY_RENDERER, renderer, sizeof renderer);
-            if (lstrcmpiA(renderer, "original") && !ini_flag("launcher", "legacy_modern", 0))
+            if (lstrcmpiA(renderer, "original") && !(legacy_modern_allowed && ini_flag("launcher", "legacy_modern", 0)))
                 load(dialog, PERIOD_DEFAULTS);
         }
         {  /* each player's controls from the controllers connected now (changeable before Play) */
@@ -1968,12 +1973,17 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
             fill(dialog, IDC_PLAYER2, player2_controls, pads >= 2 ? "controller" : "keyboard");
         }
         add_tips(dialog);
-        if (windows_9x) {  /* no cnc-ddraw (DirectDraw does full screen itself), no XInput; both
-                            * experiences shown since 2026-12-19, Modern after a warning */
+        if (windows_9x) {  /* no cnc-ddraw (DirectDraw does full screen itself), no XInput */
             static const int not_here[] = {IDC_SCALING_GROUP, IDC_PRESET, IDC_PRESET_LABEL, IDC_ASPECT,
-                                           IDC_ASPECT_LABEL, IDC_CHECK_UPDATES};
+                                           IDC_ASPECT_LABEL, IDC_CHECK_UPDATES},
+                             /* the experiences: only the 1996 one here (the director, 2026-12-01:
+                              * the group hidden), unless allow_modern_on_legacy=1 (2026-12-19) */
+                             experiences[] = {IDC_DEFAULTS_GROUP, IDC_PERIOD, IDC_PERIOD_TEXT, IDC_MODERN,
+                                              IDC_MODERN_TEXT};
             for (i = 0; i < sizeof not_here / sizeof not_here[0]; i++)
                 hide_for_good(dialog, not_here[i]);
+            for (i = 0; !legacy_modern_allowed && i < sizeof experiences / sizeof experiences[0]; i++)
+                hide_for_good(dialog, experiences[i]);
             for (i = 0; i < sizeof pad_controls / sizeof pad_controls[0]; i++)
                 hide_for_good(dialog, pad_controls[i]);
             /* the note in a group of two rows under Players (menu navigation, which works with a

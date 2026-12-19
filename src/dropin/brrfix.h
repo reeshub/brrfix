@@ -32,6 +32,8 @@ struct brr_config {
     int quit_confirm;        /* [display] quit_confirm: Esc or Back asks END RACE? (pause.c, hud.c; Modern renderer) */
     int resolution_high;     /* [display] resolution=high: the game's 640x480 mode (keypad +) */
     int renderer_new;        /* [display] renderer=new: Phase 3c's renderer (render.c); original = the game's */
+    int allow_modern_on_legacy; /* [launcher] allow_modern_on_legacy: the Modern renderer may run on
+                              * Windows 95, 98 and ME (render.c; off by default, for testing) */
     int render_max;          /* [display] render_resolution=max (the default): races drawn at
                               * render_max_height's part of the screen's (or window's) height,
                               * 4:3 or widescreen (render.c; the Modern renderer only) */
