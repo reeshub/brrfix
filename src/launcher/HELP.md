@@ -519,25 +519,25 @@ frame more.
 
 **Close gaps between polygons**
 
-The track designers' editor placed about half the pieces meant to meet (such
-as Italy's tunnel sections and the billboards at the start) one unit apart, a
-slit of sky at today's resolutions; they're now drawn together. Polygon edges
-are also worked out exactly, where the engine lost a little along long
-edges. And the tracks leave holes in the ground under tunnel mouths and some
-ramps (Australia's), so the ground can't be painted over them; the ground and
-the pieces are drawn apart, so a thin line of sky could show all round where
-they meet. Tunnel mouths and ramps are now drawn a few units bigger, out over
-the edges of their holes, and tunnels' ceilings a few units higher, over the
-hillside above the entrance. Where a piece's corner sits on a corner of the
-ground or of another piece, it's now drawn at exactly the same pixel, so
-the edges meet without a line of sky between them (Italy's start grid). With
-Ground in depth buffer on as well, any slit of sky one pixel wide still left
-between two separate pieces (a tunnel's sections, the start's billboards), or
-between a piece and the hillside round it (across the top of a tunnel's
-mouth), is filled with the colour beside it once the picture is drawn, as
-are single pinpricks of sky along a tunnel's own edges. Gaps a piece has on
-purpose, such as between a fence's rails or through a window, are left as
-they are.
+The tracks are built from separate pieces (tunnel sections, barriers, signs,
+start grids) laid on the ground, and the engine draws each piece on its own,
+rounding its corners to whole pixels as it goes. Where two pieces meet, the
+same corner was worked out once for each of them and could land a pixel apart;
+the track designers' editor also placed many pieces meant to meet a unit or two
+apart, or with a corner part-way along a neighbour's edge. Either way a line of
+daylight could show between them, most of all round tunnel entrances. With
+this on, pieces meant to meet are drawn meeting: every corner that pieces (or a
+piece and the ground) share is worked out once and drawn at the same pixel for
+all of them, and an edge with another piece's corner part-way along it bends
+through that corner, so the two edges follow each other exactly. The tracks
+also leave holes in the ground under the start grids, ramps and some
+buildings as well as the tunnels, and the sky showed through wherever a piece
+didn't close its hole exactly (a building's flat base over a slope); those
+holes are now drawn as ground, and only the tunnels keep theirs. Polygon edges
+are also worked out exactly, where the engine lost a little along long edges.
+Only the picture changes: the pieces stay where they were for the trucks. Gaps
+a piece has on purpose, such as between a fence's rails or through a window,
+are left as they are.
 
 **Ground in depth buffer** (on by default)
 
@@ -560,7 +560,9 @@ city blocks and the river tracks' platforms (the USA's Wet & Wild, China and
 India) are two world units shorter than the spacing the tracks place them at,
 so a slit of sky shows at every join of a straight run. With this on, each
 piece is drawn a little longer towards its neighbour, by half the gap, so the
-two meet exactly without overlapping; the ends of a run stay as they are.
+two meet exactly without overlapping; the ends of a run stay as they are. Only
+used with Close gaps between polygons off, which joins these runs at their own
+corners instead.
 
 **Steady object textures**
 
@@ -577,7 +579,9 @@ The tunnels (Italy's, and those on Hawaii, Mexico, the Arctic and France) are
 built from pieces that meet exactly, but each piece is drawn on its own, so a
 slit could show where two meet. With this on, each piece is drawn a little longer at the
 ends that meet another, so they overlap slightly inside the tunnel, and each
-mouth a unit longer where it meets the ground.
+mouth a unit longer where it meets the ground. Only used with Close gaps
+between polygons off, which joins the tunnels' pieces at their own corners
+instead.
 
 **Tunnel draw order**
 

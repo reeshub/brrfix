@@ -182,7 +182,8 @@ struct brr_config {
     int debug_old_gaps;             /* tests: close_gaps as before solid joins (snap.c, joins.c's stretching, the crack filling) */
     int debug_weld_check;           /* tests: solid joins (weld.c): 1 its corners' pixels against the engine's, logged;
                                      * 2 no corners gained; 4 no shared corners; 8 each piece's, logged; 16 the cracks
-                                     * left, logged (fog.c, with crack_off=2); P << 8 piece P in detail (its corners
+                                     * left, logged (fog.c, with crack_off=2); 32 corners along the ground's edge left
+                                     * untied; 64 holes in the ground left as they are; P << 8 piece P in detail (its corners
                                      * in the first views, or at race tick T with T << 20 added) */
     int debug_pace_ab;              /* tests: with the Modern renderer, pace=start and present by turns, 10 s each */
     int debug_near_clip_time;       /* tests: the near-clip check timed (nearclip.c's report) */
@@ -201,6 +202,8 @@ void __cdecl brr_weld_op(void);
 int32_t *__cdecl brr_weld_split(const int32_t *op);
 void __cdecl brr_weld_list_begin(void);
 void __cdecl brr_weld_list_end(void);
+int brr_weld_receiver(float *corner, int32_t *screen, int32_t *id);  /* fog.c: a receiver's corner where it's drawn, and its pixel */
+int brr_weld_receiver_edge(int32_t a, int32_t b, float (*place)[3], int32_t (*screen)[3], int most);  /* ... the corners its edge gained */
 uint8_t *brr_archive_file(const char *archive, const char *name, uint32_t *size);  /* datafix.c */
 void brr_snap_view_begin(void);
 void brr_snap_ground(int mx, int mz, const int32_t *v);
@@ -370,6 +373,8 @@ void brr_hook_corner_behind(void);      /* thunks.asm: site corner_op_behind */
 void brr_hook_weld_flat(void);          /* thunks.asm: site weld_poly_flat */
 void brr_hook_weld_textured(void);      /* thunks.asm: site weld_poly_textured */
 void brr_hook_weld_stipple(void);       /* thunks.asm: site weld_poly_stipple */
+void brr_op_texels_fine(void);          /* thunks.asm: op 5 with 16.16 texels, for weld.c's copies */
+void brr_op_texels_back(void);          /* thunks.asm: after such a copy's op 6, uv_list again */
 void brr_hook_finished_hit(void);       /* thunks.asm: site finished_hit */
 void brr_hook_finished_controls(void);  /* thunks.asm: site finished_controls */
 

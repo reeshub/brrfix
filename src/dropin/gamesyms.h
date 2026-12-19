@@ -214,6 +214,9 @@
 #define G_level_palette 0x477A50  /* The level's palette, MAP.COL (768 bytes), loaded by level_load */
 #define G_land_tiles 0x477D50  /* Tile number of each map cell, 256 x 256 bytes from MAP.MPC (level_load); indexes... */
 #define G_land_heights 0x487D50  /* Height map, 256 x 256 bytes (index z cell x 256 + x cell), loaded from the level's MAP.MPH by... */
+#define G_tile_colour_a 0x497D50  /* Colour of a tile's first triangle (256 bytes; first third of MAP.CHT, level_load) */
+#define G_tile_colour_b 0x497E50  /* Colour of a tile's second triangle (256 bytes; second third of MAP.CHT) */
+#define G_tile_texture 0x497F50  /* Texture of each tile (256 bytes; last third of MAP.CHT): t < 0xC0 = square t % 48 of page t / 48... */
 #define G_scenery_objects 0x498054  /* Pointer to the level's objects from MAP.DAT (level_load_objects): 39 bytes each, position +0,... */
 #define G_scenery_object_count 0x498572  /* Number (short) of level objects in scenery_objects */
 #define G_shape_table 0x498590  /* Engine handles of every loaded 3D shape (4 bytes per slot), filled by shape_load's callers;... */
@@ -260,7 +263,10 @@
 #define G_poly_ring 0x542B70  /* Current polygon: pointer to its first (after culling, topmost) vertex record; the vertices form... */
 #define G_poly_colour 0x542B74  /* Current polygon colour, or the shade-table row or base its span routine looks colours up in (set... */
 #define G_poly_last_near 0x542B78  /* Last vertex of the current polygon found behind the near plane; clip_poly_near starts from it */
+#define G_poly_texture 0x542B80  /* Current texture (model opcodes 5 and 12) or the polygon record +4 colour/texture... */
+#define G_poly_uv_list_ptr 0x542B98  /* Where textured polygons take per-vertex u, v: 0x543030 (model opcode 5), or the polygon record data */
 #define G_object_view_matrix 0x542BA0  /* 3x3 matrix taking the current object into view space (camera x object, object_draw); translation... */
+#define G_uv_list 0x543030  /* Up to 16 per-vertex (u, v) pairs for the next textured polygon (model opcode 5) */
 #define G_object_current 0x5430B8  /* Object being drawn (object_draw); model_op_if_state tests its byte +0x13 */
 #define G_poly_mode 0x5430CC  /* First dword of the current fill descriptor: the low word counts vertices behind the near plane... */
 #define G_poly_desc 0x5430D0  /* Pointer to the current fill descriptor +4: lighting set-up, edge routine, span routine */

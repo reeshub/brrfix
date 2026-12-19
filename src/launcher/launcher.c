@@ -1221,6 +1221,10 @@ static void update_enabled(HWND dialog)
         enable(dialog, IDC_SUN_GLOW, sun);
         enable(dialog, IDC_MENU_LIGHTING, sun);
     }
+    /* the joins' stretching is read only with Close gaps between polygons off: with it, solid joins
+     * meets those pieces at their own corners (joins.c, weld.c) */
+    enable(dialog, IDC_DATA_JOIN, !checked(dialog, IDC_CLOSE_GAPS));
+    enable(dialog, IDC_DATA_TUNNEL_JOIN, !checked(dialog, IDC_CLOSE_GAPS));
     /* the curve is the interpolation's */
     enable(dialog, IDC_INTERP_CURVE, checked(dialog, IDC_INTERP));
     /* pacing needs a frame rate to keep to (clock.c: unlocked, frames go as they come) */
@@ -1283,9 +1287,10 @@ static const struct { int id; const char *text; } tips[] = {
                        "Off: lit from corners the game never gave a light direction, so they show gradients."},
     {IDC_SORT_FOOT, "Objects put in drawing order by their footprint, not their height, so trees and buildings stop "
                     "showing through the hills in front of them."},
-    {IDC_CLOSE_GAPS, "Pieces the track designers placed a hair apart (Italy's tunnels, the start's billboards) drawn "
-                     "together, polygon edges worked out exactly, and tunnel mouths and ramps drawn over the edges of "
-                     "their holes in the ground: fewer slits of sky."},
+    {IDC_CLOSE_GAPS, "Pieces meant to meet (tunnel sections, barriers, signs, start grids) drawn meeting: the "
+                     "corners they share land on the same pixel, edges follow their neighbours' corners, and the "
+                     "holes the tracks leave in the ground under start grids, ramps and buildings are drawn as "
+                     "ground. No daylight between them; only the picture changes."},
     {IDC_GROUND_DEPTH, "The ground hides exactly what's behind it, and is never painted over what's in front of it: "
                        "no fences, tunnels or barriers popping out of hills as the camera turns."},
     {IDC_GROUND_LIGHT, "The ground lit by the track's own sun, as trees, buildings and trucks are: "
@@ -1310,11 +1315,13 @@ static const struct { int id; const char *text; } tips[] = {
                       "320x200, taken away: the housing as round unlit lamps. The lamps stay as they are."},
     {IDC_DATA_JOIN, "Crash barriers, city blocks and the water tracks' platforms, which the tracks "
                     "place a little further apart than they are long, drawn longer towards each other, so no "
-                    "sky shows between them. Only what's drawn changes: nothing is copied, and the races don't change."},
+                    "sky shows between them. Only what's drawn changes: nothing is copied, and the races don't change. "
+                    "Only with Close gaps between polygons off."},
     {IDC_OBJECT_PERSP, "The textures of buildings, vehicles and other objects worked out with more "
                        "precision than the engine kept, so they stay put as the camera moves (Italy's shop fronts)."},
     {IDC_DATA_TUNNEL_JOIN, "The pieces of the tracks' tunnels drawn overlapping a little where they "
-                           "meet, so no slits show between them. Only what's drawn changes."},
+                           "meet, so no slits show between them. Only what's drawn changes. Only with Close gaps "
+                           "between polygons off."},
     {IDC_DATA_TUNNEL_ORDER, "While the camera is inside a tunnel, that tunnel is drawn after the "
                             "ground around it, so grass beyond its end no longer shows through its walls (Italy)."},
     {IDC_DATA_BALES, "Japan's seven hay bales and three chevrons, which the track left out, so they were never "

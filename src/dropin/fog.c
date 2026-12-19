@@ -592,8 +592,13 @@ int brr_markings_lit;                     /* this view's markings are lit as the
 /* The receivers (shadow.c: ramps, decks and platforms): their faces filled here, nearer than the
  * ground, with the share of their light the scenery's and the vehicles' shadows leave, x 128 (the
  * engine lights them with the hills' shadows alone, and the compose multiplies), and their
- * distance MARKING_NEARER of their own, so their pixels take it. Pixels of theirs this misses
- * (the engine's slightly bigger copies, close_gaps) just go without shadows */
+ * distance MARKING_NEARER of their own, so their pixels take it. Their corners are where the
+ * engine draws them: with solid joins every corner of theirs is drawn from one place, and its
+ * pixel this view is the engine's (weld.c, brr_weld_receiver), as are those of the corners its
+ * edges gained (brr_weld_receiver_edge), so a face covers just the pixels drawn (filled from its
+ * own arithmetic, it missed a pixel here and there along its edges: a dotted unlit line).
+ * Before solid joins ([debug] old_gaps) the engine drew bigger copies (close_gaps, joins.c),
+ * whose rims went without shadows */
 #define MAX_RX_POLYS 4096
 static struct poly rx_polys[MAX_RX_POLYS];
 static int rx_poly_count;
@@ -1205,6 +1210,17 @@ static int front_only;  /* world_triangle_lit: a back face is left out, not turn
 /* This view's receivers (shadow.c) within reach, made into polygons as the engine would draw them
  * (front faces), with their light at each corner as the engine gives it with the hills' shadows
  * (light.c: the ground's model, the face's own normal) */
+#define RX_OUTLINE 32  /* a face's corners with those its edges gained (weld.c's outlines: 24 at most) */
+static uint8_t rx_light(const float *c, double facing, double flat, double least)
+{
+    double v = shadows_on ? brr_sun_at(round_int(c[0]), round_int(c[2])) / 256.0 : 1;
+    double value = (brr_ground_fill + (1 - brr_ground_fill) * (facing > 0 ? facing : 0) * v) / flat;
+    if (value < least)
+        value = least;
+    value *= 128.0;
+    return (uint8_t)(value >= 255 ? 255 : round_int(value));
+}
+
 static void receivers(double reach)
 {
     const struct brr_rx *faces;
@@ -1213,12 +1229,14 @@ static void receivers(double reach)
     int n = brr_rx_faces(&faces), i, k;
     rx_views++;
     front_only = 1;
-    for (i = 0; i < n && rx_poly_count + BRR_RX_CORNERS <= MAX_RX_POLYS; i++) {
+    for (i = 0; i < n && rx_poly_count + RX_OUTLINE <= MAX_RX_POLYS; i++) {
         const struct brr_rx *f = faces + i;
         double ex = f->c[0][0] - cam[0], ey = f->c[0][1] - cam[1], ez = f->c[0][2] - cam[2];
         double nx = f->nx, ny = f->ny, nz = f->nz, length = brr_square_root(nx * nx + ny * ny + nz * nz), facing;
-        int32_t corner[BRR_RX_CORNERS][3], tri[9];
-        uint8_t lights[BRR_RX_CORNERS], three[3];
+        int32_t corner[BRR_RX_CORNERS][3], tri[9], screen[BRR_RX_CORNERS][3], id[BRR_RX_CORNERS];
+        int32_t ring[RX_OUTLINE][3];
+        uint8_t lights[BRR_RX_CORNERS], three[3], ring_light[RX_OUTLINE];
+        int all = 1, m = 0;
         if (length <= 0 || ex * ex + ey * ey + ez * ez > reach * reach)
             continue;
         if (nx * ex + ny * ey + nz * ez > 0) {  /* out towards the camera, the side drawn */
@@ -1228,23 +1246,60 @@ static void receivers(double reach)
         }
         facing = (nx * sun_x - ny * sun_y + nz * sun_z) / length;  /* the world's y is down, the sun's up */
         for (k = 0; k < f->n; k++) {
-            double v = shadows_on ? brr_sun_at(round_int(f->c[k][0]), round_int(f->c[k][2])) / 256.0 : 1, value;
-            corner[k][0] = round_int(f->c[k][0]);
-            corner[k][1] = round_int(f->c[k][1]);
-            corner[k][2] = round_int(f->c[k][2]);
-            value = (brr_ground_fill + (1 - brr_ground_fill) * (facing > 0 ? facing : 0) * v) / flat;
-            if (value < least)
-                value = least;
-            value *= 128.0;
-            lights[k] = (uint8_t)(value >= 255 ? 255 : round_int(value));
+            float c[3];
+            c[0] = f->c[k][0];
+            c[1] = f->c[k][1];
+            c[2] = f->c[k][2];
+            if (brr_weld_receiver(c, screen[k], &id[k]) != 2)  /* solid joins: where it's drawn, and its pixel */
+                all = 0;
+            lights[k] = rx_light(c, facing, flat, least);
+            corner[k][0] = round_int(c[0]);
+            corner[k][1] = round_int(c[1]);
+            corner[k][2] = round_int(c[2]);
         }
-        for (k = 1; k + 1 < f->n; k++) {
-            memcpy(tri, corner[0], 12);
-            memcpy(tri + 3, corner[k], 12);
-            memcpy(tri + 6, corner[k + 1], 12);
+        /* with solid joins, the engine's own pixels: the face's outline as drawn, with the corners
+         * its edges gained (weld.c, brr_weld_receiver_edge), in screen corners, as a fan */
+        for (k = 0; all && k < f->n; k++) {
+            float place[RX_OUTLINE][3];
+            int32_t got[RX_OUTLINE][3];
+            int g, j;
+            memcpy(ring[m], screen[k], 12);
+            ring_light[m++] = lights[k];
+            g = brr_weld_receiver_edge(id[k], id[(k + 1) % f->n], place, got, RX_OUTLINE - m - (f->n - 1 - k));
+            if (g < 0) {
+                all = 0;
+                break;
+            }
+            for (j = 0; j < g; j++) {
+                memcpy(ring[m], got[j], 12);
+                ring_light[m++] = rx_light(place[j], facing, flat, least);
+            }
+        }
+        if (all) {
+            for (k = 1; k + 1 < m; k++) {
+                uint8_t at[0xC + 36];
+                int32_t *out = (int32_t *)(at + 0xC);
+                *(uint32_t *)at = 0;
+                memcpy(out, ring[0], 12);
+                memcpy(out + 3, ring[k], 12);
+                memcpy(out + 6, ring[k + 1], 12);
+                three[0] = ring_light[0];
+                three[1] = ring_light[k];
+                three[2] = ring_light[k + 1];
+                triangle(at, &rx_polys[rx_poly_count], three);
+                if (rx_polys[rx_poly_count].valid)
+                    rx_poly_count++;
+            }
+            rx_faces_drawn++;
+            continue;
+        }
+        for (k = 1; k + 1 < f->n; k++) {  /* otherwise from the corners' places, as engine_draw_polygon projects */
             three[0] = lights[0];
             three[1] = lights[k];
             three[2] = lights[k + 1];
+            memcpy(tri, corner[0], 12);
+            memcpy(tri + 3, corner[k], 12);
+            memcpy(tri + 6, corner[k + 1], 12);
             world_triangle_lit(tri, &rx_polys[rx_poly_count], three);
             if (rx_polys[rx_poly_count].valid)
                 rx_poly_count++;

@@ -13,9 +13,14 @@
  *      platforms are 510 long in runs 512 apart), up to four (fences, some barriers on slopes).
  *   3. T-junctions: a corner lying part-way along another piece's edge, or a ground corner along
  *      a piece's edge where the ground has a hole for it (Hawaii's tunnels: three along each floor
- *      edge and each portal's top; the start grids). The piece's edge is one straight line between
- *      its two end pixels; the ground's is a chain through the corner's own pixel, a fraction of a
- *      pixel off that line; pixels between the two belong to neither, and the sky shows through.
+ *      edge and each portal's top; the start grids), or a piece's corner part-way along the
+ *      ground's edge beside a hole (the start grids, half a square out from the map's). The edge
+ *      without the corner is one straight line between its two end pixels; the other is a chain
+ *      through the corner's own pixel, a fraction of a pixel off that line; pixels between the two
+ *      belong to neither, and the sky shows through.
+ * And a fourth, of the levels' own making: the holes they leave in the ground (tiles 0xF0 and up)
+ * under start grids, ramps and city blocks as well as tunnels, through which the sky shows wherever
+ * the piece over the hole doesn't close it exactly (a block's flat base over a slope).
  * The fixes before this one drew pieces bigger or longer (joins.c's stretching, which opened a
  * step inside Italy's tunnels and left ramps' rims without their shadows), moved corners after
  * the fact (snap.c) and painted over what was left (fog.c's crack filling). This replaces them.
@@ -28,22 +33,30 @@
  *     a map point, become one shared corner: closest pairs first, never two different corners of
  *     one piece, never more than TOL across. A shared corner's place is the map point's, or the
  *     pieces' average (those turned by whole quarters first), in whole model units.
+ *   - A corner part-way along the ground's edge beside a hole (within TOL of it) becomes a shared
+ *     corner on that edge, tied to it (make_ties, tie_to_ground).
  *   - A polygon edge with another piece's corner lying along it (within ON_EDGE of its line, more
- *     than END_CLEAR from its ends), or a map point beside a hole in the ground, gains that corner:
+ *     than END_CLEAR from its ends), or a map point (the ground's corner), gains that corner:
  *     the polygon is drawn as the same polygon with the new corners in its outline, so its edge
  *     follows the neighbour's corner by corner (the engine fills any convex outline, collinear
  *     corners included, up to 31 corners).
+ *   - Holes in the ground that no piece reaches far under (all but the tunnels') are drawn as
+ *     ground, with the texture round them (make_fills); driving is unchanged.
  * Each view:
  *   - Sites corner_op_*: as model_op_vertices (0x4412F0) finishes a vertex op, each of the drawn
  *     piece's shared corners in it is worked out again from its one place: the camera's matrix
  *     times (place - 2 x camera), in whole numbers, then projected as model_op_vertices does
  *     (x 256, x scale / z, truncated). Every piece sharing a corner gets the very same record, so
  *     the same pixel. A corner on a map point takes the pixel the ground gives it in this view
- *     (fog.c's fog_cell notes each one as the list is made), as the ground can't move.
+ *     (fog.c's fog_cell notes each one as the list is made), as the ground can't move; a corner
+ *     tied to the ground's edge goes a pixel past that edge's line, onto the ground's side.
  *   - Sites weld_poly_*: as a polygon op with new corners starts (model_op_poly_flat 0x441640,
  *     model_op_poly_textured 0x4417E0, model_op_poly_stipple 0x441890), our copy of it runs
  *     instead: the same op (colour, face, texture and texel coordinates), its outline with the new
- *     corners, then a jump back past the polygon. The new corners' records are ours, filled from
+ *     corners, then a jump back past the polygon. A textured one's texels go 16.16 through an op
+ *     of ours (thunks.asm, brr_op_texels_fine), so a new corner's are where its edge has them:
+ *     op 5 takes whole texels, and a start grid's half-texel, 17 units, bent its squares
+ *     (2026-12-19). The new corners' records are ours, filled from
  *     their shared corners in the same way, lit by the normal of the nearer old corner.
  * Pieces whose corners all lie apart stay as the engine draws them. Drawing only: collisions,
  * the race and the level's records are as they were; the models aren't changed. The ground is
@@ -78,6 +91,10 @@ double brr_square_root(double v);      /* angles.c */
 #define VERTICES      (*(uint8_t *const volatile *)G_vertices)
 #define HEIGHTS       ((const uint8_t *)G_land_heights)
 #define TILES         ((const uint8_t *)G_land_tiles)
+#define TILES_W       ((uint8_t *)G_land_tiles)
+#define COLOUR_A      ((uint8_t *)G_tile_colour_a)     /* MAP.CHT: what driving reads */
+#define COLOUR_B      ((uint8_t *)G_tile_colour_b)
+#define TEXTURE       ((uint8_t *)G_tile_texture)      /* below 0xC0: a texture square */
 #define SINES         ((const int16_t *)G_sine_table)
 #define MODEL_OPS     ((const uint32_t *)(G_model_ops + 4))  /* op n's handler */
 #define LEVEL_NAME    ((const char *)G_level_name)
@@ -93,6 +110,12 @@ double brr_square_root(double v);      /* angles.c */
 struct point {                 /* a shared corner */
     int32_t w[3];              /* its place, model units (twice the world's) */
     int32_t map;               /* its map point (z x 256 + x), or -1 */
+    int32_t tie;               /* the ground's edge it lies along (ties), or -1 */
+};
+
+struct tie {                   /* a hole's edge in the ground, with a shared corner part-way along it */
+    uint16_t a, b;             /* its map points (z x 256 + x) */
+    uint16_t q[2];             /* the drawn square's other two: the ground's side */
 };
 
 struct entry {                 /* a drawn piece's corner that is a shared one */
@@ -124,10 +147,41 @@ struct piece {                 /* a level object's part of it */
     int16_t angles[3];
     int32_t first_entry, n_entries;
     int32_t first_split, n_splits;
+    int32_t left;              /* a version left as the engine draws it (not gathered) */
 };
 
 static struct point *points;
 static int n_points, cap_points;
+static struct tie *ties;
+static int n_ties, cap_ties;
+
+/* fog.c's receivers (shadow.c: the faces of ramps, decks and platforms, which the ground's pass fills
+ * again for their shadows) are worked out from the pieces as they stand, and filled with their own
+ * arithmetic: a pixel off the drawn face here and there, the face's edge left unlit in a dotted
+ * line (Australia's ramp; the 1996 build's too). So every corner of theirs is drawn from one place,
+ * shared or not, and found here by where the piece has it: the faces are filled from the very
+ * pixels the engine draws them at */
+#define RX_CLASS(c)   ((c) == 17 || (c) == 18 || (c) == 23 || (c) == 25)  /* shadow.c's */
+#define MOVE_CELL     64.0        /* the receivers' corners' grid, model units */
+#define MOVE_NEAR     4.0         /* model units: a receiver's corner this near a piece's corner is it */
+#define MOVE_HASH     4096
+struct move { double w[3]; int32_t point, next; };
+static struct move *moves;
+static int n_moves;
+static int32_t *move_head;     /* MOVE_HASH: a cell's first receiver's corner, or -1 */
+static uint32_t n_received, n_received_pixels;
+struct rx_edge { int32_t a, b, first, n; };  /* a receiver's edge from corner a to b, drawn with corners gained */
+static struct rx_edge *rx_edges;
+static int n_rx_edges, cap_rx_edges;
+static int32_t *rx_gained;     /* their gained corners, in order from a */
+static int n_rx_gained, cap_rx_gained;
+
+struct fill { uint16_t cell; uint8_t tile; uint8_t pad; };  /* a hole drawn as ground, and its tile */
+struct fill_tile { uint8_t tile, from, texture, pad; };     /* a tile of ours: a hole tile's colours, a texture */
+static struct fill *fills;
+static int n_fills;
+static struct fill_tile fill_tiles[16];
+static int n_fill_tiles;
 static struct entry *entries;
 static int n_entries;
 static struct split *splits;
@@ -148,7 +202,7 @@ static uint32_t stamp;
 static int level_on;           /* this view's level has its table */
 static int painting;           /* ... and its list is being painted */
 
-static uint32_t n_corner_draws, n_split_draws, n_views, n_ground_pixels;
+static uint32_t n_corner_draws, n_split_draws, n_views, n_ground_pixels, n_tied;
 static uint32_t check_same, check_one, check_more, check_most;
 static DWORD report_at;
 
@@ -220,6 +274,7 @@ static int add_point(int32_t x, int32_t y, int32_t z, int32_t map)
     points[n_points].w[1] = y;
     points[n_points].w[2] = z;
     points[n_points].map = map;
+    points[n_points].tie = -1;
     return n_points++;
 }
 
@@ -245,14 +300,81 @@ static int hole(int cx, int cz)
     return TILES[(cz & 255) * 256 + (cx & 255)] >= 0xF0;
 }
 
-/* a map point with the ground drawn on one side and a hole on the other: the ground's edge */
-static int hole_edge(int mx, int mz)
+/* ---- the one record ---- */
+
+static int64_t floor_div(int64_t n, int64_t d)
 {
-    int holes = hole(mx - 1, mz - 1) + hole(mx, mz - 1) + hole(mx - 1, mz) + hole(mx, mz);
-    return holes > 0 && holes < 4;
+    int64_t q = n / d;
+    return (n % d != 0 && ((n < 0) != (d < 0))) ? q - 1 : q;
 }
 
-/* ---- the one record ---- */
+static int64_t ceil_div(int64_t n, int64_t d)
+{
+    return -floor_div(-n, d);
+}
+
+#define TIE_MOST 4  /* pixels a tied corner may move; more, and something else is wrong: left as it is */
+
+/* A shared corner part-way along a hole's edge in the ground. The ground's edge is one straight line
+ * between its map points' pixels (it can't gain corners); the pieces' edges bend through the
+ * corner's own pixel, up to a pixel to either side of that line, and on the hole's side the sky
+ * shows between them (Italy's start grid, half a square out from the map's). So the corner's pixel
+ * goes a pixel past the ground's line, onto the ground's side: the pieces then overlap the ground's
+ * edge instead of falling short of it. Across a mostly level line it moves up or down, along a mostly
+ * upright one left or right, as the engine fills a polygon row by row. Pixels as the ground has
+ * them this view; unchanged if it doesn't have them all */
+static void tie_to_ground(const struct tie *t, int32_t *sx, int32_t *sy)
+{
+    const struct ground_pixel *a = &ground[t->a], *b = &ground[t->b], *q = NULL;
+    int64_t dx, dy, side;
+    int32_t want;
+    int k;
+    if (a->stamp != stamp || b->stamp != stamp)
+        return;
+    for (k = 0; k < 2 && !q; k++)
+        if (ground[t->q[k]].stamp == stamp)
+            q = &ground[t->q[k]];
+    if (!q)
+        return;
+    dx = (int64_t)b->x - a->x;
+    dy = (int64_t)b->y - a->y;
+    if ((dx < 0 ? -dx : dx) >= (dy < 0 ? -dy : dy)) {
+        /* the line's y at x is a.y + dy (x - a.x) / dx; the ground below it (greater y), or above */
+        int64_t num = dy * ((int64_t)*sx - a->x);
+        if (dx == 0)
+            return;
+        side = ((int64_t)q->y - a->y) * dx - dy * ((int64_t)q->x - a->x);
+        if (side == 0)
+            return;
+        if ((side > 0) == (dx > 0)) {
+            want = (int32_t)(a->y + 1 + ceil_div(num, dx));
+            if (*sy >= want || want - *sy > TIE_MOST)
+                return;
+        } else {
+            want = (int32_t)(a->y - 1 + floor_div(num, dx));
+            if (*sy <= want || *sy - want > TIE_MOST)
+                return;
+        }
+        *sy = want;
+    } else {
+        /* the line's x at y is a.x + dx (y - a.y) / dy; the ground to its right, or left */
+        int64_t num = dx * ((int64_t)*sy - a->y);
+        side = ((int64_t)q->x - a->x) * dy - dx * ((int64_t)q->y - a->y);
+        if (side == 0)
+            return;
+        if ((side > 0) == (dy > 0)) {
+            want = (int32_t)(a->x + 1 + ceil_div(num, dy));
+            if (*sx >= want || want - *sx > TIE_MOST)
+                return;
+        } else {
+            want = (int32_t)(a->x - 1 + floor_div(num, dy));
+            if (*sx <= want || *sx - want > TIE_MOST)
+                return;
+        }
+        *sx = want;
+    }
+    n_tied++;
+}
 
 /* A shared corner's record, as model_op_vertices would make it if the corner were worked out once
  * for everything that uses it: view = the camera's matrix x (place - 2 x camera), then the
@@ -289,6 +411,8 @@ static int fill_record(const struct point *p, uint8_t *r)
         sx = (int32_t)((uint32_t)(x >> 8) * (uint32_t)SCALE_X) / z8 + CENTRE_X;
         sy = (int32_t)((uint32_t)(y >> 8) * (uint32_t)SCALE_Y) / z8 + CENTRE_Y;
     }
+    if (p->tie >= 0 && p->map < 0 && ground && !(cfg.debug_weld_check & 32))
+        tie_to_ground(&ties[p->tie], &sx, &sy);
     *(int32_t *)(r + 0x10) = sx;
     *(int32_t *)(r + 0x0C) = sy;
     *(int32_t *)(r + 0x14) = (int32_t)(0x1FFFFFFFFFFFFFLL / z);
@@ -296,6 +420,36 @@ static int fill_record(const struct point *p, uint8_t *r)
 }
 
 /* ---- each view ---- */
+
+/* The holes drawn as ground (make_fills): their squares given our tiles, each view, as loading a
+ * course again reads the map afresh. Driving reads only a tile's colours, and ours have the hole
+ * tile's own; the textured ground writers draw any tile with a texture, holes' too (world.md 3.3) */
+static void apply_fills(void)
+{
+    int i;
+    if (cfg.debug_weld_check & 64)
+        return;
+    for (i = 0; i < n_fill_tiles; i++) {
+        const struct fill_tile *f = &fill_tiles[i];
+        COLOUR_A[f->tile] = COLOUR_A[f->from];
+        COLOUR_B[f->tile] = COLOUR_B[f->from];
+        TEXTURE[f->tile] = f->texture;
+    }
+    for (i = 0; i < n_fills; i++)
+        TILES_W[fills[i].cell] = fills[i].tile;
+}
+
+/* ... and taken back, where a square still has our tile (no course uses tiles 0xF1 to 0xFF) */
+static void unapply_fills(void)
+{
+    int i, k;
+    for (i = 0; i < n_fills; i++)
+        for (k = 0; k < n_fill_tiles; k++)
+            if (fill_tiles[k].tile == fills[i].tile && TILES_W[fills[i].cell] == fills[i].tile) {
+                TILES_W[fills[i].cell] = fill_tiles[k].from;
+                break;
+            }
+}
 
 /* sky.c, as each 3D view starts (the level's table made first if the level is new) */
 void brr_weld_view_begin(void)
@@ -316,17 +470,21 @@ void brr_weld_view_begin(void)
     }
     brr_weld_level();
     level_on = level_ready;
-    if (level_on)
+    if (level_on) {
         n_views++;
+        apply_fills();
+    }
     if (n_views && (int32_t)(GetTickCount() - report_at) >= 0) {
-        brr_log("weld: %lu views: %lu shared corners drawn, %lu polygons drawn with corners gained, %lu ground "
-                "pixels noted", (unsigned long)n_views, (unsigned long)n_corner_draws, (unsigned long)n_split_draws,
-                (unsigned long)n_ground_pixels);
+        brr_log("weld: %lu views: %lu shared corners drawn (%lu tied to the ground's edge), %lu polygons drawn with "
+                "corners gained, %lu ground pixels noted, %lu receivers' corners where they're drawn (%lu at the "
+                "engine's own pixel)", (unsigned long)n_views, (unsigned long)n_corner_draws, (unsigned long)n_tied,
+                (unsigned long)n_split_draws, (unsigned long)n_ground_pixels, (unsigned long)n_received,
+                (unsigned long)n_received_pixels);
         if (cfg.debug_weld_check & 1)
             brr_log("weld: check: shared corners where their pieces have them, against the engine's own pixel: "
                     "%lu the same, %lu a pixel apart, %lu more (at most %lu)", (unsigned long)check_same,
                     (unsigned long)check_one, (unsigned long)check_more, (unsigned long)check_most);
-        n_views = n_corner_draws = n_split_draws = n_ground_pixels = 0;
+        n_views = n_corner_draws = n_split_draws = n_ground_pixels = n_tied = n_received = n_received_pixels = 0;
         check_same = check_one = check_more = check_most = 0;
         report_at = GetTickCount() + 10000;
     }
@@ -369,7 +527,7 @@ void brr_weld_ground(int mx, int mz, int view_space, const int32_t *v)
     }
     g = &ground[(mz & 255) * 256 + (mx & 255)];
     if (detail_tick() && *GAME_TICK_COUNT == detail_tick()
-        && detail_piece() < n_pieces) {  /* tests: the detail piece's map points */
+        && detail_piece() > 0 && detail_piece() < n_pieces) {  /* tests: the detail piece's map points */
         const struct piece *p = &pieces[detail_piece()];
         int i;
         for (i = 0; i < p->n_entries; i++)
@@ -461,7 +619,7 @@ void __cdecl brr_weld_op(void)
         }
         if (fill_record(&points[e->point], r))
             n_corner_draws++;
-        if (detail_piece() == (int)(p - pieces)
+        if (detail_piece() > 0 && detail_piece() == (int)(p - pieces)
             && (detail_tick() ? *GAME_TICK_COUNT == detail_tick() : n_views < 4)) {
             const struct point *q = &points[e->point];
             brr_log("weld: piece %d, view %lu, tick %ld: record %d: view %ld,%ld,%ld pixel %ld,%ld; the ground's %ld,%ld (%s)",
@@ -900,6 +1058,7 @@ static void walk_object(int index, const uint8_t *obj, int32_t *rec_scratch)
             n_polys = first_poly;
             n_corners = first_corner;
             stat_versions_left++;
+            pieces[index].left = 1;
         }
     }
 }
@@ -917,6 +1076,94 @@ static int32_t cell_of(double v, double size)
     double f = v / size;
     int32_t i = nearest(f);
     return i > f ? i - 1 : i;
+}
+
+static uint32_t move_hash(int32_t cx, int32_t cz)
+{
+    return ((uint32_t)cx * 73856093u ^ (uint32_t)cz * 83492791u) & (MOVE_HASH - 1);
+}
+
+/* fog.c's receivers, each view: a ramp's, deck's or platform's corner (world units, as shadow.c
+ * has it) put at the place it's drawn from, and its pixel as the engine draws it this view
+ * (screen: x, y, and z in whole units of view space), from the same record brr_weld_op gives the
+ * engine. 2 with the pixel; 1 with the place only (nearer than the near plane, where the clipper
+ * works from the place); 0 if it isn't one of theirs */
+int brr_weld_receiver(float *corner, int32_t *screen, int32_t *id)
+{
+    double w[3], best_d2 = MOVE_NEAR * MOVE_NEAR;
+    int32_t x0, x1, z0, z1, cx, cz, k, best = -1;
+    uint8_t r[RECORD];
+    const struct point *p;
+    *id = -1;
+    if (!level_on || !n_moves || !move_head || (cfg.debug_weld_check & 4))
+        return 0;
+    w[0] = corner[0] * 2.0;
+    w[1] = corner[1] * 2.0;
+    w[2] = corner[2] * 2.0;
+    x0 = cell_of(w[0] - MOVE_NEAR, MOVE_CELL);
+    x1 = cell_of(w[0] + MOVE_NEAR, MOVE_CELL);
+    z0 = cell_of(w[2] - MOVE_NEAR, MOVE_CELL);
+    z1 = cell_of(w[2] + MOVE_NEAR, MOVE_CELL);
+    for (cx = x0; cx <= x1; cx++)
+        for (cz = z0; cz <= z1; cz++)
+            for (k = move_head[move_hash(cx, cz)]; k >= 0; k = moves[k].next) {
+                double d2 = distance2(moves[k].w, w);
+                if (d2 <= best_d2) {
+                    best_d2 = d2;
+                    best = k;
+                }
+            }
+    if (best < 0)
+        return 0;
+    *id = moves[best].point;
+    p = &points[moves[best].point];
+    corner[0] = (float)(p->w[0] * 0.5);
+    corner[1] = (float)(p->w[1] * 0.5);
+    corner[2] = (float)(p->w[2] * 0.5);
+    n_received++;
+    if (!fill_record(p, r) || (*(const int32_t *)(r + 8) >> 8) < NEAR_Z)
+        return 1;
+    screen[0] = *(const int32_t *)(r + 0x10);
+    screen[1] = *(const int32_t *)(r + 0x0C);
+    screen[2] = *(const int32_t *)(r + 0x8) >> 16;
+    n_received_pixels++;
+    return 2;
+}
+
+/* ... and the corners its edge from corner a to corner b (brr_weld_receiver's ids) gained, as the
+ * engine draws them (brr_weld_split): in order from a, each with its place (world units) and its
+ * pixel this view, as brr_weld_receiver gives them. Their count (at most `most`; 0 if none), or -1
+ * if one of them has no pixel this view */
+int brr_weld_receiver_edge(int32_t a, int32_t b, float (*place)[3], int32_t (*screen)[3], int most)
+{
+    const struct rx_edge *e = NULL;
+    int i, k, reverse = 0;
+    uint8_t r[RECORD];
+    if (!level_on || a < 0 || b < 0 || (cfg.debug_weld_check & 4))
+        return 0;
+    for (i = 0; i < n_rx_edges && !e; i++)
+        if (rx_edges[i].a == a && rx_edges[i].b == b)
+            e = &rx_edges[i];
+        else if (rx_edges[i].a == b && rx_edges[i].b == a) {
+            e = &rx_edges[i];
+            reverse = 1;
+        }
+    if (!e)
+        return 0;
+    if (e->n > most)
+        return -1;
+    for (k = 0; k < e->n; k++) {
+        const struct point *p = &points[rx_gained[e->first + (reverse ? e->n - 1 - k : k)]];
+        place[k][0] = (float)(p->w[0] * 0.5);
+        place[k][1] = (float)(p->w[1] * 0.5);
+        place[k][2] = (float)(p->w[2] * 0.5);
+        if (!fill_record(p, r) || (*(const int32_t *)(r + 8) >> 8) < NEAR_Z)
+            return -1;
+        screen[k][0] = *(const int32_t *)(r + 0x10);
+        screen[k][1] = *(const int32_t *)(r + 0x0C);
+        screen[k][2] = *(const int32_t *)(r + 0x8) >> 16;
+    }
+    return e->n;
 }
 
 static int find(int a)
@@ -1175,7 +1422,7 @@ static int point_of(int g)
     return pt;
 }
 
-/* A map point beside a hole, as a shared corner */
+/* A map point along a piece's edge, as a shared corner */
 static int map_point(int mx, int mz)
 {
     int map = mz * 256 + mx, pt;
@@ -1185,6 +1432,298 @@ static int map_point(int mx, int mz)
     if (pt >= 0)
         map_pt[map] = pt;
     return pt;
+}
+
+/* Corners lying along a hole's edge in the ground, part-way between its map points (more than
+ * END_CLEAR from both, within TOL of the line between them): each made a shared corner, put on
+ * the line (in whole model units), and tied to it (tie_to_ground, each view). The hole is a
+ * square whose tile is 0xF0 or more; the edge is a side it shares with a drawn square */
+static int stat_ties;
+
+static void make_ties(void)
+{
+    int i, axis;
+    for (i = 0; i < n_gvs; i++) {
+        double w[3];
+        if (gvs[i].obj < 0)
+            continue;
+        place_of(i, w);
+        for (axis = 0; axis < 2; axis++) {  /* 0: along a line of the map's x (the edge runs in z); 1: of its z */
+            double across = axis ? w[2] : w[0], along = axis ? w[0] : w[2], t, y, ya, yb;
+            int32_t line = nearest(across / 1024.0), c0 = cell_of(along, 1024.0);
+            int ax, az, bx, bz, hole_low, hole_high, k, pt, drawn_low;
+            struct tie *tie;
+            if (absolute(across - 1024.0 * line) > TOL || line < 1 || line > 254 || c0 < 1 || c0 > 253)
+                continue;
+            t = along / 1024.0 - c0;
+            if (t * 1024.0 <= END_CLEAR || (1 - t) * 1024.0 <= END_CLEAR)
+                continue;
+            if (axis) {
+                ax = c0; az = line; bx = c0 + 1; bz = line;
+                hole_low = hole(c0, line - 1);   /* the square on the lower side of the line ... */
+                hole_high = hole(c0, line);      /* ... and on the higher */
+            } else {
+                ax = line; az = c0; bx = line; bz = c0 + 1;
+                hole_low = hole(line - 1, c0);
+                hole_high = hole(line, c0);
+            }
+            if (hole_low == hole_high)
+                continue;
+            ya = -32.0 * HEIGHTS[az * 256 + ax];
+            yb = -32.0 * HEIGHTS[bz * 256 + bx];
+            y = ya + t * (yb - ya);
+            if (square(across - 1024.0 * line) + square(w[1] - y) > TOL * TOL)
+                continue;
+            pt = point_of(i);
+            if (pt < 0 || points[pt].map >= 0 || points[pt].tie >= 0)
+                continue;
+            if (!grow((void **)&ties, &cap_ties, n_ties + 1, sizeof *ties))
+                return;
+            tie = &ties[n_ties];
+            tie->a = (uint16_t)(az * 256 + ax);
+            tie->b = (uint16_t)(bz * 256 + bx);
+            drawn_low = !hole_low;  /* the drawn square's far side: the line - 1, or the line + 1 */
+            for (k = 0; k < 2; k++) {
+                int f = drawn_low ? line - 1 : line + 1;
+                tie->q[k] = (uint16_t)(axis ? f * 256 + (c0 + k) : (c0 + k) * 256 + f);
+            }
+            points[pt].tie = n_ties++;
+            if (axis) {  /* on the line, where the ground's edge is */
+                points[pt].w[2] = 1024 * line;
+            } else {
+                points[pt].w[0] = 1024 * line;
+            }
+            points[pt].w[1] = nearest(y);
+            stat_ties++;
+            break;
+        }
+    }
+}
+
+/* ---- holes drawn as ground ---- */
+
+/* The levels leave holes in the ground (tiles 0xF0 to 0xFF, which the flat and far writers skip and
+ * the textured ones draw only if the tile has a texture; every course's are tile 0xF0, without one)
+ * under tunnel mouths, and also under start grids, ramps and city blocks. Only a tunnel needs its
+ * hole: its inside lies under the hill (350 to 1,100 units under the ground). Elsewhere the hole only
+ * shows the sky wherever the piece over it doesn't close it exactly: a block's flat base over a
+ * slope (Italy's BLOCK2 229 stands 288 units over the ground at one end), corners a little apart.
+ * So a hole where no piece reaches more than FILL_DEEPEST under the ground is drawn as ground (the
+ * pieces over it stand on it or a little into it, so they hide it), with the texture of the ground
+ * round it, through a tile of ours that keeps the hole tile's colours: driving reads only those. */
+#define FILL_DEEPEST  64.0         /* model units (32 world): pieces on slopes go 34 under at most */
+#define CLIP_MOST     40
+
+static int stat_holes, stat_fills;
+
+/* the ground's y in square (cx, cz) at x, z, model units, as its two triangles are drawn */
+static double ground_at(int cx, int cz, double x, double z)
+{
+    double fx = x / 1024.0 - cx, fz = z / 1024.0 - cz;
+    double h00 = -32.0 * HEIGHTS[(cz & 255) * 256 + (cx & 255)];
+    double h10 = -32.0 * HEIGHTS[(cz & 255) * 256 + ((cx + 1) & 255)];
+    double h01 = -32.0 * HEIGHTS[((cz + 1) & 255) * 256 + (cx & 255)];
+    double h11 = -32.0 * HEIGHTS[((cz + 1) & 255) * 256 + ((cx + 1) & 255)];
+    return fx > fz ? h00 + fx * (h10 - h00) + fz * (h11 - h10) : h00 + fz * (h01 - h00) + fx * (h11 - h01);
+}
+
+/* How far a polygon (n corners, model units) reaches under the ground inside square (cx, cz): the
+ * polygon cut to the square's column, at its corners and where its edges cross the square's diagonal
+ * (the polygon is flat and the ground two flat triangles, so the deepest point is one of those).
+ * Very negative if it doesn't reach into the square */
+static double depth_under(double (*v)[3], int n, int cx, int cz)
+{
+    static double buf[2][CLIP_MOST][3];
+    double (*a)[3] = buf[0], (*b)[3] = buf[1], (*swap)[3], lim[4], most = -1e30;
+    int side, i, k, na = n, nb;
+    lim[0] = 1024.0 * cx;
+    lim[1] = lim[0] + 1024.0;
+    lim[2] = 1024.0 * cz;
+    lim[3] = lim[2] + 1024.0;
+    for (i = 0; i < n; i++)
+        for (k = 0; k < 3; k++)
+            a[i][k] = v[i][k];
+    for (side = 0; side < 4; side++) {
+        int axis = side < 2 ? 0 : 2, keep_more = !(side & 1);
+        double value = lim[side];
+        nb = 0;
+        for (i = 0; i < na; i++) {
+            const double *p = a[i], *q = a[(i + 1) % na];
+            int in_p = keep_more ? p[axis] >= value : p[axis] <= value;
+            int in_q = keep_more ? q[axis] >= value : q[axis] <= value;
+            if (in_p && nb < CLIP_MOST) {
+                for (k = 0; k < 3; k++)
+                    b[nb][k] = p[k];
+                nb++;
+            }
+            if (in_p != in_q && nb < CLIP_MOST) {
+                double f = (value - p[axis]) / (q[axis] - p[axis]);
+                for (k = 0; k < 3; k++)
+                    b[nb][k] = p[k] + f * (q[k] - p[k]);
+                nb++;
+            }
+        }
+        swap = a; a = b; b = swap;
+        na = nb;
+        if (!na)
+            return -1e30;
+    }
+    for (i = 0; i < na; i++) {
+        const double *p = a[i], *q = a[(i + 1) % na];
+        double d = p[1] - ground_at(cx, cz, p[0], p[2]);
+        double dp = (p[0] - lim[0]) - (p[2] - lim[2]), dq = (q[0] - lim[0]) - (q[2] - lim[2]);
+        if (d > most)
+            most = d;
+        if ((dp > 0) != (dq > 0) && dp != dq) {
+            double f = dp / (dp - dq), c[3];
+            for (k = 0; k < 3; k++)
+                c[k] = p[k] + f * (q[k] - p[k]);
+            d = c[1] - ground_at(cx, cz, c[0], c[2]);
+            if (d > most)
+                most = d;
+        }
+    }
+    return most;
+}
+
+/* the commonest texture of the drawn, textured squares within r of (cx, cz), or -1 */
+static int texture_round(int cx, int cz, int r)
+{
+    uint16_t count[0xC0];
+    int dx, dz, best = -1, most = 0;
+    memset(count, 0, sizeof count);
+    for (dz = -r; dz <= r; dz++)
+        for (dx = -r; dx <= r; dx++) {
+            int t = TILES[((cz + dz) & 255) * 256 + ((cx + dx) & 255)], tex = TEXTURE[t];
+            if (t >= 0xF0 || tex >= 0xC0)
+                continue;
+            if (++count[tex] > most) {
+                most = count[tex];
+                best = tex;
+            }
+        }
+    return best;
+}
+
+#define MAX_KINDS 64
+
+static void make_fills(void)
+{
+    float *deep = (float *)alloc(sizeof(float) * 65536);
+    uint8_t used[16];
+    struct { int32_t from_tex, count, tile; } kinds[MAX_KINDS];  /* hole tile x 256 + texture; how many; our tile */
+    int i, c, k, cx, cz, n = 0, n_kinds = 0;
+    if (!deep)
+        return;
+    memset(used, 0, sizeof used);
+    for (i = 0; i < 65536; i++) {
+        deep[i] = -1e30f;
+        if (TILES[i] >= 0xF0) {
+            used[TILES[i] - 0xF0] = 1;
+            if (TEXTURE[TILES[i]] >= 0xC0)  /* holes already drawn (a tile with a texture) left alone */
+                n++;
+        }
+    }
+    stat_holes = n;
+    if (!n || (cfg.debug_weld_check & 64))
+        goto done;
+    for (i = 0; i < n_polys; i++) {  /* how far under the ground each hole's pieces reach */
+        const struct gpoly *p = &polys[i];
+        double v[MAX_POLY][3], lo[2] = {1e30, 1e30}, hi[2] = {-1e30, -1e30};
+        if (p->n < 3)
+            continue;
+        for (c = 0; c < p->n; c++) {
+            const struct gv *g = &gvs[corners[p->corner + c]];
+            for (k = 0; k < 3; k++)
+                v[c][k] = g->w[k];
+            if (g->w[0] < lo[0]) lo[0] = g->w[0];
+            if (g->w[0] > hi[0]) hi[0] = g->w[0];
+            if (g->w[2] < lo[1]) lo[1] = g->w[2];
+            if (g->w[2] > hi[1]) hi[1] = g->w[2];
+        }
+        if (hi[0] - lo[0] > 64 * 1024.0 || hi[1] - lo[1] > 64 * 1024.0)
+            continue;
+        for (cz = cell_of(lo[1], 1024.0); cz <= cell_of(hi[1], 1024.0); cz++)
+            for (cx = cell_of(lo[0], 1024.0); cx <= cell_of(hi[0], 1024.0); cx++) {
+                int cell = cz * 256 + cx;
+                double d;
+                if (cx < 0 || cx > 254 || cz < 0 || cz > 254 || TILES[cell] < 0xF0)
+                    continue;
+                d = depth_under(v, p->n, cx, cz);
+                if (d > deep[cell])
+                    deep[cell] = (float)d;
+            }
+    }
+    for (i = 0; i < n_pieces; i++)  /* pieces not gathered: the holes round them kept */
+        if (pieces[i].left) {
+            int px = pieces[i].at[0] >> 9, pz = pieces[i].at[2] >> 9, dx, dz;
+            for (dz = -3; dz <= 3; dz++)
+                for (dx = -3; dx <= 3; dx++)
+                    deep[((pz + dz) & 255) * 256 + ((px + dx) & 255)] = 1e30f;
+        }
+    fills = (struct fill *)alloc(sizeof *fills * (uint32_t)n);
+    if (!fills)
+        goto done;
+    for (cz = 1; cz < 255; cz++)  /* each hole that can go: its hole tile and the ground's texture round it */
+        for (cx = 1; cx < 255; cx++) {
+            int cell = cz * 256 + cx, from = TILES[cell], tex, f;
+            if (from < 0xF0 || TEXTURE[from] < 0xC0 || deep[cell] > FILL_DEEPEST)
+                continue;
+            tex = texture_round(cx, cz, 1);
+            if (tex < 0)
+                tex = texture_round(cx, cz, 3);
+            if (tex < 0)
+                continue;
+            for (f = 0; f < n_kinds && kinds[f].from_tex != from * 256 + tex; f++)
+                ;
+            if (f == n_kinds) {
+                if (n_kinds == MAX_KINDS)
+                    continue;
+                kinds[n_kinds].from_tex = from * 256 + tex;
+                kinds[n_kinds].count = 0;
+                kinds[n_kinds].tile = -1;
+                n_kinds++;
+            }
+            kinds[f].count++;
+            fills[n_fills].cell = (uint16_t)cell;
+            fills[n_fills].tile = (uint8_t)f;  /* the kind, for now */
+            n_fills++;
+        }
+    for (;;) {  /* tiles of ours for the commonest kinds, while there are tiles left (0xF1 to 0xFF, unused) */
+        int best = -1, t;
+        for (k = 0; k < n_kinds; k++)
+            if (kinds[k].tile < 0 && (best < 0 || kinds[k].count > kinds[best].count))
+                best = k;
+        for (t = 1; t < 16 && used[t]; t++)
+            ;
+        if (best < 0 || t == 16)
+            break;
+        used[t] = 1;
+        kinds[best].tile = n_fill_tiles;
+        fill_tiles[n_fill_tiles].tile = (uint8_t)(0xF0 + t);
+        fill_tiles[n_fill_tiles].from = (uint8_t)(kinds[best].from_tex >> 8);
+        fill_tiles[n_fill_tiles].texture = (uint8_t)(kinds[best].from_tex & 255);
+        n_fill_tiles++;
+    }
+    for (k = 0; k < n_kinds; k++)  /* the rest share the commonest tile made from the same hole tile */
+        if (kinds[k].tile < 0) {
+            int j, best = -1;
+            for (j = 0; j < n_kinds; j++)
+                if (kinds[j].tile >= 0 && kinds[j].from_tex >> 8 == kinds[k].from_tex >> 8
+                    && (best < 0 || kinds[j].count > kinds[best].count))
+                    best = j;
+            kinds[k].tile = best >= 0 ? kinds[best].tile : -1;
+        }
+    for (i = k = 0; i < n_fills; i++)
+        if (kinds[fills[i].tile].tile >= 0) {
+            fills[k].cell = fills[i].cell;
+            fills[k].tile = fill_tiles[kinds[fills[i].tile].tile].tile;
+            k++;
+        }
+    n_fills = k;
+    stat_fills = n_fills;
+done:
+    release(deep);
 }
 
 /* what one edge gains */
@@ -1287,7 +1826,10 @@ static int edge_gains(int obj, const double *a, const double *b, struct gain *ga
                     }
                 }
     }
-    /* map points beside holes */
+    /* map points: the ground's corners along the edge. Beside a hole the sky shows through the
+     * T-junction; elsewhere too where the ground on the piece's side is turned away from the camera
+     * (RIG3's sunken road, its floor's far edge against the ground beyond: a line of sky from the
+     * side), so every one */
     {
         int32_t mx0 = cell_of(lo[0], 1024.0) + 1, mx1 = cell_of(hi[0], 1024.0);
         int32_t mz0 = cell_of(lo[2], 1024.0) + 1, mz1 = cell_of(hi[2], 1024.0);
@@ -1301,8 +1843,6 @@ static int edge_gains(int obj, const double *a, const double *b, struct gain *ga
                 for (mz = mz0; mz <= mz1 && n <= most; mz++) {
                     double w[3], t;
                     int pt;
-                    if (!hole_edge(mx, mz))
-                        continue;
                     w[0] = 1024.0 * mx;
                     w[1] = -32.0 * HEIGHTS[mz * 256 + mx];
                     w[2] = 1024.0 * mz;
@@ -1388,7 +1928,7 @@ static int make_split(const struct pending *pd, struct split *s)
     const struct gpoly *p = &polys[pd->poly];
     const int32_t *op = p->op;
     int n = p->n, m = pd->n_outline, j, q, n_extras = 0, f = 0;
-    int words = (p->kind == 6 ? (3 + 2 * m) + (3 + m) : 4 + m) + 2;
+    int words = (p->kind == 6 ? (3 + 2 * m) + (3 + m) + 1 : 4 + m) + 2;
     int32_t *stream, *offs, extra_of[MAX_OUTLINE];
     const int32_t *offsets = p->kind == 6 ? op + 3 : op + 4;
     for (j = 0; j < m; j++)
@@ -1408,10 +1948,12 @@ static int make_split(const struct pending *pd, struct split *s)
             s->extras[extra_of[j]].point = -1 - pd->outline[j];
             s->extras[extra_of[j]].light = pd->light[j];
         }
-    if (p->kind == 6) {  /* op 5: the same texture slot and the outline's texels; then op 6 */
+    if (p->kind == 6) {  /* op 5's like (ours: thunks.asm), the same texture slot and the outline's
+                          * texels, 16.16 (a gained corner's lie between whole texels; rounded, a
+                          * start grid's squares bent); then op 6, then the texels' pointer back */
         const int32_t *uv = p->uvs;
         int32_t *t = stream;
-        t[0] = handler(5);
+        t[0] = (int32_t)(uintptr_t)brr_op_texels_fine;
         t[1] = (int32_t)(((const uint8_t *)(uv + 1) + uv[1]) - (const uint8_t *)(t + 1));
         t[2] = m;
         for (q = 0; q < m; q++) {
@@ -1419,13 +1961,13 @@ static int make_split(const struct pending *pd, struct split *s)
             j = (pd->start + q) % m;
             o = pd->outline[j];
             if (o >= 0) {
-                t[3 + 2 * q] = uv[3 + 2 * o];
-                t[4 + 2 * q] = uv[4 + 2 * o];
+                t[3 + 2 * q] = uv[3 + 2 * o] * 65536;
+                t[4 + 2 * q] = uv[4 + 2 * o] * 65536;
             } else {  /* along its edge, from corner a to the next */
                 int a = pd->from[j], b = (a + 1) % n;
                 double tt = pd->t[j];
-                t[3 + 2 * q] = nearest(uv[3 + 2 * a] + tt * (uv[3 + 2 * b] - uv[3 + 2 * a]));
-                t[4 + 2 * q] = nearest(uv[4 + 2 * a] + tt * (uv[4 + 2 * b] - uv[4 + 2 * a]));
+                t[3 + 2 * q] = nearest(65536.0 * (uv[3 + 2 * a] + tt * (uv[3 + 2 * b] - uv[3 + 2 * a])));
+                t[4 + 2 * q] = nearest(65536.0 * (uv[4 + 2 * a] + tt * (uv[4 + 2 * b] - uv[4 + 2 * a])));
             }
         }
         t += 3 + 2 * m;
@@ -1454,6 +1996,8 @@ static int make_split(const struct pending *pd, struct split *s)
     {   /* then on past the polygon */
         int32_t *jump = offs + m;
         const int32_t *after = offsets + n;
+        if (p->kind == 6)
+            *jump++ = (int32_t)(uintptr_t)brr_op_texels_back;
         jump[0] = handler(7);
         jump[1] = (int32_t)((const uint8_t *)after - (const uint8_t *)(jump + 1));
     }
@@ -1472,6 +2016,13 @@ static void free_level(void)
 {
     memset(logged, 0, sizeof logged);
     release(points); points = NULL; n_points = cap_points = 0;
+    release(ties); ties = NULL; n_ties = cap_ties = 0;
+    unapply_fills();
+    release(fills); fills = NULL; n_fills = n_fill_tiles = 0;
+    release(moves); moves = NULL; n_moves = 0;
+    release(move_head); move_head = NULL;
+    release(rx_edges); rx_edges = NULL; n_rx_edges = cap_rx_edges = 0;
+    release(rx_gained); rx_gained = NULL; n_rx_gained = cap_rx_gained = 0;
     release(entries); entries = NULL; n_entries = 0;
     release(splits); splits = NULL; n_splits = 0;
     release(pieces); pieces = NULL; n_pieces = 0;
@@ -1521,7 +2072,39 @@ static uint32_t key_now(void)
 }
 
 /* the build's numbers, for the log */
+/* A receiver's polygon drawn with corners gained: each edge's, for fog.c (brr_weld_receiver_edge) */
+static void rx_edges_of(const struct gpoly *p, const struct pending *pd)
+{
+    int j = 0;
+    while (j < pd->n_outline) {
+        int c = pd->outline[j], k = j + 1, g;
+        int32_t a, b;
+        while (k < pd->n_outline && pd->outline[k] < 0)
+            k++;
+        g = k - j - 1;
+        if (c < 0 || !g) {
+            j = k;
+            continue;
+        }
+        a = gvs[corners[p->corner + c]].point;
+        b = gvs[corners[p->corner + (c + 1) % p->n]].point;
+        if (a >= 0 && b >= 0 && grow((void **)&rx_edges, &cap_rx_edges, n_rx_edges + 1, sizeof *rx_edges)
+            && grow((void **)&rx_gained, &cap_rx_gained, n_rx_gained + g, sizeof *rx_gained)) {
+            struct rx_edge *e = &rx_edges[n_rx_edges++];
+            int m;
+            e->a = a;
+            e->b = b;
+            e->first = n_rx_gained;
+            e->n = g;
+            for (m = 0; m < g; m++)
+                rx_gained[n_rx_gained++] = -1 - pd->outline[j + 1 + m];
+        }
+        j = k;
+    }
+}
+
 static int stat_vertices, stat_points, stat_map_points, stat_moved, stat_split, stat_gained, stat_skipped;
+static int stat_rx_moved, stat_rx_own;
 static double stat_most;
 
 static void build(void)
@@ -1531,7 +2114,10 @@ static void build(void)
     int32_t *rec = (int32_t *)alloc(sizeof(int32_t) * MAX_RECORDS);
     struct pending *pd = (struct pending *)alloc(sizeof *pd);
     DWORD started = GetTickCount();
+    int rx_first = 0, rx_end = 0;  /* the receivers' corners of their own: points rx_first to rx_end - 1 */
     stat_vertices = stat_points = stat_map_points = stat_moved = stat_split = stat_gained = stat_skipped = 0;
+    stat_rx_moved = stat_rx_own = 0;
+    stat_ties = stat_holes = stat_fills = 0;
     stat_versions_left = 0;
     stat_most = 0;
     if (!rec || !pd || !objects || count <= 0)
@@ -1555,6 +2141,17 @@ static void build(void)
     if (!build_groups())
         goto done;
     make_points();
+    make_ties();
+    make_fills();
+    /* the receivers' corners not shared, each drawn from a place of its own (its own, in whole model
+     * units), so that fog.c finds every corner of theirs where it's drawn (brr_weld_receiver) */
+    rx_first = n_points;
+    for (i = 0; i < n_gvs; i++)
+        if (gvs[i].obj >= 0 && gvs[i].point < 0
+            && RX_CLASS(*(const int16_t *)(objects + (size_t)gvs[i].obj * OBJECT_SIZE + 0x22)))
+            point_of(i);
+    rx_end = n_points;
+    stat_rx_own = rx_end - rx_first;
     /* the polygons' edges: corners gained where other corners lie along them */
     pool_size = 8u << 20;
     pool = (uint8_t *)VirtualAlloc(NULL, pool_size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
@@ -1614,6 +2211,8 @@ static void build(void)
                     pc->first_split = n_splits;
                 pc->n_splits++;
             }
+            if (RX_CLASS(*(const int16_t *)(objects + (size_t)p->obj * OBJECT_SIZE + 0x22)))
+                rx_edges_of(p, pd);
             brr_weld_hash[((uint32_t)(uintptr_t)p->op >> 2) & (SPLIT_HASH - 1)] = 1;
             n_splits++;
             stat_split++;
@@ -1626,8 +2225,12 @@ static void build(void)
             if (gvs[i].obj >= 0 && gvs[i].point >= 0)
                 n++;
         entries = (struct entry *)alloc(sizeof *entries * (uint32_t)(n ? n : 1));
-        if (!entries)
+        moves = (struct move *)alloc(sizeof *moves * (uint32_t)(n ? n : 1));
+        move_head = (int32_t *)alloc(sizeof(int32_t) * MOVE_HASH);
+        if (!entries || !moves || !move_head)
             goto done;
+        for (k = 0; k < MOVE_HASH; k++)
+            move_head[k] = -1;
         for (i = 0; i < n_gvs; i++) {
             struct gv *g = &gvs[i];
             const struct point *pt;
@@ -1647,6 +2250,20 @@ static void build(void)
             entries[n_entries].pad = 0;
             n_entries++;
             p->n_entries++;
+            if (RX_CLASS(*(const int16_t *)(objects + (size_t)g->obj * OBJECT_SIZE + 0x22))) {
+                struct move *mv = &moves[n_moves];  /* a receiver's corner: where the piece has it */
+                uint32_t h = move_hash(cell_of(g->w[0], MOVE_CELL), cell_of(g->w[2], MOVE_CELL));
+                mv->w[0] = g->w[0];
+                mv->w[1] = g->w[1];
+                mv->w[2] = g->w[2];
+                mv->point = g->point;
+                mv->next = move_head[h];
+                move_head[h] = n_moves++;
+                if (d > 0.01 && (g->point < rx_first || g->point >= rx_end))
+                    stat_rx_moved++;
+            }
+            if (g->point >= rx_first && g->point < rx_end)  /* a receiver's own: in whole model units, not moved */
+                continue;
             if (d > 0.01)
                 stat_moved++;
             if (d > stat_most)
@@ -1685,7 +2302,7 @@ static void build(void)
                         (const void *)gvs[i].op, gvs[i].record, gvs[i].w[0], gvs[i].w[1], gvs[i].w[2],
                         gvs[i].exact ? " (exact)" : "");
     }
-    stat_points = n_points;
+    stat_points = n_points - stat_rx_own;
     for (i = 0; i < n_points; i++)
         if (points[i].map >= 0)
             stat_map_points++;
@@ -1697,10 +2314,13 @@ done:
     if (!level_ready)
         free_level();
     brr_log("weld: %s for %.16s: %d corners of %d pieces gathered (%d versions left as they are), %d shared "
-            "corners (%d on map points), %d corners moved (at most %.1f model units), %d polygons gaining %d "
-            "corners (%d too many to take), %lu KB, %lu ms",
+            "corners (%d on map points, %d along the ground's edge beside a hole), %d corners moved (at most %.1f "
+            "model units; %d of them ramps', decks' or platforms'), %d more of theirs drawn from a place of their "
+            "own, %d polygons gaining %d corners (%d too many to take); %d of %d holes in the ground drawn as ground "
+            "(%d tiles of ours), %lu KB, %lu ms",
             level_ready ? "made" : "failed", LEVEL_NAME, stat_vertices, n_pieces, stat_versions_left, stat_points,
-            stat_map_points, stat_moved, stat_most, stat_split, stat_gained, stat_skipped,
+            stat_map_points, stat_ties, stat_moved, stat_most, stat_rx_moved, stat_rx_own, stat_split, stat_gained,
+            stat_skipped, stat_fills, stat_holes, n_fill_tiles,
             (unsigned long)(pool_used / 1024), (unsigned long)(GetTickCount() - started));
 }
 

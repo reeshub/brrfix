@@ -168,6 +168,7 @@
         extrn   _brr_snap_op:near, _brr_snap_begin:near, _brr_snap_end:near
         extrn   _brr_snap_op_at:dword
         public  _brr_hook_weld_flat, _brr_hook_weld_textured, _brr_hook_weld_stipple
+        public  _brr_op_texels_fine, _brr_op_texels_back
         extrn   _brr_weld_op:near, _brr_weld_split:near, _brr_weld_list_begin:near, _brr_weld_list_end:near
         extrn   _brr_weld_op_at:dword, _brr_weld_hash:byte
         extrn   _brr_fog_fade_add:dword
@@ -1301,6 +1302,31 @@ weld_stipple_plain:
 weld_stipple_ask:
         call    weld_split_ask
         jz      weld_stipple_plain
+        jmp     dword ptr [esi]
+
+; Two model ops of ours, for those copies of textured polygons (weld.c, make_split). A gained
+; corner's texel coordinates lie part-way between its edge's ends, rarely on whole texels, and
+; op 5 (model_op_texture_uvs 0x4417A0) takes whole ones (<< 16 into uv_list 0x543030, room for 16
+; corners): rounded, a start grid's half-texel came to 17 units and bent its squares (the
+; director, 2026-12-19: "odd warped parts where it curves"). brr_op_texels_fine is op 5 with
+; them 16.16 already, read where they stand (poly_uv_list_ptr 0x542B98, which op 6 reads: [op,
+; texture offset, n, n x (u, v)], as op 5); brr_op_texels_back, after op 6, points that back at
+; uv_list for the polygons after, as engine_draw_polygon leaves it. EDI is left alone (op 5's
+; own scratch).
+_brr_op_texels_fine:
+        add     esi, 4
+        mov     eax, dword ptr [esi]
+        mov     eax, dword ptr [esi + eax]
+        mov     dword ptr ds:[G_poly_texture], eax
+        mov     ecx, dword ptr [esi + 4]
+        lea     eax, [esi + 8]
+        mov     dword ptr ds:[G_poly_uv_list_ptr], eax
+        lea     esi, [esi + ecx * 8 + 8]
+        jmp     dword ptr [esi]
+
+_brr_op_texels_back:
+        mov     dword ptr ds:[G_poly_uv_list_ptr], G_uv_list
+        add     esi, 4
         jmp     dword ptr [esi]
 
 ; brr_weld_split(ESI): ZF clear and ESI our copy if the polygon has one; ZF set and ESI as it was
