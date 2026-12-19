@@ -94,6 +94,8 @@ BEGIN
     AUTOCHECKBOX    "I&ncrease colour depth", IDC_CONTRAST, 180, 126, 126, 10, WS_TABSTOP
     AUTOCHECKBOX    "Finished co&mpetitors move when hit", IDC_FINISHED_TRUCKS, 18, 140, 144, 10, WS_TABSTOP
     AUTOCHECKBOX    "All &256 colours", IDC_FULL_PALETTE, 180, 140, 126, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Show sun glow in s&ky", IDC_SUN_GLOW, 18, 154, 144, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Pre-race loading fade", IDC_RACE_FADE, 180, 154, 126, 10, WS_TABSTOP
     /* one group since 2026-11-30 (the director: the experimental ones playtested; Horizon
      * culling no longer offered, its setting still read from BRRFIX.INI) */
     GROUPBOX        "Engine fixes", IDC_FIXES_GROUP, 12, 162, 300, 72
@@ -161,12 +163,13 @@ BEGIN
     AUTOCHECKBOX    "Suppress menu sound FX when track &intro is playing", IDC_QUIET_INTROS, 18, 68, 220, 10, WS_TABSTOP
     AUTOCHECKBOX    "Return to &globe screen after race", IDC_GLOBE_AFTER_RACE, 18, 82, 220, 10, WS_TABSTOP
     /* a tick box under a box of choices is 18 units below it, 4 more than a row (the director, 2026-12-01) */
-    GROUPBOX        "Graphics", IDC_MENU_3D_GROUP, 12, 104, 300, 76
+    GROUPBOX        "Graphics", IDC_MENU_3D_GROUP, 12, 104, 300, 90
     LTEXT           "&Vehicles and characters resolution:", IDC_MENU_HIRES_LABEL, 18, 118, 118, 8
     COMBOBOX        IDC_MENU_HIRES, 138, 116, 80, 60, CBS_DROPDOWNLIST | WS_TABSTOP
     AUTOCHECKBOX    "Widescreen &menu backgrounds", IDC_WIDEMENUS, 18, 134, 200, 10, WS_TABSTOP
     AUTOCHECKBOX    "&Results screen: vehicles to one scale (bugfix)", IDC_RESULTS_SCALE, 18, 148, 200, 10, WS_TABSTOP
     AUTOCHECKBOX    "Menu &colour fix", IDC_MENU_COLOUR, 18, 162, 200, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Use new &lighting model", IDC_MENU_LIGHTING, 18, 176, 200, 10, WS_TABSTOP
 
     /* Advanced (launcher.c, layout_advanced: Frames and Drawing threads are the Modern
      * experience's; Troubleshooting always last, Log its last row) */

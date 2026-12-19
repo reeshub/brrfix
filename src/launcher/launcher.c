@@ -513,6 +513,9 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_FOG_COLOUR:
     case IDC_SUN_LIGHT_LABEL:
     case IDC_SUN_LIGHT:
+    case IDC_SUN_GLOW:
+    case IDC_RACE_FADE:
+    case IDC_MENU_LIGHTING:
     case IDC_HUDSIZE:
     case IDC_HUDSIZE_LABEL:
     case IDC_HUD_GROUP:
@@ -774,6 +777,8 @@ static void layout_renderer(HWND dialog)
     grid_check(&g, IDC_CONTRAST, 0);
     grid_check(&g, IDC_FINISHED_TRUCKS, 0);  /* the director, 2026-12-11 (the Content tab for a day) */
     grid_check(&g, IDC_FULL_PALETTE, 0);  /* the director, 2026-12-15 */
+    grid_check(&g, IDC_SUN_GLOW, 0);  /* the director, 2026-12-19 */
+    grid_check(&g, IDC_RACE_FADE, 0);
     y = grid_end(&g, IDC_WORLD_GROUP);
     grid_start(&g, dialog, y);
     g.right = RENDERER_RIGHT;
@@ -1204,6 +1209,12 @@ static void update_enabled(HWND dialog)
      * scenery's shadows as well */
     enable(dialog, IDC_GROUND_SHADOWS, checked(dialog, IDC_GROUND_LIGHT)
                                        || lstrcmpiA(chosen(dialog, IDC_SUN_LIGHT, sun_lightings), "off") != 0);
+    /* the sky's glow and the menus' models in the light are Sun lighting's (sky.c, light.c) */
+    {
+        int sun = lstrcmpiA(chosen(dialog, IDC_SUN_LIGHT, sun_lightings), "off") != 0;
+        enable(dialog, IDC_SUN_GLOW, sun);
+        enable(dialog, IDC_MENU_LIGHTING, sun);
+    }
     /* the curve is the interpolation's */
     enable(dialog, IDC_INTERP_CURVE, checked(dialog, IDC_INTERP));
     /* pacing needs a frame rate to keep to (clock.c: unlocked, frames go as they come) */
@@ -1387,6 +1398,8 @@ static const struct { int id; const char *text; } tips[] = {
                      "at the menus' own 320x200."},
     {IDC_MENU_COLOUR, "The menus' letters, buttons and tick boxes in pure white on every screen, instead of the tint "
                       "each screen's colours give them (mint, pink, blue, yellow...)."},
+    {IDC_MENU_LIGHTING, "The menus' vehicles and characters lit by the same sun as the races (Renderer tab, Sun "
+                        "lighting), instead of the 1996 menus' light."},
     {IDC_RESULTS_SCALE, "The results screen's six vehicles drawn to one scale, so a Beetle is bigger than a Mini, as in "
                         "a race; off: each fills its place, as in 1996."},
     {IDC_GLOBE_AFTER_RACE, "After a single race, finished or ended with Esc, the results screen goes back to the globe to choose "
@@ -1418,6 +1431,10 @@ static const struct { int id; const char *text; } tips[] = {
                     "sun with the same light from the sky as the ground, in their own painted shades, and darker in "
                     "the hills' shadows. How dark the sides away from the sun are: Strong, Medium or Soft. Original: "
                     "objects lit as in 1996."},
+    {IDC_SUN_GLOW, "With Sun lighting: the sky lightens softly round the track's sun, as it does when you look "
+                   "towards it."},
+    {IDC_RACE_FADE, "A race starts on a black screen, its clock held until its lighting and shadows are ready, then "
+                    "fades in, so nothing pops in or stutters at the start. Off: the race shows at once."},
     {IDC_DETAIL, "Which of a model's versions is drawn. Highest: always the most detailed. Matched: picked by its size "
                  "on screen, so fences and barriers don't change shape close up. Original: by distance, for the 1996 "
                  "picture."},

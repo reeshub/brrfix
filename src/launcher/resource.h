@@ -74,6 +74,8 @@
 #define IDC_FULL_PALETTE 1340    /* "All 256 colours" ([display] full_palette; the director, 2026-12-15) */
 #define IDC_SUN_LIGHT_LABEL 1341
 #define IDC_SUN_LIGHT    1342    /* "Sun lighting" ([display] sun_lighting; the director, 2026-12-17) */
+#define IDC_SUN_GLOW     1343    /* "Show sun glow in sky" ([display] sun_glow; the director, 2026-12-19) */
+#define IDC_RACE_FADE    1344    /* "Pre-race loading fade" ([display] race_fade; the director, 2026-12-19) */
 
 /* Audio */
 #define IDC_PAGE_AUDIO   1400
@@ -190,6 +192,7 @@
 #define IDC_QUIET_INTROS 2112  /* [sound] quiet_intros (the director, 2026-12-02) */
 #define IDC_MENU_COLOUR  2113  /* "Menu colour fix" ([display] menu_colour_fix; the director, 2026-12-03) */
 #define IDC_GLOBE_AFTER_RACE 2114  /* [controller] globe_after_race (the director, 2026-12-14) */
+#define IDC_MENU_LIGHTING 2115  /* "Use new lighting model" ([display] menu_lighting; the director, 2026-12-19) */
 
 /* Updates */
 #define IDC_PAGE_UPDATES 1700

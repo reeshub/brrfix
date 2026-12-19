@@ -482,6 +482,22 @@ they finish, the computer trucks behave as in 1996. A recording of the race
 (the results screen's Save) shows the pushed truck where its own recording
 left it.
 
+**Show sun glow in sky** (with Sun lighting; on by default)
+
+The sky lightens softly towards a warm white round the track's sun, so you can
+see where the light comes from: a small bright patch with a faint halo. The
+sky keeps its own colours; the glow only brightens them. On most tracks the
+sun is high, so the glow shows mostly when you drive towards it. With Sun
+lighting set to Original (1996) there's no glow, and the box is greyed out.
+
+**Pre-race loading fade** (on by default)
+
+A race starts on a black screen while its lighting and shadows are worked
+out and the picture settles at its size, then fades in. The race's clock
+waits, so the countdown starts as the picture appears and nothing pops in or
+stutters. It takes about half a second. Untick it to see the race at once, as
+before.
+
 ### Engine fixes
 
 The 1996 3D engine's own faults, which show more at today's resolutions and
@@ -1234,6 +1250,14 @@ each one: the menus' letters, buttons, arrows and tick boxes come out mint on
 the controls screen, pink on the game screen, blue on the joysticks screen,
 yellow on the results. Ticked, they're pure white on every screen (fading in
 and out with the screen as before). Untick it for the 1996 tints.
+
+**Use new lighting model** (with Sun lighting; on by default)
+
+The menus' vehicles and characters (car select, the character screen, the
+results) lit with the same light as the races' trucks: the side towards the
+light bright, the side away from it softer, in their own painted shades.
+Untick it for the 1996 menus' lighting. With Sun lighting (Renderer tab) set
+to Original (1996) the menus keep the 1996 lighting, and the box is greyed out.
 
 ## Advanced
 
