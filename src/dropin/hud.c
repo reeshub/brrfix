@@ -41,10 +41,13 @@
  *
  * The new HUD art ([display] hud_art, the default; the director, 2026-12-19: the HUD "really
  * showing its age" beside the menus' crisp letters): the place, its suffix, the messages and the
- * nitro redrawn as crisp pixel art in white with a black outline (HUDART.txt, our own art, drawn
- * by brr.py hud-art; colours 16-19, the same in every track's palette). The game's HUD bank
- * (GAMEVGA.SPR, hud_sprites) is replaced the first time the HUD is drawn by a copy with our
- * sprites in place of its own, in memory from the game's own allocator (mem_alloc), so the game's
+ * nitro in crisp white with a black outline (colours 16 and 19, the same in every track's
+ * palette). The lettering is the game's own, cleaned up as the map is (the director, the same
+ * day: "Could the original graphics perhaps be cleaned up in the same way that you've done for
+ * the track?"): each grey made white or black. The nitro's bottles and bar frame are our own
+ * (HUDART.txt, drawn by brr.py hud-art; the game's are red dots). The game's HUD bank
+ * (GAMEVGA.SPR, hud_sprites) is replaced the first time the HUD is drawn by a copy with those
+ * changes, in memory from the game's own allocator (mem_alloc), so the game's
  * shutdown frees it as it would have freed its own; the game reads the sizes from it too (the
  * suffix beside the digit, DAMAGE's digits), and the results screen's places (results_draw_column
  * draws hud_sprites' digits) take the new digits as well. The map keeps the level's own
@@ -180,7 +183,30 @@ static const struct hud_art_sprite *art_sprite(int index)
     return NULL;
 }
 
-/* The game's HUD bank replaced by one with the new art in it (the rest of its sprites copied) */
+/* The game's lettering, cleaned up as the map is: the place's digits and suffixes (0-13), WRONG
+ * WAY, FINAL LAP, MISSED CHECK (0x14, 0x15, 0x28), DAMAGE:, % and its digits (0x19-0x24) */
+static int art_cleaned(int index)
+{
+    return index <= 13 || index == 0x14 || index == 0x15 || index == 0x28 || (index >= 0x19 && index <= 0x24);
+}
+
+/* Each pixel white or black: the light grey (17) and the bright half of the grey ramp (32-39)
+ * white, the dark grey (18) and the ramp's dark half (40-47, its outline) black */
+static void clean_sprite(uint8_t *s)
+{
+    uint8_t *p = s + 8;
+    size_t n = (size_t)*(const uint16_t *)s * *(const uint16_t *)(s + 2), k;
+    for (k = 0; k < n; k++) {
+        uint8_t v = p[k];
+        if (v == 17 || (v >= 32 && v <= 39))
+            p[k] = ART_WHITE;
+        else if (v == 18 || (v >= 40 && v <= 47))
+            p[k] = ART_BLACK;
+    }
+}
+
+/* The game's HUD bank replaced by one with the new art in it (the rest of its sprites copied, its
+ * lettering cleaned up) */
 static void art_install(void)
 {
     const uint8_t *orig = HUD_SPRITES;
@@ -221,6 +247,8 @@ static void art_install(void)
             const uint8_t *s = orig + *(const int32_t *)(orig + 2 + 4 * i);
             size_t n = 8 + (size_t)*(const uint16_t *)s * *(const uint16_t *)(s + 2);
             memcpy(bank + at, s, n);
+            if (art_cleaned(i))
+                clean_sprite(bank + at);
             at += n;
         } else {
             memset(bank + at, 0, 8);

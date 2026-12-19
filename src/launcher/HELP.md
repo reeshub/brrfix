@@ -292,10 +292,11 @@ look.
 **New HUD art** (on by default)
 
 The place (1st, 2nd...), FINAL LAP, MISSED CHECK, WRONG WAY, DAMAGE and the
-nitro bottles or bar are redrawn as crisp pixel art in white with a black
-outline, like the menus' letters, arrows and tick boxes, and the map's grey
-edges become plain white and black. The results screen's places use the new
-digits too. The lap counter is the game's own. Untick it for the game's art.
+map are shown in crisp white with a black outline, like the menus' letters,
+arrows and tick boxes: the game's own lettering, with its blurry grey edges
+made plain white or black. The nitro bottles and bar are redrawn to match. The
+results screen's places use the cleaned-up digits too. The lap counter is the
+game's own. Untick it for the game's art as it was.
 
 ## Renderer
 
