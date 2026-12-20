@@ -1756,8 +1756,15 @@ int brr_shadow_square(int square)
 /* fog.c, fill_poly: a ground polygon's row from x0 to x1 - 1, its light at out (x 128), its
  * depth plane w = wa x + wb row + wc (2^24 / z): each pixel's light towards the floor by the
  * share of the sun the ground's map and the vehicles' maps give at its place, and the floor itself
- * darkened under a vehicle by its contact shadow */
-void brr_shadow_span(uint8_t *out, int x0, int x1, int row, double wa, double wb, double wc)
+ * darkened under a vehicle by its contact shadow.
+ * normal: NULL for the ground and what lies on it; a receiver's face (fill_receiver: a ramp, deck
+ * or platform, above the ground) gives its unit normal, out on the side seen, and its pixels take
+ * the scenery's shadow from the sun's map itself, at the place moved NORMAL_OFFSET units off the
+ * face, as an object's corner does (brr_shadow_share). The ground's map is the shadow at the
+ * ground's height: under a ramp or a bridge that's the shadow the ramp or the bridge casts, which
+ * darkened all of a ramp but its foot (the director, 2026-12-19: "Australia's ramps seem to be
+ * almost entirely in shadow apart from a strip across the front / bottom") */
+void brr_shadow_span(uint8_t *out, int x0, int x1, int row, double wa, double wb, double wc, const float *normal)
 {
     double w_row = wb * row + wc, fy = (row - centre_y) * inv_scale_y;
     double bx = base_x + fy * axis[1][0], sx = step_x_, bz = base_z + fy * axis[1][2], sz = step_z_;
@@ -1837,7 +1844,7 @@ void brr_shadow_span(uint8_t *out, int x0, int x1, int row, double wa, double wb
                 }
             }
         }
-        if (!na && !(scenery && (ground_map[((gz >> 21) & 255) * 256 + ((gx >> 21) & 255)]
+        if (!na && !(scenery && (normal || ground_map[((gz >> 21) & 255) * 256 + ((gx >> 21) & 255)]
                                  || ground_map[((ez >> 21) & 255) * 256 + ((ex >> 21) & 255)]))
             && ((gx ^ ex) | (gz ^ ez)) >> 21 == 0) {
             k += n;  /* in one square without the scenery's shadows, and no vehicle's near */
@@ -1847,11 +1854,16 @@ void brr_shadow_span(uint8_t *out, int x0, int x1, int row, double wa, double wb
             gz = ez;
             continue;
         }
-        for (i = 0; i < n; i++, k++, out++, gx += step_x, gz += step_z) {
+        for (i = 0; i < n; i++, k++, out++, gx += step_x, gy += step_y, gz += step_z) {
             int32_t ti = gx >> 16, tj = gz >> 16, s = 256, c = 256, o = *out;
-            const uint8_t *t = scenery ? ground_map[((tj >> 5) & 255) * 256 + ((ti >> 5) & 255)] : NULL;
+            const uint8_t *t = scenery && !normal ? ground_map[((tj >> 5) & 255) * 256 + ((ti >> 5) & 255)] : NULL;
             int q;
-            if (t && o > lowest) {
+            if (normal && scenery && o > lowest) {  /* a receiver: the sun's map at its own place */
+                double share = share_at(gx * (1.0 / 4096.0) + normal[0] * NORMAL_OFFSET,
+                                        gy * (1.0 / 4096.0) + normal[1] * NORMAL_OFFSET,
+                                        gz * (1.0 / 4096.0) + normal[2] * NORMAL_OFFSET);
+                s = round_int(256.0 * share);
+            } else if (t && o > lowest) {
                 t += (tj & 31) * GROUND_SIDE + (ti & 31);
                 if (*(const uint16_t *)t != 0xFFFF || *(const uint16_t *)(t + GROUND_SIDE) != 0xFFFF) {
                     int32_t fx = (gx & 0xFFFF) >> 8, fz = (gz & 0xFFFF) >> 8;

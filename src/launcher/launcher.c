@@ -1306,8 +1306,8 @@ static const struct { int id; const char *text; } tips[] = {
                          "hedges and more) made solid all over, as they look."},
     {IDC_DATA_CAMERAS, "Trackside camera points the tracks put inside hills or right on the ground, raised just clear "
                        "of it, so the trackside view shows the race. The races themselves don't change."},
-    {IDC_DATA_HAIR, "Derek's hair and Georgio's hat in the player's colour in races, as the driver screen shows "
-                    "them, instead of always red."},
+    {IDC_DATA_HAIR, "The drivers in their team colour in races: Derek's hair and Georgio's hat as the driver "
+                    "screen shows them, instead of always red, and the dinghy driver's suit, which was grey."},
     {IDC_DATA_LIGHTS, "The start lights' glow, a solid block round the lit lamps that read as a glow at "
                       "320x200, taken away: the housing as round unlit lamps. The lamps stay as they are."},
     {IDC_DATA_JOIN, "Crash barriers, city blocks and the water tracks' platforms, which the tracks "
