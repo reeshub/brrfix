@@ -60,9 +60,7 @@
 #define IDC_SORT_FOOT    1323
 #define IDC_CLOSE_GAPS   1324
 /* Engine fixes' experimental ones (drawing only; on the Data tab until 2026-11-27) */
-#define IDC_DATA_JOIN    1327
 #define IDC_OBJECT_PERSP 1328
-#define IDC_DATA_TUNNEL_JOIN 1329
 #define IDC_DATA_TUNNEL_ORDER 1330
 #define IDC_FOG_COLOUR_LABEL 1332
 #define IDC_FOG_COLOUR   1333

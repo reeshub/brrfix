@@ -17,8 +17,8 @@
  * squares around them. Everything else is as it was, the other tunnels included.
  *
  * display_list_draw also lights an object from its key (draw_fade 0x44BD9F, darker with
- * distance), so a near-sorted piece's brightness is put back to its far key's: brr_tunnel_fade,
- * from site join_runs' hook after object_draw's matrix, before any vertex is lit (light_level
+ * distance), so a near-sorted piece's brightness is put back to its far key's: brr_tunnel_object,
+ * from site tunnel_fade's hook after object_draw's matrix, before any vertex is lit (light_level
  * 0x4468E0 reads it per vertex). With [display] object_shading=game, where the list switches
  * from face to vertex lighting at the first node within a few squares, the pieces ahead can be
  * lit by vertex instead of by face while the camera is inside. */
@@ -230,10 +230,13 @@ int __cdecl brr_tunnel_near(const uint8_t *obj)
     return 0;
 }
 
-/* joins.c's brr_join_stretch, for each level object drawn: a near-sorted piece lit as if far-sorted */
-void brr_tunnel_fade(const uint8_t *obj, int index)
+/* thunks.asm, after object_draw's camera x object product (site tunnel_fade), for each object
+ * drawn: a level piece sorted by its near side lit as if far-sorted */
+void __cdecl brr_tunnel_object(void)
 {
-    if (obj == built_base + index * OBJECT_SIZE && fades && index < fades_size && fades[index])
+    const uint8_t *obj = *(const uint8_t *const *)G_object_current, *base;
+    int count, index = level_index(obj, &base, &count);
+    if (index >= 0 && obj == built_base + index * OBJECT_SIZE && fades && index < fades_size && fades[index])
         *(volatile uint8_t *)G_draw_fade = (uint8_t)(fades[index] - 1);
 }
 

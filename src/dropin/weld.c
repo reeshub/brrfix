@@ -233,7 +233,7 @@ static DWORD report_at;
 
 int brr_weld_wanted(void)
 {
-    return cfg.close_gaps && !cfg.debug_old_gaps && brr_renderer_active;
+    return cfg.close_gaps && brr_renderer_active;
 }
 
 /* [debug] weld_check (tests): the piece logged in detail (P << 8), and the race tick (T << 20) */

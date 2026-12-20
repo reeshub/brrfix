@@ -103,8 +103,6 @@ BEGIN
     AUTOCHECKBOX    "Steady &ground textures", IDC_GROUND_PERSP, 18, 174, 144, 10, WS_TABSTOP
     AUTOCHECKBOX    "Steady object te&xtures", IDC_OBJECT_PERSP, 180, 174, 126, 10, WS_TABSTOP
     AUTOCHECKBOX    "&Close gaps between polygons", IDC_CLOSE_GAPS, 18, 188, 144, 10, WS_TABSTOP
-    AUTOCHECKBOX    "Join barrier and b&lock runs", IDC_DATA_JOIN, 180, 188, 126, 10, WS_TABSTOP
-    AUTOCHECKBOX    "Join t&unnel sections", IDC_DATA_TUNNEL_JOIN, 18, 202, 144, 10, WS_TABSTOP
     AUTOCHECKBOX    "Tunnel draw o&rder", IDC_DATA_TUNNEL_ORDER, 180, 202, 126, 10, WS_TABSTOP
     AUTOCHECKBOX    "Reinstate colour &animation", IDC_COLOUR_ANIM, 18, 216, 144, 10, WS_TABSTOP
     AUTOCHECKBOX    "Flat object &face lighting", IDC_FLAT_OBJECTS, 180, 216, 126, 10, WS_TABSTOP

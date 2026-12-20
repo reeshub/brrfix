@@ -2905,20 +2905,8 @@
    "patch": "landscape_draw_cell_haze: the same level for the flat and fallback squares: MOV EAX,[detail_level] -> CALL brr_hook_fade_detail (thunks.asm): the vision distance plus brr_fog_fade_add (fog.c: 1,000 squares in a view the fog applies to, else 0), so with the fog the game's own darkening with distance never starts; the next instruction sets the flags itself"
   },
   {
-   "name": "scenery_snap",
-   "fix": "scenery_snap",
-   "address": "0x448D06",
-   "original": "8B 06 8B 5E 04 8B 4E 08",
-   "code": [
-    {
-     "call": "brr_hook_scenery_pos"
-    }
-   ],
-   "patch": "object_transform (0x448CA0): MOV EAX,[ESI]; MOV EBX,[ESI+4]; MOV ECX,[ESI+8] (the object's position) -> CALL brr_hook_scenery_pos (thunks.asm) + 3 NOPs: the same loads; for the level's own objects (scenery_objects *0x498054, 39-byte records, count 0x498572) an x or z one unit past a multiple of 256 is drawn on it. Across the 23 levels' MAP.DAT, 5,257 positions sit on a multiple of 256 and 5,053 one past it, the level editor's off-by-one: Italy's tunnel sections and the start's billboards were a world unit apart, a slit of sky 2 to 4 pixels wide at 1080 rows. Drawing only, and only when the Data tab's close_gaps copies aren't in use (they move these objects themselves, leaving those 13 joints as they are) (object_transform's callers are object_draw, view_setup and light_level); 13 joints of BLOCK1 pieces made one unit apart on purpose open instead"
-  },
-  {
-   "name": "join_runs",
-   "fix": "join_runs",
+   "name": "tunnel_fade",
+   "fix": "tunnel_fade",
    "address": "0x4411A2",
    "original": "E8 79 79 00 00",
    "code": [
@@ -2926,7 +2914,7 @@
      "call": "brr_hook_object_matrix"
     }
    ],
-   "patch": "Modern renderer, [data] join_runs, tunnel_joins and tunnel_order (experimental). object_draw: CALL matrix_multiply (0x448B20; camera_matrix x the object's world matrix into object_view_matrix 0x542BA0) -> CALL brr_hook_object_matrix (thunks.asm): the same call, then brr_join_stretch (joins.c). BARRIER and LONGBAR (510 long), the city blocks BLOCK1-3 (510 deep) and the water levels' PLAT1, PLAT2 and PLATX are placed in runs 512 apart, a slit of sky at every join. A level object of such a shape (its .FT length 2 short of a multiple of 512), turned a whole quarter with no pitch or roll, whose facing end is 1 to 3 units from a parallel piece of the same shape in line with it, has that end drawn half the gap further out: the matrix column of its length axis scaled and object_view_pos (0x54B480) moved along it, which model_op_vertices reads. Drawing only: the objects and their collisions are unchanged. With tunnel_joins, tunnel pieces (classes 19, 20, 27 and 28) that meet within a unit are drawn 2 units overlapped at each joint, and a mouth 1 unit longer at its open end (the engine rounds each piece's edges separately). With tunnel_order, brr_tunnel_fade (tunnels.c) first gives a tunnel piece added by its near side the brightness (draw_fade 0x44BD9F) its far key gave"
+   "patch": "Modern renderer, [data] tunnel_order (experimental). object_draw: CALL matrix_multiply (0x448B20; camera_matrix x the object's world matrix into object_view_matrix 0x542BA0) -> CALL brr_hook_object_matrix (thunks.asm): the same call, then brr_tunnel_object (tunnels.c), which gives a tunnel piece added by its near side the brightness (draw_fade 0x44BD9F) its far key gave"
   },
   {
    "name": "tunnel_order_section",
@@ -4311,7 +4299,7 @@
      "jmp": "brr_hook_corner_entry"
     }
    ],
-   "patch": "Modern renderer, [display] close_gaps. The engine gives each corner a whole pixel, and an edge two polygons share fills without a crack only if both have the same pixels at its ends; a corner two level pieces share is worked out through each piece's own matrix (and a corner on the ground through the ground's sums), so they landed a pixel apart and the sky showed through. Solid joins (weld.c) give each such corner one place, worked out once per view from the camera for every piece that has it, or the pixel the ground gives its map point; with [debug] old_gaps=1, snap.c's snapped corners instead (the ground's pixel for an object's corner on a ground corner). Drawing only. model_op_vertices' start: MOV EDI,[ESI+4]; MOV EAX,EDI -> JMP brr_hook_corner_entry (thunks.asm): the op's address kept for its exits, the same two, on at 0x4412F5"
+   "patch": "Modern renderer, [display] close_gaps. The engine gives each corner a whole pixel, and an edge two polygons share fills without a crack only if both have the same pixels at its ends; a corner two level pieces share is worked out through each piece's own matrix (and a corner on the ground through the ground's sums), so they landed a pixel apart and the sky showed through. Solid joins (weld.c) give each such corner one place, worked out once per view from the camera for every piece that has it, or the pixel the ground gives its map point. Drawing only. model_op_vertices' start: MOV EDI,[ESI+4]; MOV EAX,EDI -> JMP brr_hook_corner_entry (thunks.asm): the op's address kept for its exits, the same two, on at 0x4412F5"
   },
   {
    "name": "corner_op_exit",
@@ -4323,7 +4311,7 @@
      "jmp": "brr_hook_corner_exit"
     }
    ],
-   "patch": "Modern renderer, [display] close_gaps. The engine gives each corner a whole pixel, and an edge two polygons share fills without a crack only if both have the same pixels at its ends; a corner two level pieces share is worked out through each piece's own matrix (and a corner on the ground through the ground's sums), so they landed a pixel apart and the sky showed through. Solid joins (weld.c) give each such corner one place, worked out once per view from the camera for every piece that has it, or the pixel the ground gives its map point; with [debug] old_gaps=1, snap.c's snapped corners instead (the ground's pixel for an object's corner on a ground corner). Drawing only. model_op_vertices' exit after the last corner: JMP [ESI] (and 3 NOPs) -> JMP brr_hook_corner_exit: the op's shared corners from their one place (brr_weld_op) or its corners snapped (brr_snap_op), then JMP [ESI]"
+   "patch": "Modern renderer, [display] close_gaps. The engine gives each corner a whole pixel, and an edge two polygons share fills without a crack only if both have the same pixels at its ends; a corner two level pieces share is worked out through each piece's own matrix (and a corner on the ground through the ground's sums), so they landed a pixel apart and the sky showed through. Solid joins (weld.c) give each such corner one place, worked out once per view from the camera for every piece that has it, or the pixel the ground gives its map point. Drawing only. model_op_vertices' exit after the last corner: JMP [ESI] (and 3 NOPs) -> JMP brr_hook_corner_exit: the op's shared corners from their one place (brr_weld_op) or its corners snapped (brr_snap_op), then JMP [ESI]"
   },
   {
    "name": "corner_op_behind",
@@ -4335,7 +4323,7 @@
      "jmp": "brr_hook_corner_behind"
     }
    ],
-   "patch": "Modern renderer, [display] close_gaps. The engine gives each corner a whole pixel, and an edge two polygons share fills without a crack only if both have the same pixels at its ends; a corner two level pieces share is worked out through each piece's own matrix (and a corner on the ground through the ground's sums), so they landed a pixel apart and the sky showed through. Solid joins (weld.c) give each such corner one place, worked out once per view from the camera for every piece that has it, or the pixel the ground gives its map point; with [debug] old_gaps=1, snap.c's snapped corners instead (the ground's pixel for an object's corner on a ground corner). Drawing only. model_op_vertices after a corner behind the near plane: POP ESI; POP EAX; POP ECX; ADD EDI,40h -> JMP brr_hook_corner_behind and a NOP: the same, then the loop's DEC ECX; JNZ 0x441304, leaving through brr_hook_corner_exit after the last corner"
+   "patch": "Modern renderer, [display] close_gaps. The engine gives each corner a whole pixel, and an edge two polygons share fills without a crack only if both have the same pixels at its ends; a corner two level pieces share is worked out through each piece's own matrix (and a corner on the ground through the ground's sums), so they landed a pixel apart and the sky showed through. Solid joins (weld.c) give each such corner one place, worked out once per view from the camera for every piece that has it, or the pixel the ground gives its map point. Drawing only. model_op_vertices after a corner behind the near plane: POP ESI; POP EAX; POP ECX; ADD EDI,40h -> JMP brr_hook_corner_behind and a NOP: the same, then the loop's DEC ECX; JNZ 0x441304, leaving through brr_hook_corner_exit after the last corner"
   },
   {
    "name": "weld_poly_flat",

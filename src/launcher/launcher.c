@@ -547,10 +547,8 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_DATA_HAIR:
     case IDC_DATA_LIGHTS:
     case IDC_DATA_CAMERAS:
-    case IDC_DATA_JOIN:
     case IDC_RESULTS_SCALE:
     case IDC_OBJECT_PERSP:
-    case IDC_DATA_TUNNEL_JOIN:
     case IDC_DATA_TUNNEL_ORDER:
     case IDC_MENU_3D_GROUP:
     case IDC_MENU_HIRES:
@@ -792,8 +790,6 @@ static void layout_renderer(HWND dialog)
     grid_check(&g, IDC_GROUND_PERSP, 0);
     grid_check(&g, IDC_OBJECT_PERSP, 0);
     grid_check(&g, IDC_CLOSE_GAPS, 0);
-    grid_check(&g, IDC_DATA_JOIN, 0);
-    grid_check(&g, IDC_DATA_TUNNEL_JOIN, 0);
     grid_check(&g, IDC_DATA_TUNNEL_ORDER, 0);
     grid_check(&g, IDC_COLOUR_ANIM, 0);
     grid_check(&g, IDC_FLAT_OBJECTS, 0);
@@ -1223,10 +1219,6 @@ static void update_enabled(HWND dialog)
         enable(dialog, IDC_SUN_GLOW, sun);
         enable(dialog, IDC_MENU_LIGHTING, sun);
     }
-    /* the joins' stretching is read only with Close gaps between polygons off: with it, solid joins
-     * meets those pieces at their own corners (joins.c, weld.c) */
-    enable(dialog, IDC_DATA_JOIN, !checked(dialog, IDC_CLOSE_GAPS));
-    enable(dialog, IDC_DATA_TUNNEL_JOIN, !checked(dialog, IDC_CLOSE_GAPS));
     /* the curve is the interpolation's */
     enable(dialog, IDC_INTERP_CURVE, checked(dialog, IDC_INTERP));
     /* pacing needs a frame rate to keep to (clock.c: unlocked, frames go as they come) */
@@ -1315,15 +1307,8 @@ static const struct { int id; const char *text; } tips[] = {
                     "screen shows them, instead of always red, and the dinghy driver's suit, which was grey."},
     {IDC_DATA_LIGHTS, "The start lights' glow, a solid block round the lit lamps that read as a glow at "
                       "320x200, taken away: the housing as round unlit lamps. The lamps stay as they are."},
-    {IDC_DATA_JOIN, "Crash barriers, city blocks and the water tracks' platforms, which the tracks "
-                    "place a little further apart than they are long, drawn longer towards each other, so no "
-                    "sky shows between them. Only what's drawn changes: nothing is copied, and the races don't change. "
-                    "Only with Close gaps between polygons off."},
     {IDC_OBJECT_PERSP, "The textures of buildings, vehicles and other objects worked out with more "
                        "precision than the engine kept, so they stay put as the camera moves (Italy's shop fronts)."},
-    {IDC_DATA_TUNNEL_JOIN, "The pieces of the tracks' tunnels drawn overlapping a little where they "
-                           "meet, so no slits show between them. Only what's drawn changes. Only with Close gaps "
-                           "between polygons off."},
     {IDC_DATA_TUNNEL_ORDER, "While the camera is inside a tunnel, that tunnel is drawn after the "
                             "ground around it, so grass beyond its end no longer shows through its walls (Italy)."},
     {IDC_DATA_BALES, "Japan's seven hay bales and three chevrons, which the track left out, so they were never "

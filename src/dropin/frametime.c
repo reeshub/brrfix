@@ -708,7 +708,6 @@ void brr_frames_setup(void)
     freq = brr_qpc_freq();
     brr_measuring = (cfg.log && cfg.log_clock) || cfg.debug_count_pixels;
     brr_count_pixels_setup();
-    brr_stamp_setup();  /* after the pixel count: wraps its stubs */
 }
 
 /* ---- the frame display ---- */

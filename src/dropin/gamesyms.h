@@ -265,7 +265,6 @@
 #define G_poly_colour 0x542B74  /* Current polygon colour, or the shade-table row or base its span routine looks colours up in (set... */
 #define G_poly_last_near 0x542B78  /* Last vertex of the current polygon found behind the near plane; clip_poly_near starts from it */
 #define G_poly_uv_list_ptr 0x542B98  /* Where textured polygons take per-vertex u, v: 0x543030 (model opcode 5), or the polygon record data */
-#define G_object_view_matrix 0x542BA0  /* 3x3 matrix taking the current object into view space (camera x object, object_draw); translation... */
 #define G_uv_list 0x543030  /* Up to 16 per-vertex (u, v) pairs for the next textured polygon (model opcode 5) */
 #define G_object_current 0x5430B8  /* Object being drawn (object_draw); model_op_if_state tests its byte +0x13 */
 #define G_poly_mode 0x5430CC  /* First dword of the current fill descriptor: the low word counts vertices behind the near plane... */

@@ -42,7 +42,6 @@ struct data_folder { int fix; const char *level, *folder; };
 
 char brr_data_list[MAX_PATH];
 int brr_data_active;
-int brr_data_gaps_everywhere;
 static int fix_ready[DATA_FIX_COUNT];  /* on, and every file it changes in use */
 int brr_data_courses_added;            /* courses the fixes in use add to the single race's list */
 
@@ -476,9 +475,6 @@ void brr_data_prepare(void)
         hash_hex(list, list_used, hex);
         if (write_copy(brr_data_list, (const uint8_t *)list, list_used, hex)) {
             brr_data_active = 1;
-            for (i = 0; i < DATA_FIX_COUNT; i++)
-                if (!strcmp(data_fix_names[i], "close_gaps"))
-                    brr_data_gaps_everywhere = fix_wanted((int)i) && used_files[i] && !failed[i];
         } else {
             brr_log("data: %s couldn't be written: the Data tab's fixes are off", brr_data_list);
         }
@@ -497,10 +493,8 @@ void brr_data_prepare(void)
         brr_log("data: %d course(s) added to the single race's list; the attract demo picks from the others "
                 "(site demo_courses)", brr_data_courses_added);
     if (brr_data_active)
-        brr_log("data: %d copies made, %d kept; the game reads them through %s (paths from the game's folder: %s)%s",
-                made, kept, brr_data_list, prefix,
-                brr_data_gaps_everywhere ? "; close_gaps' copies place the level pieces, so the renderer "
-                                           "doesn't move them for drawing (site scenery_snap)" : "");
+        brr_log("data: %d copies made, %d kept; the game reads them through %s (paths from the game's folder: %s)",
+                made, kept, brr_data_list, prefix);
     release(list);
 }
 

@@ -62,8 +62,7 @@ struct brr_config {
     int ground_culling;      /* [display] ground_culling: objects wholly behind the ground left out (fog.c, horizon.c); 2 = every other view, for timing */
     int ground_perspective;  /* [display] ground_perspective: every textured ground square perspective-correct (persp.c) */
     int object_perspective;  /* [display] object_perspective: objects' textures from fuller-precision u/z (persp.c) */
-    int close_gaps;          /* [display] close_gaps: level pieces one unit apart drawn together; exact edge slopes */
-    int snap_corners;        /* [display] snap_corners (hidden, for tests; with close_gaps): objects' corners on the ground's at its pixels (snap.c); 2: and no bigger tunnel mouths and ramps (joins.c) */
+    int close_gaps;          /* [display] close_gaps: solid joins (weld.c); exact edge slopes */
     int data_model_fixes;    /* [data] model_fixes: broken 3D models patched as they load (patch.c, content) */
     int data_close_gaps;     /* [data] close_gaps: copies of MAP.DAT with pieces one unit apart moved together (datafix.c) */
     int data_collision;      /* [data] collision: copies of MAP.GRP whose zones cover their objects' footprints */
@@ -80,8 +79,6 @@ struct brr_config {
     int data_cut_test1;      /* [data] cut_test1: the cut course TEST1 ("Developer's square") on the globe */
     int data_cut_city3;      /* [data] cut_city3: the cut course CITY3 (an unfinished city) on the globe */
     int data_cut_raceable;   /* [data] cut_raceable: the cut courses raceable (checkpoints, laps) */
-    int data_join_runs;      /* [data] join_runs: straight runs of barriers and blocks drawn joined (joins.c) */
-    int data_tunnel_joins;   /* [data] tunnel_joins: tunnel pieces drawn overlapping at their joints (joins.c) */
     int data_tunnel_order;   /* [data] tunnel_order: the tunnel the camera is in drawn after the ground (tunnels.c) */
     int horizon_culling;     /* [display] horizon_culling: skip what nearer ground will paint over (horizon.c) */
     int threads;             /* [display] threads: threads composing the Modern renderer's picture (threads.c,
@@ -179,12 +176,9 @@ struct brr_config {
     int debug_patch_dump;           /* tests: BRRFIX-PATCHES.TXT, every site's bytes after patching (patch-matrix) */
     int debug_close_ups;            /* tests: with object_detail, the drivers' heads' close-up versions at any distance too */
     int debug_count_pixels;         /* tests: the pixels the engine's span routines fill, every 10 s (shade.c) */
-    int debug_crack_off;            /* tests: 1 = no hairline cracks filled (fog.c), to compare; 2 = the fills marked in colour 254
-                                     * (with solid joins too, where nothing is filled: the cracks left, marked) */
-    int debug_old_gaps;             /* tests: close_gaps as before solid joins (snap.c, joins.c's stretching, the crack filling) */
     int debug_weld_check;           /* tests: solid joins (weld.c): 1 its corners' pixels against the engine's, logged;
-                                     * 2 no corners gained; 4 no shared corners; 8 each piece's, logged; 16 the cracks
-                                     * left, logged (fog.c, with crack_off=2); 32 corners along the ground's edge left
+                                     * 2 no corners gained; 4 no shared corners; 8 each piece's, logged; 32 corners
+                                     * along the ground's edge left
                                      * untied; 64 holes in the ground left as they are; 128 gained corners left where they
                                      * fall, not kept in row order; P << 8 piece P in detail (its corners in the first
                                      * views, or at race tick T with T << 20 added) */
@@ -194,7 +188,6 @@ struct brr_config {
 };
 
 extern struct brr_config cfg;
-int brr_snap_wanted(void);  /* snap.c */
 /* weld.c: solid joins ([display] close_gaps) */
 int brr_weld_wanted(void);
 void brr_weld_view_begin(void);
@@ -210,8 +203,6 @@ void __cdecl brr_weld_list_end(void);
 int brr_weld_receiver(float *corner, int32_t *screen, int32_t *id);  /* fog.c: a receiver's corner where it's drawn, and its pixel */
 int brr_weld_receiver_edge(int32_t a, int32_t b, float (*place)[3], int32_t (*screen)[3], int most);  /* ... the corners its edge gained */
 uint8_t *brr_archive_file(const char *archive, const char *name, uint32_t *size);  /* datafix.c */
-void brr_snap_view_begin(void);
-void brr_snap_ground(int mx, int mz, const int32_t *v);
 extern volatile LONG brr_timer_count;  /* exported as _TIMER_Count */
 extern int brr_patched;                /* 1 when every check passed and patches are in */
 extern uint32_t brr_orig_race_tick, brr_orig_race_draw, brr_orig_camera_update;
@@ -296,7 +287,6 @@ void brr_debug_camera_pin(void);        /* debug.c: [debug] camera_at, from came
 void brr_data_prepare(void);
 extern char brr_data_list[MAX_PATH];   /* the patch list the game reads (site data_patch_list) */
 extern int brr_data_active;            /* copies made: the game reads them */
-extern int brr_data_gaps_everywhere;   /* close_gaps' copy of every level's MAP.DAT is read */
 /* light.c: sun lighting, one light for the ground and every object (the Modern renderer) */
 extern int brr_light_active, brr_light_grey;
 extern volatile uint32_t brr_light_on;     /* thunks.asm: this view's sun is ours */
@@ -432,9 +422,6 @@ void brr_shade_view_begin(void);
 void brr_shade_table_check(void);            /* shade.c: the corner fractions for the shade table in use */
 void brr_light_menu_model(void);             /* light.c: before each menu model (menu3d.c) */
 void __cdecl brr_shade_list_drawn(void);  /* thunks.asm: after each view's list is painted */
-void brr_stamp_setup(void);                 /* shade.c: the span routines stamp each pixel's piece (fog.c) */
-int brr_cracks_wanted(void);                /* fog.c: the hairline cracks are filled */
-void __cdecl brr_stamp_span(int32_t rows, const uint8_t *left, const uint8_t *row, const uint8_t *right);
 const uint16_t *brr_shade_row(const uint8_t *pixel, int count);
 extern int brr_shade_active;
 void __cdecl brr_span_gouraud(void);
@@ -463,8 +450,7 @@ void __cdecl brr_splash_shown(void);       /* splash.c */
 int __cdecl brr_splash_hold(void);
 extern int brr_splash_on;                  /* the start-up splash is the game's picture (splash.c, render.c) */
 void brr_hook_persp_setup(void);           /* thunks.asm: site persp_setup_hook */
-void brr_hook_scenery_pos(void);           /* thunks.asm: site scenery_snap */
-void brr_hook_object_matrix(void);         /* thunks.asm: site join_runs */
+void brr_hook_object_matrix(void);         /* thunks.asm: site tunnel_fade */
 void brr_hook_menu_object(void);           /* thunks.asm: sites menu_models_* */
 int __cdecl brr_menu3d_prepare(void);     /* menu3d.c, from it */
 void __cdecl brr_menu3d_high_begin(void);
@@ -476,11 +462,10 @@ void brr_menu3d_rows(uint32_t *out, int out_pitch, int y0, int y1, int lx, int l
 int brr_menu_background_at(int mx, int my);  /* render.c */
 extern uint32_t brr_menu3d_frame;
 extern int brr_menu3d_go;
-void __cdecl brr_join_stretch(void);      /* joins.c */
+void __cdecl brr_tunnel_object(void);     /* tunnels.c */
 void brr_hook_tunnel_section(void);        /* thunks.asm: sites tunnel_order_section, tunnel_order_mouth */
 void brr_hook_tunnel_mouth(void);
 int __cdecl brr_tunnel_near(const uint8_t *obj);  /* tunnels.c */
-void brr_tunnel_fade(const uint8_t *obj, int index);
 void brr_tunnel_camera(uint32_t record, int32_t *pos, int16_t *angles);  /* tunnels.c: [camera] tunnels */
 extern volatile uint32_t brr_tunnel_go;
 void brr_hook_display_list(void);          /* thunks.asm: site display_list_call */

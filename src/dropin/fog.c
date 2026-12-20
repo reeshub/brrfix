@@ -70,21 +70,6 @@
  * keeps its rows' least depth-buffer value per 8 columns once seeded (least_rows), and
  * brr_ground_cull (horizon.c) unlinks the objects whose every pixel would fail the test.
  *
- * Hairline cracks ([display] close_gaps with the ground's depth; the director, 2026-12-14: the
- * hairlines of sky along tunnels' seams and round their mouths, "I'd like to try to find a more
- * universal fix than just patching these as we find them"): pieces drawn apart, each corner
- * rounded to its own pixel, and T-junctions in the models leave pixels neither covers, showing
- * the sky or whatever lies far behind. With every pixel's distance known once the list is
- * painted (the ground's, the objects' depth), and which piece drew it (each polygon's pixels
- * stamped with its level object as the engine fills it: brr_stamp_span), brr_fog_drawn fills each
- * pixel no object covered that is the sky or clearly farther than both its neighbours across it
- * (left and right, or above and below), where those two are two different level objects, or one
- * and the ground in front with the sky between, at about the same distance: a seam between pieces
- * (rounding leaves at most a pixel), never a gap the model has on purpose (between a fence's rails,
- * a see-through window, a helicopter's skid and body: one object), nor a thin thing in front. A filled pixel
- * takes the nearer neighbour's colour, depth and smooth-shading word (shade.c), before the
- * picture's copy is kept, so the fog and the ground's light treat it as that neighbour.
- *
  * Only the rows the fog can reach are drawn, split in bands across the thread pool (threads.c):
  * far things stand on the far ground, which the camera sees above the near ground, so nothing
  * below the lowest far polygon is fogged, and in each 16-pixel strip of columns the near ground
@@ -144,11 +129,6 @@ static uint16_t *ground_all;  /* per pixel of the view buffer: 2^24 / z of the g
 static uint8_t *snap_all;     /* the picture as each view's list left it */
 static uint16_t *depth_all;   /* split screen: each view's depths, copied */
 static uint16_t *ground;      /* the view being drawn's part of ground_all */
-static uint16_t *stamps_all, *stamps;  /* per pixel: the piece that drew it (the hairline cracks, below) */
-volatile uint32_t brr_stamp_live;   /* thunks.asm: the list is being painted, stamp its nodes */
-static volatile uint32_t stamp_id;
-static uint32_t stamp_lo, stamp_hi;  /* the view's picture */
-int brr_cracks_wanted(void);
 static uint8_t *light_all;    /* ground lighting: per pixel, the ground's brightness x 128 */
 static uint8_t *light;        /* the view being drawn's part of light_all */
 static uint16_t *rx_w_all, *rx_w;  /* the receivers' faces (ramps, decks, platforms): their 2^24 / z, 0 = none */
@@ -192,7 +172,7 @@ static void verify_corner(int mx, int mz, int32_t z)
     verify_far[pass] += e > 512;
 }
 static int unmatched_logged;
-static int64_t t_pass, t_copy, t_fill, t_cracks;   /* the passes' time, for the report */
+static int64_t t_pass, t_copy, t_fill;   /* the passes' time, for the report */
 static uint32_t timed_frames, timed_triangles;
 static int view_w, view_h, view_stride;
 static double scale_x, scale_y, centre_x, centre_y;
@@ -475,8 +455,6 @@ void __cdecl brr_fog_cell(void)
                 int gx = (WALK_CAMERA_X >> 9) + brr_far_shift_x + (cell & 63) - 31 + (found & 1);
                 int gz = (WALK_CAMERA_Z >> 9) + brr_far_shift_z + 32 - (cell >> 6) - (found >> 1);
                 brr_weld_ground(gx, gz, camera_space, v + 3 * k);  /* solid joins (weld.c) */
-                if (camera_space)  /* snapped corners (snap.c, [debug] old_gaps) */
-                    brr_snap_ground(gx, gz, v + 3 * k);
             }
             if (!this_view)  /* only solid joins' notes: the pass is off */
                 continue;
@@ -601,9 +579,7 @@ int brr_markings_lit;                     /* this view's markings are lit as the
  * engine draws them: with solid joins every corner of theirs is drawn from one place, and its
  * pixel this view is the engine's (weld.c, brr_weld_receiver), as are those of the corners its
  * edges gained (brr_weld_receiver_edge), so a face covers just the pixels drawn (filled from its
- * own arithmetic, it missed a pixel here and there along its edges: a dotted unlit line). Before
- * solid joins ([debug] old_gaps) the engine drew bigger copies (close_gaps, joins.c), whose rims
- * go without shadows */
+ * own arithmetic, it missed a pixel here and there along its edges: a dotted unlit line) */
 #define MAX_RX_POLYS 4096
 static struct poly rx_polys[MAX_RX_POLYS];
 static float rx_normal[MAX_RX_POLYS][3];  /* each one's face's normal, out towards the camera, unit length */
@@ -1140,8 +1116,6 @@ static void __cdecl fill_band(void *ctx, int band, int bands)
     int b0 = clear_rows * band / bands, b1 = clear_rows * (band + 1) / bands;
     (void)ctx;
     fill16(ground + (size_t)b0 * (size_t)view_stride, 0, (size_t)(b1 - b0) * (size_t)view_stride);
-    if (seed && stamps)
-        fill16(stamps + (size_t)b0 * (size_t)view_stride, 0, (size_t)(b1 - b0) * (size_t)view_stride);
     if (rx_w)
         fill16(rx_w + (size_t)b0 * (size_t)view_stride, 0, (size_t)(b1 - b0) * (size_t)view_stride);
     fill_rows(b0, b1);
@@ -1553,8 +1527,6 @@ void __cdecl brr_fog_pass(void)
         rx_w_all = NULL;
         rx_l_all = NULL;
         dirty_rows[0] = dirty_rows[1] = 1 << 15;
-        if (stamps_all)
-            HeapFree(GetProcessHeap(), 0, stamps_all);
         ground_all = (uint16_t *)HeapAlloc(GetProcessHeap(), 0, need * 2);
         snap_all = (uint8_t *)HeapAlloc(GetProcessHeap(), 0, need);
         light_all = light_on ? (uint8_t *)HeapAlloc(GetProcessHeap(), 0, need) : NULL;
@@ -1562,9 +1534,8 @@ void __cdecl brr_fog_pass(void)
             rx_w_all = (uint16_t *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, need * 2);
             rx_l_all = (uint8_t *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, need);
         }
-        stamps_all = brr_cracks_wanted() ? (uint16_t *)HeapAlloc(GetProcessHeap(), 0, need * 2) : NULL;
         capacity = ground_all && snap_all && (light_all || !light_on) && ((rx_w_all && rx_l_all) || !light_on)
-                   && (stamps_all || !brr_cracks_wanted()) ? need : 0;
+                   ? need : 0;
         if (!capacity)
             return;
     }
@@ -1588,7 +1559,6 @@ void __cdecl brr_fog_pass(void)
     light = light_all ? light_all + view_offset : NULL;
     rx_w = light_all && rx_w_all ? rx_w_all + view_offset : NULL;
     rx_l = light_all && rx_l_all ? rx_l_all + view_offset : NULL;
-    stamps = stamps_all ? stamps_all + view_offset : NULL;
     /* full at the edge: the far passes keep squares whose centre is within the distance (a
      * square's nearest part 106 units nearer), the game's rings end 1 square either side of it */
     r1 = far_passes ? depth * 512 - 192 : depth * 512 - 768;
@@ -1721,12 +1691,6 @@ void __cdecl brr_fog_pass(void)
                 cull_views++;
                 t_cull += brr_qpc() - c;
             }
-            if (stamps && cfg.close_gaps) {
-                stamp_lo = (uint32_t)VIEW_PICTURE;
-                stamp_hi = stamp_lo + (uint32_t)view_stride * (uint32_t)view_h;
-                stamp_id = 0;
-                brr_stamp_live = 1;
-            }
         }
         seed = NULL;
     }
@@ -1742,288 +1706,18 @@ void __cdecl brr_fog_pass(void)
     list_start = brr_qpc();
 }
 
-/* ---- hairline cracks: each band's fills found first (reading only), then made ----
- * Which piece drew each pixel: while the list is painted (stamp_live), the span routines are
- * wrapped (shade.c, brr_stamp_setup) so each polygon's pixels take the current node's stamp in a
- * buffer laid out as the picture, see-through texels included: a level object's index + 1, or
- * STAMP_OTHER for anything else (vehicles and their parts, effects); 0 where nothing but the ground
- * was painted. The node is the one display_list_draw reads the darkening for (ESI at the sites
- * fade_*, thunks.asm), every object node; a shadow or an effect between keeps the one before. */
-#define CRACK_BANDS     64
-#define CRACKS_PER_BAND 4096
-#define CRACK_SIMILAR(lo, hi) ((lo) * 4 >= (hi) * 3)    /* the two sides at about the same distance */
-#define CRACK_SEAM(lo, hi)    ((lo) * 4 >= (hi))        /* sky between two pieces: deep in a tunnel, where its walls
-                                                         * are seen edge on, neighbouring pixels can be 1.5 times apart */
-#define CRACK_FARTHER(n, lo)  ((n) * 8 < (lo) * 7)       /* this pixel clearly farther than the nearer side */
-#define STAMP_OTHER     0xFFFFu
-#define OWNER_NONE      0x10000u
-#define OWNER_GROUND    0x10001u
-static uint32_t *crack_fills;  /* per band: (pixel, the neighbour it takes) pairs */
-static int crack_counts[CRACK_BANDS];
-static uint32_t crack_total, crack_frames, crack_sky;
-static const uint8_t *crack_picture;
-static const uint16_t *crack_depth;
-static int crack_bands;
-
-/* [debug] crack_off=2 (tests): the fills marked in the 8-bit picture with colour 254, which no
- * palette of the game's uses (Windows' own, 246-254), for fault-scan's pictures to find */
-#define CRACK_MARKER 254
-
-int brr_cracks_wanted(void)
-{
-    /* solid joins (weld.c) leave none to fill; with crack_off=2 the cracks left are marked (tests) */
-    return brr_fog_active && cfg.ground_depth && cfg.close_gaps && brr_renderer_active
-           && (!brr_weld_wanted() || cfg.debug_crack_off == 2);
-}
-
-/* thunks.asm, sites fade_* during the list's painting: the node about to be drawn */
-void __cdecl brr_stamp_node(const uint8_t *node)
-{
-    const uint8_t *base = *(const uint8_t *const *)G_scenery_objects, *item;
-    int count = *(const uint16_t *)G_scenery_object_count;
-    if (!node)
-        return;
-    item = *(const uint8_t *const *)(node + 0xD);
-    if (base && item >= base && item < base + (size_t)count * 39 && (size_t)(item - base) % 39 == 0)
-        stamp_id = (uint32_t)((item - base) / 39) + 1;
-    else
-        stamp_id = STAMP_OTHER;
-}
-
-/* shade.c's wrapper of every span routine: this polygon's pixels take the current stamp (EAX the
- * rows left in 16.16, ESI and EBP the left and right edge records, EDI the first row's start) */
-void __cdecl brr_stamp_span(int32_t rows, const uint8_t *left, const uint8_t *row, const uint8_t *right)
-{
-    uint32_t a = (uint32_t)row, id = stamp_id;
-    int32_t lx, rx;
-    if (!brr_stamp_live || !id || a < stamp_lo || a >= stamp_hi)
-        return;
-    lx = *(const int32_t *)(left + 0x18);
-    rx = *(const int32_t *)(right + 0x18);
-    for (;;) {
-        int32_t x0 = lx >> 16, x1 = rx >> 16;
-        if (a >= stamp_hi)
-            break;
-        if (x0 < 0) x0 = 0;
-        if (x1 > view_w) x1 = view_w;
-        if (x1 > x0) {
-            uint16_t *o = stamps + (a - stamp_lo) + (uint32_t)x0;
-            int32_t k;
-            for (k = x1 - x0; k > 0; k--)
-                *o++ = (uint16_t)id;
-        }
-        lx += *(const int32_t *)left;
-        rx += *(const int32_t *)right;
-        a += (uint32_t)view_stride;
-        rows = (int32_t)((uint32_t)rows - 0x10000u);
-        if (rows < 0)
-            break;
-        if ((int32_t)((uint32_t)rows - *(const uint32_t *)(left + 0x30)) < 0) {
-            left += 0x34;
-            lx = *(const int32_t *)(left + 0x18);
-        }
-        if ((int32_t)((uint32_t)rows - *(const uint32_t *)(right + 0x30)) < 0) {
-            right += 0x34;
-            rx = *(const int32_t *)(right + 0x18);
-        }
-    }
-}
-
-static uint32_t nearness(size_t at)
-{
-    uint32_t g = ground[at], d = (uint32_t)crack_depth[at] << 3;
-    return g > d ? g : d;
-}
-
-/* What a pixel shows: a level object (its stamp), the ground in front of everything (OWNER_GROUND),
- * or something else (a vehicle, an effect, the sky: OWNER_NONE) */
-static uint32_t owner(size_t at)
-{
-    uint32_t s = stamps[at];
-    if (s && s != STAMP_OTHER)
-        return s;
-    if (!s && ground[at] && ground[at] >= (uint32_t)crack_depth[at] << 3)
-        return OWNER_GROUND;
-    return OWNER_NONE;
-}
-
-/* Whether the pixel at `at` (nearness n, which no object covered) is a crack between the pixels a
- * and b: two different pieces (or one tunnel piece's own polygons), or a piece and the ground with
- * the sky showing between (not the ground beyond, as under a fence's bottom rail), at about the
- * same distance (the sky between pieces: within 4 times), this pixel clearly farther; 1, and the
- * nearer of the two in *source */
-/* Whether a stamp is a tunnel's piece (classes 19, 20, 27): their models have no gaps on purpose,
- * so a crack between a piece's own polygons is one too (Hawaii's sections, seen from outside) */
-static int tunnel_stamp(uint32_t s)
-{
-    const uint8_t *base = *(const uint8_t *const *)G_scenery_objects;
-    int count = *(const uint16_t *)G_scenery_object_count;
-    int16_t kind;
-    if (!base || !s || s > (uint32_t)count)
-        return 0;
-    memcpy(&kind, base + (size_t)(s - 1) * 39 + 0x22, 2);
-    return kind == 19 || kind == 20 || kind == 27;
-}
-
-static int crack_between(uint32_t n, size_t a, size_t b, uint32_t *source)
-{
-    uint32_t oa = owner(a), ob = owner(b), na, nb, lo, hi;
-    if (oa == OWNER_NONE || ob == OWNER_NONE || (oa == ob && (oa == OWNER_GROUND || !tunnel_stamp(oa))))
-        return 0;
-    if ((oa == OWNER_GROUND || ob == OWNER_GROUND) && n)
-        return 0;
-    na = nearness(a);
-    nb = nearness(b);
-    lo = na < nb ? na : nb;
-    hi = na < nb ? nb : na;
-    if (!lo || (n && !CRACK_FARTHER(n, lo)))
-        return 0;
-    if (!(n || oa == OWNER_GROUND || ob == OWNER_GROUND ? CRACK_SIMILAR(lo, hi) : CRACK_SEAM(lo, hi)))
-        return 0;
-    *source = (uint32_t)(na >= nb ? a : b);
-    return 1;
-}
-
-static void __cdecl crack_band(void *ctx, int band, int bands)
-{
-    int y0 = view_h * band / bands, y1 = view_h * (band + 1) / bands, y, x, count = 0;
-    uint32_t *out = crack_fills + (size_t)band * CRACKS_PER_BAND * 2;
-    size_t s = (size_t)view_stride;
-    (void)ctx;
-    for (y = y0 < 1 ? 1 : y0; y < y1 && y < view_h - 1 && count < CRACKS_PER_BAND; y++) {
-        const uint16_t *st = stamps + (size_t)y * s, *up = st - s, *down = st + s;
-        for (x = 1; x < view_w - 1 && count < CRACKS_PER_BAND; x++) {
-            size_t at = (size_t)y * s + (size_t)x;
-            uint32_t n, from;
-            if (st[x]) {  /* an object covered it (a see-through texel included): not a crack, but */
-                size_t k;
-                /* a lone see-through texel of a tunnel's piece, as the texture's edge is sampled
-                 * along a polygon's edge (Italy's mouths: dotted lines of sky down their sloping
-                 * sides), takes a neighbour's: at most one of its four neighbours sky, the
-                 * neighbour drawn by the same piece; tunnels have no see-through parts on purpose
-                 * that small (a bigger see-through area, two or more sky neighbours a pixel, stays) */
-                if (crack_picture[at] != SKY_MARKER
-                    || (crack_picture[at - 1] == SKY_MARKER) + (crack_picture[at + 1] == SKY_MARKER)
-                       + (crack_picture[at - s] == SKY_MARKER) + (crack_picture[at + s] == SKY_MARKER) > 1
-                    || !tunnel_stamp(st[x]))
-                    continue;
-                k = st[x - 1] == st[x] && crack_picture[at - 1] != SKY_MARKER ? at - 1
-                    : st[x + 1] == st[x] && crack_picture[at + 1] != SKY_MARKER ? at + 1
-                    : up[x] == st[x] && crack_picture[at - s] != SKY_MARKER ? at - s
-                    : down[x] == st[x] && crack_picture[at + s] != SKY_MARKER ? at + s : at;
-                if (k != at) {
-                    out[2 * count] = (uint32_t)at;
-                    out[2 * count + 1] = (uint32_t)k;
-                    count++;
-                }
-                continue;
-            }
-            if (!(st[x - 1] | st[x + 1] | up[x] | down[x]))
-                continue;  /* no piece beside it */
-            n = nearness(at);
-            if (!n && crack_picture[at] != SKY_MARKER)
-                continue;  /* no distance but not the sky: a model's line, an edge pixel */
-            if (crack_between(n, at - 1, at + 1, &from) || crack_between(n, at - s, at + s, &from)) {
-                out[2 * count] = (uint32_t)at;
-                out[2 * count + 1] = from;
-                count++;
-            }
-        }
-    }
-    crack_counts[band] = count;
-}
-
-/* [debug] crack_off=2: the fills painted in the marker colour, after the picture's copy, so the
- * compose leaves them as the palette has it */
-static void mark_cracks(void)
-{
-    uint8_t *picture = VIEW_PICTURE;
-    int b, i;
-    for (b = 0; b < crack_bands; b++) {
-        const uint32_t *f = crack_fills + (size_t)b * CRACKS_PER_BAND * 2;
-        for (i = 0; i < crack_counts[b]; i++)
-            picture[f[2 * i]] = CRACK_MARKER;
-    }
-}
-
-static void fill_cracks(void)
-{
-    uint8_t *picture = VIEW_PICTURE;
-    uint16_t *depth = DEPTH_BUFFER, *side = NULL, *drawn = NULL;
-    int bands = brr_threads_bands(), b, i;
-    if (!picture || !depth || !stamps)
-        return;
-    if (!crack_fills) {
-        crack_fills = (uint32_t *)HeapAlloc(GetProcessHeap(), 0, sizeof *crack_fills * CRACK_BANDS * CRACKS_PER_BAND * 2);
-        if (!crack_fills)
-            return;
-    }
-    if (bands > CRACK_BANDS)
-        bands = CRACK_BANDS;
-    if (bands > view_h / 8)
-        bands = view_h / 8 > 0 ? view_h / 8 : 1;
-    crack_picture = picture;
-    crack_depth = depth;
-    crack_bands = bands;
-    brr_threads_run(bands, crack_band, NULL);
-    {   /* the smooth-shading words, laid out as the picture (shade.c) */
-        const uint16_t *row = brr_shade_row(picture, view_w);
-        if (row) {
-            side = (uint16_t *)row;
-            drawn = (uint16_t *)((uint8_t *)side + brr_shade_depths_delta);
-        }
-    }
-    for (b = 0; b < bands; b++) {
-        const uint32_t *f = crack_fills + (size_t)b * CRACKS_PER_BAND * 2;
-        for (i = 0; i < crack_counts[b]; i++) {
-            uint32_t at = f[2 * i], from = f[2 * i + 1];
-            static int crack_logs = 200;
-            if ((cfg.debug_weld_check & 16) && crack_logs > 0) {  /* tests: what each crack left showed */
-                size_t s = (size_t)view_stride;
-                crack_logs--;
-                brr_log("crack: tick %ld at %lu,%lu: colour %d%s, ground %u, depth %u; stamps %u %u | %u %u, "
-                        "depths %u %u | %u %u, grounds %u %u | %u %u", (long)*GAME_TICK_COUNT,
-                        (unsigned long)(at % s), (unsigned long)(at / s), picture[at],
-                        picture[at] == SKY_MARKER ? " (sky)" : "", ground[at], depth[at], stamps[at - 1],
-                        stamps[at + 1], stamps[at - s], stamps[at + s], depth[at - 1], depth[at + 1], depth[at - s],
-                        depth[at + s], ground[at - 1], ground[at + 1], ground[at - s], ground[at + s]);
-            }
-            crack_sky += picture[at] == SKY_MARKER;
-            picture[at] = picture[from];
-            depth[at] = depth[from];
-            ground[at] = ground[from];
-            if (light)
-                light[at] = light[from];
-            if (side) {
-                side[at] = side[from];
-                drawn[at] = drawn[from];
-            }
-        }
-        crack_total += (uint32_t)crack_counts[b];
-    }
-    crack_frames++;
-}
-
 /* After display_list_draw: the picture as the list left it; the frame is ready */
 void __cdecl brr_fog_drawn(void)
 {
     int64_t started = brr_qpc();
     int w, h, vh;
-    brr_stamp_live = 0;
     if (seeded) {  /* display_list_draw's time, with or without the culling */
         t_list[culling] += started - list_start;
         list_views[culling]++;
     }
     if (!this_view || !capacity || view_w != VIEW_W || view_h != VIEW_H)
         return;
-    if (seeded && stamps && cfg.close_gaps && cfg.debug_crack_off != 1) {
-        int64_t cracking = brr_qpc();
-        fill_cracks();
-        t_cracks += brr_qpc() - cracking;
-    }
     memcpy(snap_all + view_offset, VIEW_PICTURE, (size_t)view_stride * (size_t)fog_rows);
-    if (seeded && stamps && cfg.close_gaps && cfg.debug_crack_off == 2 && crack_fills)
-        mark_cracks();
     if (SPLIT_SCREEN) {  /* the next view's depths go to the same place */
         if (!depth_capacity || !DEPTH_BUFFER || !brr_split_picture(&w, &h, &vh))
             return;
@@ -2104,13 +1798,7 @@ void brr_fog_report(void)
     verify_sum[0] = verify_sum[1] = 0;
     if (seeded_frames)
         brr_log("fog: the ground's depth seeded and the ground painted first in %lu views", (unsigned long)seeded_frames);
-    if (crack_frames)
-        brr_log("fog: hairline cracks: %lu pixels filled a view on average, %lu of them the sky (%lu views); "
-                "the pass %ld us a view", (unsigned long)(crack_total / crack_frames),
-                (unsigned long)(crack_sky / crack_frames), (unsigned long)crack_frames,
-                (long)(t_cracks * 1000000 / brr_qpc_freq() / crack_frames));
-    t_cracks = 0;
-    seeded_frames = crack_frames = crack_total = crack_sky = 0;
+    seeded_frames = 0;
     if (cull_views)
         brr_log("fog: objects behind the ground: %lu of %lu objects left out a view on average (%lu views); the test "
                 "%ld us a view", (unsigned long)(cull_culled / cull_views), (unsigned long)(cull_tested / cull_views),

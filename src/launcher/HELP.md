@@ -558,17 +558,6 @@ standing over the road's crest. With this on, the ground goes into the depth
 buffer and is painted first, so every object is hidden by exactly the ground
 in front of it.
 
-**Join barrier and block runs**
-
-The crash barriers on Australia, the USA's Excellent Adventure and Ireland, the
-city blocks and the river tracks' platforms (the USA's Wet & Wild, China and
-India) are two world units shorter than the spacing the tracks place them at,
-so a slit of sky shows at every join of a straight run. With this on, each
-piece is drawn a little longer towards its neighbour, by half the gap, so the
-two meet exactly without overlapping; the ends of a run stay as they are. Only
-used with Close gaps between polygons off, which joins these runs at their own
-corners instead.
-
 **Steady object textures**
 
 The game works out where each pixel of a textured object's polygon falls in
@@ -577,16 +566,6 @@ shift by a texel or two as the camera moved (Italy's shop fronts). With this
 on, buildings, vehicles and other objects get their textures from fuller
 numbers, as Steady ground textures does for the ground. Only part of the
 rounding can go: the rest is the depth the picture is drawn with.
-
-**Join tunnel sections**
-
-The tunnels (Italy's, and those on Hawaii, Mexico, the Arctic and France) are
-built from pieces that meet exactly, but each piece is drawn on its own, so a
-slit could show where two meet. With this on, each piece is drawn a little longer at the
-ends that meet another, so they overlap slightly inside the tunnel, and each
-mouth a unit longer where it meets the ground. Only used with Close gaps
-between polygons off, which joins the tunnels' pieces at their own corners
-instead.
 
 **Tunnel draw order**
 

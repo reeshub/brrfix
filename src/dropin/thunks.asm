@@ -44,7 +44,7 @@
         extrn   _brr_tunnel_go:dword
         extrn   _brr_horizon_cull:near
         extrn   _brr_horizon_drawn:near
-        extrn   _brr_join_stretch:near
+        extrn   _brr_tunnel_object:near
         extrn   _brr_menu3d_prepare:near
         extrn   _brr_menu3d_high_begin:near
         extrn   _brr_menu3d_high_end:near
@@ -165,14 +165,11 @@
         extrn   _brr_fog_cell:near, _brr_fog_pass:near, _brr_fog_drawn:near, _brr_shade_list_drawn:near
         extrn   _brr_flat_nodes:near
         public  _brr_hook_corner_entry, _brr_hook_corner_exit, _brr_hook_corner_behind, _brr_hook_results_next
-        extrn   _brr_snap_op:near, _brr_snap_begin:near, _brr_snap_end:near
-        extrn   _brr_snap_op_at:dword
         public  _brr_hook_weld_flat, _brr_hook_weld_textured, _brr_hook_weld_stipple
         public  _brr_op_texels_fine, _brr_op_texels_back
         extrn   _brr_weld_op:near, _brr_weld_split:near, _brr_weld_list_begin:near, _brr_weld_list_end:near, _brr_weld_facing:near
         extrn   _brr_weld_op_at:dword, _brr_weld_hash:byte
         extrn   _brr_fog_fade_add:dword
-        extrn   _brr_stamp_live:dword, _brr_stamp_node:near
         public  _brr_hook_light_sun, _brr_hook_shadow_polygon
         extrn   _brr_vehicle_shadows_now:dword
         extrn   _brr_light_on:dword, _brr_light_sun:near
@@ -1199,7 +1196,6 @@ _brr_hook_display_list:
         call    _brr_horizon_cull
         call    _brr_flat_nodes
         call    _brr_fog_pass
-        call    _brr_snap_begin
         call    _brr_weld_list_begin
         popad
         mov     eax, G_display_list_draw
@@ -1207,7 +1203,6 @@ _brr_hook_display_list:
         pushad
         cld
         call    _brr_weld_list_end
-        call    _brr_snap_end
         call    _brr_horizon_drawn
         call    _brr_fog_drawn
         call    _brr_shade_list_drawn
@@ -1228,27 +1223,24 @@ _brr_hook_results_next:
 results_next_done:
         ret
 
-; ---- Corners worked out again ([display] close_gaps: weld.c's shared corners; with [debug]
-; old_gaps, snap.c's snapped ones) ----
+; ---- Corners worked out again ([display] close_gaps: weld.c's shared corners) ----
 ; Site corner_op_entry (model_op_vertices 0x4412F0: MOV EDI,[ESI+4]; MOV EAX,EDI) -> JMP here: the
-; op's address kept for its exits (brr_weld_op_at, brr_snap_op_at), then the same two and on at
+; op's address kept for its exits (brr_weld_op_at), then the same two and on at
 ; 0x4412F5.
 _brr_hook_corner_entry:
         mov     dword ptr [_brr_weld_op_at], esi
-        mov     dword ptr [_brr_snap_op_at], esi
         mov     edi, dword ptr [esi + 4]
         mov     eax, edi
         push    G_model_op_vertices + 5
         ret
 
 ; Site corner_op_exit (model_op_vertices 0x4413F5: JMP [ESI], on to the next op, after the last
-; corner) -> JMP here: the op's shared corners from their one place (brr_weld_op), or its corners
-; snapped (brr_snap_op), each doing nothing unless on; then JMP [ESI]. Every register kept.
+; corner) -> JMP here: the op's shared corners from their one place (brr_weld_op), doing nothing
+; unless on; then JMP [ESI]. Every register kept.
 _brr_hook_corner_exit:
         pushad
         cld
         call    _brr_weld_op
-        call    _brr_snap_op
         popad
         jmp     dword ptr [esi]
 
@@ -1377,18 +1369,6 @@ _brr_hook_add_cell:
 ; CALL here: the vision distance plus brr_fog_fade_add (fog.c). Each site's next instruction
 ; sets the flags itself.
 _brr_hook_fade_detail:
-        cmp     dword ptr [_brr_stamp_live], 0      ; the list being painted: ESI is the node (fog.c)
-        je      short fade_detail_value
-        push    eax
-        push    ecx
-        push    edx
-        push    esi
-        call    _brr_stamp_node
-        add     esp, 4
-        pop     edx
-        pop     ecx
-        pop     eax
-fade_detail_value:
         mov     eax, dword ptr ds:[G_detail_level]
         add     eax, dword ptr [_brr_fog_fade_add]
         ret
@@ -1429,57 +1409,18 @@ _brr_hook_shadow_polygon:
 shadow_polygon_skip:
         ret
 
-; Site scenery_snap (object_transform 0x448D06: MOV EAX,[ESI]; MOV EBX,[ESI+4]; MOV ECX,[ESI+8],
-; the object's position, for drawing) -> CALL here + 3 NOPs: the same loads; then, for the level's
-; own objects (scenery_objects, 39-byte records from *0x498054, the count a word at 0x498572),
-; an x or z one unit past a multiple of 256 is put back on it. The level editor placed about half
-; the pieces meant to meet (tunnel sections, the start's billboards) one unit apart, a slit of
-; sky at today's resolutions. Drawing only: the records themselves aren't changed. EDX and the
-; flags are kept (both paths into 0x448D06 have EDX set).
-_brr_hook_scenery_pos:
-        mov     eax, [esi]
-        mov     ebx, [esi + 4]
-        mov     ecx, [esi + 8]
-        pushfd
-        push    edx
-        push    ebx
-        mov     edx, dword ptr ds:[G_scenery_objects]
-        cmp     esi, edx
-        jb      short sp_done
-        movzx   ebx, word ptr ds:[G_scenery_object_count]
-        imul    ebx, ebx, 39
-        add     ebx, edx
-        cmp     esi, ebx
-        jae     short sp_done
-        mov     edx, eax
-        and     edx, 0FFh
-        cmp     edx, 1
-        jne     short sp_z
-        dec     eax
-sp_z:
-        mov     edx, ecx
-        and     edx, 0FFh
-        cmp     edx, 1
-        jne     short sp_done
-        dec     ecx
-sp_done:
-        pop     ebx
-        pop     edx
-        popfd
-        ret
-
-; Site join_runs (object_draw 0x4411A2: CALL matrix_multiply, camera_matrix x the object's world
+; Site tunnel_fade (object_draw 0x4411A2: CALL matrix_multiply, camera_matrix x the object's world
 ; matrix into object_view_matrix 0x542BA0) -> CALL here: the same call, entered with every
 ; register as object_draw set it (the return address pushed, then a RET into it), then
-; brr_join_stretch (joins.c), which draws a level piece in a straight run longer towards its
-; neighbours. object_draw reloads what it needs and sets the flags before it tests them.
+; brr_tunnel_object (tunnels.c), which lights a near-sorted tunnel piece as its far key would.
+; object_draw reloads what it needs and sets the flags before it tests them.
 _brr_hook_object_matrix:
         push    offset om_joined
         push    G_matrix_multiply
         ret
 om_joined:
         pushad
-        call    _brr_join_stretch
+        call    _brr_tunnel_object
         popad
         ret
 

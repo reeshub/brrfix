@@ -55,7 +55,7 @@ static int rule(int fix, int *known)
     case FIX_render_max: return cfg.render_max && brr_renderer_active;
     case FIX_split_screen: return brr_renderer_active;  /* split screen's views as one picture (render.c) */
     case FIX_full_colour: return brr_full_colour;
-    case FIX_sky: return brr_sky_active || brr_shade_active || brr_snap_wanted() || brr_light_wanted() || brr_weld_wanted();  /* the 3D view's start, for all five */
+    case FIX_sky: return brr_sky_active || brr_shade_active || brr_light_wanted() || brr_weld_wanted();  /* the 3D view's start, for all four */
     case FIX_sun_light: return brr_light_wanted();
     case FIX_shading: return brr_shade_active;
     case FIX_hud: return brr_hud_active;
@@ -72,16 +72,8 @@ static int rule(int fix, int *known)
     /* texture pages in 64 KB, so a texel index just past a page stays inside it (persp.c) */
     case FIX_texture_pages: return brr_renderer_active;
     case FIX_close_gaps: return cfg.close_gaps && brr_renderer_active;
-    /* level pieces drawn on the multiple of 256, unless the Data tab's copies have them there (close_gaps
-     * before solid joins: [debug] old_gaps) */
-    case FIX_scenery_snap: return cfg.close_gaps && brr_renderer_active && !brr_data_gaps_everywhere && !brr_weld_wanted();
-    /* barriers and blocks in straight runs, and tunnels, drawn joined (joins.c; experimental, the
-     * Data tab); its hook also lights tunnel_order's near-sorted pieces as before (tunnels.c), and
-     * draws the tunnel mouths, tunnel sections and ramps over their edges (close_gaps, joins.c).
-     * With solid joins (weld.c) the pieces meet as they are, so only tunnel_order's part is left */
-    case FIX_join_runs: return (cfg.data_tunnel_order
-                                || (!brr_weld_wanted() && (cfg.data_join_runs || cfg.data_tunnel_joins || cfg.close_gaps)))
-                               && brr_renderer_active;
+    /* tunnel_order's near-sorted pieces lit as their far key would (tunnels.c, after object_draw's matrix) */
+    case FIX_tunnel_fade: return cfg.data_tunnel_order && brr_renderer_active;
     /* the tunnel the camera is in painted after the ground around it (tunnels.c; experimental) */
     case FIX_tunnel_order: return cfg.data_tunnel_order && brr_renderer_active;
     /* the menus' models drawn again at the final picture's resolution (menu3d.c) */
@@ -99,7 +91,7 @@ static int rule(int fix, int *known)
     /* its cover assumes close_gaps' exact edges: the game's could fall short by pixels */
     /* horizon culling, the fog, the flat objects, smooth shading's side words drawn over (shade.c) */
     case FIX_display_list: return brr_horizon_wanted() || brr_fix_on(FIX_fog) == 1 || brr_flat_wanted() || brr_shade_active
-                                  || brr_snap_wanted() || brr_weld_wanted();
+                                  || brr_weld_wanted();
     /* distance fog (fog.c): full colour's */
     case FIX_fog: return (cfg.fog || cfg.ground_lighting || cfg.ground_depth) && brr_full_colour;  /* the ground's pass (fog.c): the fog, ground lighting, the ground's depth */
     /* each ground record as the list is made (fog.c): for the ground's pass, and solid joins' ground pixels (weld.c) */
@@ -155,8 +147,8 @@ static int rule(int fix, int *known)
      * experience's since 2026-12-14, the director: not offered with the 1996 experience) */
     case FIX_globe_after_race: return cfg.globe_after_race && brr_renderer_active;
     /* corners worked out again as model_op_vertices finishes: solid joins' shared corners from their
-     * one place (weld.c), or before them ([debug] old_gaps) snapped together (snap.c) */
-    case FIX_corner_ops: return brr_snap_wanted() || brr_weld_wanted();
+     * one place (weld.c) */
+    case FIX_corner_ops: return brr_weld_wanted();
     /* polygons drawn with the corners along their edges (weld.c; [display] close_gaps) */
     case FIX_solid_joins: return brr_weld_wanted();
     /* the Modern renderer's safety net: polygons the game's near clipper would hang or crash on (nearclip.c) */

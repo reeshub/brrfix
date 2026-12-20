@@ -277,51 +277,6 @@ void brr_count_pixels_setup(void)
     brr_log("pixel count: %lu descriptors' span routines counted ([debug] count_pixels)", (unsigned long)pix_slots);
 }
 
-/* The hairline cracks' stamps (fog.c, [display] ground_depth with close_gaps): every span routine
- * of the fill descriptors and engine_draw_polygon's own wrapped, as the pixel count does (after
- * it, so its stubs too), by a stub that hands brr_stamp_span the polygon's edges and first row
- * (reading only), then jumps to the routine */
-#define STAMP_STUB 24
-void brr_stamp_setup(void)
-{
-    static uint32_t original[SLOTS];
-    uint8_t *stubs;
-    int i, n = 0;
-    if (!brr_cracks_wanted() || !brr_patched)
-        return;
-    stubs = (uint8_t *)VirtualAlloc(NULL, SLOTS * STAMP_STUB, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-    if (!stubs)
-        return;
-    for (i = 0; i < SLOTS; i++) {
-        uint32_t *field = i < FILL_COUNT ? (uint32_t *)&FILL_DESCRIPTORS[i].routines.span
-                                         : (uint32_t *)inline_spans[i - FILL_COUNT];
-        uint8_t *stub = stubs + STAMP_STUB * n;
-        DWORD old;
-        if (!*field)
-            continue;
-        original[n] = *field;
-        stub[0] = 0x60;                       /* pushad */
-        stub[1] = 0x55;                       /* push ebp: the right edge */
-        stub[2] = 0x57;                       /* push edi: the row */
-        stub[3] = 0x56;                       /* push esi: the left edge */
-        stub[4] = 0x50;                       /* push eax: the rows left */
-        put_call(stub + 5, (const void *)brr_stamp_span);
-        stub[10] = 0x83;                      /* add esp, 16 */
-        stub[11] = 0xC4;
-        stub[12] = 0x10;
-        stub[13] = 0x61;                      /* popad */
-        stub[14] = 0xFF;                      /* jmp dword ptr [the routine] */
-        stub[15] = 0x25;
-        *(uint32_t *)(stub + 16) = (uint32_t)&original[n];
-        VirtualProtect(field, 4, PAGE_EXECUTE_READWRITE, &old);
-        *field = (uint32_t)stub;
-        VirtualProtect(field, 4, old, &old);
-        n++;
-    }
-    FlushInstructionCache(GetCurrentProcess(), NULL, 0);
-    brr_log("hairline cracks: %d span routines stamp which piece drew each pixel", n);
-}
-
 /* With the clock log's report (frametime.c): per race view, the pixels filled against the
  * view's own, and by routine */
 void brr_count_pixels_report(void)
