@@ -289,6 +289,11 @@ Moon. DAMAGE uses a white that's the same everywhere. Ticked, the three
 messages use DAMAGE's white too, on every track. Untick it for the game's own
 look.
 
+**New HUD art** (on by default)
+
+The map is drawn in crisp white with a black outline, like the menus' letters,
+its blurry grey edges made plain. Untick it for the game's own map.
+
 ## Renderer
 
 How the race world and the pictures are drawn. With the 1996 experience (and

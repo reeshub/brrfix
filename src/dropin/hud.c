@@ -37,7 +37,15 @@
  * shimmering letters (font slots 2-6, WIBS1-5.SPR, drawn by the game's own
  * font_draw_sprite_char), typed out a letter a tick and changing font every 5 ticks, as the
  * menus' texts do. It scales with the rest of the HUD; the race picture and the rest of the
- * HUD are darkened behind it. */
+ * HUD are darkened behind it.
+ *
+ * The new HUD art ([display] hud_art, the default; the director, 2026-12-19: the HUD "really
+ * showing its age" beside the menus' crisp letters): for now only the map, the level's own
+ * (TOPMAP.SPR) drawn, while the HUD draws, from a copy with its greys made plain (17, its edges'
+ * smoothing, white; 18 black), so it is crisp white with a black outline as the menus' letters are
+ * (the director: "The track still looks great"). New lettering and nitro were tried the same day
+ * (a 5x7 pixel font, then the game's own letters cleaned up the same way) and put on hold: the
+ * rest of the HUD is the game's. */
 #include "brrfix.h"
 #include <string.h>
 
@@ -52,6 +60,9 @@
 #define RACE_PAUSED   (*(volatile int32_t *)G_race_paused)   /* race_paused: Break, or a pad's Start */
 #define FONTS         ((void *const volatile *)G_fonts) /* fonts: 8 slots (fonts_load) */
 #define FONT_GLYPHS   ((const volatile uint8_t *)G_font_heights) /* character -> glyph + 0x20 */
+#define TOPMAP        (*(uint8_t *volatile *)G_topmap_sprites)  /* the level's TOPMAP.SPR, or 0 */
+#define ART_WHITE 16
+#define ART_BLACK 19
 #define HUD_W 320
 #define HUD_H 200
 #define HUD_PIXELS (HUD_W * HUD_H)
@@ -97,6 +108,10 @@ static unsigned for_screen;
 static int16_t saved_w, saved_h;
 static int32_t saved_hires;
 static uint8_t *saved_target;
+static int art_on;                 /* [display] hud_art with our HUD */
+static uint8_t *saved_topmap;      /* the level's map, while the HUD draws with our copy */
+static uint8_t *map_copy, *map_orig;  /* the copy with its greys made plain; the map it was made from */
+static size_t map_size, map_cap;
 
 /* Each of sprite_draw_scaled's HUD callers, by its return address (the CALL's address + 5;
  * WINRACE.EXE v2.25): its element, and whether it defines the element's edges. Anything else
@@ -127,6 +142,64 @@ void brr_hud_setup(void)
     brr_log("hud: the race HUD drawn from the game's 320x200 art on layers of its own, enlarged by "
             "whole numbers (%s, %s) and laid out by element ([display] hud=lowres)",
             cfg.hud_large ? "large" : "small", "square pixels");
+    art_on = cfg.hud_art != 0;
+    if (art_on)
+        brr_log("hud: the map in plain white and black ([display] hud_art)");
+}
+
+/* A sprite bank's size: its count (16 bits), the sprites' offsets (32 bits each), then each
+ * sprite's header (16-bit width and height, 4 more bytes) and its pixels */
+static size_t bank_size(const uint8_t *bank)
+{
+    int count = *(const uint16_t *)bank, i;
+    size_t end = 2 + 4 * (size_t)count;
+    for (i = 0; i < count; i++) {
+        const uint8_t *s = bank + *(const int32_t *)(bank + 2 + 4 * i);
+        size_t e = (size_t)(s - bank) + 8 + (size_t)*(const uint16_t *)s * *(const uint16_t *)(s + 2);
+        if (e > end)
+            end = e;
+    }
+    return end;
+}
+
+/* While the HUD draws, the level's map as a copy with its greys made plain: the light grey
+ * (17, its edges' smoothing) white and the dark grey (18) black. Made again when the map changes. */
+static void map_swap(void)
+{
+    uint8_t *map = TOPMAP;
+    int count, i;
+    size_t size;
+    if (!map)
+        return;
+    size = bank_size(map);
+    if (!map_copy || size != map_size || memcmp(map, map_orig, size)) {
+        if (size > map_cap) {
+            if (map_copy) {
+                HeapFree(GetProcessHeap(), 0, map_copy);
+                HeapFree(GetProcessHeap(), 0, map_orig);
+            }
+            map_copy = (uint8_t *)HeapAlloc(GetProcessHeap(), 0, size);
+            map_orig = (uint8_t *)HeapAlloc(GetProcessHeap(), 0, size);
+            map_cap = map_copy && map_orig ? size : 0;
+            if (!map_cap)
+                return;
+        }
+        memcpy(map_copy, map, size);
+        memcpy(map_orig, map, size);
+        map_size = size;
+        count = *(const uint16_t *)map;
+        for (i = 0; i < count; i++) {
+            uint8_t *s = map_copy + *(const int32_t *)(map_copy + 2 + 4 * i), *p = s + 8;
+            size_t n = (size_t)*(const uint16_t *)s * *(const uint16_t *)(s + 2), k;
+            for (k = 0; k < n; k++)
+                if (p[k] == 17)
+                    p[k] = ART_WHITE;
+                else if (p[k] == 18)
+                    p[k] = ART_BLACK;
+        }
+    }
+    saved_topmap = map;
+    TOPMAP = map_copy;
 }
 
 static uint8_t *layer_of(int set, int element)
@@ -344,6 +417,8 @@ void __cdecl brr_hud_begin(int first)
     VIEW_HIRES = 0;
     VIEW_TARGET = layer_of(cur, OTHER);
     touched[cur][OTHER] = 1;  /* anything drawn before a sprite (text) lands here */
+    if (art_on)
+        map_swap();
     brr_hud_drawing = 1;
 }
 
@@ -364,6 +439,10 @@ void __cdecl brr_hud_end(void)
     VIEW_H = saved_h;
     VIEW_HIRES = saved_hires;
     VIEW_TARGET = saved_target;
+    if (saved_topmap) {
+        TOPMAP = saved_topmap;
+        saved_topmap = NULL;
+    }
     brr_hud_drawing = 0;
     valid = 1;
 }

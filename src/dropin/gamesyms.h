@@ -148,6 +148,7 @@
 #define G_mouse_client_pos 0x44BBE4  /* Last client-area mouse position (lParam: x low word, y high word), mouse_client_message */
 #define G_mouse_x 0x44BBEC  /* The display's mouse x (short) used by the menus (0x4274FC): client x, or screen x in capture... */
 #define G_mouse_y 0x44BBEE  /* The display's mouse y (short) */
+#define G_topmap_sprites 0x44BC50  /* The level map sprites TOPMAP.SPR, loaded by the 'topmap' keyword (0 by default) */
 #define G_credits_line 0x44BCE0  /* Index n of the next credits line (CRED_n, 0-27; KNOWLEDGE) */
 #define G_credits_last_tick 0x44BCE4  /* tick_count when the ticker last changed line; credits_tick calls credits_next 128 ticks later */
 #define G_always_sprites 0x44BD88  /* ALWAYS.SPR sprite bank from ALWAYS.WAP (game_load_sprites); sprite 0x11 is the credits ticker's box */

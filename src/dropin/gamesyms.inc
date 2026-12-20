@@ -145,6 +145,7 @@ G_team_head_shape_base equ 044BB60h  ; First shape slot (short) of the drivers' 
 G_mouse_client_pos equ 044BBE4h  ; Last client-area mouse position (lParam: x low word, y high word), mouse_client_message
 G_mouse_x equ 044BBECh  ; The display's mouse x (short) used by the menus (0x4274FC): client x, or screen x in capture...
 G_mouse_y equ 044BBEEh  ; The display's mouse y (short)
+G_topmap_sprites equ 044BC50h  ; The level map sprites TOPMAP.SPR, loaded by the 'topmap' keyword (0 by default)
 G_credits_line equ 044BCE0h  ; Index n of the next credits line (CRED_n, 0-27; KNOWLEDGE)
 G_credits_last_tick equ 044BCE4h  ; tick_count when the ticker last changed line; credits_tick calls credits_next 128 ticks later
 G_always_sprites equ 044BD88h  ; ALWAYS.SPR sprite bank from ALWAYS.WAP (game_load_sprites); sprite 0x11 is the credits ticker's box
