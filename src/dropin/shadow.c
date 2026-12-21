@@ -418,23 +418,23 @@ static void map_axes(void)
     tv_0 = -v_origin / TEXEL - 0.5;
 }
 
-static struct sp to_sun(double x, double y, double z)
+/* Into *p, not returned: Open Watcom returns a C-convention function's structure in one static
+ * place, which the ground's threads (fog.c) then shared, each now and then reading another's
+ * point: specks of shadow on ramps that changed every frame (the director, 2026-12-21: "a
+ * strange 'speckled' effect, like they're sparkling") */
+static void to_sun(struct sp *p, double x, double y, double z)
 {
-    struct sp p;
-    p.u = x * tu_x + z * tu_z + tu_0;
-    p.v = x * tv_x + y * tv_y + z * tv_z + tv_0;
-    p.d = x * dx + y * dy + z * dz;
-    return p;
+    p->u = x * tu_x + z * tu_z + tu_0;
+    p->v = x * tv_x + y * tv_y + z * tv_z + tv_0;
+    p->d = x * dx + y * dy + z * dz;
 }
 
 /* The same in a vehicle's map */
-static struct sp to_vehicle_map(const struct vmap *vm, double x, double y, double z)
+static void to_vehicle_map(struct sp *p, const struct vmap *vm, double x, double y, double z)
 {
-    struct sp p;
-    p.u = (x * ux + z * uz - vm->u0) * vm->inv - 0.5;
-    p.v = (x * vx + y * vy + z * vz - vm->v0) * vm->inv - 0.5;
-    p.d = x * dx + y * dy + z * dz;
-    return p;
+    p->u = (x * ux + z * uz - vm->u0) * vm->inv - 0.5;
+    p->v = (x * vx + y * vy + z * vz - vm->v0) * vm->inv - 0.5;
+    p->d = x * dx + y * dy + z * dz;
 }
 
 static void line(struct caster *cs, struct sp a, struct sp b)
@@ -594,7 +594,7 @@ static void polygon(struct caster *cs, const int32_t *corners, int n)
         else if (cs->target)
             p[i] = cs->proj[(uint32_t)corners[i] >> 6];
         else
-            p[i] = to_sun(v[0], v[1], v[2]);
+            to_sun(&p[i], v[0], v[1], v[2]);
     }
     if (cs->pass == 0)
         return;
@@ -655,7 +655,7 @@ static int walk(struct caster *cs, const int32_t *op, int count, int state)
                 w[1] = cs->pos[1] + m[3] * px + m[4] * py + m[5] * pz;
                 w[2] = cs->pos[2] + m[6] * px + m[7] * py + m[8] * pz;
                 if (cs->target)  /* a vehicle's: once a vertex, not once a polygon's corner */
-                    cs->proj[v] = to_vehicle_map(cs->target, w[0], w[1], w[2]);
+                    to_vehicle_map(&cs->proj[v], cs->target, w[0], w[1], w[2]);
                 if (cs->measure) {  /* its extent, for the contact shadow and how far its shadow reaches */
                     double a = (w[0] - cs->ox) * cs->ax + (w[2] - cs->oz) * cs->az;
                     double b = (w[0] - cs->ox) * cs->bx + (w[2] - cs->oz) * cs->bz;
@@ -712,8 +712,11 @@ static int walk(struct caster *cs, const int32_t *op, int count, int state)
                 cs->n_sprites++;
                 if (cs->pass == 0)
                     bound(cs, cs->vert[v][0], cs->vert[v][1], cs->vert[v][2]);
-                else
-                    ellipse(cs, to_sun(cs->vert[v][0], cs->vert[v][1], cs->vert[v][2]), op[2], op[3]);
+                else {
+                    struct sp c;
+                    to_sun(&c, cs->vert[v][0], cs->vert[v][1], cs->vert[v][2]);
+                    ellipse(cs, c, op[2], op[3]);
+                }
             }
             op += 4;
             break;
@@ -879,9 +882,15 @@ static double under_hills(double x, double y, double z)
 /* The share of the sun (0-1) at a world point: the sun's map with a 2 x 2 blend */
 static double share_at(double x, double y, double z)
 {
-    struct sp p = to_sun(x, y, z);
-    int i = floor_int(p.u), j = floor_int(p.v), a, b;
-    double fu = p.u - i, fv = p.v - j, lit = 0, d = p.d + BIAS;
+    struct sp p;
+    int i, j, a, b;
+    double fu, fv, lit = 0, d;
+    to_sun(&p, x, y, z);
+    i = floor_int(p.u);
+    j = floor_int(p.v);
+    fu = p.u - i;
+    fv = p.v - j;
+    d = p.d + BIAS;
     if (i < 0 || j < 0 || i + 1 >= tiles_u * TILE || j + 1 >= tiles_v * TILE)
         return 1;  /* outside the map, which reaches past every caster */
     if ((i & (TILE - 1)) != TILE - 1 && (j & (TILE - 1)) != TILE - 1) {  /* all four in one tile */
@@ -941,7 +950,7 @@ static int ground_square(int sx, int sz, uint8_t *buffer)
     int k, i, j, shaded = 0;
     for (k = 0; k < 4; k++) {
         int cx = sx + (k & 1), cz = sz + (k >> 1);
-        c[k] = to_sun(cx * 512.0, height_at(cx, cz) - LIFT_GROUND, cz * 512.0);
+        to_sun(&c[k], cx * 512.0, height_at(cx, cz) - LIFT_GROUND, cz * 512.0);
         if (c[k].u < lo_u) lo_u = c[k].u;
         if (c[k].u > hi_u) hi_u = c[k].u;
         if (c[k].v < lo_v) lo_v = c[k].v;
@@ -1052,7 +1061,8 @@ static void build(void)
         corner_uv = (float (*)[2])HeapAlloc(GetProcessHeap(), 0, sizeof *corner_uv * 257 * 257);
         if (corner_uv)
             for (k = 0; k <= 256 * 257 + 256; k++) {
-                struct sp p = to_sun((k % 257) * 512.0, height_at(k % 257, k / 257) - LIFT_GROUND, (k / 257) * 512.0);
+                struct sp p;
+                to_sun(&p, (k % 257) * 512.0, height_at(k % 257, k / 257) - LIFT_GROUND, (k / 257) * 512.0);
                 corner_uv[k][0] = (float)p.u;
                 corner_uv[k][1] = (float)p.v;
             }
