@@ -1967,7 +1967,7 @@ double brr_shadow_share(const int32_t *matrix, double nx, double ny, double nz)
 void brr_shadow_report(void)
 {
     DWORD now = GetTickCount();
-    if (!brr_shadow_active || (int32_t)(now - report_at) < 0)
+    if (!brr_shadow_active || ((int32_t)(now - report_at) < 0 && !brr_report_forced))
         return;
     report_at = now + 10000;
     if (n_tested)

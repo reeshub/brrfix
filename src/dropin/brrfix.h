@@ -162,6 +162,7 @@ struct brr_config {
     char debug_padmap[16];          /* tests: JS1, a joystick Windows reads itself, taken as this USB VVVV:PPPP */
     int debug_shade_split;          /* tests: smooth shading on the picture's left half only */
     int debug_lod_log;              /* tests: each model's level-of-detail distances, once (render.c) */
+    int debug_lod_census;           /* tests: what each level-of-detail rule would draw, logged every 10 s (render.c) */
     int debug_sound_log;            /* tests: each vehicle's pan and distance every 2 s (sound.c) */
     int debug_horizon_log;          /* tests: N: the coverage line for N frames from tick 300; 999: no culling, timed (horizon.c) */
     int debug_light_check;          /* tests: ground lighting's pixels, 1 magenta, 2 grey by their light (and objects, light.c), 3 a checkerboard fixed on the map (render.c, fog.c); 5 sun lighting's checks (light.c) */
@@ -172,6 +173,8 @@ struct brr_config {
     int debug_threads_check;        /* tests: each picture composed again on one thread and compared (render.c) */
     int debug_shot_every, debug_shot_count;  /* tests: a series of pictures (and sky models), every N race ticks */
     int debug_demo_ticks;           /* tests: the attract demo's race lasts this many ticks (0: the game's 2,101) */
+    int debug_bench_ticks;          /* tests: N: every race frame runs exactly N ticks, unpaced; the game closes after
+                                     * the first race (python3 brr.py perf-bench; clock.c) */
     int debug_shade_no_corners;     /* tests: smooth shading without the corners' fractions */
     int debug_patch_dump;           /* tests: BRRFIX-PATCHES.TXT, every site's bytes after patching (patch-matrix) */
     int debug_close_ups;            /* tests: with object_detail, the drivers' heads' close-up versions at any distance too */
@@ -228,6 +231,7 @@ float brr_clock_frame_fraction(void);
 int64_t brr_qpc(void);
 int64_t brr_qpc_freq(void);
 void brr_clock_report(int final);
+extern int brr_report_forced;   /* clock.c: [debug] bench_ticks' ends: every module's report now, whatever its own timer */
 
 /* frametime.c: measuring frames (the frame display, the split, present times, the refresh)
  * and pacing the present ([clock] pace=present) */
@@ -348,6 +352,7 @@ void __cdecl brr_fog_pass(void);
 void __cdecl brr_fog_drawn(void);
 uint32_t brr_fog_serial(void);
 void brr_fog_report(void);
+void brr_lod_census_report(void);         /* render.c: [debug] lod_census */
 void brr_near_clip_report(void);     /* nearclip.c: the polygons checked at the near plane, every report */
 int brr_fog_frame(const uint8_t *origin, int w, int h, int pitch, struct brr_fog_view *out);
 void brr_hook_add_cell(void);              /* thunks.asm: site fog_cell */

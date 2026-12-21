@@ -1842,11 +1842,148 @@ int32_t __cdecl brr_lod_scale(int32_t depth)
 #define CLOSE_UP_VERSION (128L << 16)  /* a quarter of a square, 16.16 */
 uint32_t brr_close_ups_skipped;
 
+/* [debug] lod_census=1 (tests; the performance study): for every object drawn, the version each
+ * rule would take and its corners (vertices), counted per rule and per model, logged with the clock
+ * log's report, so one run tells what each rule would draw. The rules: highest; original (nothing past
+ * the last version); matched (the depth x 512 / the scale); matched times 1.5, 2, 3 and 4 (the
+ * switches that much further out); and original, matched and matched x2 with the last version kept
+ * to the draw distance instead of nothing. */
+#define CENSUS_RULES 10
+#define CENSUS_MODELS 1024
+#define CENSUS_KEEP 0x100  /* the last version kept past its limit */
+static const int census_rule[CENSUS_RULES] = {   /* the depth divided by this (tenths); 0 highest; -1 original */
+    0, -1, 10, 15, 20, 30, 40, -1 | CENSUS_KEEP, 10 | CENSUS_KEEP, 20 | CENSUS_KEEP};
+static const char *const census_names[CENSUS_RULES] = {
+    "highest", "original", "matched", "matched x1.5", "matched x2", "matched x3", "matched x4",
+    "original, kept", "matched, kept", "matched x2, kept"};
+static struct census_model { const int32_t *table; uint32_t draws, far_draws; uint64_t corners[CENSUS_RULES]; }
+    census_models[CENSUS_MODELS];
+static int census_count;
+static uint64_t census_objects[CENSUS_RULES], census_corners[CENSUS_RULES];
+static uint32_t census_bands[6];  /* objects by depth: < 5, 10, 20, 39, 60 squares, beyond */
+static uint32_t census_frames;
+static int32_t census_last_tick = -1;
+
+static int32_t census_vertices(const int32_t *table, int k)
+{
+    const int32_t *block = (const int32_t *)((const uint8_t *)(table + 2 * k) + table[2 * k + 1]);
+    return block[0];
+}
+
+static void census_add(const int32_t *table, int32_t depth)
+{
+    int32_t scale = *(volatile int32_t *)G_proj_scale_x;
+    struct census_model *m = NULL;
+    int r, i, versions;
+    double squares = depth / 65536.0 / 512.0;
+    if (*GAME_TICK_COUNT != census_last_tick) {
+        census_last_tick = *GAME_TICK_COUNT;
+        census_frames++;
+    }
+    for (versions = 0; versions < 16 && table[2 * versions] != -1; versions++)
+        ;
+    if (!versions)
+        return;
+    for (i = 0; i < census_count; i++)
+        if (census_models[i].table == table) {
+            m = &census_models[i];
+            break;
+        }
+    if (!m && census_count < CENSUS_MODELS) {
+        m = &census_models[census_count++];
+        m->table = table;
+    }
+    census_bands[squares < 5 ? 0 : squares < 10 ? 1 : squares < 20 ? 2 : squares < 39 ? 3 : squares < 60 ? 4 : 5]++;
+    if (m) {
+        m->draws++;
+        if (squares >= 39)
+            m->far_draws++;
+    }
+    for (r = 0; r < CENSUS_RULES; r++) {
+        int rule = census_rule[r] & 0xFF, keep = (census_rule[r] & CENSUS_KEEP) != 0;
+        int32_t d;
+        int k = -1;
+        if (census_rule[r] == 0)
+            d = depth < 0 ? depth : 0;
+        else if ((census_rule[r] & 0xFF) == 0xFF)  /* -1: original */
+            d = depth;
+        else {
+            int64_t scaled = scale > 512 ? (int64_t)depth * 512 / scale : depth;
+            d = (int32_t)(scaled * 10 / rule);
+        }
+        if (d < 0)
+            k = 0;
+        else
+            for (i = 0; i < versions; i++)
+                if (table[2 * i] >= d) {
+                    k = i;
+                    break;
+                }
+        if (k < 0 && keep)
+            k = versions - 1;
+        if (k < 0)
+            continue;
+        census_objects[r]++;
+        census_corners[r] += (uint32_t)census_vertices(table, k);
+        if (m)
+            m->corners[r] += (uint32_t)census_vertices(table, k);
+    }
+}
+
+void brr_lod_census_report(void)
+{
+    char text[900];
+    int r, n = 0, i, shown;
+    if (!cfg.debug_lod_census || !census_frames)
+        return;
+    for (r = 0; r < CENSUS_RULES; r++)
+        n += wsprintfA(text + n, "%s%s %lu objects, %lu corners", r ? "; " : "", census_names[r],
+                       (unsigned long)(census_objects[r] / census_frames), (unsigned long)(census_corners[r] / census_frames));
+    brr_log("lod census: %lu frames, a frame: %s", (unsigned long)census_frames, text);
+    brr_log("lod census: objects drawn by depth (squares), a frame: under 5 %lu, 5-10 %lu, 10-20 %lu, 20-39 %lu, "
+            "39-60 %lu, beyond %lu", (unsigned long)(census_bands[0] / census_frames),
+            (unsigned long)(census_bands[1] / census_frames), (unsigned long)(census_bands[2] / census_frames),
+            (unsigned long)(census_bands[3] / census_frames), (unsigned long)(census_bands[4] / census_frames),
+            (unsigned long)(census_bands[5] / census_frames));
+    for (shown = 0; shown < 40; shown++) {   /* the models with the most corners under highest */
+        int best = -1;
+        for (i = 0; i < census_count; i++)
+            if (census_models[i].draws && (best < 0 || census_models[i].corners[0] > census_models[best].corners[0]))
+                best = i;
+        if (best < 0)
+            break;
+        {
+            struct census_model *m = &census_models[best];
+            const uint8_t *model = (const uint8_t *)m->table - 0x20;
+            int versions;
+            for (versions = 0; versions < 16 && m->table[2 * versions] != -1; versions++)
+                ;
+            n = 0;
+            for (r = 0; r < CENSUS_RULES; r++)
+                n += wsprintfA(text + n, " %lu", (unsigned long)(m->corners[r] / census_frames));
+            brr_log("lod census: %-12s %d version(s), %lu drawn a frame (%lu beyond 39 squares), corners a frame by rule:%s",
+                    brr_model_name(model), versions, (unsigned long)(m->draws / census_frames),
+                    (unsigned long)(m->far_draws / census_frames), text);
+            m->draws = 0;  /* shown */
+        }
+    }
+    for (i = 0; i < census_count; i++)
+        memset(&census_models[i], 0, sizeof census_models[i]);
+    census_count = 0;
+    for (r = 0; r < CENSUS_RULES; r++)
+        census_objects[r] = census_corners[r] = 0;
+    for (i = 0; i < 6; i++)
+        census_bands[i] = 0;
+    census_frames = 0;
+}
+
 void __cdecl brr_lod_select(const int32_t *table)
 {
     int32_t depth = *(volatile int32_t *)(G_object_view_pos + 0x8);
     if (cfg.debug_lod_log)
         lod_log(table);
+    if (cfg.debug_lod_census)
+        census_add(table, depth);
     brr_lod_depth = brr_lod_scale(depth);
     if (table[0] != -1 && table[0] < CLOSE_UP_VERSION && table[2] != -1 && depth > table[0]
         && brr_lod_depth <= table[0] && !cfg.debug_close_ups) {
@@ -1927,6 +2064,7 @@ void brr_display_list_report(void)
         brr_log("object detail: %lu times a model's close-up version (the drivers' heads) left to the game's own "
                 "choice", (unsigned long)brr_close_ups_skipped);
     brr_close_ups_skipped = 0;
+    brr_lod_census_report();
     brr_count_project = brr_count_backface = brr_count_clip = brr_count_unlit = 0;
     if (list_frames) {
         uint32_t node_base, node_count, record_base, record_count;

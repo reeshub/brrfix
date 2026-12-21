@@ -97,7 +97,7 @@ static int rule(int fix, int *known)
     /* each ground record as the list is made (fog.c): for the ground's pass, and solid joins' ground pixels (weld.c) */
     case FIX_ground_cells: return brr_fix_on(FIX_fog) == 1 || brr_weld_wanted();
     case FIX_object_shading: return cfg.object_shading && brr_renderer_active;
-    case FIX_object_detail: return (cfg.object_detail != 0 || cfg.debug_lod_log) && brr_renderer_active;
+    case FIX_object_detail: return (cfg.object_detail != 0 || cfg.debug_lod_log || cfg.debug_lod_census) && brr_renderer_active;
     case FIX_widescreen: return brr_widescreen && brr_fix_on(FIX_render_max) == 1;
     case FIX_wide_menus: return brr_fix_on(FIX_widescreen) == 1 && cfg.widescreen_menus;
     /* the start-up splash held (splash.c), and its widescreen version with the menus' (render.c) */
