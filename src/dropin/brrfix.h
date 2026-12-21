@@ -50,7 +50,7 @@ struct brr_config {
                               * enlarged by whole numbers (hud.c; the new renderer only); game = the game's own */
     int hud_large;           /* [display] hud_size=large: the 1996 low resolution's size; small (half) the default */
     int hud_colour_fix;      /* [display] hud_colour_fix: the messages' greys from DAMAGE's white (hud.c) */
-    int hud_art;             /* [display] hud_art: the new HUD art, for now the map in plain white and black (hud.c) */
+    int hud_art;             /* [display] hud_art: the new HUD art, redrawn at the picture's resolution (hud.c, hudart.c) */
     int menu_colour_fix;     /* [display] menu_colour_fix: the menus' white untinted (render.c) */
     int widescreen;          /* [display] widescreen: Max races at the screen's shape (render.c) */
     int widescreen_menus;    /* [display] widescreen_menus: menu backgrounds across the whole width (render.c) */

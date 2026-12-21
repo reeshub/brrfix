@@ -291,8 +291,11 @@ look.
 
 **New HUD art** (on by default)
 
-The map is drawn in crisp white with a black outline, like the menus' letters,
-its blurry grey edges made plain. Untick it for the game's own map.
+The place, the messages (FINAL LAP and the rest), the damage, the nitro and the
+track map are redrawn in the 1996 style, the same lettering, colours and
+smoothing, and drawn sharp at the race picture's resolution instead of being
+enlarged from 320x200. The lap counter is unchanged. Untick it for the game's
+own art.
 
 ## Renderer
 

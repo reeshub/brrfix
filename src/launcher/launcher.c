@@ -1443,8 +1443,8 @@ static const struct { int id; const char *text; } tips[] = {
                      "with distance. Track haze: into the track's own haze, below the horizon. Horizon colour: into "
                      "the sky's colour at the horizon, which then fills the haze below it too. Above the horizon "
                      "things fade into the sky with either. Disabled: the game's darkening."},
-    {IDC_HUD_ART, "The map in crisp white with a black outline, like the menus' letters, its grey edges made "
-                  "plain. Unticked: the game's own map."},
+    {IDC_HUD_ART, "The place, messages, damage, nitro and track map redrawn in the 1996 style and drawn sharp "
+                  "at the race picture's resolution. The lap counter is unchanged. Unticked: the game's own art."},
     {IDC_HUD_COLOUR, "FINAL LAP, MISSED CHECK and WRONG WAY in the same white as DAMAGE on every track, instead of "
                      "the track's own grey, which is darker or tinted on some."},
     {IDC_HUDSIZE, "The race dashboard's size: Small (the default, about half) or Large, as big as the 1996 "
