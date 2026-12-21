@@ -31,6 +31,7 @@
         extrn   _brr_hud_end:near
         extrn   _brr_hud_sprite:near
         extrn   _brr_hud_drawing:dword
+        extrn   _brr_hud_skip:dword
         extrn   _brr_orig_hud_draw:dword
         extrn   _brr_orig_hud_icon:dword
         extrn   _brr_raw_loaded:near
@@ -1601,7 +1602,8 @@ _brr_hook_hud_icon:
 ; Site sprite_scaled_entry: sprite_draw_scaled's first instructions (0x426F90: PUSH ESI;
 ; PUSH EDI; PUSH EBP; SUB ESP,50h) -> JMP here. While the HUD draws, brr_hud_sprite(its
 ; caller, the bank in EAX, the index in DX, x in BX, y in CX) picks the element's layer and
-; measures it; then those instructions and on from 0x426F96.
+; measures it; then those instructions and on from 0x426F96, unless it set brr_hud_skip (the
+; new HUD art draws that sprite itself): then back to the caller.
 _brr_hook_sprite_scaled:
         cmp     dword ptr [_brr_hud_drawing], 0
         je      hss_continue
@@ -1617,6 +1619,10 @@ _brr_hook_sprite_scaled:
         call    _brr_hud_sprite
         add     esp, 20
         popad
+        cmp     dword ptr [_brr_hud_skip], 0
+        je      hss_continue
+        mov     dword ptr [_brr_hud_skip], 0
+        ret                                     ; our art instead: its arguments are all in registers
 hss_continue:
         jmp     _brr_tramp_sprite_scaled
 
