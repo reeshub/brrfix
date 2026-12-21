@@ -164,6 +164,8 @@
         extrn   _brr_data_sample_path:near
         extrn   _brr_data_courses_added:dword
         extrn   _brr_fog_cell:near, _brr_fog_pass:near, _brr_fog_drawn:near, _brr_shade_list_drawn:near
+        public  _brr_hook_depth_clear
+        extrn   _brr_depth_clear:near
         extrn   _brr_flat_nodes:near
         public  _brr_hook_corner_entry, _brr_hook_corner_exit, _brr_hook_corner_behind, _brr_hook_results_next
         public  _brr_hook_weld_flat, _brr_hook_weld_textured, _brr_hook_weld_stipple
@@ -215,6 +217,15 @@ _brr_hook_retrace:                      ; reached by JMP from vga_wait_retrace
         pushad
         call    _brr_retrace
         popad
+        ret
+
+; Site depth_clear (depth_clear 0x440890, which render_view calls once a view) -> JMP here: the
+; depth buffer filled in bands on the pool (render.c, brr_depth_clear) as the original fills it,
+; four bytes at a time; EAX and ECX were its scratch, so only EDX needs keeping from our C
+_brr_hook_depth_clear:
+        push    edx
+        call    _brr_depth_clear
+        pop     edx
         ret
 
 _brr_hook_race_tick:

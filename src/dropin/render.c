@@ -427,6 +427,35 @@ static void menu_background_take(void)
     bg_valid = 1;
 }
 
+/* Site depth_clear (thunks.asm, brr_hook_depth_clear): the engine's depth buffer filled with its
+ * clear value as depth_clear (0x440890) fills it, view_bytes 16-bit entries four bytes at a time
+ * (the value's 32 bits), but in bands on the pool: a megabyte a view at 960x540, which took a
+ * twentieth of the game's thread (the performance study's profile, 2026-12-21) */
+struct depth_job {
+    uint32_t *at;
+    uint32_t pairs, value;
+};
+
+static void __cdecl depth_band(void *ctx, int band, int bands)
+{
+    const struct depth_job *j = (const struct depth_job *)ctx;
+    uint32_t chunk = j->pairs / (uint32_t)bands, a = chunk * (uint32_t)band;
+    uint32_t b = band == bands - 1 ? j->pairs : a + chunk, v = j->value, *o = j->at + a;
+    for (; a < b; a++)
+        *o++ = v;
+}
+
+void __cdecl brr_depth_clear(void)
+{
+    struct depth_job job;
+    int32_t count = *(volatile int32_t *)G_view_bytes;
+    job.at = *(uint32_t *volatile *)G_depth_buffer;
+    job.pairs = count > 0 ? (uint32_t)count / 2 : 0;
+    job.value = (uint32_t)*(volatile int32_t *)G_depth_clear_value;
+    if (job.at && job.pairs)
+        brr_threads_run(brr_threads_bands(), depth_band, &job);
+}
+
 /* Which pixels of a fresh menu picture (the game's view picture, 320 x 200) the menu drew:
  * those that differ from the background, and those whose depth the 3D wrote (when the engine's
  * depth buffer is on and holds this picture's depths) */

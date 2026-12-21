@@ -216,10 +216,12 @@ struct caster {
     int box_i0, box_i1, box_j0, box_j1;  /* the course: the texels the object put (knocked down, below) */
     uint32_t n_objects, n_polygons, n_sprites, n_flat, n_bad, n_skipped, n_back;
 };
-static double course_vert[MAX_VERTICES][3], course_drape[MAX_VERTICES], vehicle_vert[MAX_VERTICES][3];
+static double course_vert[MAX_VERTICES][3], course_drape[MAX_VERTICES];
 static struct caster course = {course_vert, course_drape, NULL};
-static struct sp vehicle_proj[MAX_VERTICES];
-static struct caster vcast = {vehicle_vert, NULL, vehicle_proj};
+/* the vehicles': one each, as their maps are made at once on the pool's threads (vehicles_view) */
+static double vehicle_vert[MAX_VEHICLES][MAX_VERTICES][3];
+static struct sp vehicle_proj[MAX_VEHICLES][MAX_VERTICES];
+static struct caster vcasts[MAX_VEHICLES];
 
 /* Receivers (2026-12-18, the director: "The lack of shadows on ramps is very jarring. Could this
  * be implemented?"): the faces of the ramps, decks and platforms (classes 17, 18, 23 and 25), which
@@ -1250,6 +1252,7 @@ struct vehicle_shadow {
     int on;                      /* cast this view */
     double cx, cz, ax, az, bx, bz, ha, hb;  /* the contact shadow: its centre, the vehicle's level axes, half sizes */
     double contact;              /* its strength: CONTACT on the ground, less as the vehicle rises */
+    double radius, reach, step_x, step_z;  /* the squares its shadow can reach (vehicles_view marks them) */
     struct vmap map;
 };
 static struct vehicle_shadow vshadows[MAX_VEHICLES];
@@ -1359,10 +1362,16 @@ static void walk_piece(struct caster *cs, const struct piece *p)
 
 /* The soft edge: per texel, the share of the texels round it (a tent SOFT texels each way) that
  * something covers, and the farthest from the sun of their depths; the map's bounds grow to hold it */
-static void soften(struct vmap *vm)
+struct soften_scratch {
+    float row_least[VSIDE * VSIDE];
+    uint16_t row_sum[VSIDE * VSIDE];
+};
+static struct soften_scratch soften_scratch[MAX_VEHICLES];
+
+static void soften(struct vmap *vm, struct soften_scratch *scratch)
 {
-    static float row_least[VSIDE * VSIDE];
-    static uint16_t row_sum[VSIDE * VSIDE];
+    float *row_least = scratch->row_least;
+    uint16_t *row_sum = scratch->row_sum;
     const int e = SOFT + 1, total = e * e * e * e;
     int i0 = vm->i0 - e, i1 = vm->i1 + e, j0 = vm->j0 - e, j1 = vm->j1 + e, i, j, k;
     if (i0 < 0) i0 = 0;
@@ -1470,11 +1479,11 @@ static void cast_vehicle(int slot, double depth)
 {
     struct vehicle_shadow *vs = vshadows + slot;
     struct vmap *vm = &vs->map;
-    struct caster *cs = &vcast;
+    struct caster *cs = &vcasts[slot];
     struct piece pc[16];
     const uint8_t *v = VEHICLES + (size_t)slot * VEHICLE_SIZE;
     int n = vehicle_pieces(v, pc), k;
-    double len, texel, extent, gy, gap, fade, reach, radius, hlen, step_x, step_z, t;
+    double len, texel, extent, gy, gap, fade, reach, radius, hlen;
     vs->on = 0;
     if (n == 0)
         return;
@@ -1535,12 +1544,9 @@ static void cast_vehicle(int slot, double depth)
     cs->pass = 1;
     for (k = 0; k < n; k++)
         walk_piece(cs, pc + k);
-    n_vehicle_polygons += cs->n_polygons;
-    n_vehicle_back += cs->n_back;
-    n_vehicle_bad += cs->n_bad;
     if (vm->i1 < vm->i0 || cs->hi_a < cs->lo_a)
         return;
-    soften(vm);
+    soften(vm, &soften_scratch[slot]);
     /* the contact shadow: the footprint of its body and wheels, fading as it rises */
     vs->ax = cs->ax;
     vs->az = cs->az;
@@ -1563,19 +1569,42 @@ static void cast_vehicle(int slot, double depth)
     reach = hlen < 1e-6 ? 0 : (gy - cs->top_y) * hlen / sine_e * 1.5 + 128;
     if (reach < 0) reach = 0;
     if (reach > MAX_REACH) reach = MAX_REACH;
-    step_x = hlen < 1e-6 ? 0 : -dx / hlen;
-    step_z = hlen < 1e-6 ? 0 : -dz / hlen;
+    vs->radius = radius;
+    vs->reach = reach;
+    vs->step_x = hlen < 1e-6 ? 0 : -dx / hlen;
+    vs->step_z = hlen < 1e-6 ? 0 : -dz / hlen;
+    vs->on = 1;
+}
+
+/* Its squares: along the ground away from the sun, as far as its top's shadow falls on level
+ * ground, and half as far again for slopes falling away (on the game's thread: the marks are shared) */
+static void mark_vehicle(int slot)
+{
+    const struct vehicle_shadow *vs = vshadows + slot;
+    double t;
     for (t = 0;; t += 256) {
         double px, pz;
-        if (t > reach)
-            t = reach;
-        px = vs->cx + step_x * t;
-        pz = vs->cz + step_z * t;
-        mark_box(px - radius, pz - radius, px + radius, pz + radius, 1 << slot);
-        if (t >= reach)
+        if (t > vs->reach)
+            t = vs->reach;
+        px = vs->cx + vs->step_x * t;
+        pz = vs->cz + vs->step_z * t;
+        mark_box(px - vs->radius, pz - vs->radius, px + vs->radius, pz + vs->radius, 1 << slot);
+        if (t >= vs->reach)
             break;
     }
-    vs->on = 1;
+}
+
+/* The pool's band: one vehicle's map (cast_vehicle touches only its own caster, map and scratch) */
+struct cast_job {
+    int slot[MAX_VEHICLES];
+    double depth[MAX_VEHICLES];
+};
+
+static void __cdecl cast_band(void *ctx, int band, int bands)
+{
+    const struct cast_job *j = (const struct cast_job *)ctx;
+    (void)bands;
+    cast_vehicle(j->slot[band], j->depth[band]);
 }
 
 /* The transform nodes of a vehicle and its parts (each record's +0x1C, an offset into node_array's
@@ -1611,7 +1640,8 @@ static int owner_of(const int32_t *matrix)
  * different times, the vehicles' blends between ticks with them: interp.c) */
 static void vehicles_view(void)
 {
-    int slot, k;
+    struct cast_job job;
+    int slot, k, job_count;
     int64_t t0 = brr_qpc();
     double radius = DRAW_RADIUS > 0 ? DRAW_RADIUS : 12000.0;
     if (mask_full)
@@ -1624,21 +1654,36 @@ static void vehicles_view(void)
         owner[owned[k]] = 0;
     n_owned = n_vshadows = 0;
     all_bits = 0;
-    for (k = 0; k < 18; k++)
-        vcast.ops[k] = MODEL_OPS[k];
+    job_count = 0;
     for (slot = 0; slot < MAX_VEHICLES; slot++) {
         const uint8_t *v = VEHICLES + (size_t)slot * VEHICLE_SIZE;
         double ex = *(const int32_t *)(v + 0) - cam[0], ez = *(const int32_t *)(v + 8) - cam[2];
+        struct caster *cs = &vcasts[slot];
         vshadows[slot].on = 0;
         if (*(const int16_t *)(v + 0x26) < 0 || ex * ex + ez * ez > radius * radius)
             continue;
-        cast_vehicle(slot, sqrt(ex * ex + ez * ez));
+        cs->vert = vehicle_vert[slot];
+        cs->proj = vehicle_proj[slot];
+        cs->drape = NULL;
+        for (k = 0; k < 18; k++)
+            cs->ops[k] = MODEL_OPS[k];
+        job.slot[job_count] = slot;
+        job.depth[job_count] = sqrt(ex * ex + ez * ez);
+        job_count++;
+    }
+    if (job_count)  /* each vehicle's map on a thread of the pool, all at once */
+        brr_threads_run(job_count, cast_band, &job);
+    for (slot = 0; slot < MAX_VEHICLES; slot++)
         if (vshadows[slot].on) {
+            const struct caster *cs = &vcasts[slot];
             n_vshadows++;
             all_bits |= 1u << slot;
-            own(v, slot);
+            own(VEHICLES + (size_t)slot * VEHICLE_SIZE, slot);
+            mark_vehicle(slot);
+            n_vehicle_polygons += cs->n_polygons;
+            n_vehicle_back += cs->n_back;
+            n_vehicle_bad += cs->n_bad;
         }
-    }
     n_vehicles_cast += (uint32_t)n_vshadows;
     n_vehicle_views++;
     vehicle_time += brr_qpc() - t0;

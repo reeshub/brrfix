@@ -19,6 +19,18 @@
    "patch": "JMP to brr_hook_retrace: waits for the next 1/70 s instead of reading VGA port 0x3DA (privileged on Windows NT and Wine)"
   },
   {
+   "name": "depth_clear",
+   "fix": "full_colour",
+   "address": "0x440890",
+   "original": "57 FC 8B 3D 34",
+   "code": [
+    {
+     "jmp": "brr_hook_depth_clear"
+    }
+   ],
+   "patch": "depth_clear (render_view's, once a view): PUSH EDI; CLD; MOV EDI,[depth_buffer] -> JMP to brr_hook_depth_clear: the same fill of the depth buffer with depth_clear_value, in bands on the thread pool (render.c, brr_depth_clear)"
+  },
+  {
    "name": "clock_read",
    "fix": "clock",
    "address": "0x428C7D",

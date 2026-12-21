@@ -455,24 +455,43 @@ void brr_shade_table_check(void)
  * span_gouraud_z drew at a depth the depth buffer no longer holds, as something was drawn over
  * it, cleared (the depth buffer's word for the pixel at address A is at depth_offset + 2 A, as
  * the spans address it) */
+struct drawn_job {
+    uint8_t *buffer;
+    uint32_t offset, depth_offset;
+    int32_t width, height, stride;
+};
+
+static void __cdecl drawn_band(void *ctx, int band, int bands)  /* on any of the pool's threads */
+{
+    const struct drawn_job *j = (const struct drawn_job *)ctx;
+    int32_t row = j->height * band / bands, end = j->height * (band + 1) / bands, x;
+    for (; row < end; row++) {
+        uint32_t first = j->offset + (uint32_t)row * (uint32_t)j->stride;
+        uint16_t *side = brr_shade_side + first, *drawn = brr_shade_depths + first;
+        const uint16_t *depth = (const uint16_t *)(j->depth_offset + 2 * ((uint32_t)j->buffer + first));
+        for (x = 0; x < j->width; x++)
+            if (drawn[x] && side[x] && drawn[x] != depth[x])
+                side[x] = 0;
+    }
+}
+
 void __cdecl brr_shade_list_drawn(void)
 {
     uint8_t *buffer = VIEW_BUFFER, *picture = VIEW_PICTURE;
-    int32_t width = VIEW_WIDTH, height = VIEW_HEIGHT, stride = VIEW_STRIDE, row, x;
-    uint32_t depth_offset = *(volatile uint32_t *)G_depth_offset, offset;
+    int32_t width = VIEW_WIDTH, height = VIEW_HEIGHT, stride = VIEW_STRIDE;
+    struct drawn_job job;
+    int bands = brr_threads_bands();
     if (!brr_shade_active || !brr_shade_lo || !buffer || picture < buffer || width <= 0 || height <= 0
         || stride < width || (uint32_t)picture < brr_shade_lo
         || (uint32_t)(picture - buffer) + (uint32_t)(height - 1) * (uint32_t)stride + (uint32_t)width > SIDE_PIXELS)
         return;
-    offset = (uint32_t)(picture - buffer);
-    for (row = 0; row < height; row++) {
-        uint32_t first = offset + (uint32_t)row * (uint32_t)stride;
-        uint16_t *side = brr_shade_side + first, *drawn = brr_shade_depths + first;
-        const uint16_t *depth = (const uint16_t *)(depth_offset + 2 * ((uint32_t)buffer + first));
-        for (x = 0; x < width; x++)
-            if (drawn[x] && side[x] && drawn[x] != depth[x])
-                side[x] = 0;
-    }
+    job.buffer = buffer;
+    job.offset = (uint32_t)(picture - buffer);
+    job.depth_offset = *(volatile uint32_t *)G_depth_offset;
+    job.width = width;
+    job.height = height;
+    job.stride = stride;
+    brr_threads_run(bands < height ? bands : height, drawn_band, &job);  /* in bands on the pool */
 }
 
 /* The side words of the picture's row that starts at the given pixel, or NULL (render.c) */

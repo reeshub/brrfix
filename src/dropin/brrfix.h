@@ -384,6 +384,7 @@ void __cdecl brr_fog_drawn(void);
 uint32_t brr_fog_serial(void);
 void brr_fog_report(void);
 void brr_lod_census_report(void);         /* render.c: [debug] lod_census */
+void __cdecl brr_depth_clear(void);       /* render.c: site depth_clear, the depth buffer cleared on the pool */
 void brr_profile_begin(void);             /* profile.c: [debug] profile, the bench begins */
 void brr_profile_end(void);               /* ... and ends: PROFILE.BIN written */
 void brr_near_clip_report(void);     /* nearclip.c: the polygons checked at the near plane, every report */
@@ -720,6 +721,7 @@ void brr_debug_end_of_draw(void);
 
 /* thunks.asm */
 void brr_hook_retrace(void);
+void brr_hook_depth_clear(void);
 void brr_hook_clock_read(void);
 void brr_hook_race_tick(void);
 void brr_hook_race_draw(void);
