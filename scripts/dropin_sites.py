@@ -47,14 +47,35 @@ def game_names(header):
             for m in re.finditer(r"#define (G_\w+) 0x([0-9A-F]+)", header.read_text())}
 
 
+def made_by_data_fix(fix, archive, name):
+    """A file as a Data tab fix makes it, where the build has it, or None: content patches marked
+    "data_fix" are for that file, not the game's own (the Epson vehicles' hybrids: python3 brr.py
+    epson-lods, work/epson-lods/game/)."""
+    import wap
+    from common import WORK
+    path = WORK / "epson-lods" / "game" / archive.upper()
+    if fix != "epson_vehicles" or not path.exists():
+        return None
+    for entry_name, method, size, packed in wap.entries(path.read_bytes()):
+        if entry_name.upper() == name.upper():
+            return wap.unpack(method, size, packed)
+    return None
+
+
 def check(doc, read, game_file=None):
     """Check (or record) each site's original bytes and each protected range's SHA-256 against
     the game (read(address, size) -> bytes), and each content patch against its file
-    (game_file(archive, name) -> bytes or None; without it, content patches aren't checked);
-    returns how many values were recorded."""
+    (game_file(archive, name) -> bytes or None; without it, content patches aren't checked; a
+    patch marked "data_fix" against the file as that fix makes it); returns how many values
+    were recorded."""
     import hashlib
     recorded = 0
     for entry in doc.get("content", []):
+        if "data_fix" in entry:
+            fix = entry["data_fix"]
+            entry_file = game_file and (lambda archive, name: made_by_data_fix(fix, archive, name))
+        else:
+            entry_file = game_file
         if "moves" in entry:
             # a rearrangement of the entry's own range: every byte of it taken once, in stretches
             offset = int(entry["offset"], 16)
@@ -66,7 +87,7 @@ def check(doc, read, game_file=None):
                 end += length
             if any(not offset <= int(at, 16) <= end - 4 for at, _ in entry.get("adjust", [])):
                 raise SiteError(f"content {entry['name']}: an adjustment outside its range")
-            data = game_file(entry["archive"], entry["file"]) if game_file else None
+            data = entry_file(entry["archive"], entry["file"]) if entry_file else None
             if data is not None and (len(data) != entry["size"] or hashlib.sha256(data).hexdigest() != entry["sha256"]):
                 raise SiteError(f"content {entry['name']}: {entry['archive']}'s {entry['file']} isn't as "
                                 f"data/dropin-patches.json describes it")
@@ -74,7 +95,7 @@ def check(doc, read, game_file=None):
         original, replacement = bytes.fromhex(entry["original"]), bytes.fromhex(entry["replacement"])
         if len(original) != len(replacement):
             raise SiteError(f"content {entry['name']}: original and replacement differ in length")
-        data = game_file(entry["archive"], entry["file"]) if game_file else None
+        data = entry_file(entry["archive"], entry["file"]) if entry_file else None
         if data is None:
             continue
         offset = int(entry["offset"], 16)
