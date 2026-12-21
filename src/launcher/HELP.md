@@ -369,16 +369,17 @@ fence is a thin board far away and has thickness close up), and doesn't draw
 it at all beyond the last, usually 39 squares.
 
 - **Highest** (the default): always the most detailed version, at any
-  distance. There's more to draw, though in our tests on Italy it made no
-  measurable difference to how long each picture took. The drivers' heads are
+  distance. There's more to draw, though in our tests each picture took only
+  about 2% longer than with Matched. The drivers' heads are
   the exception: their most detailed version is a close-up the game only shows
   within a sixth of a square, never in a race, so they keep the game's own
   choice (one of them had a flaw that could crash the game when drawn further
   away).
 - **Matched:** each version is picked by the object's size on screen, as the
-  game picked it for its 640x480 picture. At today's sizes the changes happen
-  further away, where they can't be seen, and objects reach the far draw
-  distances.
+  game picked it for its 640x480 picture, but twice as far away (detail_distance
+  in BRRFIX.INI, 1 to 8). At today's sizes the changes happen further away,
+  where they can't be seen, and each model's simplest version is drawn on to
+  the end of the draw distance.
 - **Original (1996):** by distance, as in 1996: at today's sizes fences and
   barriers visibly change shape close up, and objects stop at 39 squares.
 
@@ -610,10 +611,11 @@ keep smooth lighting.
 ## Data
 
 Fixes to the game's own files: slips in the tracks and models as they
-shipped, which the 1996 game kept. The broken 3D models and the cut content (on
-the Content tab) work with either experience (and on Windows 95, 98 and ME); the
-other fixes are the Modern experience's, and their rows are there only with it.
-Every fix is on to begin with; the cut content is off.
+shipped, which the 1996 game kept. The broken 3D models, the distant vehicles
+and the cut content (on the Content tab) work with either experience (and on
+Windows 95, 98 and ME); the other fixes are the Modern experience's, and their
+rows are there only with it. Every fix is on to begin with; the cut content is
+off.
 
 The files in your game's folder are never changed. When the game starts, the
 launcher reads each file a fix needs from the game's own archives, checks it
@@ -621,7 +623,8 @@ is the file the fix was made for (the v2.25 tracks; any other version is left
 as it is, and the log says so), and puts a corrected copy in a folder called
 Data next to Big Red Racing.exe; the game then reads the copies instead. The
 copies are made again if your game's files change, and are only ever made
-from your own game. The broken models are corrected as the game loads them,
+from your own game (with, for the distant vehicles below, the simpler versions
+the launcher carries). The broken models are corrected as the game loads them,
 in the same way: each checked first, and left as it is if it isn't the one
 the fix was made for.
 
@@ -647,6 +650,20 @@ last used, which could crash it. Ticked, all three are corrected, and look as
 before. Unticking asks first, as it brings the crashes back. With the Modern
 experience, the engine also leaves out any polygon it can't clip, as a safety
 net.
+
+**Distant vehicles in less detail** (on by default; BRRFIX.INI only)
+
+The Epson bundle's CD (1997) gave nine vehicles' bodies two simpler versions
+for when they're further away, where the original CD has only the detailed
+one: the ATV, Beetle, Cat, hovercraft, JCB, Jeep, Mini, plough and Snowcat, in
+all six team colours. The launcher carries those two versions and adds them
+after each body's own close-up version, in the copies (checked first, as the
+other fixes: any other version of the model is left as it is). They
+are drawn where the game picks a model's version by distance: with the 1996
+experience and Object detail's Original, from about two squares away (four for
+the hovercraft), as on the Epson CD; with Matched, further away. Highest, the
+Modern experience's default, always draws the close-up version.
+epson_vehicles=0 in BRRFIX.INI turns them off.
 
 **Close track gaps** (Modern experience)
 

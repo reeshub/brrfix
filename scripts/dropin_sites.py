@@ -47,18 +47,29 @@ def game_names(header):
             for m in re.finditer(r"#define (G_\w+) 0x([0-9A-F]+)", header.read_text())}
 
 
-def made_by_data_fix(fix, archive, name):
-    """A file as a Data tab fix makes it, where the build has it, or None: content patches marked
-    "data_fix" are for that file, not the game's own (the Epson vehicles' hybrids: python3 brr.py
-    epson-lods, work/epson-lods/game/)."""
-    import wap
-    from common import WORK
-    path = WORK / "epson-lods" / "game" / archive.upper()
-    if fix != "epson_vehicles" or not path.exists():
+def made_by_data_fix(fix, archive, name, game_file):
+    """A file as a Data fix makes it from the player's own (game_file(archive, name) -> bytes or
+    None), or None: content patches marked "data_fix" are for that file, not the game's own (the
+    Epson vehicles' bodies: src/dropin/epson-vehicles.json's edits, as PATCH.DLL makes them)."""
+    import hashlib
+    import json
+    import dropin_data
+    from common import ROOT
+    if fix != "epson_vehicles":
         return None
-    for entry_name, method, size, packed in wap.entries(path.read_bytes()):
-        if entry_name.upper() == name.upper():
-            return wap.unpack(method, size, packed)
+    doc = json.loads((ROOT / "src" / "dropin" / "epson-vehicles.json").read_text())
+    for entry in doc["files"]:
+        if entry["archive"].upper() == archive.upper() and entry["file"].upper() == name.upper():
+            data = game_file(archive, name)
+            if data is None or len(data) != entry["size"] or hashlib.sha256(data).hexdigest() != entry["sha256"]:
+                return None
+            try:
+                made = dropin_data.apply(data, entry["edits"])
+            except dropin_data.DataError as error:
+                raise SiteError(f"{archive}'s {name}: src/dropin/epson-vehicles.json: {error}")
+            if len(made) != entry["makes"]["size"] or hashlib.sha256(made).hexdigest() != entry["makes"]["sha256"]:
+                raise SiteError(f"{archive}'s {name}: src/dropin/epson-vehicles.json's edits don't make what it says")
+            return made
     return None
 
 
@@ -73,7 +84,7 @@ def check(doc, read, game_file=None):
     for entry in doc.get("content", []):
         if "data_fix" in entry:
             fix = entry["data_fix"]
-            entry_file = game_file and (lambda archive, name: made_by_data_fix(fix, archive, name))
+            entry_file = game_file and (lambda archive, name: made_by_data_fix(fix, archive, name, game_file))
         else:
             entry_file = game_file
         if "moves" in entry:

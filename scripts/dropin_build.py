@@ -15,8 +15,8 @@ DirectDraw in its place (winracep() below; src/launcher/winfix.c does the same).
    installed and header-corrected in place (as launchers before 2026-11-15 did): the DLL
    accepts all four; and the sites made into code (dropin_sites.py: fixes.h, sites.h,
    trampolines.asm, patch-listing.txt). The Data tab's fixes to the game's level files,
-   data/dropin-data.json, checked against the player's archives the same way, made into
-   datafix.h (dropin_data.py).
+   data/dropin-data.json and src/dropin/epson-vehicles.json (the Epson CD's distant vehicles),
+   checked against the player's archives the same way, made into datafix.h (dropin_data.py).
    Makes the settings' reader and the launcher's lists and rows from
    data/dropin-settings.json (dropin_settings.py: settings.h, settings_ui.h), checking
    src/dropin/BRRFIX.INI lists every setting with its default.
@@ -86,6 +86,7 @@ SOURCE = ROOT / "src" / "dropin"
 OUT = WORK / "build" / "dropin"
 PATCHES = DATA / "dropin-patches.json"
 DATA_FIXES = DATA / "dropin-data.json"
+EPSON_FIX = SOURCE / "epson-vehicles.json"  # one more Data fix: the Epson CD's distant vehicles (epson-lods)
 SETTINGS = DATA / "dropin-settings.json"
 WIN95_API = DATA / "win95-api.json"
 MANIFEST = DATA / "game-manifest.json"
@@ -367,19 +368,16 @@ def write_header(doc, exe_sha, exe_size):
 
 
 def write_data_fixes():
-    """datafix.h from data/dropin-data.json (the launcher's Data tab), each file checked against
-    the player's archives where they're here."""
+    """datafix.h from data/dropin-data.json (the launcher's Data tab) and src/dropin/epson-vehicles.json,
+    each file checked against the player's archives where they're here."""
     doc = json.loads(DATA_FIXES.read_text())
-    epson = WORK / "epson-lods" / "fix.json"  # python3 brr.py epson-lods (the performance study; not committed)
-    if epson.exists():
-        doc["fixes"].append(json.loads(epson.read_text()))
-        print(f"  the Epson vehicles' fix from {rel(epson)}")
+    doc["fixes"].append(json.loads(EPSON_FIX.read_text()))
     try:
         checked = dropin_data.check(doc, game_file())
         fixes, files, edits = dropin_data.write(doc, OUT)
     except dropin_data.DataError as error:
         raise BuildError(str(error))
-    print(f"  {fixes} data fixes ({files} files, {edits} edits) from {rel(DATA_FIXES)}"
+    print(f"  {fixes} data fixes ({files} files, {edits} edits) from {rel(DATA_FIXES)} and {rel(EPSON_FIX)}"
           + (f"; {checked} files checked against the game's archives" if checked else ""))
 
 
