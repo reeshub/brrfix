@@ -370,6 +370,10 @@ def write_data_fixes():
     """datafix.h from data/dropin-data.json (the launcher's Data tab), each file checked against
     the player's archives where they're here."""
     doc = json.loads(DATA_FIXES.read_text())
+    epson = WORK / "epson-lods" / "fix.json"  # python3 brr.py epson-lods (the performance study; not committed)
+    if epson.exists():
+        doc["fixes"].append(json.loads(epson.read_text()))
+        print(f"  the Epson vehicles' fix from {rel(epson)}")
     try:
         checked = dropin_data.check(doc, game_file())
         fixes, files, edits = dropin_data.write(doc, OUT)

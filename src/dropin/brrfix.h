@@ -64,6 +64,7 @@ struct brr_config {
     int object_perspective;  /* [display] object_perspective: objects' textures from fuller-precision u/z (persp.c) */
     int close_gaps;          /* [display] close_gaps: solid joins (weld.c); exact edge slopes */
     int data_model_fixes;    /* [data] model_fixes: broken 3D models patched as they load (patch.c, content) */
+    int data_epson_vehicles; /* [data] epson_vehicles: the Epson CD's distant versions of nine vehicles (datafix.c; built when work/epson-lods/fix.json is there) */
     int data_close_gaps;     /* [data] close_gaps: copies of MAP.DAT with pieces one unit apart moved together (datafix.c) */
     int data_collision;      /* [data] collision: copies of MAP.GRP whose zones cover their objects' footprints */
     int data_dirt1_bales;    /* [data] dirt1_bales: DIRT1's MAP.GRP with a zone for its ten lost objects */
@@ -92,6 +93,7 @@ struct brr_config {
     int flat_objects;        /* [display] flat_objects: flat objects lit by face, the billboards' bases dark grey (flatobj.c) */
     int texture_distance;    /* [display] texture_distance with max_draw_distance: 0 the slider's, else squares */
     int object_detail;       /* [display] object_detail: 0 original, 1 matched to the resolution, 2 highest */
+    int detail_distance_milli; /* [display] detail_distance x 1000: matched detail's versions that much further away (render.c) */
     int fog;                 /* [display] fog: distance fog (fog.c) */
     int fog_colour;          /* [display] fog_colour: 0 the level's haze, 1 the horizon's colour */
     int colour_animation;    /* [display] colour_animation: the levels' palette cycling, as in DOS (palanim.c) */

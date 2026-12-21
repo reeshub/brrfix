@@ -1819,17 +1819,25 @@ static void lod_log(const int32_t *table)
 }
 
 /* A depth (in any units) as the level-of-detail choices see it: the depth the object would
- * have in the game's 640-wide picture (matched), 0 (highest: the nearest of everything), or
- * itself. Also for the ground fitting (site fit_depth) and the models' own distance tests
- * (site if_distance_depth, through brr_lod_depth), so all three agree. */
+ * have in the game's 640-wide picture, divided by [display] detail_distance (matched), 0
+ * (highest: the nearest of everything), or itself. Also for the ground fitting (site
+ * fit_depth) and the models' own distance tests (site if_distance_depth, through
+ * brr_lod_depth), so all three agree. Matched never goes past the game's usual last version
+ * (39 squares): a model whose last version reaches it is drawn with that version on to the
+ * draw distance, as with highest, where the game stopped drawing it; a model that ends
+ * nearer (a detail drawn only close by) still stops where its last version ends. */
+#define LAST_VERSION 0x4E200000L  /* 20,000 units (39 squares), 16.16: the last version of 407 of 476 single-version models */
 int32_t __cdecl brr_lod_scale(int32_t depth)
 {
     int32_t scale = *(volatile int32_t *)G_proj_scale_x;
+    int64_t matched;
     if (cfg.object_detail == 2)
         return depth < 0 ? depth : 0;
-    if (cfg.object_detail == 1 && scale > 512)
-        return (int32_t)((int64_t)depth * 512 / scale);
-    return depth;
+    if (cfg.object_detail != 1)
+        return depth;
+    matched = (int64_t)depth * 512 * 1000 / ((int64_t)(scale > 512 ? scale : 512)
+                                             * (cfg.detail_distance_milli > 0 ? cfg.detail_distance_milli : 1000));
+    return matched > LAST_VERSION ? LAST_VERSION : (int32_t)matched;
 }
 
 /* The drivers' heads (HEADnn.3DW in TEAMS.TEA) have a close-up version the game draws only within
@@ -1851,8 +1859,8 @@ uint32_t brr_close_ups_skipped;
 #define CENSUS_RULES 10
 #define CENSUS_MODELS 1024
 #define CENSUS_KEEP 0x100  /* the last version kept past its limit */
-static const int census_rule[CENSUS_RULES] = {   /* the depth divided by this (tenths); 0 highest; -1 original */
-    0, -1, 10, 15, 20, 30, 40, -1 | CENSUS_KEEP, 10 | CENSUS_KEEP, 20 | CENSUS_KEEP};
+static const int census_rule[CENSUS_RULES] = {   /* the matched depth divided by this (tenths); 0 highest; 1 original */
+    0, 1, 10, 15, 20, 30, 40, 1 | CENSUS_KEEP, 10 | CENSUS_KEEP, 20 | CENSUS_KEEP};
 static const char *const census_names[CENSUS_RULES] = {
     "highest", "original", "matched", "matched x1.5", "matched x2", "matched x3", "matched x4",
     "original, kept", "matched, kept", "matched x2, kept"};
@@ -1903,9 +1911,9 @@ static void census_add(const int32_t *table, int32_t depth)
         int rule = census_rule[r] & 0xFF, keep = (census_rule[r] & CENSUS_KEEP) != 0;
         int32_t d;
         int k = -1;
-        if (census_rule[r] == 0)
+        if (rule == 0)
             d = depth < 0 ? depth : 0;
-        else if ((census_rule[r] & 0xFF) == 0xFF)  /* -1: original */
+        else if (rule == 1)  /* original */
             d = depth;
         else {
             int64_t scaled = scale > 512 ? (int64_t)depth * 512 / scale : depth;
