@@ -4,14 +4,21 @@
  * renderer runs; see patchnt.h for the interface.
  *
  * So far it holds a pool of worker threads that PATCH.DLL's composing of the final picture
- * shares out in bands (threads.c, render.c). The workers are made once and sleep on an event
- * each between runs. A run is published as a generation: its band function, context, band
+ * shares out in bands (threads.c, render.c). The workers are made once and sleep on a shared
+ * semaphore between runs. A run is published as a generation: its band function, context, band
  * count and floating-point state in one of two job slots, then a 64-bit claim word, the
  * generation in its high half and the next band in its low half. Every thread takes bands
  * by compare-and-swap on that word, so a worker that wakes late, after its run has finished,
  * finds another generation there and takes nothing; and a slot is written again only two
  * generations later, when no band of its old run can still be taken. The thread that
- * finishes the last band of a run wakes the caller, unless that's the caller itself. */
+ * finishes the last band of a run wakes the caller, unless that's the caller itself.
+ *
+ * Waking costs: a run wakes the sleeping workers it needs with one call on the semaphore (a
+ * call each, on an event each, was a fifth of the waiting the game's thread did), and the
+ * caller, its own bands done, watches the run's count for a short while before it sleeps, as
+ * most runs end within one band's time. A wake that comes late, or one too many, finds
+ * nothing to do and sleeps again. (Workers watching for the next run before sleeping gained
+ * about 1% more, within the noise, for CPU time on every worker: left out.) */
 #include <windows.h>
 #include <stdint.h>
 #include "patchnt.h"
@@ -28,11 +35,63 @@ struct job {
     unsigned int mxcsr;     /* and its SSE control and status */
 };
 
+#define CALLER_SPIN_US 100   /* the caller watches its run's end this long before sleeping */
+
 static struct job jobs[2];                              /* generation g in jobs[g & 1] */
 static uint64_t claim __attribute__((aligned(8)));      /* generation << 32 | the next band */
 static uint32_t generation;
-static HANDLE wake[PATCHNT_MAX_THREADS], finished;
+static HANDLE wake, finished;                           /* the workers' semaphore; the caller's event */
 static int workers, started;
+static int sleepers;  /* workers asleep on the semaphore, or about to be: a run wakes no more than these */
+static uint64_t ticks_per_us;                           /* the time stamp counter's rate (0: don't spin) */
+
+static uint64_t ticks(void)
+{
+    return __builtin_ia32_rdtsc();
+}
+
+/* The time stamp counter's rate, against the performance counter over a few milliseconds */
+static void calibrate(void)
+{
+    LARGE_INTEGER f, q0, q1;
+    uint64_t t0, t1;
+    double us;
+    if (!QueryPerformanceFrequency(&f) || f.QuadPart <= 0 || !QueryPerformanceCounter(&q0))
+        return;
+    t0 = ticks();
+    Sleep(5);
+    t1 = ticks();
+    if (!QueryPerformanceCounter(&q1))
+        return;
+    us = (double)(q1.QuadPart - q0.QuadPart) * 1e6 / (double)f.QuadPart;
+    if (us >= 1000 && t1 > t0 && (t1 - t0) / us >= 100 && (t1 - t0) / us <= 100000)
+        ticks_per_us = (uint64_t)((t1 - t0) / us);
+}
+
+/* Whether *word becomes 0 within us microseconds (watched with pause between looks) */
+static int watch_zero(int *word, uint64_t us)
+{
+    uint64_t end;
+    if (!ticks_per_us)
+        return __atomic_load_n(word, __ATOMIC_ACQUIRE) == 0;
+    end = ticks() + us * ticks_per_us;
+    do {
+        int k;
+        for (k = 0; k < 16; k++) {
+            if (__atomic_load_n(word, __ATOMIC_ACQUIRE) == 0)
+                return 1;
+            __builtin_ia32_pause();
+        }
+    } while (ticks() < end);
+    return __atomic_load_n(word, __ATOMIC_ACQUIRE) == 0;
+}
+
+/* Whether there's a run after generation gen with a band left to take */
+static int run_waiting(uint32_t gen)
+{
+    uint64_t seen = __atomic_load_n(&claim, __ATOMIC_SEQ_CST);
+    return (uint32_t)(seen >> 32) != gen && (uint32_t)seen < (uint32_t)jobs[(seen >> 32) & 1].bands;
+}
 
 static unsigned short x87_control(void)
 {
@@ -64,15 +123,24 @@ static int take_bands(uint32_t gen, patchnt_band_fn fn, void *ctx, int bands, in
     }
 }
 
-static DWORD WINAPI worker_main(LPVOID event)
+static DWORD WINAPI worker_main(LPVOID unused)
 {
     unsigned short cw = x87_control();
     unsigned int csr = __builtin_ia32_stmxcsr();
+    uint32_t last = 0;  /* the generation this worker last took part in */
+    (void)unused;
     for (;;) {
         uint64_t seen;
         uint32_t gen;
         struct job *job;
-        WaitForSingleObject((HANDLE)event, INFINITE);
+        if (!run_waiting(last)) {
+            /* counted, then a last look: a run published meanwhile either sees this one counted
+             * (and wakes it) or is seen here */
+            __atomic_add_fetch(&sleepers, 1, __ATOMIC_SEQ_CST);
+            if (!run_waiting(last))
+                WaitForSingleObject(wake, INFINITE);
+            __atomic_sub_fetch(&sleepers, 1, __ATOMIC_SEQ_CST);
+        }
         seen = __atomic_load_n(&claim, __ATOMIC_ACQUIRE);
         gen = (uint32_t)(seen >> 32);
         job = &jobs[gen & 1];
@@ -84,6 +152,7 @@ static DWORD WINAPI worker_main(LPVOID event)
             x87_set_control(cw = job->fpu_cw);
         if (job->mxcsr != csr)
             __builtin_ia32_ldmxcsr(csr = job->mxcsr);
+        last = gen;
         if (take_bands(gen, job->fn, job->ctx, job->bands, &job->remaining))
             SetEvent(finished);
     }
@@ -130,21 +199,17 @@ EXPORT int __cdecl patchnt_start(int threads)
     if (wanted <= 0)
         return 1;
     finished = CreateEventA(NULL, FALSE, FALSE, NULL);
-    if (!finished)
+    wake = CreateSemaphoreA(NULL, 0, 0x7FFFFFFF, NULL);
+    if (!finished || !wake)
         return 1;
+    calibrate();
     priority = GetThreadPriority(GetCurrentThread());
     for (i = 0; i < wanted; i++) {
         HANDLE thread;
         DWORD id;
-        wake[workers] = CreateEventA(NULL, FALSE, FALSE, NULL);
-        if (!wake[workers])
+        thread = CreateThread(NULL, WORKER_STACK, worker_main, NULL, STACK_SIZE_PARAM_IS_A_RESERVATION, &id);
+        if (!thread)
             break;
-        thread = CreateThread(NULL, WORKER_STACK, worker_main, wake[workers], STACK_SIZE_PARAM_IS_A_RESERVATION, &id);
-        if (!thread) {
-            CloseHandle(wake[workers]);
-            wake[workers] = NULL;
-            break;
-        }
         if (priority != THREAD_PRIORITY_ERROR_RETURN)
             SetThreadPriority(thread, priority);
         CloseHandle(thread);
@@ -175,12 +240,17 @@ EXPORT int __cdecl patchnt_run(int bands, patchnt_band_fn fn, void *ctx)
     job->remaining = bands;
     job->fpu_cw = x87_control();
     job->mxcsr = __builtin_ia32_stmxcsr();
-    __atomic_store_n(&claim, (uint64_t)gen << 32, __ATOMIC_RELEASE);
+    __atomic_store_n(&claim, (uint64_t)gen << 32, __ATOMIC_SEQ_CST);
     wakes = bands - 1 < workers ? bands - 1 : workers;
-    for (i = 0; i < wakes; i++)
-        SetEvent(wake[i]);
-    if (!take_bands(gen, fn, ctx, bands, &job->remaining))
-        WaitForSingleObject(finished, INFINITE);  /* a worker finished the last band, or will */
+    i = __atomic_load_n(&sleepers, __ATOMIC_SEQ_CST);  /* the rest are watching, awake */
+    if (i < wakes)
+        wakes = i;
+    if (wakes > 0)
+        ReleaseSemaphore(wake, wakes, NULL);
+    if (!take_bands(gen, fn, ctx, bands, &job->remaining) && !watch_zero(&job->remaining, CALLER_SPIN_US))
+        while (__atomic_load_n(&job->remaining, __ATOMIC_ACQUIRE) != 0)
+            WaitForSingleObject(finished, INFINITE);  /* a worker finished the last band, or will (or an
+                                                        * earlier run's last worker, late: look again) */
     return 1;
 }
 
