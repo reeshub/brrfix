@@ -147,7 +147,7 @@ NT_LDFLAGS = ["-shared", "-nostdlib", "-static-libgcc", "-s", "-Wl,-e,_patchnt_e
               "-Wl,--subsystem,windows:5.0", "-Wl,--major-os-version,5", "-Wl,--minor-os-version,0",
               "-Wl,--no-insert-timestamp", "-Wl,--dynamicbase", "-Wl,--nxcompat"]
 NT_LIBRARIES = ["-lkernel32", "-lgcc"]
-NT_EXPORTS = ["patchnt_processors", "patchnt_run", "patchnt_start", "patchnt_version"]
+NT_EXPORTS = ["patchnt_begin", "patchnt_join", "patchnt_processors", "patchnt_run", "patchnt_start", "patchnt_version"]
 WATCOM_RELEASE = "https://github.com/open-watcom/open-watcom-v2/releases/tag/2026-11-01-Build"
 
 

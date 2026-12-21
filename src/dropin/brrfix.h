@@ -344,6 +344,7 @@ double brr_light_least(void);
 extern int brr_shadow_active, brr_shadow_on, brr_vehicle_shadows_now;
 void brr_shadow_view_begin(void);
 void brr_shadow_view(double scale_x, double scale_y, double centre_x, double centre_y);
+void brr_shadow_cast_early(void);  /* distance.c: the vehicles' shadow maps started before the ground walk */
 int brr_shadow_square(int square);
 void brr_shadow_span(uint8_t *out, int x0, int x1, int row, double wa, double wb, double wc, const float *normal);
 double brr_shadow_share(const int32_t *matrix, double nx, double ny, double nz);
@@ -472,6 +473,8 @@ void brr_debug_frame_shot(const uint32_t *picture, int width, int height, int pi
 /* threads.c: work split into bands, on PATCHNT.DLL's threads when it's there (the Modern renderer) */
 int brr_threads_bands(void);
 int brr_threads_run(int bands, patchnt_band_fn fn, void *ctx);
+void brr_threads_begin(int bands, patchnt_band_fn fn, void *ctx);  /* started, joined later */
+void brr_threads_join(void);
 /* hud.c: the race HUD on layers of its own */
 extern int brr_hud_active;
 int brr_hud_split(void);                    /* the HUD is ours in split screen (hud.c) */

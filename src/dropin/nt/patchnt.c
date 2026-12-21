@@ -218,22 +218,13 @@ EXPORT int __cdecl patchnt_start(int threads)
     return workers + 1;
 }
 
-EXPORT int __cdecl patchnt_run(int bands, patchnt_band_fn fn, void *ctx)
+/* Publishes a run of generation gen and wakes the sleeping workers it needs (the caller's own
+ * share aside when it takes bands too) */
+static struct job *publish(int bands, patchnt_band_fn fn, void *ctx, int caller_takes)
 {
-    struct job *job;
-    uint32_t gen;
-    int i, wakes;
-    if (!started || !fn)
-        return 0;
-    if (bands <= 0)
-        return 1;
-    if (!workers || bands == 1) {
-        for (i = 0; i < bands; i++)
-            fn(ctx, i, bands);
-        return 1;
-    }
-    gen = ++generation;
-    job = &jobs[gen & 1];
+    uint32_t gen = ++generation;
+    struct job *job = &jobs[gen & 1];
+    int wakes, asleep;
     job->fn = fn;
     job->ctx = ctx;
     job->bands = bands;
@@ -241,16 +232,71 @@ EXPORT int __cdecl patchnt_run(int bands, patchnt_band_fn fn, void *ctx)
     job->fpu_cw = x87_control();
     job->mxcsr = __builtin_ia32_stmxcsr();
     __atomic_store_n(&claim, (uint64_t)gen << 32, __ATOMIC_SEQ_CST);
-    wakes = bands - 1 < workers ? bands - 1 : workers;
-    i = __atomic_load_n(&sleepers, __ATOMIC_SEQ_CST);  /* the rest are watching, awake */
-    if (i < wakes)
-        wakes = i;
+    wakes = bands - caller_takes < workers ? bands - caller_takes : workers;
+    asleep = __atomic_load_n(&sleepers, __ATOMIC_SEQ_CST);  /* the rest are awake */
+    if (asleep < wakes)
+        wakes = asleep;
     if (wakes > 0)
         ReleaseSemaphore(wake, wakes, NULL);
-    if (!take_bands(gen, fn, ctx, bands, &job->remaining) && !watch_zero(&job->remaining, CALLER_SPIN_US))
+    return job;
+}
+
+/* The caller takes what bands are left of its run, then waits for the rest */
+static void finish(struct job *job, uint32_t gen)
+{
+    if (!take_bands(gen, job->fn, job->ctx, job->bands, &job->remaining) && !watch_zero(&job->remaining, CALLER_SPIN_US))
         while (__atomic_load_n(&job->remaining, __ATOMIC_ACQUIRE) != 0)
             WaitForSingleObject(finished, INFINITE);  /* a worker finished the last band, or will (or an
                                                         * earlier run's last worker, late: look again) */
+}
+
+static struct job *begun;  /* a run patchnt_begin started and nobody has joined yet */
+static uint32_t begun_gen;
+
+EXPORT int __cdecl patchnt_join(void)
+{
+    struct job *job = begun;
+    if (!job)
+        return 1;
+    begun = NULL;
+    finish(job, begun_gen);
+    return 1;
+}
+
+EXPORT int __cdecl patchnt_run(int bands, patchnt_band_fn fn, void *ctx)
+{
+    struct job *job;
+    int i;
+    if (!started || !fn)
+        return 0;
+    patchnt_join();
+    if (bands <= 0)
+        return 1;
+    if (!workers || bands == 1) {
+        for (i = 0; i < bands; i++)
+            fn(ctx, i, bands);
+        return 1;
+    }
+    job = publish(bands, fn, ctx, 1);
+    finish(job, generation);
+    return 1;
+}
+
+EXPORT int __cdecl patchnt_begin(int bands, patchnt_band_fn fn, void *ctx)
+{
+    int i;
+    if (!started || !fn)
+        return 0;
+    patchnt_join();
+    if (bands <= 0)
+        return 1;
+    if (!workers) {
+        for (i = 0; i < bands; i++)
+            fn(ctx, i, bands);
+        return 1;
+    }
+    begun = publish(bands, fn, ctx, 0);
+    begun_gen = generation;
     return 1;
 }
 

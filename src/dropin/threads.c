@@ -21,6 +21,8 @@
 #define BANDS_PER_THREAD 4                    /* some bands take longer (the sky): more than one each */
 
 static patchnt_run_fn pool_run;
+static patchnt_begin_fn pool_begin;
+static patchnt_join_fn pool_join;
 static int pool_threads = 1;
 static int tried;
 
@@ -47,6 +49,8 @@ static void load(void)
     patchnt_processors_fn processors;
     patchnt_start_fn start;
     patchnt_run_fn run;
+    patchnt_begin_fn begin;
+    patchnt_join_fn join;
     int threads;
     tried = 1;
     if (!brr_renderer_active || (GetVersion() & 0x80000000u))
@@ -71,7 +75,9 @@ static void load(void)
     processors = (patchnt_processors_fn)GetProcAddress(module, "patchnt_processors");
     start = (patchnt_start_fn)GetProcAddress(module, "patchnt_start");
     run = (patchnt_run_fn)GetProcAddress(module, "patchnt_run");
-    if (!version || !processors || !start || !run || version() != PATCHNT_INTERFACE) {
+    begin = (patchnt_begin_fn)GetProcAddress(module, "patchnt_begin");
+    join = (patchnt_join_fn)GetProcAddress(module, "patchnt_join");
+    if (!version || !processors || !start || !run || !begin || !join || version() != PATCHNT_INTERFACE) {
         brr_log("threads: " PATCHNT_DLL " isn't the one this PATCH.DLL needs (interface %d, not %d): the picture "
                 "is composed on the game's thread", version ? version() : -1, PATCHNT_INTERFACE);
         return;
@@ -85,8 +91,11 @@ static void load(void)
                     processors(), (unsigned long)system.dwNumberOfProcessors);
     }
     threads = start(cfg.threads);
-    if (threads > 1)
+    if (threads > 1) {
         pool_run = run;
+        pool_begin = begin;
+        pool_join = join;
+    }
     pool_threads = threads > 1 ? threads : 1;
     if (cfg.threads)
         wsprintfA(setting, "%d", cfg.threads);
@@ -111,9 +120,33 @@ int brr_threads_run(int bands, patchnt_band_fn fn, void *ctx)
     int band;
     if (!tried)
         load();
+    if (pool_join)
+        pool_join();  /* a run begun (brr_threads_begin) is finished first */
     if (pool_run && bands > 1 && pool_run(bands, fn, ctx))
         return 1;
     for (band = 0; band < bands; band++)
         fn(ctx, band, bands);
     return 0;
+}
+
+/* As brr_threads_run, but the bands are started on the pool's workers and this returns at once,
+ * so the game's thread can get on with other work while they run: brr_threads_join (or the
+ * next brr_threads_run or brr_threads_begin) then takes what bands are left and waits for the
+ * rest. ctx must stay as it is until then. Without the pool, every band runs here before this
+ * returns. */
+void brr_threads_begin(int bands, patchnt_band_fn fn, void *ctx)
+{
+    int band;
+    if (!tried)
+        load();
+    if (pool_begin && bands > 0 && pool_begin(bands, fn, ctx))
+        return;
+    for (band = 0; band < bands; band++)
+        fn(ctx, band, bands);
+}
+
+void brr_threads_join(void)
+{
+    if (pool_join)
+        pool_join();
 }

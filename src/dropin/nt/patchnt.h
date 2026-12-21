@@ -14,7 +14,7 @@
 #define PATCHNT_H
 
 #define PATCHNT_DLL          "PATCHNT.DLL"
-#define PATCHNT_INTERFACE    1    /* patchnt_version()'s answer; changes when the calls do */
+#define PATCHNT_INTERFACE    2    /* patchnt_version()'s answer; changes when the calls do */
 #define PATCHNT_MAX_THREADS  16   /* the game's thread and up to 15 workers */
 #define PATCHNT_AUTO_WORKERS 8    /* threads=0 (automatic): the processors less one, at most this */
 
@@ -36,5 +36,12 @@ typedef int (__cdecl *patchnt_start_fn)(int threads);
  * on the caller's thread. One caller at a time; never from inside a band. 0 if the pool isn't
  * started (nothing was run). */
 typedef int (__cdecl *patchnt_run_fn)(int bands, patchnt_band_fn fn, void *ctx);
+/* "patchnt_begin" (interface 2): starts such a run on the workers alone and returns at once,
+ * so the caller can get on with other work meanwhile; "patchnt_join" takes what bands are
+ * left and returns once all are done (at once if no run was begun). A run begun is joined
+ * before any other starts (patchnt_run and patchnt_begin join it first). Without workers,
+ * patchnt_begin runs every band before it returns. */
+typedef int (__cdecl *patchnt_begin_fn)(int bands, patchnt_band_fn fn, void *ctx);
+typedef int (__cdecl *patchnt_join_fn)(void);
 
 #endif

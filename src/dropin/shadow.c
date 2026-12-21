@@ -1637,13 +1637,59 @@ static int owner_of(const int32_t *matrix)
 
 /* Each view: every vehicle in the game's draw radius (render_in_object_radius's, so none casts
  * that isn't drawn) cast afresh. In split screen each view casts its own (the views draw at
- * different times, the vehicles' blends between ticks with them: interp.c) */
+ * different times, the vehicles' blends between ticks with them: interp.c). The maps are started
+ * on the pool's workers before the ground walk (brr_shadow_cast_early, from distance.c), so they
+ * are made while the game's thread walks the ground and draws the far passes, and joined here,
+ * in the ground's pass; or started here if they weren't. */
+static struct cast_job cast_now;  /* the maps being made: their bands read it until joined */
+static int cast_started;
+
+static void cast_start(const double *camera)
+{
+    int slot, k, count = 0;
+    double radius = DRAW_RADIUS > 0 ? DRAW_RADIUS : 12000.0;
+    for (slot = 0; slot < MAX_VEHICLES; slot++) {
+        const uint8_t *v = VEHICLES + (size_t)slot * VEHICLE_SIZE;
+        double ex = *(const int32_t *)(v + 0) - camera[0], ez = *(const int32_t *)(v + 8) - camera[2];
+        struct caster *cs = &vcasts[slot];
+        vshadows[slot].on = 0;
+        if (*(const int16_t *)(v + 0x26) < 0 || ex * ex + ez * ez > radius * radius)
+            continue;
+        cs->vert = vehicle_vert[slot];
+        cs->proj = vehicle_proj[slot];
+        cs->drape = NULL;
+        for (k = 0; k < 18; k++)
+            cs->ops[k] = MODEL_OPS[k];
+        cast_now.slot[count] = slot;
+        cast_now.depth[count] = sqrt(ex * ex + ez * ez);
+        count++;
+    }
+    if (count)  /* each vehicle's map on a thread of the pool, all at once */
+        brr_threads_begin(count, cast_band, &cast_now);
+    cast_started = 1;
+}
+
+/* distance.c, render_view's ground walk about to start (the scenery and the vehicles gathered,
+ * the camera set): this view's vehicles' maps started on the pool */
+void brr_shadow_cast_early(void)
+{
+    double camera[3];
+    int r;
+    if (!brr_shadow_active || !brr_light_on || !vehicles_on || cast_started)
+        return;
+    for (r = 0; r < 3; r++)
+        camera[r] = CAMERA_POSITION[r];
+    cast_start(camera);
+}
+
 static void vehicles_view(void)
 {
-    struct cast_job job;
-    int slot, k, job_count;
+    int slot, k;
     int64_t t0 = brr_qpc();
-    double radius = DRAW_RADIUS > 0 ? DRAW_RADIUS : 12000.0;
+    if (!cast_started)
+        cast_start(cam);
+    brr_threads_join();
+    cast_started = 0;
     if (mask_full)
         memset(vmask, 0, sizeof vmask);
     else
@@ -1654,25 +1700,6 @@ static void vehicles_view(void)
         owner[owned[k]] = 0;
     n_owned = n_vshadows = 0;
     all_bits = 0;
-    job_count = 0;
-    for (slot = 0; slot < MAX_VEHICLES; slot++) {
-        const uint8_t *v = VEHICLES + (size_t)slot * VEHICLE_SIZE;
-        double ex = *(const int32_t *)(v + 0) - cam[0], ez = *(const int32_t *)(v + 8) - cam[2];
-        struct caster *cs = &vcasts[slot];
-        vshadows[slot].on = 0;
-        if (*(const int16_t *)(v + 0x26) < 0 || ex * ex + ez * ez > radius * radius)
-            continue;
-        cs->vert = vehicle_vert[slot];
-        cs->proj = vehicle_proj[slot];
-        cs->drape = NULL;
-        for (k = 0; k < 18; k++)
-            cs->ops[k] = MODEL_OPS[k];
-        job.slot[job_count] = slot;
-        job.depth[job_count] = sqrt(ex * ex + ez * ez);
-        job_count++;
-    }
-    if (job_count)  /* each vehicle's map on a thread of the pool, all at once */
-        brr_threads_run(job_count, cast_band, &job);
     for (slot = 0; slot < MAX_VEHICLES; slot++)
         if (vshadows[slot].on) {
             const struct caster *cs = &vcasts[slot];
@@ -1698,6 +1725,10 @@ void brr_shadow_view_begin(void)
     uint32_t key;
     brr_shadow_on = 0;
     view_ready = 0;
+    if (cast_started) {  /* maps started for a view that never reached its ground pass */
+        brr_threads_join();
+        cast_started = 0;
+    }
     vehicles_on = 0;
     brr_vehicle_shadows_now = 0;
     if (!brr_shadow_active)
