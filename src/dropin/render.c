@@ -879,13 +879,6 @@ struct compose_job {
     int veil;     /* the race's start veil: the picture's brightness, 0-256 (256: untouched) */
 };
 
-/* The fog's distance of a pixel (fog.c): the nearer of the ground's and the objects', as 2^24 / z */
-static uint32_t fog_w(const struct brr_fog_view *f, size_t at)
-{
-    uint32_t g = f->ground[at], d = (uint32_t)f->depth[at] << 3;
-    return g > d ? g : d;
-}
-
 /* A receiver's pixel (fog.c: a ramp's, deck's or platform's face, 2^24 / z = rx; 0 none) is the
  * face's own where the engine's depth there (d, x 8) is the face's, within a 32nd and a step of the
  * depth's rounding: not where something else was drawn in front, or where a see-through texel shows
@@ -915,7 +908,12 @@ static void compose32_rows(const struct compose_job *j, int y0, int y1)
     const uint8_t *in = j->in;
     uint32_t *out = j->out;
     int y, cols = j->w, rows = j->h, view = -1, marked = 0, out_w = j->out_w, in_pitch = j->in_pitch;
-    int left = l->x, width = l->cw, whole = l->cw == j->w * l->sx;
+    int left = l->x, width = l->cw, whole = l->cw == j->w * l->sx, check = cfg.debug_light_check;
+    int fog_on = j->fog && j->fog_view.fog_on;
+    const uint32_t *palette = j->palette;
+    const uint8_t *fog_table = j->fog ? j->fog_view.table : NULL;
+    const uint16_t *f_ground = NULL, *f_depth = NULL, *f_rx = NULL;
+    const uint8_t *f_snap = NULL, *f_light = NULL, *f_rx_light = NULL;
     if (left + width > out_w) {
         cols = col_of(l, j->w, out_w - left);
         width = col_start(l, j->w, cols);
@@ -930,9 +928,9 @@ static void compose32_rows(const struct compose_job *j, int y0, int y1)
             fill32(o, 0, out_w);
             continue;
         }
-        if (first) {
+        if (first) {  /* marked: whether the row has the sky's markers in it, found as it's composed */
             view = j->sky ? brr_sky_view_of_row(row) : -1;
-            marked = view >= 0 && memchr(in + (size_t)row * (size_t)in_pitch, SKY_MARKER, (size_t)cols) != NULL;
+            marked = 0;
         }
         if (!first && !marked) {  /* a repeat of the row above */
             memcpy(o, o - j->out_pitch, (size_t)out_w * 4);
@@ -955,53 +953,77 @@ static void compose32_rows(const struct compose_job *j, int y0, int y1)
                 fog_ds = brr_sky_ds(view);
             }
             fill32(o, 0, left);
+            if (fog_row) {  /* the fog's buffers, at this row */
+                const struct brr_fog_view *f = &j->fog_view;
+                f_ground = f->ground + at;
+                f_depth = f->depth + at;
+                f_snap = f->snap + at;
+                f_light = f->light ? f->light + at : NULL;
+                f_rx = f->light && f->rx_w ? f->rx_w + at : NULL;
+                f_rx_light = f->rx_light ? f->rx_light + at : NULL;
+            }
             for (x = 0; x < cols; x++, a = b) {
                 uint8_t v = p[x];
                 b = whole ? a + l->sx : col_start(l, j->w, x + 1);
                 q = o + left + a;
-                if (v == SKY_MARKER && marked) {  /* a run of sky at once: the same colours as pixel by pixel */
+                if (v == SKY_MARKER && view >= 0) {  /* a run of sky at once: the same colours as pixel by pixel */
                     int run = 1;
+                    marked = 1;
                     while (x + run < cols && p[x + run] == SKY_MARKER)
                         run++;
                     b = whole ? a + run * l->sx : col_start(l, j->w, x + run);
                     brr_sky_span(q, left + a, y, b - a, view);
                     x += run - 1;
                 } else {
-                    uint32_t c = j->palette[v];
+                    uint32_t c = palette[v];
                     if (side && (side[x] & 0xFF) && (side[x] >> 8) == v && v != 255
                         && (!cfg.debug_shade_split || x < cols / 2))
-                        c = blend256(c, j->palette[v + 1], side[x] & 0xFF);
+                        c = blend256(c, palette[v + 1], side[x] & 0xFF);
                     /* the ground's light, then the fog: by the nearer of the ground's distance and
                      * the objects', for pixels the list painted (not the cockpit or icons drawn
                      * after it); the light where the ground is in front, the fog into the sky's
-                     * colour behind them */
-                    if (fog_row && j->fog_view.snap[at + x] == v) {
-                        const struct brr_fog_view *f = &j->fog_view;
-                        size_t here = at + x, from = here;
-                        uint32_t w = fog_w(f, here), t;
+                     * colour behind them. The fog's distance of a pixel (fog.c): the nearer of the
+                     * ground's and the objects', as 2^24 / z (fog_w) */
+#define FOG_W(i) (f_ground[i] > (uint32_t)f_depth[i] << 3 ? (uint32_t)f_ground[i] : (uint32_t)f_depth[i] << 3)
+                    if (fog_row && f_snap[x] == v) {
+                        int from = x;
+                        uint32_t w = FOG_W(x), t;
                         if (!w) {  /* no distance (a model's line, an edge pixel): a neighbour's */
                             uint32_t n;
-                            if (row + 1 < fog_hi && (n = fog_w(f, here + in_pitch)) > w) { w = n; from = here + in_pitch; }
-                            if (x > 0 && (n = fog_w(f, here - 1)) > w) { w = n; from = here - 1; }
-                            if (x + 1 < cols && (n = fog_w(f, here + 1)) > w) { w = n; from = here + 1; }
-                            if (row > fog_lo && (n = fog_w(f, here - in_pitch)) > w) { w = n; from = here - in_pitch; }
+                            if (row + 1 < fog_hi && (n = FOG_W(x + in_pitch)) > w) { w = n; from = x + in_pitch; }
+                            if (x > 0 && (n = FOG_W(x - 1)) > w) { w = n; from = x - 1; }
+                            if (x + 1 < cols && (n = FOG_W(x + 1)) > w) { w = n; from = x + 1; }
+                            if (row > fog_lo && (n = FOG_W(x - in_pitch)) > w) { w = n; from = x - in_pitch; }
                         }
-                        if (f->light && f->rx_w && rx_same(f->rx_w[from], (uint32_t)f->depth[from] << 3))
-                            c = cfg.debug_light_check == 1 ? 0x00FFFFu
-                                : cfg.debug_light_check >= 2 && cfg.debug_light_check <= 4 ? lit(0x7F7F7Fu, f->rx_light[from])
-                                : lit(c, f->rx_light[from]);
-                        else if (f->light && f->ground[from] && f->ground[from] >= (uint32_t)f->depth[from] << 3)
-                            c = cfg.debug_light_check == 1 ? 0xFF00FFu
-                                : cfg.debug_light_check >= 2 && cfg.debug_light_check <= 4 ? lit(0x7F7F7Fu, f->light[from])
-                                : lit(c, f->light[from]);
-                        t = f->fog_on && w < 65536 ? f->table[w] : 0;
+                        if (f_light) {
+                            uint32_t d = (uint32_t)f_depth[from] << 3, rx = f_rx ? f_rx[from] : 0, l = 0;
+                            if (rx && rx_same(rx, d))
+                                l = check ? 1 : f_rx_light[from] | 0x100;
+                            else if (f_ground[from] && f_ground[from] >= d)
+                                l = check ? 2 : f_light[from] | 0x100;
+                            if (l & 0x100) {  /* lit (c, l), inline */
+                                uint32_t r_ = (c >> 16 & 0xFF) * (l & 0xFF) >> 7, g_ = (c >> 8 & 0xFF) * (l & 0xFF) >> 7;
+                                uint32_t b_ = (c & 0xFF) * (l & 0xFF) >> 7;
+                                c = (r_ > 255 ? 255 : r_) << 16 | (g_ > 255 ? 255 : g_) << 8 | (b_ > 255 ? 255 : b_);
+                            } else if (l) {  /* [debug] light_check */
+                                uint32_t lv = l == 1 ? f_rx_light[from] : f_light[from];
+                                c = check == 1 ? (l == 1 ? 0x00FFFFu : 0xFF00FFu)
+                                    : check >= 2 && check <= 4 ? lit(0x7F7F7Fu, lv) : lit(c, lv);
+                            }
+                        }
+                        t = fog_on && w < 65536 ? fog_table[w] : 0;
                         if (t)
                             c = blend256(c, view >= 0 ? brr_sky_glow(view, left + a, y, brr_sky_lut(view, fog_s + fog_ds * a))
                                                       : j->fog_colour,
                                          t + (t >> 7));
                     }
-                    for (k = 0; k < b - a; k++)
-                        q[k] = c;
+#undef FOG_W
+                    if (b - a == 2) {
+                        q[0] = c;
+                        q[1] = c;
+                    } else
+                        for (k = 0; k < b - a; k++)
+                            q[k] = c;
                 }
             }
             fill32(o + left + width, 0, out_w - left - width);

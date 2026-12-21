@@ -1999,11 +1999,13 @@ double brr_shadow_share(const int32_t *matrix, double nx, double ny, double nz)
     n_tested++;
     s = course_ok ? share_at(w[0], w[1], w[2]) : 1;
     if (n_vshadows && s > 0 && !flat) {
+        /* only the vehicles whose shadows can reach this map square (mark_vehicle), as on the ground */
+        unsigned bits = vmask[(brr_floor_int(w[2] / 512.0) & 255) * 256 + (brr_floor_int(w[0] / 512.0) & 255)];
         int skip = owner_of(matrix), b;
         if (skip >= 0 && *(const int16_t *)(VEHICLES + (size_t)skip * VEHICLE_SIZE + 0x22) != 1)
             skip = -1;
-        for (b = 0; b < MAX_VEHICLES; b++)
-            if (vshadows[b].on && b != skip) {
+        for (b = 0; bits; b++, bits >>= 1)
+            if ((bits & 1) && vshadows[b].on && b != skip) {
                 double t = vehicle_share(&vshadows[b].map, w[0], w[1], w[2]);
                 if (t < s)
                     s = t;
