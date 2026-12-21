@@ -154,34 +154,77 @@ static int coverage(const struct art_layer *l, int kx, int ky, int pad, int w, i
     return 1;
 }
 
-/* Chamfer distance (3 straight, 4 diagonal) from the shape, into dist (0 on it), two passes */
-static void distance(const uint8_t *shape, int w, int h, uint16_t *dist)
+/* Squared distances along one line (Felzenszwalb and Huttenlocher): f in, d out; v, z scratch */
+static void edt_line(const float *f, float *d, int n, int *v, float *z)
 {
-    int x, y;
-    for (y = 0; y < h; y++)
-        for (x = 0; x < w; x++) {
-            uint16_t d = shape[y * w + x] ? 0 : 60000;
-            if (d) {
-                if (x > 0 && dist[y * w + x - 1] + 3 < d) d = (uint16_t)(dist[y * w + x - 1] + 3);
-                if (y > 0) {
-                    if (dist[(y - 1) * w + x] + 3 < d) d = (uint16_t)(dist[(y - 1) * w + x] + 3);
-                    if (x > 0 && dist[(y - 1) * w + x - 1] + 4 < d) d = (uint16_t)(dist[(y - 1) * w + x - 1] + 4);
-                    if (x + 1 < w && dist[(y - 1) * w + x + 1] + 4 < d) d = (uint16_t)(dist[(y - 1) * w + x + 1] + 4);
-                }
-            }
-            dist[y * w + x] = d;
+    int k = 0, q;
+    v[0] = 0;
+    z[0] = -1e30f;
+    z[1] = 1e30f;
+    for (q = 1; q < n; q++) {
+        float s = ((f[q] + (float)q * q) - (f[v[k]] + (float)v[k] * v[k])) / (2.0f * (float)(q - v[k]));
+        while (s <= z[k]) {
+            k--;
+            s = ((f[q] + (float)q * q) - (f[v[k]] + (float)v[k] * v[k])) / (2.0f * (float)(q - v[k]));
         }
-    for (y = h - 1; y >= 0; y--)
-        for (x = w - 1; x >= 0; x--) {
-            uint16_t d = dist[y * w + x];
-            if (x + 1 < w && dist[y * w + x + 1] + 3 < d) d = (uint16_t)(dist[y * w + x + 1] + 3);
-            if (y + 1 < h) {
-                if (dist[(y + 1) * w + x] + 3 < d) d = (uint16_t)(dist[(y + 1) * w + x] + 3);
-                if (x + 1 < w && dist[(y + 1) * w + x + 1] + 4 < d) d = (uint16_t)(dist[(y + 1) * w + x + 1] + 4);
-                if (x > 0 && dist[(y + 1) * w + x - 1] + 4 < d) d = (uint16_t)(dist[(y + 1) * w + x - 1] + 4);
-            }
-            dist[y * w + x] = d;
+        k++;
+        v[k] = q;
+        z[k] = s;
+        z[k + 1] = 1e30f;
+    }
+    k = 0;
+    for (q = 0; q < n; q++) {
+        while (z[k + 1] < (float)q)
+            k++;
+        d[q] = (float)(q - v[k]) * (float)(q - v[k]) + f[v[k]];
+    }
+}
+
+/* The outline, width px wide round where the layer's rings are at least half covered: worked
+ * out at OUT_SUB x OUT_SUB samples a pixel (the rings' coverage there, its exact distance from
+ * the shape), and a pixel is outline where at least half its samples are within width (so the
+ * outline is the same width all round, its outer edge the offset shape's, not the pixels') */
+#define OUT_SUB 3
+static void outline(const struct art_layer *l, int kx, int ky, int pad, int w, int h, int width, uint8_t *pixels)
+{
+    int W = w * OUT_SUB, H = h * OUT_SUB, n = W > H ? W : H, x, y, i;
+    float *f = (float *)ART_ALLOC((size_t)W * (size_t)H * sizeof(float));
+    float *line = (float *)ART_ALLOC((size_t)n * sizeof(float)), *d = (float *)ART_ALLOC((size_t)n * sizeof(float));
+    float *z = (float *)ART_ALLOC((size_t)(n + 1) * sizeof(float));
+    int *v = (int *)ART_ALLOC((size_t)n * sizeof(int));
+    uint8_t *cov = (uint8_t *)ART_ALLOC((size_t)W * (size_t)H);
+    float limit = (float)(width * OUT_SUB) + 0.5f;
+    if (f && line && d && z && v && cov && coverage(l, kx * OUT_SUB, ky * OUT_SUB, pad * OUT_SUB, W, H, cov)) {
+        for (i = 0; i < W * H; i++)
+            f[i] = cov[i] >= 32 ? 0.0f : 1e10f;
+        for (x = 0; x < W; x++) {  /* columns, then rows */
+            for (y = 0; y < H; y++)
+                line[y] = f[y * W + x];
+            edt_line(line, d, H, v, z);
+            for (y = 0; y < H; y++)
+                f[y * W + x] = d[y];
         }
+        for (y = 0; y < H; y++) {
+            edt_line(f + (size_t)y * W, d, W, v, z);
+            memcpy(f + (size_t)y * W, d, (size_t)W * sizeof(float));
+        }
+        limit *= limit;
+        for (y = 0; y < h; y++)
+            for (x = 0; x < w; x++) {
+                int a, b, within = 0;
+                for (b = 0; b < OUT_SUB; b++)
+                    for (a = 0; a < OUT_SUB; a++)
+                        within += f[(y * OUT_SUB + b) * W + x * OUT_SUB + a] <= limit;
+                if (within * 2 >= OUT_SUB * OUT_SUB)
+                    pixels[y * w + x] = l->colours[3];
+            }
+    }
+    if (f) ART_FREE(f);
+    if (line) ART_FREE(line);
+    if (d) ART_FREE(d);
+    if (z) ART_FREE(z);
+    if (v) ART_FREE(v);
+    if (cov) ART_FREE(cov);
 }
 
 /* The item at kx x ky picture pixels per 320 pixel, into a new bitmap (0 transparent), or 0 */
@@ -189,7 +232,6 @@ static int render(const struct art_item *item, int kx, int ky, struct brr_art_bi
 {
     int pad = 1, L, k = kx < ky ? kx : ky, w, h, i;
     uint8_t *cov, *shape;
-    uint16_t *dist;
     for (L = 0; L < item->layers; L++) {
         const struct art_layer *l = &art_layers[item->first_layer + L];
         if (l->kind == KIND_AA && l->colours[3] && width_px(l->width, k) + 1 > pad)
@@ -203,12 +245,10 @@ static int render(const struct art_item *item, int kx, int ky, struct brr_art_bi
     bm->pixels = (uint8_t *)ART_ALLOC((size_t)w * (size_t)h);
     cov = (uint8_t *)ART_ALLOC((size_t)w * (size_t)h);
     shape = (uint8_t *)ART_ALLOC((size_t)w * (size_t)h);
-    dist = (uint16_t *)ART_ALLOC((size_t)w * (size_t)h * sizeof(uint16_t));
-    if (!bm->pixels || !cov || !shape || !dist) {
+    if (!bm->pixels || !cov || !shape) {
         if (bm->pixels) ART_FREE(bm->pixels);
         if (cov) ART_FREE(cov);
         if (shape) ART_FREE(shape);
-        if (dist) ART_FREE(dist);
         bm->pixels = NULL;
         return 0;
     }
@@ -237,13 +277,8 @@ static int render(const struct art_item *item, int kx, int ky, struct brr_art_bi
         }
         for (i = 0; i < w * h; i++)
             shape[i] = cov[i] >= 10;
-        if (l->colours[3] && l->width) {
-            int limit = 3 * width_px(l->width, k);
-            distance(shape, w, h, dist);
-            for (i = 0; i < w * h; i++)
-                if (!shape[i] && dist[i] <= limit)
-                    bm->pixels[i] = l->colours[3];
-        }
+        if (l->colours[3] && l->width)
+            outline(l, kx, ky, pad, w, h, width_px(l->width, k), bm->pixels);
         for (i = 0; i < w * h; i++)
             if (cov[i] >= 53)
                 bm->pixels[i] = l->colours[0];
@@ -254,7 +289,6 @@ static int render(const struct art_item *item, int kx, int ky, struct brr_art_bi
     }
     ART_FREE(cov);
     ART_FREE(shape);
-    ART_FREE(dist);
     return 1;
 }
 
