@@ -348,6 +348,7 @@ static int bench_frame(uint32_t *count, uint32_t *fraction)
             thread_time -= bench_thread_began;
             process_time -= bench_process_began;
             bench_state = 2;
+            brr_profile_end();
             bench_report();
             brr_log("bench: ends: %lu race frames of %d ticks (%lu ticks) in %ld.%03ld s, %ld.%03ld ms a frame; CPU time "
                     "a frame: the game's thread %ld.%03ld ms, the whole process %ld.%03ld ms; the game closes",
@@ -366,6 +367,7 @@ static int bench_frame(uint32_t *count, uint32_t *fraction)
         bench_report();
         bench_began = qpc_raw();
         cpu_times(&bench_thread_began, &bench_process_began);
+        brr_profile_begin();
         brr_log("bench: begins: every race frame runs %d ticks, unpaced, the interpolation's fraction 0 "
                 "(race frame %lu, tick count %u)", cfg.debug_bench_ticks, (unsigned long)bench_seen,
                 (unsigned)*GAME_TICK_COUNT);

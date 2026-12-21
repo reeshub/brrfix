@@ -122,7 +122,7 @@ static uint32_t glow_at(const struct sky_view *v, float x, float y, uint32_t c)
     if (d <= 0)
         return c;
     cosine = d / (float)sqrt((double)(x * x + y * y + 1.0f));
-    k = (int)((1.0f - cosine) * 32767.5f);
+    k = brr_trunc_int((1.0f - cosine) * 32767.5f);
     g = glow_table[k < 0 ? 0 : k >= GLOW_STEPS ? GLOW_STEPS - 1 : k];
     if (!g)
         return c;
@@ -269,7 +269,7 @@ static uint32_t blend(uint32_t a, uint32_t b, double t)
     uint32_t out = 0;
     for (i = 0; i < 24; i += 8) {
         double ca = (a >> i) & 0xFF, cb = (b >> i) & 0xFF;
-        out |= (uint32_t)(ca + (cb - ca) * t + 0.5) << i;
+        out |= (uint32_t)brr_trunc_int(ca + (cb - ca) * t + 0.5) << i;
     }
     return out;
 }

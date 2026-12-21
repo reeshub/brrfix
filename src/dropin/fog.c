@@ -173,6 +173,16 @@ static void verify_corner(int mx, int mz, int32_t z)
 }
 static int unmatched_logged;
 static int64_t t_pass, t_copy, t_fill;   /* the passes' time, for the report */
+/* [debug] ground_census (the performance study): per band, summed over the pool's threads,
+ * the bands' time by stage and the pixels each stage wrote; logged with the report */
+#define CENSUS_BANDS 64
+struct census {
+    int64_t polys, spans, seed, shadows, markings, receivers;
+    uint32_t poly_pixels, span_pixels, covered, rows;
+    uint32_t pad[4];             /* a cache line or two each, so the threads don't share one */
+};
+static struct census census[CENSUS_BANDS];
+static uint32_t census_views;
 static uint32_t timed_frames, timed_triangles;
 static int view_w, view_h, view_stride;
 static double scale_x, scale_y, centre_x, centre_y;
@@ -777,7 +787,7 @@ static void fill16(uint16_t *out, uint16_t v, size_t count)
  * engine's fill rule fills them (rows top to bottom, pixels from floor(left) to floor(right),
  * where each edge crosses the row, stepped as the engine steps it: add_polygon); a polygon
  * nearer than the fog everywhere as the near value, 0xFFFF */
-static void fill_poly(const struct poly *q, int row, int end, int b0, int b1);
+static void fill_poly(const struct poly *q, int row, int end, int b0, int b1, struct census *cs);
 static void fill_shadow(const struct poly *q, int b0, int b1);
 static void fill_marking(const struct poly *q, int b0, int b1);
 static void fill_receiver(const struct poly *q, const float *normal, int b0, int b1);
@@ -819,23 +829,54 @@ static void least_rows(int b0, int b1)
     }
 }
 
-static void fill_rows(int b0, int b1)
+static void fill_rows(int b0, int b1, struct census *cs)
 {
     int i, n = 2 * record_count;
+    int64_t t = cs ? brr_qpc() : 0, u;
     for (i = 0; i < n; i++) {
         uint32_t r = poly_rows[i];
-        fill_poly(&polys[i], (int)(r >> 16 & 0x7FFF), (int)(r & 0xFFFF), b0, b1);
+        fill_poly(&polys[i], (int)(r >> 16 & 0x7FFF), (int)(r & 0xFFFF), b0, b1, cs);
+    }
+    if (cs) {
+        int row, x;
+        u = brr_qpc();
+        cs->polys += u - t;
+        t = u;
+        for (row = b0; row < b1; row++) {  /* the pixels some ground covers */
+            const uint16_t *g = ground + (size_t)row * (size_t)view_stride;
+            for (x = 0; x < view_w; x++)
+                cs->covered += g[x] != 0;
+        }
+        cs->rows += (uint32_t)(b1 - b0);
+        t = brr_qpc();
     }
     if (seed)
         seed_rows(b0, b1);
+    if (cs) {
+        u = brr_qpc();
+        cs->seed += u - t;
+        t = u;
+    }
     for (i = 0; i < shadow_count; i++)  /* after all the ground: kept wherever nearer */
         if (shadow_polys[i].valid)
             fill_shadow(&shadow_polys[i], b0, b1);
+    if (cs) {
+        u = brr_qpc();
+        cs->shadows += u - t;
+        t = u;
+    }
     for (i = 0; i < 2 * marking_count; i++)
         if (marking_polys[i].valid)
             fill_marking(&marking_polys[i], b0, b1);
+    if (cs) {
+        u = brr_qpc();
+        cs->markings += u - t;
+        t = u;
+    }
     for (i = 0; i < rx_poly_count; i++)
         fill_receiver(&rx_polys[i], rx_normal[i], b0, b1);
+    if (cs)
+        cs->receivers += brr_qpc() - t;
     if (seed && culling)
         least_rows(b0, b1);
 }
@@ -884,11 +925,11 @@ static void fill_shadow(const struct poly *q, int b0, int b1)
         v = (q->a * x0 + q->b * row + q->c) * SHADOW_NEARER;
         step = q->a * SHADOW_NEARER;
         for (x = x0; x < x1; x++, out++, v += step) {
-            uint16_t w = (uint16_t)(v > W_MAX ? W_MAX : v < 1 ? 1 : v);
+            uint16_t w = (uint16_t)(v > W_MAX ? W_MAX : v < 1 ? 1 : brr_floor_int(v));
             if (seed && *out && *out <= v * SHADOW_REACH) {
                 uint16_t *s = seed + (out - ground);
                 double own = v / SHADOW_NEARER;  /* the shadow's own distance */
-                uint32_t back = ((uint32_t)(own > W_MAX ? W_MAX : own) * GROUND_BACK_NUM) >> GROUND_BACK_SHIFT;
+                uint32_t back = ((uint32_t)(own > W_MAX ? W_MAX : brr_trunc_int(own)) * GROUND_BACK_NUM) >> GROUND_BACK_SHIFT;
                 back = back > 1 ? back - 1 : 0;
                 if (*s > back)
                     *s = (uint16_t)back;
@@ -936,7 +977,7 @@ static void fill_marking(const struct poly *q, int b0, int b1)
                 if (x < xb && !g[x]) {
                     double l = q->la * x + q->lb * row + q->lc, nearer = w * MARKING_NEARER;
                     lo[x] = (uint8_t)(l > 255 ? 255 : l < 0 ? 0 : round_int(l));
-                    g[x] = (uint16_t)(nearer > W_MAX ? W_MAX : nearer < 1 ? 1 : nearer);
+                    g[x] = (uint16_t)(nearer > W_MAX ? W_MAX : nearer < 1 ? 1 : brr_floor_int(nearer));
                     if (run < 0)
                         run = x;
                     if (cfg.debug_light_check == 9)
@@ -955,7 +996,7 @@ static void fill_marking(const struct poly *q, int b0, int b1)
                 marking_census[!*out ? 0 : *out > v * q->reach ? 1 : 2]++;
             if (*out && *out <= v * q->reach) {
                 if (*out > farther) {
-                    *out = (uint16_t)(farther < 1 ? 1 : farther);
+                    *out = (uint16_t)(farther < 1 ? 1 : brr_floor_int(farther));
                     if (seed) {  /* the marking's own depth always passes, as the compose takes it */
                         uint16_t *s = seed + (out - ground);
                         uint32_t back = ((uint32_t)*out * GROUND_BACK_NUM) >> GROUND_BACK_SHIFT;
@@ -966,7 +1007,7 @@ static void fill_marking(const struct poly *q, int b0, int b1)
                 }
                 if (brr_markings_lit) {  /* lit as the ground: its pixels count as ground */
                     double nearer = v * MARKING_NEARER;
-                    uint16_t w = (uint16_t)(nearer > W_MAX ? W_MAX : nearer < 1 ? 1 : nearer);
+                    uint16_t w = (uint16_t)(nearer > W_MAX ? W_MAX : nearer < 1 ? 1 : brr_floor_int(nearer));
                     if (w > *out)
                         *out = w;
                 }
@@ -999,7 +1040,7 @@ static void fill_receiver(const struct poly *q, const float *normal, int b0, int
                 double l = q->la * x + q->lb * row + q->lc;
                 before[x] = (uint8_t)(l > 255 ? 255 : l < 1 ? 1 : round_int(l));
                 lo[x] = before[x];
-                rw[x] = (uint16_t)(w > W_MAX ? W_MAX : w < 1 ? 1 : w);
+                rw[x] = (uint16_t)(w > W_MAX ? W_MAX : w < 1 ? 1 : brr_floor_int(w));
                 if (run < 0)
                     run = x;
             } else if (run >= 0) {
@@ -1017,7 +1058,7 @@ static void fill_receiver(const struct poly *q, const float *normal, int b0, int
 }
 
 /* One polygon's rows from row to end - 1, within b0 to b1 - 1 */
-static void fill_poly(const struct poly *q, int row, int end, int b0, int b1)
+static void fill_poly(const struct poly *q, int row, int end, int b0, int b1, struct census *cs)
 {
     {
         int e, edges;
@@ -1045,6 +1086,8 @@ static void fill_poly(const struct poly *q, int row, int end, int b0, int b1)
             if (x1 <= x0)
                 continue;
             out = ground + (size_t)row * (size_t)view_stride + x0;
+            if (cs)
+                cs->poly_pixels += (uint32_t)(x1 - x0);
             if (light_on) {  /* the light along the row, in 16.16 */
                 uint8_t *lo = light + (size_t)row * (size_t)view_stride + x0, *first = lo;
                 double start = (q->la * x0 + q->lb * row + q->lc) * 65536.0, step = q->la * 65536.0;
@@ -1060,8 +1103,14 @@ static void fill_poly(const struct poly *q, int row, int end, int b0, int b1)
                     *lo++ = (uint8_t)(v > 255 ? 255 : v < 0 ? 0 : v);
                     acc += inc;
                 }
-                if (q->shadowed && !q->near_only)  /* the scenery's shadows (shadow.c) */
+                if (q->shadowed && !q->near_only) {  /* the scenery's shadows (shadow.c) */
+                    int64_t t = cs ? brr_qpc() : 0;
                     brr_shadow_span(first, x0, x1, row, q->a, q->b, q->c, NULL);
+                    if (cs) {
+                        cs->spans += brr_qpc() - t;
+                        cs->span_pixels += (uint32_t)(x1 - x0);
+                    }
+                }
             }
             if (q->near_only) {
                 fill16(out, 0xFFFF, (size_t)(x1 - x0));
@@ -1118,7 +1167,7 @@ static void __cdecl fill_band(void *ctx, int band, int bands)
     fill16(ground + (size_t)b0 * (size_t)view_stride, 0, (size_t)(b1 - b0) * (size_t)view_stride);
     if (rx_w)
         fill16(rx_w + (size_t)b0 * (size_t)view_stride, 0, (size_t)(b1 - b0) * (size_t)view_stride);
-    fill_rows(b0, b1);
+    fill_rows(b0, b1, cfg.debug_ground_census ? &census[band % CENSUS_BANDS] : NULL);
 }
 
 /* A ground triangle of the list (the record's polygon at tri): screen corners with the z the
@@ -1678,8 +1727,10 @@ void __cdecl brr_fog_pass(void)
             }
             culling = least != NULL;
         }
-        if (clear_rows > 0)
+        if (clear_rows > 0) {
             brr_threads_run(bands, fill_band, NULL);
+            census_views += cfg.debug_ground_census != 0;
+        }
         t_fill += brr_qpc() - filling;
         if (seed) {
             ground_first();
@@ -1820,4 +1871,31 @@ void brr_fog_report(void)
                 (long)(t_fill * 1000000 / f / timed_frames), (long)(t_copy * 1000000 / f / timed_frames));
     t_pass = t_copy = t_fill = 0;
     timed_frames = timed_triangles = 0;
+    if (census_views) {
+        struct census all;
+        double per = 1000000.0 / (double)f / census_views;
+        memset(&all, 0, sizeof all);
+        for (i = 0; i < CENSUS_BANDS; i++) {
+            all.polys += census[i].polys;
+            all.spans += census[i].spans;
+            all.seed += census[i].seed;
+            all.shadows += census[i].shadows;
+            all.markings += census[i].markings;
+            all.receivers += census[i].receivers;
+            all.poly_pixels += census[i].poly_pixels;
+            all.span_pixels += census[i].span_pixels;
+            all.covered += census[i].covered;
+            all.rows += census[i].rows;
+        }
+        memset(census, 0, sizeof census);
+        brr_log("fog census: %lu views; a view: %lu rows, %lu pixels covered by ground, %lu drawn (%.2f times), %lu of "
+                "them through the shadows; the bands' us a view, summed over the threads: the polygons %.0f (of which "
+                "the shadows %.0f), the depth's seed %.0f, the 1996 vehicle shadows %.0f, markings %.0f, receivers %.0f",
+                (unsigned long)census_views, (unsigned long)(all.rows / census_views),
+                (unsigned long)(all.covered / census_views), (unsigned long)(all.poly_pixels / census_views),
+                all.covered ? (double)all.poly_pixels / all.covered : 0.0, (unsigned long)(all.span_pixels / census_views),
+                all.polys * per, all.spans * per, all.seed * per, all.shadows * per, all.markings * per,
+                all.receivers * per);
+        census_views = 0;
+    }
 }

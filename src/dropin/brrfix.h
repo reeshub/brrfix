@@ -12,6 +12,33 @@
 #include "nt/patchnt.h"  /* PATCHNT.DLL's interface (threads.c) */
 #include "gamesyms.h"  /* the game's names: G_ addresses, GF_ fields, GS_ sizes (python3 brr.py game-symbols) */
 
+/* Whole numbers from doubles without the C library's conversion: a cast calls __CHP, which sets
+ * the FPU's rounding to chop and back (two control-word loads, slow on every processor since the
+ * Pentium Pro), and the [debug] profile of a race found it taking a tenth of the game's thread
+ * and a third of the pool's busy time (the performance study, 2026-12-21). brr_fist rounds as
+ * the FPU's own mode does (FISTP; the nearest, ties to even, unless something changed it);
+ * brr_floor_int rounds down and brr_trunc_int towards 0, exactly as the cast does, whatever the
+ * mode. |v| < 2^31. */
+#ifdef __WATCOMC__
+int32_t brr_fist(double v);
+#pragma aux brr_fist = \
+    "push eax" \
+    "fistp dword ptr [esp]" \
+    "pop eax" \
+    parm [8087] value [eax] modify exact [eax 8087];
+#else
+static inline int32_t brr_fist(double v) { return (int32_t)(v < 0 ? v - 0.5 : v + 0.5); }
+#endif
+static inline int32_t brr_floor_int(double v)
+{
+    int32_t k = brr_fist(v);
+    return k > v ? k - 1 : k;
+}
+static inline int32_t brr_trunc_int(double v)
+{
+    return v < 0 ? -brr_floor_int(-v) : brr_floor_int(v);
+}
+
 /* Addresses in WINRACE.EXE v2.25 (image base 0x400000, never relocated). */
 #define GAME_FRAME_TICKS   ((volatile uint8_t *)G_frame_ticks)
 #define GAME_TICK_COUNT    ((volatile int32_t *)G_tick_count)
@@ -165,6 +192,8 @@ struct brr_config {
     int debug_shade_split;          /* tests: smooth shading on the picture's left half only */
     int debug_lod_log;              /* tests: each model's level-of-detail distances, once (render.c) */
     int debug_lod_census;           /* tests: what each level-of-detail rule would draw, logged every 10 s (render.c) */
+    int debug_ground_census;        /* tests: the ground's pass by stage and its overdraw, logged every 10 s (fog.c) */
+    int debug_profile;              /* tests: N: with bench_ticks, every thread sampled every N ms into PROFILE.BIN (profile.c) */
     int debug_sound_log;            /* tests: each vehicle's pan and distance every 2 s (sound.c) */
     int debug_horizon_log;          /* tests: N: the coverage line for N frames from tick 300; 999: no culling, timed (horizon.c) */
     int debug_light_check;          /* tests: ground lighting's pixels, 1 magenta, 2 grey by their light (and objects, light.c), 3 a checkerboard fixed on the map (render.c, fog.c); 5 sun lighting's checks (light.c) */
@@ -355,6 +384,8 @@ void __cdecl brr_fog_drawn(void);
 uint32_t brr_fog_serial(void);
 void brr_fog_report(void);
 void brr_lod_census_report(void);         /* render.c: [debug] lod_census */
+void brr_profile_begin(void);             /* profile.c: [debug] profile, the bench begins */
+void brr_profile_end(void);               /* ... and ends: PROFILE.BIN written */
 void brr_near_clip_report(void);     /* nearclip.c: the polygons checked at the near plane, every report */
 int brr_fog_frame(const uint8_t *origin, int w, int h, int pitch, struct brr_fog_view *out);
 void brr_hook_add_cell(void);              /* thunks.asm: site fog_cell */

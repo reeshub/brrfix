@@ -384,10 +384,28 @@ void brr_shade_setup(void)
 /* Called as each 3D view starts (render_view's sky_draw call): the side buffer follows the
  * game's picture, and the view's part of it is cleared; the corner fractions follow the
  * shade table. */
+/* The side words and depths of a band of the view's rows cleared (on any of the pool's threads):
+ * 2 MB a view at 960x540, which took a twentieth of the game's thread done there alone (the
+ * performance study's profile, 2026-12-21) */
+struct clear_job {
+    uint32_t offset;
+    int32_t width, height, stride;
+};
+
+static void __cdecl clear_band(void *ctx, int band, int bands)
+{
+    const struct clear_job *j = (const struct clear_job *)ctx;
+    int32_t row = j->height * band / bands, end = j->height * (band + 1) / bands;
+    for (; row < end; row++) {
+        memset(brr_shade_side + j->offset + (uint32_t)row * (uint32_t)j->stride, 0, (size_t)j->width * 2);
+        memset(brr_shade_depths + j->offset + (uint32_t)row * (uint32_t)j->stride, 0, (size_t)j->width * 2);
+    }
+}
+
 void brr_shade_view_begin(void)
 {
     uint8_t *buffer = VIEW_BUFFER, *picture = VIEW_PICTURE;
-    int32_t width = VIEW_WIDTH, height = VIEW_HEIGHT, stride = VIEW_STRIDE, row;
+    int32_t width = VIEW_WIDTH, height = VIEW_HEIGHT, stride = VIEW_STRIDE;
     uint32_t offset;
     if (!brr_shade_active)
         return;
@@ -400,9 +418,14 @@ void brr_shade_view_begin(void)
     brr_shade_hi = (uint32_t)buffer + SIDE_PIXELS;
     brr_shade_side_off = (uint32_t)brr_shade_side - 2 * (uint32_t)buffer;
     offset = (uint32_t)(picture - buffer);
-    for (row = 0; row < height; row++) {
-        memset(brr_shade_side + offset + (uint32_t)row * (uint32_t)stride, 0, (size_t)width * 2);
-        memset(brr_shade_depths + offset + (uint32_t)row * (uint32_t)stride, 0, (size_t)width * 2);
+    {
+        struct clear_job job;
+        int bands = brr_threads_bands();
+        job.offset = offset;
+        job.width = width;
+        job.height = height;
+        job.stride = stride;
+        brr_threads_run(bands < height ? bands : height, clear_band, &job);
     }
     brr_shade_table_check();
 }

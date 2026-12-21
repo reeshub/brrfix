@@ -262,6 +262,8 @@
   {"section": "debug", "key": "shade_split", "type": "int", "default": 0},
   {"section": "debug", "key": "lod_log", "type": "int", "default": 0},
   {"section": "debug", "key": "lod_census", "type": "int", "default": 0},
+  {"section": "debug", "key": "ground_census", "type": "int", "default": 0},
+  {"section": "debug", "key": "profile", "type": "int", "default": 0, "min": 0, "max": 100},
   {"section": "debug", "key": "horizon_log", "type": "int", "default": 0},
   {"section": "debug", "key": "sound_log", "type": "int", "default": 0},
   {"section": "debug", "key": "shot_tick", "type": "int", "default": 0},

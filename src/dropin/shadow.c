@@ -170,8 +170,8 @@ static int height_at(int x, int z)
  * each square into, along its (0,0)-(1,1) diagonal */
 static double ground_y(double x, double z)
 {
-    double sx = floor(x / 512.0), sz = floor(z / 512.0), fx = x - sx * 512.0, fz = z - sz * 512.0;
-    int cx = (int)sx, cz = (int)sz;
+    int cx = brr_floor_int(x / 512.0), cz = brr_floor_int(z / 512.0);
+    double sx = cx, sz = cz, fx = x - sx * 512.0, fz = z - sz * 512.0;
     double h00 = height_at(cx, cz), h10 = height_at(cx + 1, cz), h01 = height_at(cx, cz + 1), h11 = height_at(cx + 1, cz + 1);
     if (fz < fx)
         return h10 + ((h00 - h10) * (512.0 - fx) + (h11 - h10) * fz) / 512.0;
