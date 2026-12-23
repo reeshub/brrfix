@@ -14,6 +14,9 @@ static HINSTANCE self;
 static FILE *log_file;
 static CRITICAL_SECTION log_lock;
 static int timer_running;
+static int attached;
+
+static void attach(void);
 
 void brr_path_beside_dll(char *out, DWORD size, const char *name)
 {
@@ -167,6 +170,7 @@ static void open_log(void)
 uint32_t __cdecl brr_timer_start(uint32_t instance)
 {
     (void)instance;
+    attach();
     brr_timer_count = 0;
     if (!timer_running) {
         timer_running = 1;
@@ -180,14 +184,70 @@ uint32_t __cdecl brr_timer_start(uint32_t instance)
 
 uint32_t __cdecl brr_timer_stop(void)
 {
-    if (timer_running) {
+    if (attached && timer_running) {
         timer_running = 0;
         brr_clock_stop();
         brr_controller_stop();
         brr_clock_report(1);
+        brr_loops_summary();
         brr_log("TIMER_Shutdown_: count %ld", (long)brr_timer_count);
     }
     return (uint32_t)brr_timer_count;
+}
+
+/* Whether the program that loaded PATCH.DLL is the game: WINRACEP.EXE, which the launcher
+ * makes, or WINRACE.EXE with PATCH.DLL renamed TIMER.DLL by hand. Anywhere else (rundll32, say,
+ * which antivirus sandboxes use to try each DLL's exports) it reads no settings, opens no log and
+ * patches nothing, unless that program starts the game's timer (attach, from brr_timer_start). */
+static int game_host(void)
+{
+    char path[MAX_PATH];
+    const char *name = path;
+    DWORD i, n = GetModuleFileNameA(NULL, path, sizeof path);
+    if (!n || n >= sizeof path)
+        return 0;
+    for (i = 0; i < n; i++)
+        if (path[i] == '\\' || path[i] == '/')
+            name = path + i + 1;
+    return !lstrcmpiA(name, "WINRACEP.EXE") || !lstrcmpiA(name, "WINRACE.EXE");
+}
+
+static void attach(void)
+{
+    if (attached)
+        return;
+    attached = 1;
+    brr_clock_setup();
+    load_config();
+    open_log();
+    brr_log("Big Red Launcher %s (PATCH.DLL)", BRRFIX_VERSION);
+    brr_log("config: vga=%d clock=%d cap=%d interpolation=%d camera=%d menu_keys=%d source=%s "
+            "tick_rate=%u.%03u catch_up_cap=%d frame_limit=%d vsync=%d pacing=%s delay=%d.%03u camera_smoothing=%d fine_angles=%d roll_fix=%d "
+            "resolution=%s renderer=%s render_resolution=%s render_max_height=1/%d,%d widescreen=%d hud=%s aspect=%s max_draw_distance=%d",
+            cfg.fix_vga, cfg.fix_clock, cfg.fix_cap, cfg.fix_interpolation, cfg.fix_camera, cfg.fix_menu_keys,
+            cfg.clock_original ? "original" : "qpc", cfg.rate_milli / 1000,
+            cfg.rate_milli % 1000, cfg.cap, cfg.frame_limit, cfg.vsync, cfg.pacing_dropin ? "dropin" : "cnc-ddraw",
+            cfg.interp_delay_milli / 1000, cfg.interp_delay_milli % 1000, cfg.camera_smoothing, cfg.fine_angles, cfg.camera_roll_fix,
+            cfg.resolution_high ? "high" : "low", cfg.renderer_new ? "new" : "original",
+            cfg.render_max ? "max" : "original", cfg.render_max_part, cfg.render_max_rows, cfg.widescreen,
+            cfg.hud_lowres ? "lowres" : "game",
+            cfg.window_aspect43 ? "4:3" : "square", cfg.max_draw_distance);
+    brr_sound_setup();
+    brr_patch_all();
+    brr_interp_setup();
+    brr_debug_setup();
+    brr_shade_census_setup();
+    brr_frames_setup();  /* after the census: the pixel count wraps its stubs */
+}
+
+/* Export 1 (the timer's follow it, and the game imports those by name): rundll32 and the like
+ * call a DLL's first export to try it, which was the timer's count, a variable, and crashed. */
+void __stdcall brr_no_op(HWND window, HINSTANCE instance, LPSTR command, int show)
+{
+    (void)window;
+    (void)instance;
+    (void)command;
+    (void)show;
 }
 
 BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved)
@@ -196,28 +256,9 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved)
     if (reason == DLL_PROCESS_ATTACH) {
         self = instance;
         DisableThreadLibraryCalls(instance);
-        brr_clock_setup();
-        load_config();
-        open_log();
-        brr_log("Big Red Launcher %s (PATCH.DLL)", BRRFIX_VERSION);
-        brr_log("config: vga=%d clock=%d cap=%d interpolation=%d camera=%d menu_keys=%d source=%s "
-                "tick_rate=%u.%03u catch_up_cap=%d frame_limit=%d vsync=%d pacing=%s delay=%d.%03u camera_smoothing=%d fine_angles=%d roll_fix=%d "
-                "resolution=%s renderer=%s render_resolution=%s render_max_height=1/%d,%d widescreen=%d hud=%s aspect=%s max_draw_distance=%d",
-                cfg.fix_vga, cfg.fix_clock, cfg.fix_cap, cfg.fix_interpolation, cfg.fix_camera, cfg.fix_menu_keys,
-                cfg.clock_original ? "original" : "qpc", cfg.rate_milli / 1000,
-                cfg.rate_milli % 1000, cfg.cap, cfg.frame_limit, cfg.vsync, cfg.pacing_dropin ? "dropin" : "cnc-ddraw",
-                cfg.interp_delay_milli / 1000, cfg.interp_delay_milli % 1000, cfg.camera_smoothing, cfg.fine_angles, cfg.camera_roll_fix,
-                cfg.resolution_high ? "high" : "low", cfg.renderer_new ? "new" : "original",
-                cfg.render_max ? "max" : "original", cfg.render_max_part, cfg.render_max_rows, cfg.widescreen,
-                cfg.hud_lowres ? "lowres" : "game",
-                cfg.window_aspect43 ? "4:3" : "square", cfg.max_draw_distance);
-        brr_sound_setup();
-        brr_patch_all();
-        brr_interp_setup();
-        brr_debug_setup();
-        brr_shade_census_setup();
-        brr_frames_setup();  /* after the census: the pixel count wraps its stubs */
-    } else if (reason == DLL_PROCESS_DETACH) {
+        if (game_host())
+            attach();
+    } else if (reason == DLL_PROCESS_DETACH && attached) {
         brr_interp_close();
         if (log_file) {
             brr_log("unloading");

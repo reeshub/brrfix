@@ -14,7 +14,9 @@ A site with "trampoline": NAME also gets a routine of that name that runs the in
 replaced and goes on in the game after them (they must be ones that can run anywhere: no relative
 jumps or calls, which objdump checks where it's installed).
 Content patches ("content") correct the game's own files as they load: a file (and its archive),
-its size and SHA-256, and the bytes at an offset before (original) and after (replacement).
+its size and SHA-256, and the bytes at an offset before (original) and after (replacement); or,
+with "moves" (made by model-check --write-order), the range at the offset rebuilt from stretches of
+the file as loaded, [offset, length] in their new order, so none of the game's bytes are kept here.
 Flat objects ("flat_objects", made by model-check --write-flat) are the scenery models lit by face
 ([display] flat_objects, flatobj.c): each model's file, size, SHA-256 and first 32 bytes.
 Writes into work/build/dropin/:
@@ -45,18 +47,66 @@ def game_names(header):
             for m in re.finditer(r"#define (G_\w+) 0x([0-9A-F]+)", header.read_text())}
 
 
+def made_by_data_fix(fix, archive, name, game_file):
+    """A file as a Data fix makes it from the player's own (game_file(archive, name) -> bytes or
+    None), or None: content patches marked "data_fix" are for that file, not the game's own (the
+    Epson vehicles' bodies: src/dropin/epson-vehicles.json's edits, as PATCH.DLL makes them)."""
+    import hashlib
+    import json
+    import dropin_data
+    from common import ROOT
+    if fix != "epson_vehicles":
+        return None
+    doc = json.loads((ROOT / "src" / "dropin" / "epson-vehicles.json").read_text())
+    for entry in doc["files"]:
+        if entry["archive"].upper() == archive.upper() and entry["file"].upper() == name.upper():
+            data = game_file(archive, name)
+            if data is None or len(data) != entry["size"] or hashlib.sha256(data).hexdigest() != entry["sha256"]:
+                return None
+            try:
+                made = dropin_data.apply(data, entry["edits"])
+            except dropin_data.DataError as error:
+                raise SiteError(f"{archive}'s {name}: src/dropin/epson-vehicles.json: {error}")
+            if len(made) != entry["makes"]["size"] or hashlib.sha256(made).hexdigest() != entry["makes"]["sha256"]:
+                raise SiteError(f"{archive}'s {name}: src/dropin/epson-vehicles.json's edits don't make what it says")
+            return made
+    return None
+
+
 def check(doc, read, game_file=None):
     """Check (or record) each site's original bytes and each protected range's SHA-256 against
     the game (read(address, size) -> bytes), and each content patch against its file
-    (game_file(archive, name) -> bytes or None; without it, content patches aren't checked);
-    returns how many values were recorded."""
+    (game_file(archive, name) -> bytes or None; without it, content patches aren't checked; a
+    patch marked "data_fix" against the file as that fix makes it); returns how many values
+    were recorded."""
     import hashlib
     recorded = 0
     for entry in doc.get("content", []):
+        if "data_fix" in entry:
+            fix = entry["data_fix"]
+            entry_file = game_file and (lambda archive, name: made_by_data_fix(fix, archive, name, game_file))
+        else:
+            entry_file = game_file
+        if "moves" in entry:
+            # a rearrangement of the entry's own range: every byte of it taken once, in stretches
+            offset = int(entry["offset"], 16)
+            taken = sorted((int(at, 16), length) for at, length in entry["moves"])
+            end = offset
+            for at, length in taken:
+                if at != end or length <= 0:
+                    raise SiteError(f"content {entry['name']}: its moves don't cover its range once")
+                end += length
+            if any(not offset <= int(at, 16) <= end - 4 for at, _ in entry.get("adjust", [])):
+                raise SiteError(f"content {entry['name']}: an adjustment outside its range")
+            data = entry_file(entry["archive"], entry["file"]) if entry_file else None
+            if data is not None and (len(data) != entry["size"] or hashlib.sha256(data).hexdigest() != entry["sha256"]):
+                raise SiteError(f"content {entry['name']}: {entry['archive']}'s {entry['file']} isn't as "
+                                f"data/dropin-patches.json describes it")
+            continue
         original, replacement = bytes.fromhex(entry["original"]), bytes.fromhex(entry["replacement"])
         if len(original) != len(replacement):
             raise SiteError(f"content {entry['name']}: original and replacement differ in length")
-        data = game_file(entry["archive"], entry["file"]) if game_file else None
+        data = entry_file(entry["archive"], entry["file"]) if entry_file else None
         if data is None:
             continue
         offset = int(entry["offset"], 16)
@@ -94,15 +144,19 @@ def check(doc, read, game_file=None):
     if len(set(names)) != len(names):
         raise SiteError("two sites with one name")
     # a function patched on purpose leaves the protected list (protected_about says why), or the
-    # DLL's check after patching would find it changed
+    # DLL's check after patching would find it changed; or it names the one group that may patch it
+    # ("patched_by"), and the DLL leaves it out of that check while that group is on
     for site in doc["sites"]:
         start = int(site["address"], 16)
         end = start + len(bytes.fromhex(site["original"]))
         for entry in doc["protected"]:
             low = int(entry["address"], 16)
-            if start < low + entry["size"] and low < end:
+            if start < low + entry["size"] and low < end and entry.get("patched_by") != site["fix"]:
                 raise SiteError(f"site {site['name']} at {site['address']} is inside protected {entry['name']}: "
                                 f"take it off the protected list and say why in protected_about")
+    for entry in doc["protected"]:
+        if "patched_by" in entry and entry["patched_by"] not in {s["fix"] for s in doc["sites"]}:
+            raise SiteError(f"protected {entry['name']}: patched_by {entry['patched_by']} is no site's group")
     return recorded
 
 
@@ -210,16 +264,30 @@ def render_c(doc, fixes, built):
     sites.append(f"static const uint8_t ORIGINAL[{len(blob)}] = {{")
     for i in range(0, len(blob), 16):
         sites.append("    " + ", ".join(f"0x{b:02X}" for b in blob[i:i + 16]) + ",")
-    sites += ["};", "static const struct site_info SITES[] = {", *rows, "};", "",
-              "/* the content patches: name, group, file, its size and SHA-256, offset, length, before, after */",
+    move_arrays = [f"static const uint32_t MOVES_{i}[] = {{"
+                   + ", ".join(f"{int(at, 16)}u, {length}u" for at, length in entry["moves"]) + "};"
+                   for i, entry in enumerate(doc.get("content", [])) if "moves" in entry]
+    move_arrays += [f"static const int32_t ADJUST_{i}[] = {{"
+                    + ", ".join(f"{int(at, 16)}, {delta}" for at, delta in entry["adjust"]) + "};"
+                    for i, entry in enumerate(doc.get("content", [])) if entry.get("adjust")]
+    sites += ["};", "static const struct site_info SITES[] = {", *rows, "};", "", *move_arrays,
+              "/* the content patches: name, group, file, its size and SHA-256, offset, length, before, after,",
+              " * and for a rearrangement (no before or after) its stretches (MOVES_i: from, length, ...) and",
+              " * the relative fields to adjust after (ADJUST_i: offset, delta, ...) */",
               "static const struct content_info CONTENT[] = {"]
-    for entry in doc.get("content", []):
+    for i, entry in enumerate(doc.get("content", [])):
+        if "moves" in entry:
+            sites.append(f'    {{"{entry["name"]}", FIX_{entry["fix"]}, "{entry["file"]}", {entry["size"]}u, '
+                         f'"{entry["sha256"]}", {entry["offset"]}u, {sum(n for _, n in entry["moves"])}u, NULL, NULL, '
+                         f'MOVES_{i}, {len(entry["moves"])}u, '
+                         + (f'ADJUST_{i}, {len(entry["adjust"])}u}},' if entry.get("adjust") else 'NULL, 0u},'))
+            continue
         before, after = bytes.fromhex(entry["original"]), bytes.fromhex(entry["replacement"])
         sites.append(f'    {{"{entry["name"]}", FIX_{entry["fix"]}, "{entry["file"]}", {entry["size"]}u, '
                      f'"{entry["sha256"]}", {entry["offset"]}u, {len(before)}u, '
-                     f'(const uint8_t *)"{c_bytes(before)}", (const uint8_t *)"{c_bytes(after)}"}},')
+                     f'(const uint8_t *)"{c_bytes(before)}", (const uint8_t *)"{c_bytes(after)}", NULL, 0u, NULL, 0u}},')
     if not doc.get("content"):
-        sites.append('    {"", 0, "", 0, "", 0, 0, NULL, NULL}')
+        sites.append('    {"", 0, "", 0, "", 0, 0, NULL, NULL, NULL, 0, NULL, 0}')
     sites += ["};", "", "/* the flat objects lit by face (flatobj.c): file, size, SHA-256, first 32 bytes */",
               "static const struct flat_info FLAT[] = {"]
     for entry in doc.get("flat_objects", []):

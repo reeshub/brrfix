@@ -1,5 +1,5 @@
 /* The game's files checked against the v2.25 game, file by file (size and SHA-256), as Install
- * Game Files.bat checks them: once, before Big Red Launcher first starts (launcher.c,
+ * Game Files.ps1 checks them: once, before Big Red Launcher first starts (launcher.c,
  * confirm_game_files). The installer's rules: the 1996 installer's own files (DEFAULT.CFG,
  * DIG.INI, VIDEO.BAT, which the DOS sound set-up rewrites) only need to be there; a file that the
  * DOS patch or an earlier launcher changes is fine when its .ORI is the original (gamefiles.h's
@@ -35,7 +35,9 @@ static int file_digest(const char *path, DWORD *size, uint8_t digest[32])
 
 static int is_record(DWORD size, const uint8_t digest[32], const struct game_file *file)
 {
-    return size == file->size && !memcmp(digest, file->sha256, 32);
+    char hex[65];
+    brr_sha256_hex(digest, hex);
+    return size == file->size && !memcmp(hex, file->sha256, 64);
 }
 
 void brr_check_game_files(const char *game_folder, struct brr_game_check *out, brr_check_progress progress,

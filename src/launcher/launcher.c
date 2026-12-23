@@ -14,9 +14,12 @@
  * Proton cnc-ddraw's own name means no DLL override is needed.
  *
  * Settings live in BRRFIX.INI (the drop-in's) and ddraw.ini (cnc-ddraw's). They're
- * changed with WritePrivateProfileStringA, value by value, so comments, layout and keys
- * the launcher doesn't know about are kept. Windows 95 compatible: ANSI functions that
- * Windows 95 has; anything newer is looked up at run time.
+ * changed with WritePrivateProfileStringA, value by value (only those that differ), so comments,
+ * layout and keys the launcher doesn't know about are kept. Windows 95 compatible: ANSI functions
+ * that Windows 95 has; anything newer is looked up at run time.
+ *
+ * From Play until the game's window shows, a small note says the game is starting (saving the
+ * settings, then patching the game), in place of the settings window.
  *
  * Command line: -play starts the game straight away; -setup always shows the window;
  * holding Shift while starting also shows it. Anything else goes to the game. The launcher
@@ -54,6 +57,9 @@
 static char folder[MAX_PATH], game_folder[MAX_PATH], brrfix_ini[MAX_PATH], ddraw_ini[MAX_PATH];
 static char gamefiles_ini[MAX_PATH];
 static int windows_9x;
+/* Windows 95, 98 and ME offer the Modern experience too ([launcher] allow_modern_on_legacy=1;
+ * the director, 2026-12-19: off by default, for testing); read as the window opens */
+static int legacy_modern_allowed;
 /* the experience chosen: 1 the Modern one (the Modern renderer), 0 the 1996 one (the Original
  * renderer); from [display] renderer, and set by the General tab's buttons */
 static int modern;
@@ -109,6 +115,66 @@ static const struct choice aspects[] = {{"4:3", "4:3"}, {"Square", "square"}, {0
 static int preset_of[2];
 static int shown_fresh = -1;
 
+/* ---- a note while the launcher works: checking the game's files, and starting the game ---- */
+/* Play: the window gives way to the note at once, and the note stays until the game's own window
+ * shows (start_game), as saving, making WINRACEP.EXE and PATCH.DLL's patching (in the game, before
+ * its window) can take seconds, and with nothing on screen players pressed Play again (the
+ * director, 2026-12-15) */
+#define NOTE_SAVING   "Starting Big Red Racing: saving the settings..."
+#define NOTE_PATCHING "Starting Big Red Racing: patching the game..."
+
+static HWND note_window;
+static POINT note_centre;  /* the settings window's centre, for every note after it */
+
+/* the note's own messages, so it stays painted while the launcher works */
+static void note_pump(void)
+{
+    MSG msg;
+    while (note_window && PeekMessageA(&msg, note_window, 0, 0, PM_REMOVE)) {
+        TranslateMessage(&msg);
+        DispatchMessageA(&msg);
+    }
+}
+
+static void note_close(void)
+{
+    if (note_window)
+        DestroyWindow(note_window);
+    note_window = NULL;
+}
+
+/* text in the note, made if need be: centred over the window over, or where the last was, or on
+ * the screen; topmost for the check of the game's files only, so the game's window covers it */
+static void note_show(HWND over, const char *text, int topmost)
+{
+    if (!note_window) {
+        HDC screen = GetDC(NULL);
+        int dpi = screen ? GetDeviceCaps(screen, LOGPIXELSY) : 96, w, h;
+        RECT r;
+        if (screen)
+            ReleaseDC(NULL, screen);
+        w = 340 * dpi / 96;
+        h = 44 * dpi / 96;
+        if (over && GetWindowRect(over, &r)) {
+            note_centre.x = (r.left + r.right) / 2;
+            note_centre.y = (r.top + r.bottom) / 2;
+        } else if (!note_centre.x && !note_centre.y) {
+            note_centre.x = GetSystemMetrics(SM_CXSCREEN) / 2;
+            note_centre.y = GetSystemMetrics(SM_CYSCREEN) / 2;
+        }
+        note_window = CreateWindowExA(WS_EX_TOOLWINDOW | (topmost ? WS_EX_TOPMOST : 0), "STATIC", text,
+                                      WS_POPUP | WS_BORDER | WS_VISIBLE | SS_CENTER | SS_CENTERIMAGE,
+                                      note_centre.x - w / 2, note_centre.y - h / 2, w, h, NULL, NULL,
+                                      GetModuleHandleA(NULL), NULL);
+        if (note_window)
+            SendMessageA(note_window, WM_SETFONT, (WPARAM)GetStockObject(DEFAULT_GUI_FONT), TRUE);
+    } else
+        SetWindowTextA(note_window, text);
+    if (note_window)
+        UpdateWindow(note_window);
+    note_pump();
+}
+
 /* ---- the INI files ---- */
 /* file NULL: just the fallback (the defaults) */
 static void ini_get(const char *file, const char *section, const char *key, const char *fallback, char *out, int size)
@@ -124,9 +190,15 @@ static int ini_flag(const char *section, const char *key, int fallback)
     return (int)GetPrivateProfileIntA(section, key, fallback, brrfix_ini) != 0;
 }
 
+/* Only a value that differs (or is missing: "\1" is no value) is written, as each write rewrites
+ * the whole file, and saving sets about a hundred values */
 static void ini_set(const char *file, const char *section, const char *key, const char *value)
 {
-    WritePrivateProfileStringA(section, key, value, file);
+    char now[MAX_PATH * 2];
+    GetPrivateProfileStringA(section, key, "\1", now, sizeof now, file);
+    if (strcmp(now, value))
+        WritePrivateProfileStringA(section, key, value, file);
+    note_pump();
 }
 
 /* ---- combo boxes ---- */
@@ -215,10 +287,13 @@ static void enable(HWND dialog, int id, int on) { EnableWindow(GetDlgItem(dialog
 /* All the settings are in one dialog; a tab shows its own controls and hides the rest.
  * resource.h numbers each tab's controls in its own hundred (tab_pages, in the tabs' order).
  * Every tab is there with either experience; Updates is always the last tab (the director,
- * 2026-11-25), with a "*" when a newer version is out. */
-static const char *const tab_names[] = {"General", "Display", "Renderer", "Data", "Audio", "Input",
-                                        "Menus", "Advanced", "Updates"};
-static const int tab_pages[] = {IDC_PAGE_GENERAL, IDC_PAGE_DISPLAY, IDC_PAGE_RENDERER, IDC_PAGE_DATA,
+ * 2026-11-25), with a "*" when a newer version is out. Cut content has had a tab of its own since
+ * 2026-12-10 (the director: "maybe move "Cut Content" to its own tab"), named Content since
+ * 2026-12-11 (the director: "We could perhaps use this for other things in future"); the tabs'
+ * padding is narrowed only as much as ten need to fit across (add_tabs). */
+static const char *const tab_names[] = {"General", "Display", "Renderer", "Data", "Content", "Audio",
+                                        "Input", "Menus", "Advanced", "Updates"};
+static const int tab_pages[] = {IDC_PAGE_GENERAL, IDC_PAGE_DISPLAY, IDC_PAGE_RENDERER, IDC_PAGE_DATA, IDC_PAGE_CUT,
                                 IDC_PAGE_AUDIO, IDC_PAGE_PAD, IDC_PAGE_MENUS, IDC_PAGE_ADVANCED, IDC_PAGE_UPDATES};
 #define TAB_COUNT ((int)(sizeof tab_names / sizeof tab_names[0]))
 
@@ -255,15 +330,42 @@ static void hide_for_good(HWND dialog, int id)
 
 static int hidden_by_choice(HWND dialog, int id);
 
+/* Accessibility tools learn which controls are showing from the events ShowWindow sends
+ * (EVENT_OBJECT_SHOW and _HIDE), and with redrawing off the dialog isn't visible, so none were sent:
+ * Proton's gamepad navigation (Xalia) kept the first page it saw, moving between the General tab's
+ * two buttons on every tab and never reaching the other tabs' controls (the director, 2026-12-11).
+ * show_page sends them itself once redrawing is back on. NotifyWinEvent is Windows 98's and NT's,
+ * so it's looked up (Windows 95 has none, nor anything listening). */
+#ifndef EVENT_OBJECT_SHOW
+#define EVENT_OBJECT_SHOW 0x8002
+#define EVENT_OBJECT_HIDE 0x8003
+#endif
+typedef void (WINAPI *notify_win_event_fn)(DWORD, HWND, LONG, LONG);
+
+static void notify_shown(HWND control, int shown)
+{
+    static notify_win_event_fn notify;
+    static int looked;
+    if (!looked) {
+        looked = 1;
+        notify = (notify_win_event_fn)GetProcAddress(GetModuleHandleA("USER32.DLL"), "NotifyWinEvent");
+    }
+    if (notify)
+        notify(shown ? EVENT_OBJECT_SHOW : EVENT_OBJECT_HIDE, control, 0 /* OBJID_WINDOW */, 0 /* CHILDID_SELF */);
+}
+
 static void show_page(HWND dialog, int page)
 {
-    HWND child;
+    HWND child, changed[512];
+    char shown[512];
+    int count = 0, n;
     /* not before the window first appears: turning redrawing back on would show it early */
     int visible = IsWindowVisible(dialog);
     if (visible)
         SendMessageA(dialog, WM_SETREDRAW, FALSE, 0);
     for (child = GetWindow(dialog, GW_CHILD); child; child = GetWindow(child, GW_HWNDNEXT)) {
         int id = GetDlgCtrlID(child), i, show = page_of(id) == page;
+        int was = (GetWindowLongA(child, GWL_STYLE) & WS_VISIBLE) != 0;
         if (page_of(id) < 0)
             continue;
         for (i = 0; i < never_shown_count; i++)
@@ -272,10 +374,16 @@ static void show_page(HWND dialog, int page)
         if (show && hidden_by_choice(dialog, id))
             show = 0;
         ShowWindow(child, show ? SW_SHOWNA : SW_HIDE);
+        if (was != show && count < (int)(sizeof changed / sizeof changed[0])) {
+            changed[count] = child;
+            shown[count++] = (char)show;
+        }
     }
     if (visible) {
         SendMessageA(dialog, WM_SETREDRAW, TRUE, 0);
         RedrawWindow(dialog, NULL, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_ALLCHILDREN);
+        for (n = 0; n < count; n++)
+            notify_shown(changed[n], shown[n]);
     }
 }
 
@@ -285,14 +393,36 @@ static void add_tabs(HWND dialog)
     HWND tabs = GetDlgItem(dialog, IDC_TABS);
     TCITEMA item;
     int i;
-    if (!SendMessageA(tabs, TCM_GETITEMCOUNT, 0, 0))
-        for (i = 0; i < TAB_COUNT; i++) {
-            memset(&item, 0, sizeof item);
-            item.mask = TCIF_TEXT | TCIF_PARAM;
-            item.pszText = (LPSTR)tab_names[i];
-            item.lParam = i;
-            SendMessageA(tabs, TCM_INSERTITEMA, (WPARAM)i, (LPARAM)&item);
+    if (!SendMessageA(tabs, TCM_GETITEMCOUNT, 0, 0)) {
+        /* each tab's text Windows' own 6 pixels (4 dialog units) from its sides, less only what
+         * all ten need to fit across (the director, 2026-12-11: the tabs not "squashed up"): a
+         * pixel less a side makes each tab 2 narrower. The control lays its tabs out with a new
+         * padding only as they're inserted, so they're measured, then put in again. comctl32
+         * 4.70 onwards (Windows 95's first has neither message: its tabs scroll) */
+        RECT pad = {0, 0, 4, 2}, last, inside;
+        int round;
+        MapDialogRect(dialog, &pad);
+        GetWindowRect(tabs, &inside);  /* no border: its width is its inside's */
+        inside.right -= inside.left;
+        for (round = 0; round < 2; round++) {
+            SendMessageA(tabs, TCM_DELETEALLITEMS, 0, 0);
+            SendMessageA(tabs, TCM_SETPADDING, 0, MAKELPARAM(pad.right, pad.bottom));
+            for (i = 0; i < TAB_COUNT; i++) {
+                memset(&item, 0, sizeof item);
+                item.mask = TCIF_TEXT | TCIF_PARAM;
+                item.pszText = (LPSTR)tab_names[i];
+                item.lParam = i;
+                SendMessageA(tabs, TCM_INSERTITEMA, (WPARAM)i, (LPARAM)&item);
+            }
+            if (round || !SendMessageA(tabs, TCM_GETITEMRECT, (WPARAM)(TAB_COUNT - 1), (LPARAM)&last)
+                || last.right + 4 <= inside.right)
+                break;
+            {
+                int narrower = (last.right + 4 - inside.right + 2 * TAB_COUNT - 1) / (2 * TAB_COUNT);
+                pad.right = pad.right - narrower > 2 ? pad.right - narrower : 2;
+            }
         }
+    }
     SendMessageA(tabs, TCM_SETCURSEL, (WPARAM)current_page, 0);
     show_page(dialog, current_page);
 }
@@ -349,11 +479,13 @@ static void set_title(HWND dialog)
     }
 }
 
-/* Whether the Modern experience is chosen (Windows 95, 98 and ME have only the 1996 one) */
+/* Whether the Modern experience is chosen (on Windows 95, 98 and ME only with [launcher]
+ * allow_modern_on_legacy=1, after a warning: the director, 2026-12-19, to see whether fast 9x
+ * PCs gain from it) */
 static int new_renderer(HWND dialog)
 {
     (void)dialog;
-    return !windows_9x && modern;
+    return modern && (!windows_9x || legacy_modern_allowed);
 }
 
 /* The director's renderer split (2026-11-15), the experiences since 2026-12-01: the 1996
@@ -361,8 +493,9 @@ static int new_renderer(HWND dialog)
  * resolution, the full-screen scaling, smoothness, the game's 8 sound channels); the Modern one
  * (always full colour since 2026-11-27) its own resolutions and shape, draw distance, more sound
  * channels, its engine enhancements and fixes and the track fixes it alone reads. The colour
- * animation, and the Data tab's model fixes, hay bales and cut content (2026-11-30), are for
- * both. */
+ * animation, and the Data tab's model fixes and cut content (2026-11-30), are for both; Japan's
+ * hay bales and Return to globe screen after race are the Modern experience's (the director,
+ * 2026-12-14: not offered with the 1996 experience). */
 static int hidden_by_choice(HWND dialog, int id)
 {
     int fresh = new_renderer(dialog);
@@ -371,6 +504,7 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_CHANNELS_LABEL:
     case IDC_WIDESCREEN:
     case IDC_CONTRAST:
+    case IDC_FULL_PALETTE:
     case IDC_DRAWDIST:
     case IDC_DRAWDIST_LABEL:
     case IDC_WORLD_GROUP:
@@ -382,15 +516,22 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_DETAIL_LABEL:
     case IDC_FOG_COLOUR_LABEL:
     case IDC_FOG_COLOUR:
+    case IDC_SUN_LIGHT_LABEL:
+    case IDC_SUN_LIGHT:
+    case IDC_SUN_GLOW:
+    case IDC_RACE_FADE:
+    case IDC_MENU_LIGHTING:
     case IDC_HUDSIZE:
     case IDC_HUDSIZE_LABEL:
     case IDC_HUD_GROUP:
     case IDC_HUD_COLOUR:
+    case IDC_HUD_ART:
     case IDC_MENU_COLOUR:
     case IDC_WIDEMENUS:
     case IDC_GROUND_PERSP:
     case IDC_SORT_FOOT:
     case IDC_CLOSE_GAPS:
+    case IDC_GROUND_DEPTH:
     case IDC_GROUND_LIGHT:
     case IDC_GROUND_SHADOWS:
     case IDC_FLAT_OBJECTS:
@@ -398,11 +539,16 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_DATA_GAPS:
     case IDC_DATA_COLLISION:
     case IDC_DATA_SKIES:
+    case IDC_DATA_GERMANY:
+    case IDC_DATA_AUSTRALIA:
+    case IDC_DATA_MARS:
+    case IDC_DATA_HAWAII:
+    case IDC_DATA_EGYPT:
+    case IDC_DATA_HAIR:
+    case IDC_DATA_LIGHTS:
     case IDC_DATA_CAMERAS:
-    case IDC_DATA_JOIN:
     case IDC_RESULTS_SCALE:
     case IDC_OBJECT_PERSP:
-    case IDC_DATA_TUNNEL_JOIN:
     case IDC_DATA_TUNNEL_ORDER:
     case IDC_MENU_3D_GROUP:
     case IDC_MENU_HIRES:
@@ -417,6 +563,10 @@ static int hidden_by_choice(HWND dialog, int id)
     case IDC_INTERP_CURVE:
     case IDC_PLAYER1_TKL:
     case IDC_PLAYER2_TKL:
+    case IDC_FINISHED_TRUCKS:
+    case IDC_GLOBE_AFTER_RACE:
+    case IDC_DATA_BALES:
+    case IDC_DATA_LEVELS:
         return !fresh;
     }
     return 0;
@@ -595,15 +745,16 @@ static void layout_display(HWND dialog)
     /* Scaling (cnc-ddraw) and HUD side by side under them, as wide as Display and Frame rate (the
      * director, 2026-12-01): two rows each, a box over a box and a box over a tick box */
     y = 24 + height + 4;
-    place(dialog, IDC_SCALING_GROUP, 12, y, 156, 48);
+    place(dialog, IDC_SCALING_GROUP, 12, y, 156, 62);
     place(dialog, IDC_ASPECT_LABEL, 18, y + 14, 54, 8);
     place(dialog, IDC_ASPECT, 74, y + 12, 88, 60);
     place(dialog, IDC_PRESET_LABEL, 18, y + 28, 54, 8);
     place(dialog, IDC_PRESET, 74, y + 26, 88, 80);
-    place(dialog, IDC_HUD_GROUP, 174, y, 138, 48);
+    place(dialog, IDC_HUD_GROUP, 174, y, 138, 62);
     place(dialog, IDC_HUDSIZE_LABEL, 180, y + 14, 56, 8);
     place(dialog, IDC_HUDSIZE, 238, y + 12, 68, 60);
     place(dialog, IDC_HUD_COLOUR, 180, y + 26 + BELOW_BOX, 126, 10);
+    place(dialog, IDC_HUD_ART, 180, y + 40 + BELOW_BOX, 126, 10);
 }
 
 /* The Renderer tab: Camera smoothness (launcher.rc places it), then the Modern experience's
@@ -624,22 +775,25 @@ static void layout_renderer(HWND dialog)
     grid_combo(&g, IDC_TEXTURES_LABEL, IDC_TEXTURES, 48, 92, 60);
     grid_combo(&g, IDC_DETAIL_LABEL, IDC_DETAIL, 60, 80, 60);
     grid_combo(&g, IDC_FOG_COLOUR_LABEL, IDC_FOG_COLOUR, 48, 92, 60);
-    grid_next(&g, 1);  /* HUD size's place left empty (the director: no reshuffle) */
+    grid_combo(&g, IDC_SUN_LIGHT_LABEL, IDC_SUN_LIGHT, 60, 80, 60);  /* HUD size's old place (2026-12-17) */
     grid_check(&g, IDC_GROUND_LIGHT, 0);
     grid_check(&g, IDC_GROUND_SHADOWS, 0);
     grid_check(&g, IDC_SORT_FOOT, 0);
     grid_check(&g, IDC_CONTRAST, 0);
+    grid_check(&g, IDC_FINISHED_TRUCKS, 0);  /* the director, 2026-12-11 (the Content tab for a day) */
+    grid_check(&g, IDC_FULL_PALETTE, 0);  /* the director, 2026-12-15 */
+    grid_check(&g, IDC_SUN_GLOW, 0);  /* the director, 2026-12-19 */
+    grid_check(&g, IDC_RACE_FADE, 0);
     y = grid_end(&g, IDC_WORLD_GROUP);
     grid_start(&g, dialog, y);
     g.right = RENDERER_RIGHT;
     grid_check(&g, IDC_GROUND_PERSP, 0);
     grid_check(&g, IDC_OBJECT_PERSP, 0);
     grid_check(&g, IDC_CLOSE_GAPS, 0);
-    grid_check(&g, IDC_DATA_JOIN, 0);
-    grid_check(&g, IDC_DATA_TUNNEL_JOIN, 0);
     grid_check(&g, IDC_DATA_TUNNEL_ORDER, 0);
     grid_check(&g, IDC_COLOUR_ANIM, 0);
     grid_check(&g, IDC_FLAT_OBJECTS, 0);
+    grid_check(&g, IDC_GROUND_DEPTH, 0);  /* the director, 2026-12-14 */
     grid_end(&g, IDC_FIXES_GROUP);
 }
 
@@ -655,12 +809,25 @@ static void layout_data(HWND dialog)
     grid_check(&g, IDC_DATA_GAPS, 1);
     grid_check(&g, IDC_DATA_COLLISION, 1);
     grid_check(&g, IDC_DATA_CAMERAS, 1);
+    grid_check(&g, IDC_DATA_HAIR, 1);
+    grid_check(&g, IDC_DATA_LIGHTS, 1);
     y = grid_end(&g, IDC_DATA_GROUP);
     grid_start(&g, dialog, y);
     grid_check(&g, IDC_DATA_BALES, 1);
     grid_check(&g, IDC_DATA_SKIES, 1);
-    y = grid_end(&g, IDC_DATA_LEVELS);
-    grid_start(&g, dialog, y);
+    grid_check(&g, IDC_DATA_GERMANY, 1);
+    grid_check(&g, IDC_DATA_AUSTRALIA, 1);
+    grid_check(&g, IDC_DATA_MARS, 1);
+    grid_check(&g, IDC_DATA_HAWAII, 1);
+    grid_check(&g, IDC_DATA_EGYPT, 1);
+    grid_end(&g, IDC_DATA_LEVELS);
+}
+
+/* The Content tab (Cut content: the Data tab's last group until 2026-12-10): its note, then the courses */
+static void layout_cut(HWND dialog)
+{
+    struct grid g;
+    grid_start(&g, dialog, 24);
     place(dialog, IDC_DATA_CUT_NOTE, 18, g.y, 288, 16);
     g.y += 20;
     grid_check(&g, IDC_DATA_TEST1, 1);
@@ -750,10 +917,12 @@ static void layout_general(HWND dialog)
 }
 
 /* The Menus tab: the Navigation group as tall as its rows ("Suppress menu sound FX when track
- * intro is playing" is the Modern experience's, the director, 2026-12-03) */
+ * intro is playing" and "Return to globe screen after race" are the Modern experience's, the
+ * director, 2026-12-03 and 2026-12-14) */
 static void layout_menus(HWND dialog)
 {
-    place(dialog, IDC_MENU_GROUP, 12, 24, 300, new_renderer(dialog) ? 62 : 48);
+    int modern = new_renderer(dialog);
+    place(dialog, IDC_MENU_GROUP, 12, 24, 300, modern ? 76 : 48);
 }
 
 /* every tab's places for the chosen experience, then the page shown again */
@@ -763,6 +932,7 @@ static void layout_all(HWND dialog)
     layout_display(dialog);
     layout_renderer(dialog);
     layout_data(dialog);
+    layout_cut(dialog);
     layout_menus(dialog);
     layout_advanced(dialog);
     layout_updates(dialog);
@@ -771,8 +941,9 @@ static void layout_all(HWND dialog)
 
 /* The tabs as tall as the tallest page the chosen experience shows here (its lowest control, 6
  * units above the tabs' bottom, as at their sides), the controls under them and the window moved
- * to match: on Windows 95, 98 and ME, whose pages are shorter, the window is too, and fits a
- * 640x480 screen; on Windows 2000 onwards it's as tall as the experience's pages need (the
+ * to match: on Windows 95, 98 and ME, whose pages are shorter, the window is too, and fits an
+ * 800x600 screen (the director, 2026-12-19; 640x480 until then, before 9x offered the Modern
+ * experience: 486x448 with the 1996 experience, 486x520 with Modern); on Windows 2000 onwards it's as tall as the experience's pages need (the
  * director, 2026-11-27: bigger than 640x480 allows, if need be), and changes when the experience
  * does (the director, 2026-12-01), staying centred where it was. Measured with GetWindowRect only
  * (the game imports it, so Windows 95 has it): the window's inside starts where the tabs' screen
@@ -1038,8 +1209,16 @@ static void update_enabled(HWND dialog)
     }
     /* the cut tracks' raceable versions, with either track */
     enable(dialog, IDC_DATA_RACEABLE, checked(dialog, IDC_DATA_TEST1) || checked(dialog, IDC_DATA_CITY3));
-    /* the fog's colour is the fog's */
-    enable(dialog, IDC_GROUND_SHADOWS, checked(dialog, IDC_GROUND_LIGHT));
+    /* the hills' shadows fall on the lit ground, and with sun lighting on the objects too, with the
+     * scenery's shadows as well */
+    enable(dialog, IDC_GROUND_SHADOWS, checked(dialog, IDC_GROUND_LIGHT)
+                                       || lstrcmpiA(chosen(dialog, IDC_SUN_LIGHT, sun_lightings), "off") != 0);
+    /* the sky's glow and the menus' models in the light are Sun lighting's (sky.c, light.c) */
+    {
+        int sun = lstrcmpiA(chosen(dialog, IDC_SUN_LIGHT, sun_lightings), "off") != 0;
+        enable(dialog, IDC_SUN_GLOW, sun);
+        enable(dialog, IDC_MENU_LIGHTING, sun);
+    }
     /* the curve is the interpolation's */
     enable(dialog, IDC_INTERP_CURVE, checked(dialog, IDC_INTERP));
     /* pacing needs a frame rate to keep to (clock.c: unlocked, frames go as they come) */
@@ -1102,12 +1281,19 @@ static const struct { int id; const char *text; } tips[] = {
                        "Off: lit from corners the game never gave a light direction, so they show gradients."},
     {IDC_SORT_FOOT, "Objects put in drawing order by their footprint, not their height, so trees and buildings stop "
                     "showing through the hills in front of them."},
-    {IDC_CLOSE_GAPS, "Pieces the track designers placed a hair apart (Italy's tunnels, the start's billboards) drawn "
-                     "together, and polygon edges worked out exactly: fewer slits of sky."},
+    {IDC_CLOSE_GAPS, "Pieces meant to meet (tunnel sections, barriers, signs, start grids) drawn meeting: the "
+                     "corners they share land on the same pixel, edges follow their neighbours' corners, and the "
+                     "holes the tracks leave in the ground under start grids, ramps and buildings are drawn as "
+                     "ground. No daylight between them; only the picture changes."},
+    {IDC_GROUND_DEPTH, "The ground hides exactly what's behind it, and is never painted over what's in front of it: "
+                       "no fences, tunnels or barriers popping out of hills as the camera turns."},
     {IDC_GROUND_LIGHT, "The ground lit by the track's own sun, as trees, buildings and trucks are: "
                        "slopes facing the sun brighter, slopes facing away darker, flat ground as painted."},
-    {IDC_GROUND_SHADOWS, "With Ground lighting: hills cast shadows on the ground behind them, from the track's sun "
-                         "(low on most tracks, so the shadows are long)."},
+    {IDC_GROUND_SHADOWS, "Shadows from the track's sun (low on most tracks, so they're long). Hills cast them on the "
+                         "ground with Ground lighting. With Sun lighting too, buildings, trees, bridges, tunnels "
+                         "and the trucks cast them as well (the trucks' soft and their own shape, instead of 1996's "
+                         "black patches), and every shadow falls on trees, buildings and trucks as well as the "
+                         "ground."},
     {IDC_DATA_MODELS, "3D models that crash or freeze the game, corrected as they load: Italy's statue and the nitro "
                       "flames (when the camera comes close), and a driver's mouth in the attract demo's close-ups. "
                       "Your game's files are never changed."},
@@ -1117,19 +1303,28 @@ static const struct { int id; const char *text; } tips[] = {
                          "hedges and more) made solid all over, as they look."},
     {IDC_DATA_CAMERAS, "Trackside camera points the tracks put inside hills or right on the ground, raised just clear "
                        "of it, so the trackside view shows the race. The races themselves don't change."},
-    {IDC_DATA_JOIN, "Crash barriers, city blocks and the water tracks' platforms, which the tracks "
-                    "place a little further apart than they are long, drawn longer towards each other, so no "
-                    "sky shows between them. Only what's drawn changes: nothing is copied, and the races don't change."},
+    {IDC_DATA_HAIR, "The drivers in their team colour in races: Derek's hair and Georgio's hat as the driver "
+                    "screen shows them, instead of always red, and the dinghy driver's suit, which was grey."},
+    {IDC_DATA_LIGHTS, "The start lights' glow, a solid block round the lit lamps that read as a glow at "
+                      "320x200, taken away: the housing as round unlit lamps. The lamps stay as they are."},
     {IDC_OBJECT_PERSP, "The textures of buildings, vehicles and other objects worked out with more "
                        "precision than the engine kept, so they stay put as the camera moves (Italy's shop fronts)."},
-    {IDC_DATA_TUNNEL_JOIN, "The pieces of the tracks' tunnels drawn overlapping a little where they "
-                           "meet, so no slits show between them. Only what's drawn changes."},
     {IDC_DATA_TUNNEL_ORDER, "While the camera is inside a tunnel, that tunnel is drawn after the "
                             "ground around it, so grass beyond its end no longer shows through its walls (Italy)."},
     {IDC_DATA_BALES, "Japan's seven hay bales and three chevrons, which the track left out, so they were never "
                      "drawn and trucks drove through them: put back."},
     {IDC_DATA_SKIES, "Lighter skies instead of the deep purple: Norway's blue for Italy and Australia, the Arctic's "
                      "pale purple for Scotland and Russia. Windows and rotors drawn in the sky's colours, and the fog, follow it."},
+    {IDC_DATA_GERMANY, "Germany: the chequered start line moved to the middle between its two start-light towers, and "
+                       "the last checkpoint's banner, whose top the footbridge hid, hung under the bridge."},
+    {IDC_DATA_AUSTRALIA, "Australia: the two crash barriers beside the construction site checkpoint, which leant into "
+                         "the ground and through the banner's post, stood upright on the slope."},
+    {IDC_DATA_MARS, "Mars: the spire's warning lights flash, as on the later Epson promotional release; a slip in the "
+                    "track's file left them unlit in this version."},
+    {IDC_DATA_EGYPT, "Egypt: the palm trees without the dark red square at their feet, and the rocks along the start "
+                     "without the dark red squares painted into the ground under them."},
+    {IDC_DATA_HAWAII, "Hawaii: the palm trees without the grey square at their feet, made for the city tracks' "
+                      "pavements, so the grass shows."},
     {IDC_DATA_TEST1, "Developer's square: the developers' test track of ramps, decks and tunnels, "
                      "with its own recorded opponents, on the single race's globe (England) as it was left: no "
                      "checkpoints, so drive around and leave with Esc. CD music no track played."},
@@ -1139,8 +1334,13 @@ static const struct { int id; const char *text; } tips[] = {
     {IDC_DATA_RACEABLE, "The cut tracks made raceable: a start line and two checkpoints added, placed as the other "
                         "tracks' are; Developer's square over 3 laps, Unfinished city alone (its opponents' laps were "
                         "another track's), its START banner lifted off the road."},
+    {IDC_FINISHED_TRUCKS, "Single races and tournaments: a computer truck that has finished is pushed and bounces "
+                          "when it's hit, as the player's truck does, then brakes to a stop, instead of standing like a wall."},
     {IDC_CONTRAST, "Races with more contrast: the game's colours stop well short of white, so the highlights are "
                    "brightened and the shadows kept. Not the menus or the race dashboard."},
+    {IDC_FULL_PALETTE, "Every colour of the game's palettes, as the DOS version shows them: the 1996 Windows version "
+                       "kept 20 of the 256 for Windows' own colours. Few pictures use them; Developer's square's "
+                       "picture (Content tab) does."},
     {IDC_COLOUR_ANIM, "The colour cycling of four tracks (Hawaii, Italy, Venus and Spain) that the DOS version "
                       "had and the Windows version lost."},
     {IDC_ASPECT, "The shape cnc-ddraw shows the picture at: 4:3, as a 1996 monitor showed the game's 320x200, "
@@ -1157,6 +1357,9 @@ static const struct { int id; const char *text; } tips[] = {
                        "played almost at full volume); also gives the game's effects volume its full range."},
     {IDC_STEREO_PAN, "Vehicles to the right sound more from the right speaker, smoothly; the game's own panning sent "
                      "anything a little off centre almost entirely to one side."},
+    {IDC_LOOP_POINTS, "Engines, nitros and water noises play their start-up once, then loop only the part marked for "
+                      "looping, as in the DOS version; the Windows version looped each whole recording, start-up "
+                      "included."},
     {IDC_CHANNELS, "How many sounds play at once (Modern experience): the game's 8, or 16 or 32, with every truck's "
                    "engine (the game allowed 3), so more of the field is heard at once. The 1996 experience always "
                    "has the game's 8."},
@@ -1172,9 +1375,10 @@ static const struct { int id; const char *text; } tips[] = {
     {IDC_PLAYER2, "Player 2's controls in the game (split screen): Controller (joystick 2) or Keyboard. Set from the "
                   "controllers connected when the launcher opens; you can still change them in the game."},
     {IDC_PLAYER1_TKL, "Player 1's keys for a keyboard without a numeric keypad: the arrow keys, Space for nitro, Tab "
-                      "to respot. Off: the 1996 keys (keypad 0 for nitro, right Ctrl to respot)."},
+                      "to respot; P pauses. Off: the 1996 keys (keypad 0 for nitro, right Ctrl to respot)."},
     {IDC_PLAYER2_TKL, "Player 2's keys for a keyboard without a numeric keypad: W, S, A and D, Ctrl for nitro, Alt to "
-                      "respot (left or right). Off: the 1996 keys (Q, A, R, T, Alt for nitro, Ctrl to respot)."},
+                      "respot (left or right); P pauses. Off: the 1996 keys (Q, A, R, T, Alt for nitro, Ctrl to "
+                      "respot)."},
     {IDC_PADDB, "Opens github.com/mdqinc/SDL_GameControllerDB, the community's list of which button is which on "
                 "hundreds of pads, which the launcher uses for pads without XInput."},
     {IDC_LANGUAGE, "The game's language, as in its window's Language menu."},
@@ -1194,8 +1398,12 @@ static const struct { int id; const char *text; } tips[] = {
                      "at the menus' own 320x200."},
     {IDC_MENU_COLOUR, "The menus' letters, buttons and tick boxes in pure white on every screen, instead of the tint "
                       "each screen's colours give them (mint, pink, blue, yellow...)."},
+    {IDC_MENU_LIGHTING, "The menus' vehicles and characters lit by the same sun as the races (Renderer tab, Sun "
+                        "lighting), instead of the 1996 menus' light."},
     {IDC_RESULTS_SCALE, "The results screen's six vehicles drawn to one scale, so a Beetle is bigger than a Mini, as in "
                         "a race; off: each fills its place, as in 1996."},
+    {IDC_GLOBE_AFTER_RACE, "After a single race, finished or ended with Esc, the results screen goes back to the globe to choose "
+                           "the next track, instead of the main menu (the 1996 game's way, and the 1996 experience's)."},
     {IDC_QUIET_INTROS, "While a track's spoken introduction plays (commentary on), the menus' own sounds give way to a "
                        "soft click, starting with the globe's OK; the navigation's click still plays."},
     {IDC_MENU_ANIM, "Inverted: only the selected item animates. Original-ish: the selected item stops animating, the rest animate."},
@@ -1211,14 +1419,22 @@ static const struct { int id; const char *text; } tips[] = {
     {IDC_PACE, "With a Target. Automatic: When shown while your PC keeps up, Frame start while it doesn't. "
                "When shown: each picture worked out for the moment it's handed to the screen. Frame start: as before."},
     {IDC_RELEASES, "Opens github.com/reeshub/brrfix/releases in your web browser, to see if there's a newer version."},
-    {IDC_CHECK_UPDATES, "Each time this window opens, ask GitHub whether a newer Big Red Launcher is out, and say so "
-                        "here (the Updates tab shows a *)."},
+    {IDC_CHECK_UPDATES, "When you open this tab, ask GitHub whether a newer Big Red Launcher is out, and say so "
+                        "here (the tab then shows a *)."},
     {IDC_DRAWDIST, "How far the ground, scenery and other vehicles are drawn: the options menu's sliders, or 25, "
                    "44 or 60 squares (the most the engine's numbers allow). Further costs frame rate."},
     {IDC_TEXTURES, "How far the ground is textured with a draw distance chosen here: as far as it's drawn, 25 "
                    "squares, or the options menu's slider. Beyond, it's plain shaded colour, which is quicker."},
     {IDC_LIGHTING, "How trees, buildings and vehicles are lit. Smooth: from their corners, everywhere. Original: "
                    "smooth near, flat beyond 8 squares (they change as they pass). Flat: by face, everywhere."},
+    {IDC_SUN_LIGHT, "One light for the ground and everything on it: trees, buildings and trucks lit by the track's "
+                    "sun with the same light from the sky as the ground, in their own painted shades, and darker in "
+                    "the hills' shadows. How dark the sides away from the sun are: Strong, Medium or Soft. Original: "
+                    "objects lit as in 1996."},
+    {IDC_SUN_GLOW, "With Sun lighting: the sky lightens softly round the track's sun, as it does when you look "
+                   "towards it."},
+    {IDC_RACE_FADE, "A race starts on a black screen, its clock held until its lighting and shadows are ready, then "
+                    "fades in, so nothing pops in or stutters at the start. Off: the race shows at once."},
     {IDC_DETAIL, "Which of a model's versions is drawn. Highest: always the most detailed. Matched: picked by its size "
                  "on screen, so fences and barriers don't change shape close up. Original: by distance, for the 1996 "
                  "picture."},
@@ -1227,6 +1443,8 @@ static const struct { int id; const char *text; } tips[] = {
                      "with distance. Track haze: into the track's own haze, below the horizon. Horizon colour: into "
                      "the sky's colour at the horizon, which then fills the haze below it too. Above the horizon "
                      "things fade into the sky with either. Disabled: the game's darkening."},
+    {IDC_HUD_ART, "The place, messages, damage, nitro and track map redrawn in the 1996 style and drawn sharp "
+                  "at the race picture's resolution. The lap counter is unchanged. Unticked: the game's own art."},
     {IDC_HUD_COLOUR, "FINAL LAP, MISSED CHECK and WRONG WAY in the same white as DAMAGE on every track, instead of "
                      "the track's own grey, which is darker or tinted on some."},
     {IDC_HUDSIZE, "The race dashboard's size: Small (the default, about half) or Large, as big as the 1996 "
@@ -1435,15 +1653,18 @@ static void save(HWND dialog)
     static const char *const preset_names[5] = {"boxing", "maintas", "aspect_ratio", "shader", "d3d9_filter"};
     const struct row *r;
     for (r = rows; r->id; r++)
-        if (!(r->flags & ROW_NOT_9X) || !windows_9x)
+        if (!(r->flags & ROW_NOT_9X) || !windows_9x || new_renderer(dialog))
             ini_set(brrfix_ini, r->section, r->key,
                     r->list ? chosen(dialog, r->id, r->list) : checked(dialog, r->id) ? "1" : "0");
     {   /* the experience's renderer, and Max's part of the height (only when a Max size is chosen) */
         int resolution = chosen_resolution(dialog), max = resolution > RES_MAX;
         ini_set(brrfix_ini, "display", "resolution", resolution == RES_LOW ? "low" : "high");
-        /* on Windows 95, 98 and ME too, where it says the 1996 experience's settings are saved */
-        ini_set(brrfix_ini, "display", "renderer", modern ? "new" : "original");
-        if (!windows_9x)
+        /* on Windows 95, 98 and ME too, where it says the settings were saved there; Modern there
+         * also writes [launcher] legacy_modern=1, so the next start keeps it (see WM_INITDIALOG) */
+        ini_set(brrfix_ini, "display", "renderer", fresh_now ? "new" : "original");
+        if (windows_9x)
+            ini_set(brrfix_ini, "launcher", "legacy_modern", fresh_now ? "1" : "0");
+        if (!windows_9x || fresh_now)
             ini_set(brrfix_ini, "display", "render_resolution", max ? "max" : "original");
         if (max) {
             char part[8];
@@ -1455,7 +1676,7 @@ static void save(HWND dialog)
         preset_of[fresh_now] = preset;
     preset = preset_of[fresh_now];
     ini_set(brrfix_ini, "display", "fullscreen_scaling", presets[preset_of[0]].value);
-    if (!windows_9x)
+    if (!windows_9x || fresh_now)
         ini_set(brrfix_ini, "display", "modern_scaling", presets[preset_of[1]].value);
     GetDlgItemTextA(dialog, IDC_FOLDER, text, sizeof text);
     ini_set(brrfix_ini, "music", "folder", text[0] ? text : DEFAULT_MUSIC_FOLDER);
@@ -1594,8 +1815,9 @@ static void patch_dos(HWND dialog)
 }
 
 /* ---- the update check (the director, 2026-12-01) ---- */
-/* On Windows NT onwards (Wine and Proton too), with [launcher] check_updates=1, as the launcher
- * starts with its window: GitHub's latest release of brrfix (its tag, such as "v0.1.2"; drafts
+/* On Windows NT onwards (Wine and Proton too), with Check for updates automatically ticked, the
+ * first time the Updates tab is shown or the box is ticked there (start_update_check; at every
+ * start until 2026-12-10): GitHub's latest release of brrfix (its tag, such as "v0.1.2"; drafts
  * and pre-releases aren't "latest") against this version, in a thread of its own, through
  * WinINet, looked up at run time so the imports stay Windows 95's. The answer is kept in
  * update_state, for the window's comebacks after the game, and posted to the window. */
@@ -1697,6 +1919,20 @@ static void show_update(HWND dialog)
     RedrawWindow(dialog, NULL, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_ALLCHILDREN);
 }
 
+/* The check, once a run: only when the player looks at the Updates tab with the box ticked */
+static void start_update_check(HWND dialog)
+{
+    static int started;
+    DWORD id;
+    HANDLE thread;
+    if (started || windows_9x || current_page != TAB_COUNT - 1 || !IsDlgButtonChecked(dialog, IDC_CHECK_UPDATES))
+        return;
+    started = 1;
+    thread = CreateThread(NULL, 0, update_check, NULL, 0, &id);
+    if (thread)
+        CloseHandle(thread);
+}
+
 static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam)
 {
     (void)lparam;
@@ -1714,14 +1950,17 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
         SendMessageA(dialog, WM_SETICON, ICON_BIG, (LPARAM)LoadIconA(GetModuleHandleA(NULL), MAKEINTRESOURCEA(IDI_APP)));
         set_title(dialog);
         show_version(dialog);
+        legacy_modern_allowed = windows_9x && ini_flag("launcher", "allow_modern_on_legacy", 0);
         load(dialog, FROM_FILES);
-        /* Windows 95, 98 and ME have only the 1996 experience, and start with its settings (the
-         * director, 2026-12-01) until the launcher has saved them there (renderer=original; the
-         * zip's BRRFIX.INI says new). The settings the experiences leave alone stay the file's. */
+        /* Windows 95, 98 and ME start with the 1996 experience's settings (the director,
+         * 2026-12-01) until the launcher has saved there: renderer=original, or the Modern
+         * experience chosen there after its warning, where allow_modern_on_legacy=1 (renderer=new
+         * with legacy_modern=1; the zip's BRRFIX.INI says new without it). The settings the
+         * experiences leave alone stay the file's. */
         if (windows_9x) {
             char renderer[16];
             ini_get(brrfix_ini, "display", "renderer", DEFAULT_DISPLAY_RENDERER, renderer, sizeof renderer);
-            if (lstrcmpiA(renderer, "original"))
+            if (lstrcmpiA(renderer, "original") && !(legacy_modern_allowed && ini_flag("launcher", "legacy_modern", 0)))
                 load(dialog, PERIOD_DEFAULTS);
         }
         {  /* each player's controls from the controllers connected now (changeable before Play) */
@@ -1730,15 +1969,17 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
             fill(dialog, IDC_PLAYER2, player2_controls, pads >= 2 ? "controller" : "keyboard");
         }
         add_tips(dialog);
-        if (windows_9x) {  /* no cnc-ddraw (DirectDraw does full screen itself), no XInput, no Modern renderer */
+        if (windows_9x) {  /* no cnc-ddraw (DirectDraw does full screen itself), no XInput */
             static const int not_here[] = {IDC_SCALING_GROUP, IDC_PRESET, IDC_PRESET_LABEL, IDC_ASPECT,
-                                           IDC_ASPECT_LABEL, IDC_CHECK_UPDATES,
-                                           /* the experiences: only the 1996 one runs here (the
-                                            * director, 2026-12-01: the group hidden) */
-                                           IDC_DEFAULTS_GROUP, IDC_PERIOD, IDC_PERIOD_TEXT, IDC_MODERN,
-                                           IDC_MODERN_TEXT};
+                                           IDC_ASPECT_LABEL, IDC_CHECK_UPDATES},
+                             /* the experiences: only the 1996 one here (the director, 2026-12-01:
+                              * the group hidden), unless allow_modern_on_legacy=1 (2026-12-19) */
+                             experiences[] = {IDC_DEFAULTS_GROUP, IDC_PERIOD, IDC_PERIOD_TEXT, IDC_MODERN,
+                                              IDC_MODERN_TEXT};
             for (i = 0; i < sizeof not_here / sizeof not_here[0]; i++)
                 hide_for_good(dialog, not_here[i]);
+            for (i = 0; !legacy_modern_allowed && i < sizeof experiences / sizeof experiences[0]; i++)
+                hide_for_good(dialog, experiences[i]);
             for (i = 0; i < sizeof pad_controls / sizeof pad_controls[0]; i++)
                 hide_for_good(dialog, pad_controls[i]);
             /* the note in a group of two rows under Players (menu navigation, which works with a
@@ -1754,6 +1995,7 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
         fit_window(dialog);
         add_tabs(dialog);
         show_update(dialog);
+        start_update_check(dialog);
         /* the tabs have the focus, so the arrow keys change tab and Return still plays */
         SetFocus(GetDlgItem(dialog, IDC_TABS));
         if (returning)  /* in front again after a refused start */
@@ -1765,6 +2007,7 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
         if (header->idFrom == IDC_TABS && header->code == TCN_SELCHANGE) {
             current_page = chosen_page(dialog);
             show_page(dialog, current_page);
+            start_update_check(dialog);
             return TRUE;
         }
         return FALSE;
@@ -1801,6 +2044,7 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
         case IDC_DRAWDIST:
         case IDC_FRAMES:
         case IDC_MENU_NAV:
+        case IDC_SUN_LIGHT:
             if (HIWORD(wparam) == CBN_SELCHANGE)
                 update_enabled(dialog);
             return TRUE;
@@ -1848,7 +2092,9 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
         case IDC_HELPFILE:
             open_help(dialog);
             return TRUE;
-        case IDOK:
+        case IDOK:  /* the note first (above), so there's no window left to press Play in again */
+            note_show(dialog, NOTE_SAVING, 0);
+            ShowWindow(dialog, SW_HIDE);
             save(dialog);
             EndDialog(dialog, IDOK);
             return TRUE;
@@ -1860,6 +2106,13 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
             return TRUE;
         case IDC_PERIOD:  /* every setting the experience's, its renderer, and the window to fit */
         case IDC_MODERN:
+            /* Windows 95, 98 and ME: the Modern experience only after a warning (the director,
+             * 2026-12-19, his words) */
+            if (LOWORD(wparam) == IDC_MODERN && windows_9x
+                && MessageBoxA(dialog, "Are you sure? This option is intended for modern systems only - "
+                                       "hope you have a fast PC!", "Big Red Launcher",
+                               MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES)
+                return TRUE;
             load(dialog, LOWORD(wparam) == IDC_MODERN ? MODERN_DEFAULTS : PERIOD_DEFAULTS);
             fit_window(dialog);
             MessageBoxA(dialog, modern ? "Modern experience loaded." : "1996 experience loaded.", "Big Red Launcher",
@@ -1876,6 +2129,9 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
                 MessageBoxA(dialog, "No web browser could be opened. SDL_GameControllerDB is at:\n" PADDB_URL,
                             "Big Red Launcher", MB_OK | MB_ICONINFORMATION);
             return TRUE;
+        case IDC_CHECK_UPDATES:
+            start_update_check(dialog);
+            return FALSE;
         case IDC_RELEASES:
             if ((DWORD)ShellExecuteA(dialog, "open", RELEASES_URL, NULL, NULL, SW_SHOWNORMAL) <= 32)
                 MessageBoxA(dialog, "No web browser could be opened. The releases are at:\n" RELEASES_URL,
@@ -1896,9 +2152,16 @@ static BOOL CALLBACK settings_proc(HWND dialog, UINT message, WPARAM wparam, LPA
 }
 
 /* ---- checks before starting ---- */
+/* a message box, the note set aside for it (start_game shows it again) */
+static int message_box(const char *text, UINT type)
+{
+    note_close();
+    return MessageBoxA(NULL, text, "Big Red Racing", type);
+}
+
 static int ask(const char *text)
 {
-    return MessageBoxA(NULL, text, "Big Red Racing", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON1) == IDYES;
+    return message_box(text, MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON1) == IDYES;
 }
 
 static int file_contains(const char *path, const char *needle)
@@ -1933,7 +2196,7 @@ static int checks_pass(void)
         else
             wsprintfA(message, "WINRACE.EXE isn't in %s.\n\nPut the game's files there, installed and updated "
                       "to v2.25.", game_folder);
-        MessageBoxA(NULL, message, "Big Red Racing", MB_OK | MB_ICONERROR);
+        message_box(message, MB_OK | MB_ICONERROR);
         return 0;
     }
     if (state == BRR_WIN_OTHER && !ask("WINRACE.EXE isn't the v2.25 version (from the official v2.25 patch). "
@@ -1953,14 +2216,13 @@ static int checks_pass(void)
         return 0;
     wsprintfA(path, "%s\\WINRACEP.EXE", folder);
     if (brr_win_make_copy(game_folder, path, cnc_ddraw, message, sizeof message) < 0) {
-        MessageBoxA(NULL, message, "Big Red Racing", MB_OK | MB_ICONERROR);
+        message_box(message, MB_OK | MB_ICONERROR);
         return 0;
     }
     wsprintfA(path, "%s\\PATCH.DLL", folder);
     if (!file_contains(path, "BRRFIX.INI")) {
-        MessageBoxA(NULL, "PATCH.DLL, Big Red Launcher's fix, isn't next to Big Red Racing.exe, so the game "
-                    "can't start. Copy it there again from the Big Red Launcher zip.", "Big Red Racing",
-                    MB_OK | MB_ICONERROR);
+        message_box("PATCH.DLL, Big Red Launcher's fix, isn't next to Big Red Racing.exe, so the game can't "
+                    "start. Copy it there again from the Big Red Launcher zip.", MB_OK | MB_ICONERROR);
         return 0;
     }
     if (ini_flag("music", "music", 1)) {
@@ -1977,39 +2239,21 @@ static int checks_pass(void)
 #define INSTALLER "Install Game Files.ps1"
 #define GAME_PAGE "https://www.myabandonware.com/game/big-red-racing-2n8"  /* GAMEFILES.INI's, if it has none */
 
-static HWND progress_window;
-
-/* the check's progress, in its small window (kept painted while the check runs) */
+/* the check's progress, in the note (kept painted while the check runs) */
 static void check_progress(int done, int total, void *context)
 {
     char text[96];
     MSG msg;
     (void)context;
-    if (!progress_window)
+    if (!note_window)
         return;
     wsprintfA(text, "Checking the game's files: %d of %d", done, total);
-    SetWindowTextA(progress_window, text);
-    UpdateWindow(progress_window);
+    SetWindowTextA(note_window, text);
+    UpdateWindow(note_window);
     while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
         TranslateMessage(&msg);
         DispatchMessageA(&msg);
     }
-}
-
-static void open_progress(HINSTANCE instance)
-{
-    HDC screen = GetDC(NULL);
-    int dpi = screen ? GetDeviceCaps(screen, LOGPIXELSY) : 96, w, h;
-    if (screen)
-        ReleaseDC(NULL, screen);
-    w = 340 * dpi / 96;
-    h = 44 * dpi / 96;
-    progress_window = CreateWindowExA(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, "STATIC", "Checking the game's files",
-                                      WS_POPUP | WS_BORDER | WS_VISIBLE | SS_CENTER | SS_CENTERIMAGE,
-                                      (GetSystemMetrics(SM_CXSCREEN) - w) / 2, (GetSystemMetrics(SM_CYSCREEN) - h) / 2,
-                                      w, h, NULL, NULL, instance, NULL);
-    if (progress_window)
-        SendMessageA(progress_window, WM_SETFONT, (WPARAM)GetStockObject(DEFAULT_GUI_FONT), TRUE);
 }
 
 /* Until GAMEFILES.INI says the game's files are confirmed: ask to check them (there's no going on
@@ -2019,7 +2263,7 @@ static void open_progress(HINSTANCE instance)
  * suspect a program that starts a PowerShell script), or say what's needed; if some are missing or
  * different, say which, and to delete the Game folder and install them again. Returns 1 to go on,
  * 0 to quit. */
-static int confirm_game_files(HINSTANCE instance)
+static int confirm_game_files(void)
 {
     static const char title[] = "Big Red Launcher";
     struct brr_game_check result;
@@ -2042,11 +2286,9 @@ static int confirm_game_files(HINSTANCE instance)
                     "Press OK to check them now, or Cancel to quit.", title,
                     MB_OKCANCEL | MB_ICONINFORMATION) != IDOK)
         return 0;
-    open_progress(instance);
+    note_show(NULL, "Checking the game's files", 1);
     brr_check_game_files(game_folder, &result, check_progress, NULL);
-    if (progress_window)
-        DestroyWindow(progress_window);
-    progress_window = NULL;
+    note_close();
     if (!result.wrong) {
         WritePrivateProfileStringA("game", "confirmed", "1", gamefiles_ini);
         wsprintfA(message, "All %d of the game's files are there and correct.", result.total);
@@ -2055,29 +2297,29 @@ static int confirm_game_files(HINSTANCE instance)
     }
     ini_get(gamefiles_ini, "download", "page", GAME_PAGE, page, sizeof page);
     wsprintfA(path, "%s\\" INSTALLER, folder);
-    can_install = !windows_9x && !under_wine() && GetFileAttributesA(path) != 0xFFFFFFFFu;
+    /* One message for Windows and for Wine and Proton (which have no PowerShell), so the launcher
+     * doesn't look for Wine here: antivirus sandboxes start it without the game's files, and
+     * read a look for Wine as a look for a sandbox (since 2026-12-10; before, two messages). */
+    can_install = !windows_9x && GetFileAttributesA(path) != 0xFFFFFFFFu;
     if (!result.present) {
         n = wsprintfA(message, "The game's files aren't in the Game folder (%s).\n\n", game_folder);
-        if (can_install) {
-            lstrcatA(message, INSTALLER ", in the same folder as Big Red Racing.exe, installs them from your own "
-                     "copy of the game's two zips, and can download them from myabandonware.com first. "
-                     "Right-click it and choose Run with PowerShell (on Windows 11 it may be under Show more "
-                     "options), then start Big Red Racing.exe again.");
-            MessageBoxA(NULL, message, title, MB_OK | MB_ICONINFORMATION);
-            return 0;
-        }
         if (windows_9x)
             lstrcatA(message, INSTALLER " needs Windows PowerShell (Windows 10 and 11): run it on a newer PC and "
                      "copy the Game folder across, or install the game yourself from its CD and the official "
                      "v2.25 patch, as README.txt explains.");
-        else if (under_wine())
-            wsprintfA(message + n, INSTALLER " needs Windows PowerShell, which Wine and Proton don't have: run it "
-                      "on a Windows PC and copy the folder across, or install the game yourself from its two zips "
-                      "(%s), as README.txt explains.", page);
-        else
-            wsprintfA(message + n, "Put " INSTALLER " (from the Big Red Launcher zip) next to Big Red Racing.exe "
-                      "and run it: it installs them from the game's two zips (%s).", page);
-        MessageBoxA(NULL, message, title, MB_OK | MB_ICONERROR);
+        else {
+            n += wsprintfA(message + n, can_install
+                           ? INSTALLER ", in the same folder as Big Red Racing.exe, installs them from your own "
+                             "copy of the game's two zips, and can download them from myabandonware.com first. "
+                             "Right-click it and choose Run with PowerShell (on Windows 11 it may be under Show "
+                             "more options), then start Big Red Racing.exe again."
+                           : "Put " INSTALLER " (from the Big Red Launcher zip) next to Big Red Racing.exe and "
+                             "run it: it installs them from the game's two zips.");
+            wsprintfA(message + n, "\n\nWine and Proton have no PowerShell: there, run it on a Windows PC and copy "
+                      "the Game folder across, or install the game yourself from its two zips (%s), as README.txt "
+                      "explains.", page);
+        }
+        MessageBoxA(NULL, message, title, MB_OK | (can_install ? MB_ICONINFORMATION : MB_ICONERROR));
         return 0;
     }
     n = wsprintfA(message, "%d of the game's %d files in the Game folder (%s) are missing or not as they should be:\n\n",
@@ -2087,11 +2329,42 @@ static int confirm_game_files(HINSTANCE instance)
     if (result.wrong > result.listed)
         n += wsprintfA(message + n, "    and %d more\n", result.wrong - result.listed);
     lstrcatA(message, can_install ? "\nDelete the Game folder, then run " INSTALLER " again to install the game "
-                                    "afresh."
+                                    "afresh (with Wine or Proton, install the game's files again as README.txt "
+                                    "explains)."
                                   : "\nDelete the Game folder, then install the game's files again, as README.txt "
                                     "explains.");
     MessageBoxA(NULL, message, title, MB_OK | MB_ICONWARNING);
     return 0;
+}
+
+/* EnumWindows: stops at a shown window of the process whose ID is found[0], setting found[1] */
+static BOOL CALLBACK find_shown(HWND window, LPARAM lparam)
+{
+    DWORD *found = (DWORD *)lparam, id = 0;
+    GetWindowThreadProcessId(window, &id);
+    if (id != found[0] || !IsWindowVisible(window))
+        return TRUE;
+    found[1] = 1;
+    return FALSE;
+}
+
+/* until the game shows a window (its own, or a message), ends, or a minute passes, keeping the note
+ * painted: PATCH.DLL patches the game as it loads, before the game makes its window */
+static void wait_for_window(HANDLE process, DWORD id)
+{
+    DWORD start = GetTickCount(), found[2];
+    MSG msg;
+    for (;;) {
+        found[0] = id;
+        found[1] = 0;
+        EnumWindows(find_shown, (LPARAM)found);
+        if (found[1] || GetTickCount() - start > 60000 || WaitForSingleObject(process, 50) == WAIT_OBJECT_0)
+            return;
+        while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&msg);
+            DispatchMessageA(&msg);
+        }
+    }
 }
 
 static DWORD start_game(const char *arguments)
@@ -2100,6 +2373,7 @@ static DWORD start_game(const char *arguments)
     STARTUPINFOA startup;
     PROCESS_INFORMATION process;
     DWORD code = 1, size;
+    note_show(NULL, NOTE_PATCHING, 0);  /* again, if a question set it aside */
     /* the game's KEY.DLL is found in the current folder; PATH as well, in case a PC leaves that out */
     size = GetEnvironmentVariableA("PATH", NULL, 0);
     path = (char *)HeapAlloc(GetProcessHeap(), 0, size + MAX_PATH + 2);
@@ -2123,10 +2397,12 @@ static DWORD start_game(const char *arguments)
         if (!FormatMessageA(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, error, 0,
                             text + n, (DWORD)(sizeof text - n), NULL))
             text[n - 2] = 0;
-        MessageBoxA(NULL, text, "Big Red Racing", MB_OK | MB_ICONERROR);
+        message_box(text, MB_OK | MB_ICONERROR);
         return 1;
     }
     CloseHandle(process.hThread);
+    wait_for_window(process.hProcess, process.dwProcessId);
+    note_close();
     /* stay running until the game exits, so Steam counts play time and Proton waits */
     WaitForSingleObject(process.hProcess, INFINITE);
     GetExitCodeProcess(process.hProcess, &code);
@@ -2194,20 +2470,17 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, i
         show_window = 1;
     else if (play)
         show_window = 0;
-    if (!confirm_game_files(instance))
+    if (!confirm_game_files())
         return 1;
-    if (show_window && !windows_9x && ini_flag("launcher", "check_updates", 1)) {
-        DWORD id;
-        HANDLE thread = CreateThread(NULL, 0, update_check, NULL, 0, &id);
-        if (thread)
-            CloseHandle(thread);
-    }
     /* The launcher ends with the game, window or not, so Steam goes back to its library
-     * afterwards. With the window, a start the checks refuse brings it back. */
+     * afterwards. With the window, a start the checks refuse brings it back. The note shows from
+     * Play (or, without the window, from here) until the game's window does. */
     for (;;) {
         if (show_window && DialogBoxParamA(instance, MAKEINTRESOURCEA(IDD_SETTINGS), NULL, settings_proc, 0) != IDOK)
             return 0;
+        note_show(NULL, NOTE_PATCHING, 0);
         if (!checks_pass()) {
+            note_close();
             if (!show_window)
                 return 1;
             returning = 1;

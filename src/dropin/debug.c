@@ -20,9 +20,11 @@
  *  - shot_tick=N: the first full-colour picture presented at or after race tick N, as it
  *    went to the screen, to BRRFIX-SHOT.BMP ("dropin-run" makes it a PNG). With
  *    [fixes] interpolation=0 and a pause (input=k72:T-T), the same frame in every run.
- *  - camera_at=X,Y,Z,PITCH,YAW: every race picture drawn from there (world units, y down;
- *    16-bit angles), for pictures of a place no lap passes close to (drawing only; camera.c's
- *    hook calls brr_debug_camera_pin).
+ *  - camera_at=X,Y,Z,PITCH,YAW[,TURN,FROM[,DX,DY,DZ]]: every race picture drawn from there (world
+ *    units, y down; 16-bit angles), for pictures of a place no lap passes close to (drawing only;
+ *    camera.c's hook calls brr_debug_camera_pin); with TURN, the yaw turned TURN a race tick from
+ *    race tick FROM, and with DX, DY, DZ the camera moved that far a tick, so a shot_every series
+ *    sweeps the view across a place or approaches it.
  *  - shot_every=N, shot_count=M: a series instead: every N race ticks from shot_tick (or the
  *    race's start), up to M pictures, each with the game's 8-bit picture and its sky model
  *    (BRRFIX-SHOT-*.BMP, BRRFIX-GAP-*.BIN: "python3 brr.py fault-scan").
@@ -180,11 +182,19 @@ static void ws_write(void)
  * camera.c puts the game's own values back after the draw) */
 void brr_debug_camera_pin(void)
 {
-    long x, y, z, pitch, yaw;
+    long x, y, z, pitch, yaw, turn = 0, from = 0, dx = 0, dy = 0, dz = 0, tick = *GAME_TICK_COUNT;
     int32_t *pos = (int32_t *)GAME_CAMERA_POS;
     int16_t *angles = (int16_t *)GAME_CAMERA_ANGLES;
-    if (!cfg.debug_camera_at[0] || sscanf(cfg.debug_camera_at, "%ld,%ld,%ld,%ld,%ld", &x, &y, &z, &pitch, &yaw) != 5)
+    if (!cfg.debug_camera_at[0]
+        || sscanf(cfg.debug_camera_at, "%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld", &x, &y, &z, &pitch, &yaw, &turn, &from,
+                  &dx, &dy, &dz) < 5)
         return;
+    if (tick > from) {
+        yaw += turn * (tick - from);
+        x += dx * (tick - from);
+        y += dy * (tick - from);
+        z += dz * (tick - from);
+    }
     pos[0] = (int32_t)x;
     pos[1] = (int32_t)y;
     pos[2] = (int32_t)z;

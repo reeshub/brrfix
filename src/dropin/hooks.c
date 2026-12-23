@@ -101,7 +101,7 @@ void __cdecl brr_after_draw(void)
  * camera_update; brr_after_camera_update, camera.c, then changes the drawn camera) */
 int brr_camera_hook_wanted(void)
 {
-    return camera_wants() || cfg.fine_angles || cfg.debug_camera_at[0];
+    return camera_wants() || cfg.fine_angles || cfg.debug_camera_at[0] || (cfg.camera_tunnels && brr_renderer_active);
 }
 
 /* The menus' tick (site menu_hotspots_call: run_screen_frame's per-tick call of
@@ -117,6 +117,7 @@ static void (*const MENU_AFTER[])(void) = {
     brr_sound_cd_action,        /* music.c: the sound screen's CD volume, which Windows' tick doesn't take */
     brr_pause_tick,             /* pause.c: a race's pause and END RACE? */
     brr_menu_sounds_tick,       /* sound.c: the Modern experience's menu sounds; no Network or Modem */
+    brr_loops_tick,             /* loops.c: loop points' start-ups written over, finishing loops ended */
 };
 
 /* Always: keys.c hides the number keys from the menus (the director, 2026-12-01) */

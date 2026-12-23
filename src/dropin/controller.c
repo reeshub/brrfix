@@ -408,11 +408,13 @@ static void read_pads(xinput_state states[SLOTS], int ok[SLOTS])
     }
 }
 
+static int held_start;  /* a pad's Start is down in a race (tkl_pause_key keeps Break down for it) */
+
 /* In a race, Start and Back on any pad (the buttons of every joystick's pad) are Break and Esc
  * in the game's key table */
 static void race_buttons(WORD buttons)
 {
-    static int held_start, held_back;
+    static int held_back;
     uint8_t *keys = *(uint8_t **)G_imp_KEY_pressed;  /* KEY.DLL's _KEY_pressed */
     int start, back;
     start = *SCREEN == 0x80 && (buttons & PAD_START);
@@ -974,6 +976,33 @@ static void tkl_either_side(void)
     }
 }
 
+/* P pauses a race and carries it on, as Break does, when either player's TKL keys are on (the
+ * director, 2026-12-15: laptops without a Pause key, where a race paused by Alt+Tab couldn't be
+ * carried on). Break's key-table entry is held down while P is, as a pad's Start holds it
+ * (race_buttons), so the game's own rules decide: one pause or carry-on a press (its key latch,
+ * menu_hotspots_tick), not in network play or the demo (race_add_keys gives them no Break), not
+ * before the green light or with END RACE? up (pause.c). Not if either player's keys use P (the
+ * game's Define Controls); nothing in a race does otherwise. */
+#define KEY_P 0x19
+static void tkl_pause_key(void)
+{
+    static int held_p;
+    uint8_t *table = *(uint8_t **)G_imp_KEY_pressed;
+    int p, c, on = *SCREEN == 0x80 && (tkl_on(0) || tkl_on(1)), down;
+    if (!table)
+        return;
+    for (p = 0; p < 2; p++)
+        for (c = 0; c < 6; c++)
+            if (PLAYER_KEYS(p)[c] == KEY_P)
+                on = 0;
+    down = on && table[KEY_P];
+    if (down || held_p)  /* the game clears Break when it pauses: held, it stays set */
+        table[KEY_BREAK] = (uint8_t)(down || held_start);
+    if (down && !held_p)
+        brr_log("controller: P: Break (pause, or carry on; TKL keys) (tick %ld)", (long)*GAME_TICK_COUNT);
+    held_p = down;
+}
+
 static void players_preset(void)
 {
     static uint16_t last = 0xFFFF;
@@ -1043,5 +1072,6 @@ void __cdecl brr_before_joystick(void)
         log_joysticks();
     pads_before_joystick();
     tkl_either_side();
+    tkl_pause_key();  /* after race_buttons (in pads_before_joystick), which also sets Break */
     respot_buttons();
 }

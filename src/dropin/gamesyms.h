@@ -10,6 +10,7 @@
 #define G_camera_update 0x404908  /* Same instructions as RACING.EXE 00015978 */
 #define G_cd_audio_detect 0x409F00  /* Start-up CD music check (WinMain 0x4011D3): tries to play track 2 up to ten times, 100 ms apart... */
 #define G_menu_draw_vehicle_model 0x411714  /* Draws a 3D vehicle on a menu picture: centre x, y (EAX, EDX), distance (EBX), view pitch (ECX),... */
+#define G_file_patches_load 0x41191C  /* Start-up (0x423FF8): opens the patch list named at 0x44B038 (PATCHES.TXT, or -PATCH <file>); if... */
 #define G_file_open 0x411B78  /* Opens a game file for reading after file_patch_lookup: a plain file (handle 0x452638, size to... */
 #define G_file_load_direct 0x4120B8  /* Loads a whole file straight from disk into new memory, bypassing PATCHES.TXT and any open... */
 #define G_text_draw 0x4124A0  /* Draws a text entry: @X position, @C colour ramp, @F font, @M another entry's text; stops at NUL... */
@@ -33,6 +34,8 @@
 #define G_hud_draw_playback_icon 0x4236F0  /* Called by render_view only in game mode 5 (playing back a recording): animates a 40x40 icon at... */
 #define G_track_preview_tick 0x423CCC  /* Screen 0x10, the track preview (track_select's 'preview' button, TRAKSCN mbox 2, text VIE_PRV):... */
 #define G_track_preview_draw 0x423D24  /* Screen 0x10, the track preview (track_select's 'preview' button, TRAKSCN mbox 2, text VIE_PRV):... */
+#define G_teams_load 0x423FEC  /* Loads the teams: 0x420920('TEAMS'), whose keywords are team, head, decals, shape */
+#define G_video_start 0x425DA4  /* Windows remnant of the DOS video start-up (RACING.EXE 0x2ECD4, called at the same point of the... */
 #define G_present_view 0x426360  /* Points the present 0x52D738 at the view buffer 0x44BE68 and calls the DirectDraw present... */
 #define G_sprite_draw 0x426D48  /* Draws sprite n of a .SPR bank at x, y at 1:1 (EAX bank, EDX index, EBX x, ECX y), clipped to the... */
 #define G_menu_hotspot_draw 0x427C7C  /* Draws hotspot n by type: 1 sprite +4 at +6, +8 from the screen's bank 0x44BF34; 2 stext; 3... */
@@ -48,6 +51,10 @@
 #define G_display_list_add_ground_object_far 0x42C358  /* Node type 8, sorted by the far edge (depth plus radius); drawn ground-fitted... */
 #define G_dd_blit_to_window 0x42CD2C  /* Windowed present: Blt (+0x14) of the back surface 0x52D714 onto the primary at the window's... */
 #define G_object_draw 0x4410C0  /* Draws an engine object (0x20-byte record, stack arg): object_transform, object_cull_sphere on... */
+#define G_model_op_vertices 0x4412F0  /* Model opcode 1 (op, first index, count, count x XYZ): rotates each vertex by 0x542BA0, adds the... */
+#define G_model_op_poly_flat 0x441640  /* Model opcode 2 (op, n, colour, face, n vertex offsets): links the vertex records into a ring,... */
+#define G_model_op_poly_textured 0x4417E0  /* Model opcode 6 (op, n, face, n vertex offsets): textured polygon with the UVs from opcode 5,... */
+#define G_model_op_poly_stipple 0x441890  /* Model opcode 14 (op, n, colour, face, offsets): as model_op_poly_flat but with descriptors... */
 #define G_engine_draw_polygon 0x441BB0  /* Draws one polygon record: +0 type (low byte 0-12) plus 0x100 world or 0x200 view coordinates... */
 #define G_poly_clip_and_fill 0x442AFA  /* Second half of poly_output (also entered after near clipping): runs the per-polygon hook... */
 #define G_clip_poly_near 0x443330  /* Entered by poly_output/poly_output_unlit when vertices lie behind the near plane: runs the... */
@@ -81,6 +88,8 @@
 #define G_model_link 0x445F20  /* Post-load hook of the model cache (EAX = .3DW data): sizes the vertex, flag and vertex-to-face... */
 #define G_engine_set_shading 0x446860  /* Selects the lighting mode (stack arg): keeps only the depth bit of the render flags 0x542008 and... */
 #define G_light_level 0x4468E0  /* Light level 0-255 for one normal (index 0x54B4A0 into 0x54A1E8): rotated by the object matrix... */
+#define G_light_next 0x44694C  /* Virtek engine: the light loop's shared tail, which every light handler (light_add_directional,... */
+#define G_light_add_directional 0x4469C0  /* Light type 0x11 handler (table 0x54A344): directional light; the dot product of the light object... */
 #define G_poly_light_smooth 0x446D70  /* Descriptor lighting set-up (smooth lighting of flat-coloured polygons): per vertex, light_level... */
 #define G_poly_setup_perspective 0x446FF0  /* Per-polygon hook (0x5430D4) for perspective-correct textures (model opcode 6, polygon types 4... */
 #define G_engine_alloc 0x447B60  /* Allocates size bytes (stack arg) with engine_mem_alloc, records the block in the allocation list... */
@@ -135,9 +144,12 @@
 #define G_palette_anim_rate 0x44BAE0  /* Colour animation: ticks per step (the level's palanim line, first value; 0 = none) */
 #define G_palette_anim_first 0x44BAE4  /* Colour animation: the first palette entry turned (palanim, second value) */
 #define G_palette_anim_last 0x44BAE8  /* Colour animation: the last palette entry turned (palanim, third value); its colour moves to the... */
+#define G_team_head_shape_base 0x44BB60  /* First shape slot (short) of the drivers' heads loaded by teams_load_tea; a .VHC wheel with flag... */
 #define G_mouse_client_pos 0x44BBE4  /* Last client-area mouse position (lParam: x low word, y high word), mouse_client_message */
 #define G_mouse_x 0x44BBEC  /* The display's mouse x (short) used by the menus (0x4274FC): client x, or screen x in capture... */
 #define G_mouse_y 0x44BBEE  /* The display's mouse y (short) */
+#define G_hud_sprites 0x44BC48  /* GAMEVGA.SPR sprite bank from INGAME.WAP (game_load_sprites): the race HUD at 320x200 */
+#define G_topmap_sprites 0x44BC50  /* The level map sprites TOPMAP.SPR, loaded by the 'topmap' keyword (0 by default) */
 #define G_credits_line 0x44BCE0  /* Index n of the next credits line (CRED_n, 0-27; KNOWLEDGE) */
 #define G_credits_last_tick 0x44BCE4  /* tick_count when the ticker last changed line; credits_tick calls credits_next 128 ticks later */
 #define G_always_sprites 0x44BD88  /* ALWAYS.SPR sprite bank from ALWAYS.WAP (game_load_sprites); sprite 0x11 is the credits ticker's box */
@@ -168,6 +180,7 @@
 #define G_camera_pos 0x451310  /* Camera position (3 dwords) written by camera_update */
 #define G_camera_angles 0x45131C  /* Camera angles (3 shorts: pitch, yaw, roll) written by camera_update: the record's angles minus... */
 #define G_key_options_prev_pressed 0x451970  /* Copy of KEY.DLL's _KEY_pressed (128 bytes) taken each frame by key_options_capture_key (and... */
+#define G_collide_vehicle 0x451A7C  /* The vehicle the collision code is working on (set by vehicle_collide,... */
 #define G_tourn_races_in_round 0x4524C8  /* The 'use' lines of the current game type's TOURN.TXT section (track_list_load): a tournament's... */
 #define G_series_races 0x4524CC  /* Number of races chosen for a two-player or network series ('Race n/m' second number);... */
 #define G_series_tracks 0x4524D4  /* Shorts: the races chosen on the globe, in order (count 0x4524CC, current 0x4524C0); filled by... */
@@ -179,6 +192,7 @@
 #define G_camera_view2 0x452A27  /* Camera record for view 2 (split screen: player two's truck; no mouse until F1) */
 #define G_vehicles 0x452A90  /* Vehicle records, 0x395 bytes each, 7 slots; state at +0x30 */
 #define G_sound_channels 0x4544C8  /* 8 slots of 0x1B bytes, one per sound channel: +0 owner (vehicle index, 8 = one-shot, 0xFF =... */
+#define G_object_draw_radius 0x454624  /* Object draw radius in world units, set each view by render_view: isqrt((camera y / 512)^2 +... */
 #define G_controls_current 0x4546BC  /* Pointer to the 7-byte control set used for the vehicle in this physics step: controls_player1 or... */
 #define G_landscape_corner_screen 0x456B60  /* Cache of projected grid corners, 8 bytes (x, y) per point, exactly 64 x 64 points (row stride... */
 #define G_landscape_corner_cam 0x45EB60  /* Cache of camera-space grid corners, 12 bytes (x, y, z) per grid point, filled by the ring... */
@@ -195,10 +209,19 @@
 #define G_landscape_map_x_last 0x46BBD8  /* landscape_setup: the map column of the visible area's last grid column */
 #define G_landscape_walk_grid_x 0x46BBDA  /* landscape_walk: the grid column being walked, from landscape_grid_x_min to landscape_grid_x_max */
 #define G_landscape_map_x_first 0x46BBDC  /* landscape_setup: the map column of the visible area's first grid column (landscape_grid_x_min) */
+#define G_vehicle_type_box 0x46D0B0  /* Per vehicle type, 0x70 bytes: eight bounding-box corners (3 ints each) from the outside model's... */
 #define G_vehicle_model_first_shape 0x46D6D0  /* First shape slot (short) of each vehicle model, from its 'vehicle' line */
+#define G_vehicle_model_parts 0x46D778  /* The .VHC 'wheel' parts (wheels, head, nitro, flames, smoke, explosion): 0x38 bytes each, 15 per... */
+#define G_vehicle_model_part_count 0x473358  /* Number (short) of .VHC 'wheel' parts per model (28 models), reset by vhc_reset */
+#define G_level_palette 0x477A50  /* The level's palette, MAP.COL (768 bytes), loaded by level_load */
+#define G_land_tiles 0x477D50  /* Tile number of each map cell, 256 x 256 bytes from MAP.MPC (level_load); indexes... */
 #define G_land_heights 0x487D50  /* Height map, 256 x 256 bytes (index z cell x 256 + x cell), loaded from the level's MAP.MPH by... */
+#define G_tile_colour_a 0x497D50  /* Colour of a tile's first triangle (256 bytes; first third of MAP.CHT, level_load) */
+#define G_tile_colour_b 0x497E50  /* Colour of a tile's second triangle (256 bytes; second third of MAP.CHT) */
+#define G_tile_texture 0x497F50  /* Texture of each tile (256 bytes; last third of MAP.CHT): t < 0xC0 = square t % 48 of page t / 48... */
 #define G_scenery_objects 0x498054  /* Pointer to the level's objects from MAP.DAT (level_load_objects): 39 bytes each, position +0,... */
 #define G_scenery_object_count 0x498572  /* Number (short) of level objects in scenery_objects */
+#define G_shape_table 0x498590  /* Engine handles of every loaded 3D shape (4 bytes per slot), filled by shape_load's callers;... */
 #define G_game_type 0x49C5C0  /* Kind of game (short): 0x1E single race, 0x1F tournament, 0x20 split screen (0x21 while player 2... */
 #define G_menu_hotspots 0x4B03B0  /* Menu hotspots, 0x24 bytes each: +2 type (5 mouse area, 6 key, ...), +4 key-table index (type 6),... */
 #define G_anims 0x4B11C4  /* Animation records (0x31 bytes each, room for 10) from 'anim' lines in screen and level scripts:... */
@@ -242,26 +265,34 @@
 #define G_poly_ring 0x542B70  /* Current polygon: pointer to its first (after culling, topmost) vertex record; the vertices form... */
 #define G_poly_colour 0x542B74  /* Current polygon colour, or the shade-table row or base its span routine looks colours up in (set... */
 #define G_poly_last_near 0x542B78  /* Last vertex of the current polygon found behind the near plane; clip_poly_near starts from it */
-#define G_object_view_matrix 0x542BA0  /* 3x3 matrix taking the current object into view space (camera x object, object_draw); translation... */
+#define G_poly_uv_list_ptr 0x542B98  /* Where textured polygons take per-vertex u, v: 0x543030 (model opcode 5), or the polygon record data */
+#define G_uv_list 0x543030  /* Up to 16 per-vertex (u, v) pairs for the next textured polygon (model opcode 5) */
 #define G_object_current 0x5430B8  /* Object being drawn (object_draw); model_op_if_state tests its byte +0x13 */
 #define G_poly_mode 0x5430CC  /* First dword of the current fill descriptor: the low word counts vertices behind the near plane... */
 #define G_poly_desc 0x5430D0  /* Pointer to the current fill descriptor +4: lighting set-up, edge routine, span routine */
 #define G_poly_setup_hook 0x5430D4  /* Per-polygon hook run before clipping: poly_setup_perspective for perspective-textured polygons,... */
 #define G_fill_descriptors 0x5430E0  /* Fill descriptors, 16 bytes each (mode dword, lighting set-up, edge routine, span routine) in... */
+#define G_clip_vertex_pool 0x543410  /* 64-byte vertex records created by the clippers (count 0x54A078, reset per polygon); also the... */
 #define G_span_pixels_left 0x54A15C  /* Pixels left in the current span (span fillers) */
 #define G_vertex_normals 0x54A1E4  /* Vertex normals (8 bytes each) of the current level of detail, for smooth lighting */
 #define G_light_normals 0x54A1E8  /* Normal array light_level reads: face_normals or vertex_normals */
+#define G_vertices 0x54A1F8  /* The vertex array's data (vertex_array +8): the 64-byte vertex records (engine_vertex)... */
+#define G_model_ops 0x54A210  /* Model opcode handlers: 0x54A210 = header opcode 0 (model_link_texture), 0x54A214 + 4 x n =... */
 #define G_camera_matrix 0x54A2B0  /* Camera rotation (3x3, the transpose built by view_setup); also read by the landscape code (0x41D24C) */
 #define G_camera_position 0x54A2D4  /* Camera world position x, y, z (view_setup) */
 #define G_rotation_sin_a 0x54A304  /* rotation_matrix: the sine of its first angle, left for its callers */
 #define G_rotation_pitch_index 0x54A308  /* rotation_matrix: the pitch as a byte offset into the sine table, (pitch >> 5) & 0x7FE */
 #define G_rotation_yaw_index 0x54A30C  /* rotation_matrix: the yaw as a byte offset into the sine table */
 #define G_rotation_roll_index 0x54A310  /* rotation_matrix: the roll as a byte offset into the sine table */
+#define G_light_sum 0x54A32C  /* Light gathered for one normal by the light handlers (light_level, capped at 255) */
 #define G_shade_table 0x54A35C  /* Colour x light-level table (rows of 256): the game sets it to its .CG file + 0x200 (0x4130AF;... */
+#define G_lights_need_centre 0x54A360  /* Set by engine_add_light for light types 0x12 and up: the lighting set-ups then compute polygon... */
+#define G_light_intensity 0x54A364  /* Intensity (object byte +0x13) of the light being applied */
 #define G_object_view_pos 0x54B480  /* Object position in view space (x, y, z as 16.16 products; z at 0x54B488 also selects the level... */
 #define G_object_radius 0x54B498  /* Bounding radius of the object being culled (model +0) */
 #define G_face_vertex_list 0x54B4A0  /* Current face index, then pointers to its vertex records (normal calculations, light_level) */
 #define G_poly_centre 0x54B4A4  /* Polygon centre x, y, z (poly_centroid), the point lights use it */
+#define G_node_array 0x54B510  /* Array record of transform nodes (0x6C bytes each; data 0x54B518) used by object_transform;... */
 #define G_section_idata 0x56C000  /* Start of the .idata section, the import table and its slots */
 #define G_imp_mciSendCommandA 0x56C160  /* Import slot of WINMM's mciSendCommandA (the CD music's commands) */
 #define G_imp_CreateWindowExA 0x56C230  /* Import slot of USER32's CreateWindowExA (window_create's call at 0x40143E, the game's only window) */
@@ -313,13 +344,33 @@ extern GC_font_draw_sprite_char_t *GC_font_draw_sprite_char;  /* __watcall */
 typedef int16_t GC_atan2_units_t(int32_t, int32_t);
 #pragma aux GC_atan2_units_t "*" parm [eax] [edx] [ebx] [ecx] value [ax] modify exact [eax edx];
 extern GC_atan2_units_t *GC_atan2_units;  /* __watkeep_bc */
+/* sound_channel_stop, 0x413674: Stops channel EAX if it is in use (0x4529A0) and frees its sample data when the channel owns it... */
+typedef void GC_sound_channel_stop_t(int32_t);
+#pragma aux GC_sound_channel_stop_t "*" parm [eax] [edx] [ebx] [ecx] modify exact [eax];
+extern GC_sound_channel_stop_t *GC_sound_channel_stop;  /* __watkeep_bcd */
+/* vehicle_tick_mode0, 0x41511C: Same instructions as RACING.EXE 00012da8 */
+typedef void GC_vehicle_tick_mode0_t(void *);
+#pragma aux GC_vehicle_tick_mode0_t "*" parm [eax] [edx] [ebx] [ecx] modify exact [eax];
+extern GC_vehicle_tick_mode0_t *GC_vehicle_tick_mode0;  /* __watkeep_bcd */
 /* sound_play_sample, 0x415A28: If sound is on, plays SAMPLES\<name>.WAV once on a free channel at full effects volume... */
 typedef void GC_sound_play_sample_t(char *);
 #pragma aux GC_sound_play_sample_t "*" parm [eax] [edx] [ebx] [ecx] modify exact [eax];
 extern GC_sound_play_sample_t *GC_sound_play_sample;  /* __watkeep_bcd */
+/* vehicle_physics, 0x4197F8: Same code as RACING.EXE 0001f538 (767 vs 768 instructions: one dead store) */
+typedef void GC_vehicle_physics_t(void *);
+#pragma aux GC_vehicle_physics_t "*" parm [eax] [edx] [ebx] [ecx] modify exact [eax];
+extern GC_vehicle_physics_t *GC_vehicle_physics;  /* __watkeep_bcd */
 /* sky_draw, 0x41A4D0: sky_draw(ground_bands, sky_bands) (stdcall; render_view stage 3): looking down more than 13,000... */
 typedef void __stdcall GC_sky_draw_t(int16_t *, int16_t *);
 extern GC_sky_draw_t *GC_sky_draw;  /* __stdcall */
+/* tape_drive_vehicle, 0x4247E0: One tape step for a state-0 truck (vehicle_tick_mode0, even ticks after the start): its tape... */
+typedef void GC_tape_drive_vehicle_t(void *);
+#pragma aux GC_tape_drive_vehicle_t "*" parm [eax] [edx] [ebx] [ecx] modify exact [eax];
+extern GC_tape_drive_vehicle_t *GC_tape_drive_vehicle;  /* __watkeep_bcd */
+/* vehicle_effects, 0x426834: Same instructions as RACING.EXE 000205d4 */
+typedef void GC_vehicle_effects_t(void *);
+#pragma aux GC_vehicle_effects_t "*" parm [eax] [edx] [ebx] [ecx] modify exact [eax];
+extern GC_vehicle_effects_t *GC_vehicle_effects;  /* __watkeep_bcd */
 /* sprite_draw, 0x426D48: Draws sprite n of a .SPR bank at x, y at 1:1 (EAX bank, EDX index, EBX x, ECX y), clipped to the... */
 typedef void GC_sprite_draw_t(void *, int16_t, int32_t, int32_t);
 #pragma aux GC_sprite_draw_t "*" parm [eax] [edx] [ebx] [ecx] modify exact [eax ebx ecx edx esi edi ebp];
@@ -332,5 +383,9 @@ extern GC_dd_set_mode_t *GC_dd_set_mode;  /* __watkeep_c */
 typedef void GC_palette_set_t(uint8_t *, int16_t, int16_t);
 #pragma aux GC_palette_set_t "*" parm [eax] [edx] [ebx] [ecx] modify exact [eax ebx edx];
 extern GC_palette_set_t *GC_palette_set;  /* __watkeep_c */
+/* ds_load_sample, 0x42E9A8: Loads a sample into effect channel AX (0-7): stops and releases its old buffer, creates a static... */
+typedef void GC_ds_load_sample_t(int16_t, void *, int32_t);
+#pragma aux GC_ds_load_sample_t "*" parm [eax] [edx] [ebx] [ecx] modify exact [eax ebx edx];
+extern GC_ds_load_sample_t *GC_ds_load_sample;  /* __watkeep_c */
 
 #endif

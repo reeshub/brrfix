@@ -140,6 +140,7 @@ static int depth_left(void)
 int __cdecl brr_menu3d_prepare(void)
 {
     int sx = (want_cw + MENU_W - 1) / MENU_W, sy = want_sy, limit, y;
+    brr_light_menu_model();  /* the menus' sun lighting (light.c), for both draws */
     if (brr_fix_on(FIX_menu_models) != 1 || SCREEN == 0x80 || VIEW_W != MENU_W || VIEW_H != MENU_H
         || (const uint8_t *)*view_globals[PICTURE] != VIEW_BUFFER || (RENDER_FLAGS & NO_DEPTH_BUFFER))
         return 0;

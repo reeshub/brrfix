@@ -16,7 +16,7 @@ new ones are. Click a tab, or use the arrow keys while the tabs are selected
 (as they are when the window opens). This file follows the same order. The
 window follows Windows' display scaling, so it stays sharp at 125% and more;
 it's as tall as the chosen experience's settings need, and on Windows 95, 98
-and ME it fits a 640x480 screen.
+and ME it fits an 800x600 screen.
 
 ## Before the first start
 
@@ -47,8 +47,11 @@ starts straight away.
 ## General
 
 Who made Big Red Launcher, what it does, and two experiences to choose from,
-one above the other (not on Windows 95, 98 or ME, which have only the 1996 experience,
-and start with its settings):
+one above the other. Windows 95, 98 and ME have only the 1996 experience, unless
+BRRFIX.INI says allow_modern_on_legacy=1 (in [launcher]): then they still start
+with it, and the Modern experience is there to try, after a warning, as it's
+meant for modern PCs (it needs cnc-ddraw for its own pictures, which those
+versions can't load, so there the game still draws with the 1996 renderer):
 
 - **1996 experience:** the original experience patched to add modern Windows /
   wine / proton support, critical bugfixes, optional camera fixes, optional
@@ -150,7 +153,7 @@ experience, above), so with fewer rows it's a little bigger on the screen.
 Split-screen races fill the same picture: each player's view is its full width
 and half its height.
 
-With the 1996 experience (and on Windows 95, 98 and ME):
+With the 1996 experience:
 
 - **Low (320x200) (1996)** (the 1996 experience's default): as the game starts.
 - **High (640x480) (1996):** the game's own sharper mode, which it only offered
@@ -286,6 +289,14 @@ Moon. DAMAGE uses a white that's the same everywhere. Ticked, the three
 messages use DAMAGE's white too, on every track. Untick it for the game's own
 look.
 
+**New HUD art** (on by default)
+
+The place, the messages (FINAL LAP and the rest), the damage, the nitro and the
+track map are redrawn in the 1996 style, the same lettering, colours and
+smoothing, and drawn sharp at the race picture's resolution instead of being
+enlarged from 320x200. The lap counter is unchanged. Untick it for the game's
+own art.
+
 ## Renderer
 
 How the race world and the pictures are drawn. With the 1996 experience (and
@@ -358,16 +369,17 @@ fence is a thin board far away and has thickness close up), and doesn't draw
 it at all beyond the last, usually 39 squares.
 
 - **Highest** (the default): always the most detailed version, at any
-  distance. There's more to draw, though in our tests on Italy it made no
-  measurable difference to how long each picture took. The drivers' heads are
+  distance. There's more to draw, though in our tests each picture took only
+  about 2% longer than with Matched. The drivers' heads are
   the exception: their most detailed version is a close-up the game only shows
   within a sixth of a square, never in a race, so they keep the game's own
   choice (one of them had a flaw that could crash the game when drawn further
   away).
 - **Matched:** each version is picked by the object's size on screen, as the
-  game picked it for its 640x480 picture. At today's sizes the changes happen
-  further away, where they can't be seen, and objects reach the far draw
-  distances.
+  game picked it for its 640x480 picture, but twice as far away (detail_distance
+  in BRRFIX.INI, 1 to 8). At today's sizes the changes happen further away,
+  where they can't be seen, and each model's simplest version is drawn on to
+  the end of the draw distance.
 - **Original (1996):** by distance, as in 1996: at today's sizes fences and
   barriers visibly change shape close up, and objects stop at 39 squares.
 
@@ -390,6 +402,24 @@ What the far things fade into above the horizon is always the sky. Below it:
   misty look where the ground fades into the sky.
 - **Disabled:** no fog, and the game's own darkening with distance, as in 1996.
 
+**Sun lighting** (Medium by default)
+
+One light for the ground and everything on it. Every track has a sun, and in
+1996 a tree, building or vehicle side turned away from it dropped to its
+colour's darkest shade, as if there were no light from the sky, while the
+ground (with Ground lighting) keeps plenty. With sun lighting, objects take the
+same light as the ground: the same sun, the same light from the sky, so a wall
+and a slope facing the same way match. They're still drawn in their own
+painted shades, chosen to match the light. With Sun shadows, a tree, building
+or truck in a hill's or a building's shadow is darker too.
+
+How dark the sides away from the sun are, against flat ground in the sun:
+
+- **Strong:** about two-fifths, much as most colours were in 1996.
+- **Medium** (the default): about half.
+- **Soft:** about two-thirds, as the ground's lighting has always been.
+- **Original (1996):** objects lit as in 1996 (and the ground as Soft).
+
 **Ground lighting (sun)** (on by default)
 
 Every track has a sun, which lights the trees, buildings and vehicles, but
@@ -400,11 +430,18 @@ while flat ground in the sun stays as it was painted. It costs about a
 millisecond a picture on a fast PC. The vehicles' shadows lie on the ground
 and are lit with it.
 
-**Hill shadows** (with Ground lighting; on by default)
+**Sun shadows** (with Ground lighting or Sun lighting; on by default)
 
-Hills cast shadows on the ground behind them, away from the sun. The sun is
-low on most tracks (22.5 degrees up), so the shadows are long. Only the
-ground is shaded: trees, buildings and vehicles keep the game's own lighting.
+Shadows from the track's sun. The sun is low on most tracks (22.5 degrees
+up), so the shadows are long. Hills cast them on the ground behind them. With
+Sun lighting, every building, tree, bridge, tunnel and sign casts one too, from
+the same sun, and the shadows fall on everything: the ground, the scenery and
+the vehicles. A truck driving under a bridge or past a tall building goes into
+its shade, and a tunnel is dark inside. The vehicles cast soft, see-through
+shadows of their own shape, in the same direction, onto the ground, the
+scenery and each other, instead of 1996's black patches; a soft darkening
+right under each one keeps it on the ground and fades as it jumps. Your own
+truck casts one in the in-car view too.
 
 **Better draw order** (on by default)
 
@@ -412,7 +449,9 @@ The ground is drawn without the engine's depth buffer, so only the order
 things are drawn in keeps an object behind a hill. The game ordered objects
 by a sphere that counts their height, so a tall tree could be drawn as if two
 squares nearer and show through the hill in front of it. Objects are now
-ordered by their footprint.
+ordered by their footprint. Signs on posts also draw their post first, and
+vehicles draw their logos after the bodywork behind them, so neither the post
+nor the bodywork shows through from a distance.
 
 **Increase colour depth** (on by default)
 
@@ -422,6 +461,54 @@ colour of a race goes through a curve that brightens the highlights and keeps
 the shadows where they were, so white stays white and nothing is lost. The
 menus and the race dashboard keep their own colours. Untick it for the game's
 own colours.
+
+**All 256 colours** (on by default)
+
+The game draws with 256 colours at a time, but the 1996 Windows version kept
+20 of them (the first 10 and the last 10) for Windows' own colours, which a
+256-colour desktop of the day needed, and showed Windows' greys, reds and
+greens there instead of the game's. The DOS version shows all 256. Ticked, so
+does the Modern experience. The artists left those 20 almost unused (in the
+tracks' palettes they're bright magentas, pure reds, blues and yellows that
+hardly any picture uses), so races look the same: what changes is the odd
+detail (the outline of the drops on Chile's LUBE billboards turns blue) and,
+most of all, Developer's square's picture on the track screen (Content tab),
+which uses them: its sky is lilac to the top instead of ending in bands of red,
+grey and cream, and its yellow and green marks no longer show dark red and
+dark blue.
+
+**Finished competitors move when hit** (on by default; single races and tournaments)
+
+The computer trucks don't drive: they follow laps the developers recorded,
+which end soon after the finish line, and they never run the game's physics,
+so a collision only ever moved your truck. Once one had finished it stood
+where its recording ended, as still as a wall, however hard you hit it. Your
+own truck, braking to a stop after the line, bounces off them as usual.
+Ticked, the first time your truck hits a computer truck that has finished
+(the game marks each one as it completes its last lap), that truck is handed
+to the physics, as yours is: both trucks bounce apart as two players' trucks do
+in split screen, it can take damage, and it brakes to a stop, steering
+nowhere. A truck it's pushed into that has also finished moves too, and a
+truck still racing drives on along its recording, pushing it aside. Before
+they finish, the computer trucks behave as in 1996. A recording of the race
+(the results screen's Save) shows the pushed truck where its own recording
+left it.
+
+**Show sun glow in sky** (with Sun lighting; on by default)
+
+The sky lightens softly towards a warm white round the track's sun, so you can
+see where the light comes from: a small bright patch with a faint halo. The
+sky keeps its own colours; the glow only brightens them. On most tracks the
+sun is high, so the glow shows mostly when you drive towards it. With Sun
+lighting set to Original (1996) there's no glow, and the box is greyed out.
+
+**Pre-race loading fade** (on by default)
+
+A race starts on a black screen while its lighting and shadows are worked
+out and the picture settles at its size, then fades in. The race's clock
+waits, so the countdown starts as the picture appears and nothing pops in or
+stutters. It takes about half a second. Untick it to see the race at once, as
+before.
 
 ### Engine fixes
 
@@ -441,20 +528,39 @@ frame more.
 
 **Close gaps between polygons**
 
-The track designers' editor placed about half the pieces meant to meet (such
-as Italy's tunnel sections and the billboards at the start) one unit apart, a
-slit of sky at today's resolutions; they're now drawn together. Polygon edges
-are also worked out exactly, where the engine lost a little along long
-edges. Some slits remain where separate pieces meet at an angle.
+The tracks are built from separate pieces (tunnel sections, barriers, signs,
+start grids) laid on the ground, and the engine draws each piece on its own,
+rounding its corners to whole pixels as it goes. Where two pieces meet, the
+same corner was worked out once for each of them and could land a pixel apart;
+the track designers' editor also placed many pieces meant to meet a unit or two
+apart, or with a corner part-way along a neighbour's edge. Either way a line of
+daylight could show between them, most of all round tunnel entrances. With
+this on, pieces meant to meet are drawn meeting: every corner that pieces (or a
+piece and the ground) share is worked out once and drawn at the same pixel for
+all of them, and an edge with another piece's corner part-way along it bends
+through that corner, so the two edges follow each other exactly. The tracks
+also leave holes in the ground under the start grids, ramps and some
+buildings as well as the tunnels, and the sky showed through wherever a piece
+didn't close its hole exactly (a building's flat base over a slope); those
+holes are now drawn as ground, and only the tunnels keep theirs. Polygon edges
+are also worked out exactly, where the engine lost a little along long edges.
+Only the picture changes: the pieces stay where they were for the trucks. Gaps
+a piece has on purpose, such as between a fence's rails or through a window,
+are left as they are.
 
-**Join barrier and block runs**
+**Ground in depth buffer** (on by default)
 
-The crash barriers on Australia, the USA's Excellent Adventure and Ireland, the
-city blocks and the river tracks' platforms (the USA's Wet & Wild, China and
-India) are two world units shorter than the spacing the tracks place them at,
-so a slit of sky shows at every join of a straight run. With this on, each
-piece is drawn a little longer towards its neighbour, by half the gap, so the
-two meet exactly without overlapping; the ends of a run stay as they are.
+The engine keeps a depth buffer, a distance for every pixel, so that a nearer
+object hides a farther one; but the game drew the ground without it, mixed in
+with the objects in an order worked out from rough distances, so only that
+order kept an object behind a hill. Where the order came out wrong, a fence, a
+barrier or a tunnel showed in front of the ground that should hide it, or a
+hill was painted over something in front of it, and as the camera turned the
+two could swap: ground popping in and out at Australia's construction site,
+the second tunnel on Hawaii showing through its mountain, a barrier on Italy
+standing over the road's crest. With this on, the ground goes into the depth
+buffer and is painted first, so every object is hidden by exactly the ground
+in front of it.
 
 **Steady object textures**
 
@@ -464,14 +570,6 @@ shift by a texel or two as the camera moved (Italy's shop fronts). With this
 on, buildings, vehicles and other objects get their textures from fuller
 numbers, as Steady ground textures does for the ground. Only part of the
 rounding can go: the rest is the depth the picture is drawn with.
-
-**Join tunnel sections**
-
-The tunnels (Italy's, and those on Hawaii, Mexico and France) are built from
-pieces that meet exactly, but each piece is drawn on its own, so a slit could
-show where two meet. With this on, each piece is drawn a little longer at the
-ends that meet another, so they overlap slightly inside the tunnel, and each
-mouth a unit longer where it meets the ground.
 
 **Tunnel draw order**
 
@@ -503,17 +601,21 @@ from, so close up they showed gradients that followed nothing in the scene
 one track, the Arctic, by lighting its billboards by face. Ticked, every such
 object (109 of the tracks' models) is lit by face, one shade per surface, as
 Flat object lighting draws it: the billboards' grey panel is one light grey
-where it faces the sun and darker where it faces away. The rest of the
-scenery, and the vehicles, keep smooth lighting.
+where it faces the sun and darker where it faces away. The tunnels' and
+bridges' pieces are lit by face too: lit smoothly, each section of a long
+tunnel (Italy's) or bridge (Italy's and Spain's) had a gradient of its own,
+stepping where the sections meet; now each wall, roof, floor and coping stone
+is one shade all the way along. The rest of the scenery, and the vehicles,
+keep smooth lighting.
 
 ## Data
 
 Fixes to the game's own files: slips in the tracks and models as they
-shipped, which the 1996 game kept. The broken 3D models, Japan's hay bales and
-the cut content work with either experience (and on Windows 95, 98 and ME); the
-other fixes are the Modern experience's, and their rows are there only with it.
-Every fix is on to begin with, apart from the less offensive sky colour; the
-cut content is off.
+shipped, which the 1996 game kept. The broken 3D models, the distant vehicles
+and the cut content (on the Content tab) work with either experience (and on
+Windows 95, 98 and ME); the other fixes are the Modern experience's, and their
+rows are there only with it. Every fix is on to begin with; the cut content is
+off.
 
 The files in your game's folder are never changed. When the game starts, the
 launcher reads each file a fix needs from the game's own archives, checks it
@@ -521,7 +623,8 @@ is the file the fix was made for (the v2.25 tracks; any other version is left
 as it is, and the log says so), and puts a corrected copy in a folder called
 Data next to Big Red Racing.exe; the game then reads the copies instead. The
 copies are made again if your game's files change, and are only ever made
-from your own game. The broken models are corrected as the game loads them,
+from your own game (with, for the distant vehicles below, the simpler versions
+the launcher carries). The broken models are corrected as the game loads them,
 in the same way: each checked first, and left as it is if it isn't the one
 the fix was made for.
 
@@ -547,6 +650,20 @@ last used, which could crash it. Ticked, all three are corrected, and look as
 before. Unticking asks first, as it brings the crashes back. With the Modern
 experience, the engine also leaves out any polygon it can't clip, as a safety
 net.
+
+**Distant vehicles in less detail** (on by default; BRRFIX.INI only)
+
+The Epson bundle's CD (1997) gave nine vehicles' bodies two simpler versions
+for when they're further away, where the original CD has only the detailed
+one: the ATV, Beetle, Cat, hovercraft, JCB, Jeep, Mini, plough and Snowcat, in
+all six team colours. The launcher carries those two versions and adds them
+after each body's own close-up version, in the copies (checked first, as the
+other fixes: any other version of the model is left as it is). They
+are drawn where the game picks a model's version by distance: with the 1996
+experience and Object detail's Original, from about two squares away (four for
+the hovercraft), as on the Epson CD; with Matched, further away. Highest, the
+Modern experience's default, always draws the close-up version.
+epson_vehicles=0 in BRRFIX.INI turns them off.
 
 **Close track gaps** (Modern experience)
 
@@ -580,9 +697,33 @@ ground, which cut into the bottom of the view (England's road-level shots, two
 of Wet & Wild's). In the copies they're raised just clear of the ground; the
 low shots stay low. Only what that view shows changes.
 
+**Reinstate driver colours (bugfix)** (Modern experience)
+
+On the driver screen, Derek "Rabid Dog" Simpkins's hair and Georgio
+Macchio's hat take the colour you pick, but in races they were always red:
+the game's race files only had the red versions, very visible on China's
+boats. Ticked, the race versions are copied in the other five colours, as the
+driver screen's own versions differ, and each driver's head matches the
+vehicle's colour, in races and on the vehicle and logo screens. The dinghy's
+driver (the U.S.A., India and China water courses), the one driver whose suit
+was grey rather than the vehicle's colour, wears the vehicle's colour too; the
+shoes stay grey. Made from your own game's files, like the fixes above.
+
+**Tidy the start lights' glow** (Modern experience)
+
+The start lights on 14 tracks (all but the off-road and space tracks, whose
+lights are different) show a glow round the lit lamps. It's painted into the
+lights' picture as a solid block: over the lights' dark grey housing round
+the lamps, and squared off past its rounded edge. At the game's 320x200 the
+lights were a few pixels across and the block read as a glow, but today it
+shows as a box. Nothing in the game was meant to make it see-through.
+Ticked, the housing round lit lamps is as it is round unlit ones, dark grey
+as if in shadow; the lit lamps and the brighter reflections round their
+hoods stay. Made from your own game's files, like the fixes above.
+
 ### Track-specific
 
-**Reinstate Japan's missing hay bales**
+**Reinstate Japan's missing hay bales** (Modern experience)
 
 Seven hay bales and three chevron signs on the outside of a bend on Japan
 were left out of every zone, so the game never drew them and trucks drove
@@ -590,7 +731,7 @@ straight through where they stand. In the copy they're back: drawn, and as
 solid as the bales beside them.
 
 **Less offensive sky colour for Italy, Scotland, Australia, and Russia** (Modern
-experience; off by default)
+experience)
 
 These four tracks have a deep purple sky. Ticked, Italy and Australia take
 Norway's instead (blue overhead, fading to pale at the horizon), and
@@ -601,11 +742,59 @@ meant to: the trucks' and helicopters' windows and rotors, Australia's
 office windows, a lightning bolt on a road sign. The distance fog fades
 into the new sky. The dark haze below the horizon stays each track's own.
 
+**Germany: centre the start line, hang the last banner under its bridge**
+(Modern experience)
+
+The chequered start line on Germany sat almost against the right-hand
+start-light tower and well away from the left one: it's moved to the middle
+between them (the patch of ground it used to cover is filled in). And the
+last checkpoint's banner hangs from a footbridge, but was placed with its
+top half inside the bridge's deck, so the deck hid it: it's lowered to hang
+under the bridge, as every other checkpoint's banner hangs between its posts.
+Both are decoration: the helicopters fly through as before.
+
+**Australia: tidy the construction site, solid ground under the ramps** (Modern experience)
+
+Beside checkpoint 4, at the construction site, two crash barriers on the
+right leant sideways into the slope and through the banner's post, and the
+ground cut through them. They now stand upright, following the slope along
+their length, and the second is moved a little clear of the post. They're as
+solid as before, a few units from where they were.
+
+The track also left holes in the ground under its three ramps, so daylight
+showed along their edges. The holes now have the ground's texture, so the
+ground is solid under the ramps close up. Driving is unchanged.
+
+**Mars: make the spire's warning lights flash** (Modern experience)
+
+The tall spire on Mars has warning lights the track animates, but a slip in
+the track's file (a code the game doesn't know) left it plain. The 1996 patch
+notes mention it; the later Epson promotional release had it fixed. Ticked, its
+lights flash.
+
+**Hawaii and Australia: grass under the palm trees** (Modern experience)
+
+Hawaii's and Australia's palm trees are the same model as the USA's city
+track, with a grey square at their feet for the pavement, which showed on
+their grass. Ticked, their palms are drawn without it (as they load: nothing
+is copied); the USA's, on pavement, keep theirs.
+
+**Egypt: no dark red squares under the palm trees and rocks** (Modern
+experience)
+
+Egypt's palm trees have the same square at their feet, dark red on its sand,
+and the rows of rocks along the start straight stand on dark red squares
+painted into the ground under them. Ticked, the palms are drawn without
+theirs, and the three ground textures with the squares are repainted with the
+cracked mud around them (a corrected copy, made from your own game's files).
+
+## Content
+
 ### Cut content
 
 Two tracks are in every copy of the game, complete, but no menu reaches
 them. Ticked, each is added to the globe for single races (after the Moon),
-made from your own game's files like the fixes above, as close to how it was
+made from your own game's files like the Data tab's fixes, as close to how it was
 left as the game allows. Both are off to begin with. Their places on the globe
 reuse other tracks' names, as the game has no others; those places, Unfinished
 city's description and their music are the launcher's choices, and everything
@@ -698,6 +887,18 @@ and only trucks straight ahead were heard from both. Ticked, a truck's sound
 moves smoothly between the speakers as it moves round you (half way to the
 side: the far speaker 6 dB quieter), as the DOS version did.
 
+**Loop points (bugfix)** (on by default)
+
+Each vehicle's sound lines mark which part of a looping sound repeats: an
+engine starts up once, then hums a short loop for as long as it runs. The DOS
+version plays them that way. The Windows version ignored the marks and looped
+the whole recording, so every couple of seconds an engine went back to its
+start-up (the ATV, the Beetle, the hovercraft and others; the nitros and the
+water noises too). Ticked, they play as in DOS: the start-up once, then only
+the loop. Where a sound line asks for it (the nitro of some trucks and of the
+snow plough), a loop that stops plays on to the end of the part it's playing,
+as in DOS, rather than stopping dead. Unticked: as the 1996 Windows version.
+
 **Sound channels** (Modern experience; 32 by default)
 
 The game mixes its sound effects on 8 channels and gathers at most 8 sounds
@@ -717,9 +918,9 @@ about 16 squares away. With Log ticked (Advanced tab), BRRFIX.LOG notes each
 new most channels playing at once.
 
 The 1996 experience always has the game's 8, as in 1996, so the setting
-isn't shown with it. That includes Windows 95, 98 and ME, which have only the
-1996 experience: there DirectSound mixes every sound playing at once on the
-processor, so on a 1990s PC more sounds would cost speed.
+isn't shown with it. On Windows 95, 98 and ME DirectSound mixes every sound
+playing at once on the processor, so on a 1990s PC more sounds would cost
+speed: that's one reason they start with the 1996 experience.
 
 ## Input
 
@@ -761,6 +962,10 @@ chosen yourself in the game's Options, Define Controls stay yours: only the
 1996 keys become the TKL ones (and back, if you untick the box). Two players
 on one keyboard are close together with these keys; if that doesn't suit you,
 change them in the game. The 1996 experience keeps the game's own keys.
+
+With either box ticked, P also pauses a race and carries it on, as Pause does,
+for keyboards without a Pause key (many laptops). It doesn't if you've made P
+one of your own controls in the game.
 
 ### Controller
 
@@ -837,10 +1042,11 @@ with it; the music plays on.
 
 Switching away from the game during a race (Alt+Tab, the Windows key) pauses
 it, as the Pause key would, so it's waiting for you when you come back: press
-Pause or Start to carry on. In 1996 the game simply stood still while you were
-away, and carried on the moment you came back. If you switch away during the
-countdown and come back before the lights turn green, it doesn't pause.
-Network races, the demo and recordings aren't paused.
+Pause or Start to carry on (or P, with the Modern TKL keyboard mappings). In
+1996 the game simply stood still while you were away, and carried on the
+moment you came back. If you switch away during the countdown and come back
+before the lights turn green, it doesn't pause. Network races, the demo and
+recordings aren't paused.
 
 With the Modern experience, PAUSED shows in the middle of the darkened race
 while it's paused, and Esc or Back doesn't end the race straight away: it
@@ -851,7 +1057,7 @@ pauses it and asks END RACE?, with YES and NO (NO is chosen at first).
 - **Esc, Back or B** goes back at once.
 
 Going back carries on with the race, or returns to PAUSED if you'd paused it
-first. While END RACE? is up, Pause and Start do nothing. It animates as the
+first. While END RACE? is up, Pause, P and Start do nothing. It animates as the
 menus do: with Original-ish menu animations the chosen answer holds still and
 the rest moves; with Inverted only the chosen answer moves. During the start's
 countdown, Esc and Back end the race at once, as in 1996, as they do with the
@@ -890,12 +1096,12 @@ default); the nitro rumble is half as strong.
 
 Which runs the game's menus:
 
-- **Controller / keyboard** (the default): a joystick, a pad or the keyboard,
-  as below, from the first screen. There's no mouse pointer, and the mouse is
-  ignored in the menus.
-- **Mouse (1996):** the mouse, as in 1996, with its pointer. A joystick's
-  button 1 and the keys the 1996 menus had (such as Return and Esc) still work,
-  but nothing below.
+- **Controller / keyboard** (the Modern experience's default): a joystick, a
+  pad or the keyboard, as below, from the first screen. There's no mouse
+  pointer, and the mouse is ignored in the menus.
+- **Mouse (1996)** (the 1996 experience's default): the mouse, as in 1996, with
+  its pointer. A joystick's button 1 and the keys the 1996 menus had (such as
+  Return and Esc) still work, but nothing below.
 - **Auto:** both. The menus start with the mouse; using a joystick, a pad or
   the keyboard's navigation keys hands them over, and moving the mouse hands
   them back (more below).
@@ -962,7 +1168,9 @@ its label (such as "PL1:" beside a slider), and a slider's bar and knob, from
 the moment a screen appears.
 While the joystick or the arrow keys have the menus, the buttons only the
 mouse needs are put away: the globe's Select (button 1 or Return chooses the
-track) and "next" on Choose Your Vehicle (left and right change the vehicle).
+track) and "Next" on Choose Your Vehicle, where the globe's left and right
+arrows are shown instead, as a sign that left and right change the vehicle
+(they're never selected).
 
 **Disable animated titles** (with Controller / keyboard or Auto; ticked with Inverted)
 
@@ -983,6 +1191,13 @@ nothing talks over it. The navigation's click still plays as the selection
 moves, and anything already playing plays on. The game's sounds are back once
 the introduction ends, or when you start the race or leave the screen. Races
 are never affected. It needs the music; without it there's no introduction.
+
+**Return to globe screen after race** (Modern experience; on by default)
+
+After a single race, whether you finished it or ended it with Esc, the results
+screen goes back to the globe, ready to choose the next track, instead of the
+main menu. Your vehicle, driver and logo stay as they were. Tournaments and
+split-screen series go on as before.
 
 **Network and Modem** (Modern experience)
 
@@ -1048,6 +1263,14 @@ each one: the menus' letters, buttons, arrows and tick boxes come out mint on
 the controls screen, pink on the game screen, blue on the joysticks screen,
 yellow on the results. Ticked, they're pure white on every screen (fading in
 and out with the screen as before). Untick it for the 1996 tints.
+
+**Use new lighting model** (with Sun lighting; on by default)
+
+The menus' vehicles and characters (car select, the character screen, the
+results) lit with the same light as the races' trucks: the side towards the
+light bright, the side away from it softer, in their own painted shades.
+Untick it for the 1996 menus' lighting. With Sun lighting (Renderer tab) set
+to Original (1996) the menus keep the 1996 lighting, and the box is greyed out.
 
 ## Advanced
 
@@ -1192,9 +1415,9 @@ the file with your report.
 Shows this Big Red Launcher's version and the day it was built.
 
 **Check for updates automatically** (on by default; not on Windows 95, 98 or
-ME): each time Big Red Launcher starts with its window, it asks GitHub which
-is the latest release of Big Red Launcher (github.com/reeshub/brrfix). If it's
-newer than yours, the tab is labelled "Updates*" and says so, in bold: "An
+ME): the first time you open this tab after Big Red Launcher starts, it asks
+GitHub which is the latest release of Big Red Launcher (github.com/reeshub/brrfix).
+If it's newer than yours, the tab is labelled "Updates*" and says so, in bold: "An
 updated version of Big Red Launcher is available. Please visit GitHub to
 download it." It sends nothing about you or your PC; untick it (and Save) to
 stop it asking.
@@ -1208,8 +1431,10 @@ published.
 - **Skip this window next time:** starts the game straight away from now on.
   Hold Shift while starting, or start with -setup, to see this window again.
 - **Help** (bottom left): opens this file (or press F1).
-- **Play:** saves the settings and starts the game. The launcher ends with the
-  game; start it again to change something.
+- **Play:** saves the settings and starts the game. Until the game's window
+  appears, a small note says it's starting (saving the settings, then
+  patching the game), which can take a few seconds on some PCs. The launcher
+  ends with the game; start it again to change something.
 - **Save:** saves the settings without starting the game.
 - **Quit:** closes the window without saving.
 

@@ -12,6 +12,33 @@
 #include "nt/patchnt.h"  /* PATCHNT.DLL's interface (threads.c) */
 #include "gamesyms.h"  /* the game's names: G_ addresses, GF_ fields, GS_ sizes (python3 brr.py game-symbols) */
 
+/* Whole numbers from doubles without the C library's conversion: a cast calls __CHP, which sets
+ * the FPU's rounding to chop and back (two control-word loads, slow on every processor since the
+ * Pentium Pro), and the [debug] profile of a race found it taking a tenth of the game's thread
+ * and a third of the pool's busy time (the performance study, 2026-12-21). brr_fist rounds as
+ * the FPU's own mode does (FISTP; the nearest, ties to even, unless something changed it);
+ * brr_floor_int rounds down and brr_trunc_int towards 0, exactly as the cast does, whatever the
+ * mode. |v| < 2^31. */
+#ifdef __WATCOMC__
+int32_t brr_fist(double v);
+#pragma aux brr_fist = \
+    "push eax" \
+    "fistp dword ptr [esp]" \
+    "pop eax" \
+    parm [8087] value [eax] modify exact [eax 8087];
+#else
+static inline int32_t brr_fist(double v) { return (int32_t)(v < 0 ? v - 0.5 : v + 0.5); }
+#endif
+static inline int32_t brr_floor_int(double v)
+{
+    int32_t k = brr_fist(v);
+    return k > v ? k - 1 : k;
+}
+static inline int32_t brr_trunc_int(double v)
+{
+    return v < 0 ? -brr_floor_int(-v) : brr_floor_int(v);
+}
+
 /* Addresses in WINRACE.EXE v2.25 (image base 0x400000, never relocated). */
 #define GAME_FRAME_TICKS   ((volatile uint8_t *)G_frame_ticks)
 #define GAME_TICK_COUNT    ((volatile int32_t *)G_tick_count)
@@ -28,9 +55,12 @@ struct brr_config {
     int fix_vga, fix_clock, fix_cap, fix_interpolation, fix_camera, fix_mode_switch;
     int fix_menu_keys;       /* one menu action per key press (keys.c) */
     int fix_pause;           /* [fixes] pause: no pause before the start; the effects pause with the race (pause.c) */
+    int fix_finished_trucks; /* [fixes] finished_trucks: finished computer trucks move when hit (finish.c) */
     int quit_confirm;        /* [display] quit_confirm: Esc or Back asks END RACE? (pause.c, hud.c; Modern renderer) */
     int resolution_high;     /* [display] resolution=high: the game's 640x480 mode (keypad +) */
     int renderer_new;        /* [display] renderer=new: Phase 3c's renderer (render.c); original = the game's */
+    int allow_modern_on_legacy; /* [launcher] allow_modern_on_legacy: the Modern renderer may run on
+                              * Windows 95, 98 and ME (render.c; off by default, for testing) */
     int render_max;          /* [display] render_resolution=max (the default): races drawn at
                               * render_max_height's part of the screen's (or window's) height,
                               * 4:3 or widescreen (render.c; the Modern renderer only) */
@@ -47,6 +77,7 @@ struct brr_config {
                               * enlarged by whole numbers (hud.c; the new renderer only); game = the game's own */
     int hud_large;           /* [display] hud_size=large: the 1996 low resolution's size; small (half) the default */
     int hud_colour_fix;      /* [display] hud_colour_fix: the messages' greys from DAMAGE's white (hud.c) */
+    int hud_art;             /* [display] hud_art: the new HUD art, redrawn at the picture's resolution (hud.c, hudart.c) */
     int menu_colour_fix;     /* [display] menu_colour_fix: the menus' white untinted (render.c) */
     int widescreen;          /* [display] widescreen: Max races at the screen's shape (render.c) */
     int widescreen_menus;    /* [display] widescreen_menus: menu backgrounds across the whole width (render.c) */
@@ -54,37 +85,49 @@ struct brr_config {
     int precise_3d;          /* [display] precise_3d: the 3D maths in 64 bits and culling by the real scale */
     int object_lighting;     /* [display] object_lighting: far objects lit after effects (the game left them unlit) */
     int sort_footprint;      /* [display] sort_footprint: objects drawn in order of their footprint, not their height */
+    int ground_depth;        /* [display] ground_depth: the ground in the objects' depth buffer, and painted before them (fog.c) */
+    int ground_culling;      /* [display] ground_culling: objects wholly behind the ground left out (fog.c, horizon.c); 2 = every other view, for timing */
     int ground_perspective;  /* [display] ground_perspective: every textured ground square perspective-correct (persp.c) */
     int object_perspective;  /* [display] object_perspective: objects' textures from fuller-precision u/z (persp.c) */
-    int close_gaps;          /* [display] close_gaps: level pieces one unit apart drawn together; exact edge slopes */
+    int close_gaps;          /* [display] close_gaps: solid joins (weld.c); exact edge slopes */
     int data_model_fixes;    /* [data] model_fixes: broken 3D models patched as they load (patch.c, content) */
+    int data_epson_vehicles; /* [data] epson_vehicles: the Epson CD's distant versions of nine vehicles (datafix.c; built when work/epson-lods/fix.json is there) */
     int data_close_gaps;     /* [data] close_gaps: copies of MAP.DAT with pieces one unit apart moved together (datafix.c) */
     int data_collision;      /* [data] collision: copies of MAP.GRP whose zones cover their objects' footprints */
     int data_dirt1_bales;    /* [data] dirt1_bales: DIRT1's MAP.GRP with a zone for its ten lost objects */
     int data_sky_colours;    /* [data] sky_colours: four levels' purple skies (MAP.COL) made Norway's blue */
+    int data_germany;        /* [data] germany: CHOPPER1's start line centred, its last banner under its bridge */
+    int data_australia_site; /* [data] australia_site: CITY1's construction site barriers stood on the ground */
+    int data_mars_spire;     /* [data] mars_spire: MOON1's spire animated (its warning lights flash) */
+    int data_hawaii_palms;   /* [data] hawaii_palms: CHOPPER3's palms without their grey bases (patch.c, content) */
+    int data_egypt;          /* [data] egypt: RUF2's palms' bases (content) and the squares under its rocks (a data fix) */
     int data_cameras;        /* [data] cameras: level scripts with trackside cameras raised out of the ground */
+    int data_hair_colours;   /* [data] hair_colours: Derek's hair and Georgio's hat in the driver's colour in races */
+    int data_start_lights;   /* [data] start_lights: the start lights' glow trimmed to the housing */
     int data_cut_test1;      /* [data] cut_test1: the cut course TEST1 ("Developer's square") on the globe */
     int data_cut_city3;      /* [data] cut_city3: the cut course CITY3 (an unfinished city) on the globe */
     int data_cut_raceable;   /* [data] cut_raceable: the cut courses raceable (checkpoints, laps) */
-    int data_join_runs;      /* [data] join_runs: straight runs of barriers and blocks drawn joined (joins.c) */
-    int data_tunnel_joins;   /* [data] tunnel_joins: tunnel pieces drawn overlapping at their joints (joins.c) */
     int data_tunnel_order;   /* [data] tunnel_order: the tunnel the camera is in drawn after the ground (tunnels.c) */
     int horizon_culling;     /* [display] horizon_culling: skip what nearer ground will paint over (horizon.c) */
     int threads;             /* [display] threads: threads composing the Modern renderer's picture (threads.c,
                               * PATCHNT.DLL); 0 = auto (the processors, up to 9), 1 = the game's thread only */
     int distance_volume;     /* [sound] distance_volume: the effects' full volume range, nearest vehicles first (sound.c) */
     int stereo_pan;          /* [sound] stereo_pan: pans as a balance, not near hard left or right (sound.c) */
+    int loop_points;         /* [sound] loop_points: loops play their start-up once, then the loop, as in DOS (loops.c) */
+    int full_palette;        /* [display] full_palette: palettes fill all 256 entries, none kept for Windows' colours */
     int sound_channels;      /* [sound] channels: 8 (the game's), 16 or 32 (the default; sound.c) */
     int object_shading;      /* [display] object_shading: 0 game (smooth near, flat beyond 8 squares), 1 smooth, 2 flat */
     int flat_objects;        /* [display] flat_objects: flat objects lit by face, the billboards' bases dark grey (flatobj.c) */
     int texture_distance;    /* [display] texture_distance with max_draw_distance: 0 the slider's, else squares */
     int object_detail;       /* [display] object_detail: 0 original, 1 matched to the resolution, 2 highest */
+    int detail_distance_milli; /* [display] detail_distance x 1000: matched detail's versions that much further away (render.c) */
     int fog;                 /* [display] fog: distance fog (fog.c) */
     int fog_colour;          /* [display] fog_colour: 0 the level's haze, 1 the horizon's colour */
     int colour_animation;    /* [display] colour_animation: the levels' palette cycling, as in DOS (palanim.c) */
     int menu_navigation;     /* [controller] menu_navigation: the joystick and arrow keys in menus (menunav.c) */
     int menu_animations;     /* [controller] menu_animations: 0 original (the selection still), 1 inverted */
     int menu_still_titles;   /* [controller] still_titles: menu headings held still in the navigation */
+    int globe_after_race;    /* [controller] globe_after_race: a single race's results go back to the globe */
     int cd_volume;           /* [sound] cd_volume: the sound screen's CD volume, as in DOS (music.c) */
     int quiet_intros;        /* [sound] quiet_intros: no menu sounds while a course's spoken introduction plays (sound.c) */
     int language;            /* [display] language: 1-7 (ENG, USA, FRE, GER, ITA, SPA, JAP) */
@@ -102,6 +145,14 @@ struct brr_config {
     int player_controls[2];         /* [controller] player1, player2: 0 keyboard, 1 controller, 2 auto */
     int player_tkl[2];              /* [controller] player1_tkl, player2_tkl: the TKL keys (Modern experience) */
     int ground_lighting, ground_shadows;  /* [display]: the ground lit by the level's sun, with hill shadows (fog.c) */
+    int scenery_shadows;     /* [display] scenery_shadows (hidden; with ground_shadows and sun lighting): the scenery's shadows too (shadow.c) */
+    int tunnel_light;        /* [display] tunnel_light (hidden, 0-100, default 50): with scenery shadows, the share of the sun inside tunnels, percent (shadow.c) */
+    int vehicle_shadows;     /* [display] vehicle_shadows (hidden; with ground_shadows and sun lighting): the vehicles cast shadows from the sun, not 1996's hexagons (shadow.c) */
+    int ramp_shadows;       /* [display] ramps, decks and platforms take shadows pixel by pixel (fog.c) */
+    int menu_lighting;      /* [display] the menus' models in Sun lighting (light.c) */
+    int sun_glow;           /* [display] the sky lightens round the sun, with Sun lighting (sky.c) */
+    int race_fade;          /* [display] a race starts black, its clock held until the shadows are made, then fades in (render.c) */
+    int sun_lighting;        /* [display] sun_lighting: 0 off (objects lit as in 1996), 1 strong, 2 medium, 3 soft (light.c) */
     int pad_vibration, pad_nitro_rumble;        /* [controller] vibration (a buzz on damage), nitro_rumble */
     int pad_damage_strength, pad_nitro_strength; /* % of the motors: vibration_intensity, and half of it */
     int debug_pad_test;      /* tests: a simulated pad (half right, full throttle) */
@@ -120,6 +171,7 @@ struct brr_config {
     int camera_smoothing;    /* experimental, 0 = off; time constant in tenths of a tick */
     int camera_roll_fix;     /* [camera] roll_fix, 1 by default (0 = off): mode-4 roll over 7 ticks */
     int camera_mouse_per_tick;  /* [camera] mouse_per_tick: the mouse's movement once per camera tick (camera.c; Modern) */
+    int camera_tunnels;      /* [camera] tunnels, 1 by default: the drawn camera kept out of the hill over a tunnel (tunnels.c) */
     int interp_curve;        /* [interpolation] curve: a curve through three physics steps (interp.c; Modern) */
     int log, log_clock, log_state, log_camera, check_restore;
     int debug_ignore_exe_checksum;  /* tests only: check the patch sites even if the file differs */
@@ -139,25 +191,52 @@ struct brr_config {
     char debug_padmap[16];          /* tests: JS1, a joystick Windows reads itself, taken as this USB VVVV:PPPP */
     int debug_shade_split;          /* tests: smooth shading on the picture's left half only */
     int debug_lod_log;              /* tests: each model's level-of-detail distances, once (render.c) */
+    int debug_lod_census;           /* tests: what each level-of-detail rule would draw, logged every 10 s (render.c) */
+    int debug_ground_census;        /* tests: the ground's pass by stage and its overdraw, logged every 10 s (fog.c) */
+    int debug_profile;              /* tests: N: with bench_ticks, every thread sampled every N ms into PROFILE.BIN (profile.c) */
     int debug_sound_log;            /* tests: each vehicle's pan and distance every 2 s (sound.c) */
     int debug_horizon_log;          /* tests: N: the coverage line for N frames from tick 300; 999: no culling, timed (horizon.c) */
-    int debug_light_check;          /* tests: ground lighting's pixels, 1 magenta, 2 grey by their light, 3 a checkerboard fixed on the map (render.c, fog.c) */
+    int debug_light_check;          /* tests: ground lighting's pixels, 1 magenta, 2 grey by their light (and objects, light.c), 3 a checkerboard fixed on the map (render.c, fog.c); 5 sun lighting's checks (light.c) */
+    int debug_light_fill;           /* tests: sun lighting's fill light, in thousandths (0: the setting's) */
     int debug_fog_log;              /* tests: N: the ground pass's distances at seven pixels for N frames from [debug] shot_tick (fog.c) */
     int debug_shot_tick;            /* tests: save the full-colour picture at this race tick */
     int debug_focus_test_tick;      /* tests: at this race tick, WM_ACTIVATEAPP off then on, as Alt+Tab away and back (pause.c) */
     int debug_threads_check;        /* tests: each picture composed again on one thread and compared (render.c) */
     int debug_shot_every, debug_shot_count;  /* tests: a series of pictures (and sky models), every N race ticks */
     int debug_demo_ticks;           /* tests: the attract demo's race lasts this many ticks (0: the game's 2,101) */
+    int debug_bench_ticks;          /* tests: N: every race frame runs exactly N ticks, unpaced; the game closes after
+                                     * the first race (python3 brr.py perf-bench; clock.c) */
     int debug_shade_no_corners;     /* tests: smooth shading without the corners' fractions */
     int debug_patch_dump;           /* tests: BRRFIX-PATCHES.TXT, every site's bytes after patching (patch-matrix) */
     int debug_close_ups;            /* tests: with object_detail, the drivers' heads' close-up versions at any distance too */
     int debug_count_pixels;         /* tests: the pixels the engine's span routines fill, every 10 s (shade.c) */
+    int debug_weld_check;           /* tests: solid joins (weld.c): 1 its corners' pixels against the engine's, logged;
+                                     * 2 no corners gained; 4 no shared corners; 8 each piece's, logged; 32 corners
+                                     * along the ground's edge left
+                                     * untied; 64 holes in the ground left as they are; 128 gained corners left where they
+                                     * fall, not kept in row order; P << 8 piece P in detail (its corners in the first
+                                     * views, or at race tick T with T << 20 added) */
     int debug_pace_ab;              /* tests: with the Modern renderer, pace=start and present by turns, 10 s each */
     int debug_near_clip_time;       /* tests: the near-clip check timed (nearclip.c's report) */
     int debug_far_check;            /* tests: the far passes' squares chosen again by testing every one, compared (distance.c) */
 };
 
 extern struct brr_config cfg;
+/* weld.c: solid joins ([display] close_gaps) */
+int brr_weld_wanted(void);
+void brr_weld_view_begin(void);
+void brr_weld_level(void);
+void brr_weld_ground(int mx, int mz, int view_space, const int32_t *v);
+int brr_weld_noting(void);
+void __cdecl brr_weld_op(void);
+int32_t *__cdecl brr_weld_split(const int32_t *op);
+int32_t __cdecl brr_weld_facing(const uint8_t *third, int32_t high);  /* thunks.asm, brr_backface */
+extern uint32_t brr_weld_rings;
+void __cdecl brr_weld_list_begin(void);
+void __cdecl brr_weld_list_end(void);
+int brr_weld_receiver(float *corner, int32_t *screen, int32_t *id);  /* fog.c: a receiver's corner where it's drawn, and its pixel */
+int brr_weld_receiver_edge(int32_t a, int32_t b, float (*place)[3], int32_t (*screen)[3], int most);  /* ... the corners its edge gained */
+uint8_t *brr_archive_file(const char *archive, const char *name, uint32_t *size);  /* datafix.c */
 extern volatile LONG brr_timer_count;  /* exported as _TIMER_Count */
 extern int brr_patched;                /* 1 when every check passed and patches are in */
 extern uint32_t brr_orig_race_tick, brr_orig_race_draw, brr_orig_camera_update;
@@ -183,6 +262,7 @@ float brr_clock_frame_fraction(void);
 int64_t brr_qpc(void);
 int64_t brr_qpc_freq(void);
 void brr_clock_report(int final);
+extern int brr_report_forced;   /* clock.c: [debug] bench_ticks' ends: every module's report now, whatever its own timer */
 
 /* frametime.c: measuring frames (the frame display, the split, present times, the refresh)
  * and pacing the present ([clock] pace=present) */
@@ -242,33 +322,98 @@ void brr_debug_camera_pin(void);        /* debug.c: [debug] camera_at, from came
 void brr_data_prepare(void);
 extern char brr_data_list[MAX_PATH];   /* the patch list the game reads (site data_patch_list) */
 extern int brr_data_active;            /* copies made: the game reads them */
-extern int brr_data_gaps_everywhere;   /* close_gaps' copy of every level's MAP.DAT is read */
+/* light.c: sun lighting, one light for the ground and every object (the Modern renderer) */
+extern int brr_light_active, brr_light_grey;
+extern volatile uint32_t brr_light_on;     /* thunks.asm: this view's sun is ours */
+extern int brr_markings_lit, brr_marking_n;   /* fog.c: this view's flat markings, lit as the ground */
+extern int32_t brr_marking_xz[];
+extern uint32_t brr_light_markings;          /* light.c: marking faces lit as the ground, for the log */
+#define BRR_RX_CORNERS 8
+struct brr_rx {                                /* shadow.c: a ramp's, deck's or platform's face */
+    int n;
+    float c[BRR_RX_CORNERS][3];                /* its corners in the world */
+    float nx, ny, nz;                          /* its normal, either way out */
+};
+int brr_rx_faces(const struct brr_rx **faces); /* shadow.c: this view's, or 0 */
+int brr_shadow_ready(void);                  /* shadow.c: the scenery's shadows made, or none coming (render.c's veil) */
+int brr_veil_holds(void);                    /* render.c: the race's start veil holds the clock (clock.c) */
+int brr_light_wanted(void);
+void brr_light_setup(void);
+double brr_light_least(void);
+/* shadow.c: the scenery's shadows from the sun (lighting stage 2) */
+extern int brr_shadow_active, brr_shadow_on, brr_vehicle_shadows_now;
+void brr_shadow_view_begin(void);
+void brr_shadow_view(double scale_x, double scale_y, double centre_x, double centre_y);
+void brr_shadow_cast_early(void);  /* distance.c: the vehicles' shadow maps started before the ground walk */
+int brr_shadow_square(int square);
+void brr_shadow_span(uint8_t *out, int x0, int x1, int row, double wa, double wb, double wc, const float *normal);
+double brr_shadow_share(const int32_t *matrix, double nx, double ny, double nz);
+void brr_shadow_report(void);              /* fog.c: the least light, against a horizontal face in sun (0: none) */
+void brr_light_view_begin(void);           /* sky.c: each 3D view's start */
+void brr_light_frame_end(void);            /* render.c: before each frame is shown */
+int32_t __cdecl brr_light_sun(const int32_t *light, const int32_t *matrix, const int16_t *normal);
+void brr_hook_light_sun(void);             /* thunks.asm: site light_sun */
+void brr_hook_shadow_polygon(void);        /* thunks.asm: site vehicle_shadow_add */
+
 /* fog.c: distance fog (the Modern renderer) */
+extern double brr_ground_fill;             /* the light model's fill light (light.c sets it) */
+double brr_ground_light_update(void);      /* light.c: the map for this course and sun; sin of its elevation */
+int brr_sun_at(int32_t x, int32_t z);      /* light.c: the share of the sun the hills leave there, 0-256 */
+int brr_ground_light_at(int x, int z, int *sun);  /* light.c's checks: the map's light and sun at a point */
 struct brr_fog_view {                     /* fog.c's ground pass, for the compose (render.c) */
     const uint16_t *ground, *depth;
     const uint8_t *snap, *table;
     const uint8_t *light;                 /* ground lighting: the ground's brightness x 128, or NULL */
+    const uint16_t *rx_w;                 /* the receivers' faces (ramps, decks, platforms): 2^24 / z, 0 none, or NULL */
+    const uint8_t *rx_light;              /* ... and the share of their light the shadows leave, x 128 */
     int fog_on;
     int y0[2], y1[2];                     /* each view's rows the buffers hold, y0 to y1 - 1 */
 };
 extern int brr_fog_active, brr_fog_horizon, brr_fog_fade_add;
 void brr_fog_setup(void);
 int brr_horizon_wanted(void);              /* horizon.c: horizon culling is on */
+void brr_ground_cull(const uint16_t *least, int strips, int shift, uint32_t *tested, uint32_t *culled);  /* horizon.c */
 int32_t brr_sky_s(int i, int fx, int fy);  /* sky.c: the sky behind final pixels, for the fog */
 int32_t brr_sky_ds(int i);
 uint32_t brr_sky_lut(int i, int32_t s);
+uint32_t brr_sky_glow(int i, int fx, int fy, uint32_t c);  /* sky.c: c with the sun's glow at a final pixel */
+void brr_sun_direction(double *d);           /* shadow.c: towards the course's sun, world (y down) */
 void brr_fog_view_begin(void);
 void __cdecl brr_fog_cell(void);
 void __cdecl brr_fog_pass(void);
 void __cdecl brr_fog_drawn(void);
 uint32_t brr_fog_serial(void);
 void brr_fog_report(void);
+void brr_lod_census_report(void);         /* render.c: [debug] lod_census */
+void __cdecl brr_depth_clear(void);       /* render.c: site depth_clear, the depth buffer cleared on the pool */
+void brr_profile_begin(void);             /* profile.c: [debug] profile, the bench begins */
+void brr_profile_end(void);               /* ... and ends: PROFILE.BIN written */
 void brr_near_clip_report(void);     /* nearclip.c: the polygons checked at the near plane, every report */
 int brr_fog_frame(const uint8_t *origin, int w, int h, int pitch, struct brr_fog_view *out);
 void brr_hook_add_cell(void);              /* thunks.asm: site fog_cell */
 void brr_hook_fade_detail(void);           /* thunks.asm: sites fade_* */
 const char *brr_data_sample_path(const char *path);  /* a sample's path, its level folder sent elsewhere (site sample_folder) */
 extern int brr_data_courses_added;     /* courses the Data tab's cut content adds (site demo_courses) */
+int __cdecl brr_head_slot(int32_t first, int32_t driver, int32_t colour);  /* hair_colours (sites head_slot_*) */
+void brr_hook_head_race(void);         /* thunks.asm: site head_slot_race */
+void brr_hook_head_preview(void);      /* thunks.asm: site head_slot_preview */
+void brr_hook_head_jeep(void);         /* thunks.asm: site head_slot_jeep */
+
+/* finish.c: finished computer trucks that move when hit ([fixes] finished_trucks) */
+void __cdecl brr_finished_tick(uint8_t *v);
+int __cdecl brr_finished_hit_type(uint8_t *other);
+void brr_hook_finished_tick(void);      /* thunks.asm: site finished_tick */
+void brr_hook_results_next(void);       /* thunks.asm: site results_next_globe */
+void brr_hook_corner_entry(void);       /* thunks.asm: site corner_op_entry */
+void brr_hook_corner_exit(void);        /* thunks.asm: site corner_op_exit */
+void brr_hook_corner_behind(void);      /* thunks.asm: site corner_op_behind */
+void brr_hook_weld_flat(void);          /* thunks.asm: site weld_poly_flat */
+void brr_hook_weld_textured(void);      /* thunks.asm: site weld_poly_textured */
+void brr_hook_weld_stipple(void);       /* thunks.asm: site weld_poly_stipple */
+void brr_op_texels_fine(void);          /* thunks.asm: op 5 with 16.16 texels, for weld.c's copies */
+void brr_op_texels_back(void);          /* thunks.asm: after such a copy's op 6, uv_list again */
+void brr_hook_finished_hit(void);       /* thunks.asm: site finished_hit */
+void brr_hook_finished_controls(void);  /* thunks.asm: site finished_controls */
 
 /* features.c: whether a patch group (FIX_<name>, fixes.h) is on: 1, 0, or -1 for no rule */
 int brr_fix_on(int fix);
@@ -314,6 +459,9 @@ void __cdecl brr_hook_scn_commit(void);
 void __cdecl brr_hook_scn_end(void);
 extern int brr_modern_window;
 void brr_shade_view_begin(void);
+void brr_shade_table_check(void);            /* shade.c: the corner fractions for the shade table in use */
+void brr_light_menu_model(void);             /* light.c: before each menu model (menu3d.c) */
+void __cdecl brr_shade_list_drawn(void);  /* thunks.asm: after each view's list is painted */
 const uint16_t *brr_shade_row(const uint8_t *pixel, int count);
 extern int brr_shade_active;
 void __cdecl brr_span_gouraud(void);
@@ -325,6 +473,8 @@ void brr_debug_frame_shot(const uint32_t *picture, int width, int height, int pi
 /* threads.c: work split into bands, on PATCHNT.DLL's threads when it's there (the Modern renderer) */
 int brr_threads_bands(void);
 int brr_threads_run(int bands, patchnt_band_fn fn, void *ctx);
+void brr_threads_begin(int bands, patchnt_band_fn fn, void *ctx);  /* started, joined later */
+void brr_threads_join(void);
 /* hud.c: the race HUD on layers of its own */
 extern int brr_hud_active;
 int brr_hud_split(void);                    /* the HUD is ours in split screen (hud.c) */
@@ -342,8 +492,7 @@ void __cdecl brr_splash_shown(void);       /* splash.c */
 int __cdecl brr_splash_hold(void);
 extern int brr_splash_on;                  /* the start-up splash is the game's picture (splash.c, render.c) */
 void brr_hook_persp_setup(void);           /* thunks.asm: site persp_setup_hook */
-void brr_hook_scenery_pos(void);           /* thunks.asm: site scenery_snap */
-void brr_hook_object_matrix(void);         /* thunks.asm: site join_runs */
+void brr_hook_object_matrix(void);         /* thunks.asm: site tunnel_fade */
 void brr_hook_menu_object(void);           /* thunks.asm: sites menu_models_* */
 int __cdecl brr_menu3d_prepare(void);     /* menu3d.c, from it */
 void __cdecl brr_menu3d_high_begin(void);
@@ -355,11 +504,11 @@ void brr_menu3d_rows(uint32_t *out, int out_pitch, int y0, int y1, int lx, int l
 int brr_menu_background_at(int mx, int my);  /* render.c */
 extern uint32_t brr_menu3d_frame;
 extern int brr_menu3d_go;
-void __cdecl brr_join_stretch(void);      /* joins.c */
+void __cdecl brr_tunnel_object(void);     /* tunnels.c */
 void brr_hook_tunnel_section(void);        /* thunks.asm: sites tunnel_order_section, tunnel_order_mouth */
 void brr_hook_tunnel_mouth(void);
 int __cdecl brr_tunnel_near(const uint8_t *obj);  /* tunnels.c */
-void brr_tunnel_fade(const uint8_t *obj, int index);
+void brr_tunnel_camera(uint32_t record, int32_t *pos, int16_t *angles);  /* tunnels.c: [camera] tunnels */
 extern volatile uint32_t brr_tunnel_go;
 void brr_hook_display_list(void);          /* thunks.asm: site display_list_call */
 void __cdecl brr_horizon_cull(void);       /* horizon.c */
@@ -377,6 +526,14 @@ void brr_hook_ds_pan(void);                 /* thunks.asm: site ds_pan_curve */
 void brr_sound_setup(void);
 void brr_menu_sounds_tick(void);        /* sound.c: the Modern experience's menu sounds, each menu tick */
 const char *__cdecl brr_sound_play_filter(const char *name);  /* site sound_play_entry */
+void brr_hook_loop_load(void);             /* thunks.asm: site loop_load */
+void brr_hook_loop_stop(void);             /* thunks.asm: sites loop_stop_* */
+void brr_hook_loop_cut(void);              /* thunks.asm: site loop_cut */
+void __cdecl brr_loop_load(int channel, uint8_t *data, int32_t length, const uint8_t *sample);  /* loops.c */
+void __cdecl brr_loop_stop(int channel);
+void __cdecl brr_loop_cut(int channel);
+void brr_loops_tick(void);                 /* loops.c: each menu tick */
+void brr_loops_summary(void);
 extern uint32_t brr_horizon_records, brr_horizon_records_culled, brr_horizon_objects, brr_horizon_objects_culled;
 extern int64_t brr_horizon_time, brr_horizon_frames, brr_horizon_draw_time;
 void __cdecl brr_horizon_drawn(void);
@@ -464,7 +621,7 @@ extern int32_t brr_proj_scale;
 int __cdecl brr_landscape_width(int q);
 void brr_hook_proj_scale(void);             /* thunks.asm: sites proj_scale_store, landscape_width */
 void brr_hook_landscape_width(void);
-void brr_backface(void);                   /* thunks.asm: [display] precise_3d, object_lighting */
+void brr_backface(void);                   /* thunks.asm: [display] precise_3d or close_gaps */
 void brr_project_x(void);
 void brr_hook_lod(void);                   /* thunks.asm: site lod_select; render.c */
 void brr_hook_fit_depth(void);              /* thunks.asm: site fit_depth */
@@ -481,6 +638,7 @@ void brr_clip_t_x(void);
 void brr_clip_t_y(void);
 void brr_cull_margin(void);
 void brr_shading_restore(void);
+void brr_light_texture_vertex(void);  /* thunks.asm: site light_texture_vertex */
 void brr_reciprocals_fill(void);
 void brr_hook_sprite_rows(void);     /* thunks.asm: sites sprite_scale_rows and _columns */
 void brr_hook_sprite_columns(void);
@@ -566,6 +724,7 @@ void brr_debug_end_of_draw(void);
 
 /* thunks.asm */
 void brr_hook_retrace(void);
+void brr_hook_depth_clear(void);
 void brr_hook_clock_read(void);
 void brr_hook_race_tick(void);
 void brr_hook_race_draw(void);

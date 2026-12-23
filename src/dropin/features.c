@@ -8,6 +8,18 @@
 #include "brrfix.h"
 #include "fixes.h"
 
+/* The level being loaded or raced is NAME (level_name 0x44AF5A; level_load and race_load_assets
+ * add an extension while they read it) */
+static int level_is(const char *name)
+{
+    const char *level = (const char *)G_level_name;
+    int i;
+    for (i = 0; name[i]; i++)
+        if ((level[i] & ~0x20) != (name[i] & ~0x20))
+            return 0;
+    return level[i] == 0 || level[i] == '.';
+}
+
 static int rule(int fix, int *known)
 {
     *known = 1;
@@ -43,10 +55,15 @@ static int rule(int fix, int *known)
     case FIX_render_max: return cfg.render_max && brr_renderer_active;
     case FIX_split_screen: return brr_renderer_active;  /* split screen's views as one picture (render.c) */
     case FIX_full_colour: return brr_full_colour;
-    case FIX_sky: return brr_sky_active || brr_shade_active;  /* the 3D view's start, for both */
+    case FIX_sky: return brr_sky_active || brr_shade_active || brr_light_wanted() || brr_weld_wanted();  /* the 3D view's start, for all four */
+    case FIX_sun_light: return brr_light_wanted();
     case FIX_shading: return brr_shade_active;
     case FIX_hud: return brr_hud_active;
     case FIX_precise_3d: return cfg.precise_3d && brr_renderer_active;
+    /* the facing tests in 64 bits; with solid joins, a polygon with gained corners that the near
+     * clipper cut by its whole outline (weld.c, brr_weld_facing), so with close_gaps whatever
+     * precise_3d says */
+    case FIX_facing: return (cfg.precise_3d && brr_renderer_active) || brr_weld_wanted();
     case FIX_object_lighting: return cfg.object_lighting && brr_renderer_active;
     case FIX_sort_footprint: return cfg.sort_footprint && brr_renderer_active;
     case FIX_ground_perspective: return cfg.ground_perspective && brr_renderer_active;
@@ -55,11 +72,8 @@ static int rule(int fix, int *known)
     /* texture pages in 64 KB, so a texel index just past a page stays inside it (persp.c) */
     case FIX_texture_pages: return brr_renderer_active;
     case FIX_close_gaps: return cfg.close_gaps && brr_renderer_active;
-    /* level pieces drawn on the multiple of 256, unless the Data tab's copies have them there */
-    case FIX_scenery_snap: return cfg.close_gaps && brr_renderer_active && !brr_data_gaps_everywhere;
-    /* barriers and blocks in straight runs, and tunnels, drawn joined (joins.c; experimental, the
-     * Data tab); its hook also lights tunnel_order's near-sorted pieces as before (tunnels.c) */
-    case FIX_join_runs: return (cfg.data_join_runs || cfg.data_tunnel_joins || cfg.data_tunnel_order) && brr_renderer_active;
+    /* tunnel_order's near-sorted pieces lit as their far key would (tunnels.c, after object_draw's matrix) */
+    case FIX_tunnel_fade: return cfg.data_tunnel_order && brr_renderer_active;
     /* the tunnel the camera is in painted after the ground around it (tunnels.c; experimental) */
     case FIX_tunnel_order: return cfg.data_tunnel_order && brr_renderer_active;
     /* the menus' models drawn again at the final picture's resolution (menu3d.c) */
@@ -69,15 +83,21 @@ static int rule(int fix, int *known)
     case FIX_data: return brr_data_active;  /* the game reads the Data tab's copies (datafix.c) */
     case FIX_distance_volume: return cfg.distance_volume;  /* both renderers */
     case FIX_stereo_pan: return cfg.stereo_pan;
+    /* both experiences: a bugfix (the director, 2026-12-15; loops.c) */
+    case FIX_loop_points: return cfg.loop_points;
     case FIX_sound_channels: return cfg.sound_channels > 8;
     case FIX_quiet_intros: return cfg.quiet_intros && brr_renderer_active;
     case FIX_distance_volume_order: return cfg.distance_volume || cfg.debug_sound_log;  /* the hook carries the sound log too */
     /* its cover assumes close_gaps' exact edges: the game's could fall short by pixels */
-    case FIX_display_list: return brr_horizon_wanted() || brr_fix_on(FIX_fog) == 1 || brr_flat_wanted();  /* horizon culling, the fog, the flat objects */
+    /* horizon culling, the fog, the flat objects, smooth shading's side words drawn over (shade.c) */
+    case FIX_display_list: return brr_horizon_wanted() || brr_fix_on(FIX_fog) == 1 || brr_flat_wanted() || brr_shade_active
+                                  || brr_weld_wanted();
     /* distance fog (fog.c): full colour's */
-    case FIX_fog: return (cfg.fog || cfg.ground_lighting) && brr_full_colour;  /* the ground's pass (fog.c): the fog, ground lighting */
+    case FIX_fog: return (cfg.fog || cfg.ground_lighting || cfg.ground_depth) && brr_full_colour;  /* the ground's pass (fog.c): the fog, ground lighting, the ground's depth */
+    /* each ground record as the list is made (fog.c): for the ground's pass, and solid joins' ground pixels (weld.c) */
+    case FIX_ground_cells: return brr_fix_on(FIX_fog) == 1 || brr_weld_wanted();
     case FIX_object_shading: return cfg.object_shading && brr_renderer_active;
-    case FIX_object_detail: return (cfg.object_detail != 0 || cfg.debug_lod_log) && brr_renderer_active;
+    case FIX_object_detail: return (cfg.object_detail != 0 || cfg.debug_lod_log || cfg.debug_lod_census) && brr_renderer_active;
     case FIX_widescreen: return brr_widescreen && brr_fix_on(FIX_render_max) == 1;
     case FIX_wide_menus: return brr_fix_on(FIX_widescreen) == 1 && cfg.widescreen_menus;
     /* the start-up splash held (splash.c), and its widescreen version with the menus' (render.c) */
@@ -97,7 +117,40 @@ static int rule(int fix, int *known)
     /* both renderers (and Windows 95, 98 and ME): broken 3D models that can crash the game, corrected
      * as they load ([data] model_fixes, the Data tab, on by default) */
     case FIX_content: return cfg.data_model_fixes;
-    case FIX_model_link: return cfg.data_model_fixes || brr_flat_wanted();  /* the content patches' and the flat objects' hook */
+    /* Derek's hair and Georgio's hat in the driver's colour ([data] hair_colours, the Data tab:
+     * datafix.c's copies of the heads, then sites head_slot_* pick them; brr_head_slot checks the
+     * copies are in use and loaded) */
+    case FIX_head_colours: return cfg.data_hair_colours && brr_renderer_active;
+    /* The palms' grey bases on grass ([data] hawaii_palms, the Data tab): Hawaii's and Australia's;
+     * CITY2's palms are the same files on paving, so only while CHOPPER3's or CITY1's are loading
+     * (content patches only, no sites) */
+    case FIX_hawaii_palms: return cfg.data_hawaii_palms && brr_renderer_active && (level_is("CHOPPER3") || level_is("CITY1"));
+    /* Egypt's palms' dark red bases ([data] egypt, with its ground's squares under the rocks, a
+     * data fix: the director, 2026-12-14); Egypt's palm files are its own */
+    case FIX_egypt_palms: return cfg.data_egypt && brr_renderer_active && level_is("RUF2");
+    /* finished computer trucks move when hit ([fixes] finished_trucks, finish.c): the Modern
+     * experience's only (the director, 2026-12-11) */
+    case FIX_finished_trucks: return cfg.fix_finished_trucks && brr_renderer_active;
+    /* every palette entry the game's, none kept for Windows' 20 static colours ([display]
+     * full_palette; the director, 2026-12-15): the Modern renderer reads the palette itself */
+    case FIX_full_palette: return cfg.full_palette && brr_renderer_active;
+    /* the content patches' and the flat objects' hook */
+    case FIX_model_link: return cfg.data_model_fixes || brr_flat_wanted() || ((cfg.data_hawaii_palms || cfg.data_egypt) && brr_renderer_active)
+                                || (cfg.sort_footprint && brr_renderer_active);
+    /* signs' posts drawn before their panels, so they stay behind them at any distance (content
+     * patches only, made by model-check --write-order; with Better draw order) */
+    case FIX_sign_order: return cfg.sort_footprint && brr_renderer_active;
+    /* vehicles' logos drawn after the body polygons just behind them, so the body doesn't show
+     * through a logo at a distance (the same) */
+    case FIX_decal_order: return cfg.sort_footprint && brr_renderer_active;
+    /* a single race's results go back to the globe ([controller] globe_after_race; the Modern
+     * experience's since 2026-12-14, the director: not offered with the 1996 experience) */
+    case FIX_globe_after_race: return cfg.globe_after_race && brr_renderer_active;
+    /* corners worked out again as model_op_vertices finishes: solid joins' shared corners from their
+     * one place (weld.c) */
+    case FIX_corner_ops: return brr_weld_wanted();
+    /* polygons drawn with the corners along their edges (weld.c; [display] close_gaps) */
+    case FIX_solid_joins: return brr_weld_wanted();
     /* the Modern renderer's safety net: polygons the game's near clipper would hang or crash on (nearclip.c) */
     case FIX_near_clip: return brr_renderer_active;
     case FIX_demo_length: return cfg.debug_demo_ticks > 0;  /* tests: a longer attract demo */

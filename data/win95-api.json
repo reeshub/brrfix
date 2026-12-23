@@ -135,6 +135,7 @@
    "EnableWindow",
    "EndDialog",
    "EnumDisplaySettingsA",
+   "EnumWindows",
    "GetAsyncKeyState",
    "GetClassLongA",
    "GetCursorPos",

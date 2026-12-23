@@ -42,7 +42,6 @@ struct data_folder { int fix; const char *level, *folder; };
 
 char brr_data_list[MAX_PATH];
 int brr_data_active;
-int brr_data_gaps_everywhere;
 static int fix_ready[DATA_FIX_COUNT];  /* on, and every file it changes in use */
 int brr_data_courses_added;            /* courses the fixes in use add to the single race's list */
 
@@ -155,6 +154,12 @@ static uint8_t *archive_file(const char *archive, const char *name, uint32_t *si
     release(packed);
     CloseHandle(f);
     return out;
+}
+
+/* The same, for others (menunav's car select arrows, navwin.c): kept by the caller */
+uint8_t *brr_archive_file(const char *archive, const char *name, uint32_t *size)
+{
+    return archive_file(archive, name, size);
 }
 
 static void hash_hex(const void *data, uint32_t size, char out[65])
@@ -291,8 +296,8 @@ void brr_data_prepare(void)
     if (!brr_renderer_active) {
         for (i = 0, any = 0; i < DATA_FIX_COUNT; i++)
             any |= fix_wanted((int)i);
-        brr_log("data: the Original renderer: only the fixes for both renderers (Japan's hay bales, the cut "
-                "courses)%s", any ? "" : ", none of them on: the game reads its own files, as in 1996");
+        brr_log("data: the Original renderer: only the fixes for both renderers (the cut courses)%s",
+                any ? "" : ", none of them on: the game reads its own files, as in 1996");
         if (!any)
             return;
     }
@@ -470,9 +475,6 @@ void brr_data_prepare(void)
         hash_hex(list, list_used, hex);
         if (write_copy(brr_data_list, (const uint8_t *)list, list_used, hex)) {
             brr_data_active = 1;
-            for (i = 0; i < DATA_FIX_COUNT; i++)
-                if (!strcmp(data_fix_names[i], "close_gaps"))
-                    brr_data_gaps_everywhere = fix_wanted((int)i) && used_files[i] && !failed[i];
         } else {
             brr_log("data: %s couldn't be written: the Data tab's fixes are off", brr_data_list);
         }
@@ -491,10 +493,8 @@ void brr_data_prepare(void)
         brr_log("data: %d course(s) added to the single race's list; the attract demo picks from the others "
                 "(site demo_courses)", brr_data_courses_added);
     if (brr_data_active)
-        brr_log("data: %d copies made, %d kept; the game reads them through %s (paths from the game's folder: %s)%s",
-                made, kept, brr_data_list, prefix,
-                brr_data_gaps_everywhere ? "; close_gaps' copies place the level pieces, so the renderer "
-                                           "doesn't move them for drawing (site scenery_snap)" : "");
+        brr_log("data: %d copies made, %d kept; the game reads them through %s (paths from the game's folder: %s)",
+                made, kept, brr_data_list, prefix);
     release(list);
 }
 
@@ -527,4 +527,41 @@ const char *brr_data_sample_path(const char *path)
         return moved;
     }
     return path;
+}
+
+/* hair_colours (sites head_slot_race, head_slot_preview and head_slot_jeep; thunks.asm): a driver's
+ * head is shape slot first + driver, the six TEAMS.TEA heads, the red ones; with the fix in use,
+ * TEAMS.TXT also loads Derek's (driver 0) other five colours into slots 6-10 and Georgio's
+ * (driver 3) into 11-15 (data_fixes.py, hair_colours), so for colours 1-5 those are taken, once
+ * the model there is the one expected (the model cache's name, HEAD1n or HEAD4n): anything else
+ * keeps the game's red head */
+int __cdecl brr_head_slot(int32_t first, int32_t driver, int32_t colour)
+{
+    static int fix = -2;
+    static uint8_t logged[2][6];
+    int32_t slot = first + driver, alt;
+    const char *name;
+    int who;
+    if (fix == -2) {
+        int i;
+        for (fix = -1, i = 0; i < DATA_FIX_COUNT; i++)
+            if (strcmp(data_fix_names[i], "hair_colours") == 0)
+                fix = i;
+    }
+    if (fix < 0 || !fix_ready[fix] || (driver != 0 && driver != 3) || colour < 1 || colour > 5)
+        return slot;
+    who = driver == 3;
+    alt = first + 6 + 5 * who + colour - 1;
+    if (alt < 0 || alt >= 200)
+        return slot;
+    name = brr_model_name(((void *const *)G_shape_table)[alt]);
+    if (strncmp(name, who ? "HEAD4" : "HEAD1", 5) != 0 || name[5] != '1' + colour || (name[6] && name[6] != '.')) {
+        if (!logged[who][colour]++)
+            brr_log("hair colours: slot %ld is %s, not %s's head for colour %ld: the red one kept", (long)alt, name,
+                    who ? "Georgio" : "Derek", (long)colour);
+        return slot;
+    }
+    if (!logged[who][colour]++)
+        brr_log("hair colours: %s for %s, colour %ld (slot %ld)", name, who ? "Georgio" : "Derek", (long)colour, (long)alt);
+    return alt;
 }

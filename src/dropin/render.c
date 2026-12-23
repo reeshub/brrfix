@@ -140,10 +140,15 @@ int brr_renderer_decide(int cnc_ddraw)
         brr_log("render: the original renderer ([display] renderer=original)");
         return 0;
     }
-    if (GetVersion() & 0x80000000u) {
-        brr_log("render: the new renderer is for Windows 2000 onwards, Wine and Proton; "
-                "on Windows 95, 98 and ME the game keeps its original renderer");
-        return 0;
+    if (GetVersion() & 0x80000000u) {  /* allowed for testing since 2026-12-19: it still needs cnc-ddraw */
+        if (!cfg.allow_modern_on_legacy) {
+            brr_log("render: the new renderer is for Windows 2000 onwards, Wine and Proton; "
+                    "on Windows 95, 98 and ME the game keeps its original renderer "
+                    "([launcher] allow_modern_on_legacy=1 lets it try)");
+            return 0;
+        }
+        brr_log("render: the Modern renderer on Windows 95, 98 or ME ([launcher] allow_modern_on_legacy=1): "
+                "made for Windows 2000 onwards, Wine and Proton");
     }
     if (!find_screen_size()) {
         brr_log("render: can't read the screen's resolution; the original renderer instead");
@@ -420,6 +425,35 @@ static void menu_background_take(void)
     lstrcpyA(bg_name, raw_name);
     lstrcpyA(bg_level, raw_level);
     bg_valid = 1;
+}
+
+/* Site depth_clear (thunks.asm, brr_hook_depth_clear): the engine's depth buffer filled with its
+ * clear value as depth_clear (0x440890) fills it, view_bytes 16-bit entries four bytes at a time
+ * (the value's 32 bits), but in bands on the pool: a megabyte a view at 960x540, which took a
+ * twentieth of the game's thread (the performance study's profile, 2026-12-21) */
+struct depth_job {
+    uint32_t *at;
+    uint32_t pairs, value;
+};
+
+static void __cdecl depth_band(void *ctx, int band, int bands)
+{
+    const struct depth_job *j = (const struct depth_job *)ctx;
+    uint32_t chunk = j->pairs / (uint32_t)bands, a = chunk * (uint32_t)band;
+    uint32_t b = band == bands - 1 ? j->pairs : a + chunk, v = j->value, *o = j->at + a;
+    for (; a < b; a++)
+        *o++ = v;
+}
+
+void __cdecl brr_depth_clear(void)
+{
+    struct depth_job job;
+    int32_t count = *(volatile int32_t *)G_view_bytes;
+    job.at = *(uint32_t *volatile *)G_depth_buffer;
+    job.pairs = count > 0 ? (uint32_t)count / 2 : 0;
+    job.value = (uint32_t)*(volatile int32_t *)G_depth_clear_value;
+    if (job.at && job.pairs)
+        brr_threads_run(brr_threads_bands(), depth_band, &job);
 }
 
 /* Which pixels of a fresh menu picture (the game's view picture, 320 x 200) the menu drew:
@@ -751,6 +785,9 @@ static void palette_colours(void)
     memcpy(shown_palette, p, sizeof shown_palette);
     for (i = 0; i < 256; i++)
         colours[i] = (uint32_t)p[i].peRed << 16 | (uint32_t)p[i].peGreen << 8 | p[i].peBlue;
+    if (brr_light_grey)  /* [debug] light_check=2 with sun lighting: index L is light level L, grey as the ground's */
+        for (i = 0; i < 256; i++)
+            colours[i] = (uint32_t)(127 * i >> 7) * 0x010101u;
 }
 
 /* ---- enhanced contrast ([display] enhanced_contrast; the director's playtest, 2026-11-26) ----
@@ -839,13 +876,18 @@ struct compose_job {
     int fog;      /* the distance fog (fog.c): its buffers for this picture */
     struct brr_fog_view fog_view;
     uint32_t fog_colour;  /* what it fades into where the sky's colours aren't known */
+    int veil;     /* the race's start veil: the picture's brightness, 0-256 (256: untouched) */
 };
 
-/* The fog's distance of a pixel (fog.c): the nearer of the ground's and the objects', as 2^24 / z */
-static uint32_t fog_w(const struct brr_fog_view *f, size_t at)
+/* A receiver's pixel (fog.c: a ramp's, deck's or platform's face, 2^24 / z = rx; 0 none) is the
+ * face's own where the engine's depth there (d, x 8) is the face's, within a 32nd and a step of the
+ * depth's rounding: not where something else was drawn in front, or where a see-through texel shows
+ * what lies behind (the director, 2026-12-19: Kenya's bridge, "the transparent part is no longer
+ * fully transparent") */
+static int rx_same(uint32_t rx, uint32_t d)
 {
-    uint32_t g = f->ground[at], d = (uint32_t)f->depth[at] << 3;
-    return g > d ? g : d;
+    uint32_t slack = (rx >> 5) + 8;
+    return rx && d + slack >= rx && d <= rx + slack;
 }
 
 /* Ground lighting (fog.c): a colour at a brightness of l / 128 */
@@ -866,7 +908,12 @@ static void compose32_rows(const struct compose_job *j, int y0, int y1)
     const uint8_t *in = j->in;
     uint32_t *out = j->out;
     int y, cols = j->w, rows = j->h, view = -1, marked = 0, out_w = j->out_w, in_pitch = j->in_pitch;
-    int left = l->x, width = l->cw, whole = l->cw == j->w * l->sx;
+    int left = l->x, width = l->cw, whole = l->cw == j->w * l->sx, check = cfg.debug_light_check;
+    int fog_on = j->fog && j->fog_view.fog_on;
+    const uint32_t *palette = j->palette;
+    const uint8_t *fog_table = j->fog ? j->fog_view.table : NULL;
+    const uint16_t *f_ground = NULL, *f_depth = NULL, *f_rx = NULL;
+    const uint8_t *f_snap = NULL, *f_light = NULL, *f_rx_light = NULL;
     if (left + width > out_w) {
         cols = col_of(l, j->w, out_w - left);
         width = col_start(l, j->w, cols);
@@ -881,9 +928,9 @@ static void compose32_rows(const struct compose_job *j, int y0, int y1)
             fill32(o, 0, out_w);
             continue;
         }
-        if (first) {
+        if (first) {  /* marked: whether the row has the sky's markers in it, found as it's composed */
             view = j->sky ? brr_sky_view_of_row(row) : -1;
-            marked = view >= 0 && memchr(in + (size_t)row * (size_t)in_pitch, SKY_MARKER, (size_t)cols) != NULL;
+            marked = 0;
         }
         if (!first && !marked) {  /* a repeat of the row above */
             memcpy(o, o - j->out_pitch, (size_t)out_w * 4);
@@ -906,51 +953,161 @@ static void compose32_rows(const struct compose_job *j, int y0, int y1)
                 fog_ds = brr_sky_ds(view);
             }
             fill32(o, 0, left);
+            if (fog_row) {  /* the fog's buffers, at this row */
+                const struct brr_fog_view *f = &j->fog_view;
+                f_ground = f->ground + at;
+                f_depth = f->depth + at;
+                f_snap = f->snap + at;
+                f_light = f->light ? f->light + at : NULL;
+                f_rx = f->light && f->rx_w ? f->rx_w + at : NULL;
+                f_rx_light = f->rx_light ? f->rx_light + at : NULL;
+            }
             for (x = 0; x < cols; x++, a = b) {
                 uint8_t v = p[x];
                 b = whole ? a + l->sx : col_start(l, j->w, x + 1);
                 q = o + left + a;
-                if (v == SKY_MARKER && marked) {  /* a run of sky at once: the same colours as pixel by pixel */
+                if (v == SKY_MARKER && view >= 0) {  /* a run of sky at once: the same colours as pixel by pixel */
                     int run = 1;
+                    marked = 1;
                     while (x + run < cols && p[x + run] == SKY_MARKER)
                         run++;
                     b = whole ? a + run * l->sx : col_start(l, j->w, x + run);
                     brr_sky_span(q, left + a, y, b - a, view);
                     x += run - 1;
                 } else {
-                    uint32_t c = j->palette[v];
+                    uint32_t c = palette[v];
                     if (side && (side[x] & 0xFF) && (side[x] >> 8) == v && v != 255
                         && (!cfg.debug_shade_split || x < cols / 2))
-                        c = blend256(c, j->palette[v + 1], side[x] & 0xFF);
+                        c = blend256(c, palette[v + 1], side[x] & 0xFF);
                     /* the ground's light, then the fog: by the nearer of the ground's distance and
                      * the objects', for pixels the list painted (not the cockpit or icons drawn
                      * after it); the light where the ground is in front, the fog into the sky's
-                     * colour behind them */
-                    if (fog_row && j->fog_view.snap[at + x] == v) {
-                        const struct brr_fog_view *f = &j->fog_view;
-                        size_t here = at + x, from = here;
-                        uint32_t w = fog_w(f, here), t;
+                     * colour behind them. The fog's distance of a pixel (fog.c): the nearer of the
+                     * ground's and the objects', as 2^24 / z (fog_w) */
+#define FOG_W(i) (f_ground[i] > (uint32_t)f_depth[i] << 3 ? (uint32_t)f_ground[i] : (uint32_t)f_depth[i] << 3)
+                    if (fog_row && f_snap[x] == v) {
+                        int from = x;
+                        uint32_t w = FOG_W(x), t;
                         if (!w) {  /* no distance (a model's line, an edge pixel): a neighbour's */
                             uint32_t n;
-                            if (row + 1 < fog_hi && (n = fog_w(f, here + in_pitch)) > w) { w = n; from = here + in_pitch; }
-                            if (x > 0 && (n = fog_w(f, here - 1)) > w) { w = n; from = here - 1; }
-                            if (x + 1 < cols && (n = fog_w(f, here + 1)) > w) { w = n; from = here + 1; }
-                            if (row > fog_lo && (n = fog_w(f, here - in_pitch)) > w) { w = n; from = here - in_pitch; }
+                            if (row + 1 < fog_hi && (n = FOG_W(x + in_pitch)) > w) { w = n; from = x + in_pitch; }
+                            if (x > 0 && (n = FOG_W(x - 1)) > w) { w = n; from = x - 1; }
+                            if (x + 1 < cols && (n = FOG_W(x + 1)) > w) { w = n; from = x + 1; }
+                            if (row > fog_lo && (n = FOG_W(x - in_pitch)) > w) { w = n; from = x - in_pitch; }
                         }
-                        if (f->light && f->ground[from] && f->ground[from] >= (uint32_t)f->depth[from] << 3)
-                            c = cfg.debug_light_check == 1 ? 0xFF00FFu
-                                : cfg.debug_light_check >= 2 ? lit(0x7F7F7Fu, f->light[from])
-                                : lit(c, f->light[from]);
-                        t = f->fog_on && w < 65536 ? f->table[w] : 0;
+                        if (f_light) {
+                            uint32_t d = (uint32_t)f_depth[from] << 3, rx = f_rx ? f_rx[from] : 0, l = 0;
+                            if (rx && rx_same(rx, d))
+                                l = check ? 1 : f_rx_light[from] | 0x100;
+                            else if (f_ground[from] && f_ground[from] >= d)
+                                l = check ? 2 : f_light[from] | 0x100;
+                            if (l & 0x100) {  /* lit (c, l), inline */
+                                uint32_t r_ = (c >> 16 & 0xFF) * (l & 0xFF) >> 7, g_ = (c >> 8 & 0xFF) * (l & 0xFF) >> 7;
+                                uint32_t b_ = (c & 0xFF) * (l & 0xFF) >> 7;
+                                c = (r_ > 255 ? 255 : r_) << 16 | (g_ > 255 ? 255 : g_) << 8 | (b_ > 255 ? 255 : b_);
+                            } else if (l) {  /* [debug] light_check */
+                                uint32_t lv = l == 1 ? f_rx_light[from] : f_light[from];
+                                c = check == 1 ? (l == 1 ? 0x00FFFFu : 0xFF00FFu)
+                                    : check >= 2 && check <= 4 ? lit(0x7F7F7Fu, lv) : lit(c, lv);
+                            }
+                        }
+                        t = fog_on && w < 65536 ? fog_table[w] : 0;
                         if (t)
-                            c = blend256(c, view >= 0 ? brr_sky_lut(view, fog_s + fog_ds * a) : j->fog_colour,
+                            c = blend256(c, view >= 0 ? brr_sky_glow(view, left + a, y, brr_sky_lut(view, fog_s + fog_ds * a))
+                                                      : j->fog_colour,
                                          t + (t >> 7));
                     }
-                    for (k = 0; k < b - a; k++)
-                        q[k] = c;
+#undef FOG_W
+                    if (b - a == 2) {
+                        q[0] = c;
+                        q[1] = c;
+                    } else
+                        for (k = 0; k < b - a; k++)
+                            q[k] = c;
                 }
             }
             fill32(o + left + width, 0, out_w - left - width);
+        }
+    }
+}
+
+/* ---- the race's start veil ----
+ * The director, 2026-12-18: "Is it possible to add a delay and a fade in from black at the
+ * beginning of races? It seems like a convenient way to hide both the second where the lighting
+ * is being calculated and the 'ping' resolution switch as the picture stretches." From a race's
+ * first picture ([display] race_fade=1): black, with the race's clock held (clock.c: the count
+ * stands still, so the countdown waits), until the scenery's shadows are made (shadow.c, on
+ * their own thread) and the picture's size has stood VEIL_SETTLE seconds (DirectDraw re-created
+ * at the race's size, which cnc-ddraw shows stretched for a moment), at most VEIL_MOST seconds;
+ * then the clock runs and the picture fades in over VEIL_FADE seconds. */
+#define VEIL_SETTLE  0.35
+#define VEIL_MOST    4.0
+#define VEIL_FADE    0.6
+static int veil;                 /* 0 none, 1 black (the race's clock held), 2 fading in */
+static int veil_was_race, veil_switches;
+static int64_t veil_began, veil_switched, veil_lifted;
+static uint32_t veil_frames;
+
+/* clock.c, each frame: whether the race's clock stands still */
+int brr_veil_holds(void)
+{
+    return veil == 1 && brr_qpc() - veil_began < (int64_t)(VEIL_MOST * brr_qpc_freq());
+}
+
+/* Each picture composed: the veil's brightness (0-256) */
+static int veil_level(void)
+{
+    int64_t now = brr_qpc(), f = brr_qpc_freq();
+    int race = MENU_SCREEN == SCREEN_RACE;
+    double t;
+    if (race && !veil_was_race && cfg.race_fade) {
+        veil = 1;
+        veil_began = veil_switched = now;
+        veil_switches = mode_switches;
+        veil_frames = 0;
+    }
+    veil_was_race = race;
+    if (!race)
+        veil = 0;
+    if (veil == 1) {
+        veil_frames++;
+        if (mode_switches != veil_switches) {
+            veil_switches = mode_switches;
+            veil_switched = now;
+        }
+        if (now - veil_began < (int64_t)(VEIL_MOST * f)
+            && (!brr_shadow_ready() || now - veil_switched < (int64_t)(VEIL_SETTLE * f) || veil_frames < 3))
+            return 0;
+        veil = 2;
+        veil_lifted = now;
+        brr_log("render: the race's start: black for %ld ms (%lu pictures; the shadows %s), then a fade in",
+                (long)((now - veil_began) * 1000 / f), (unsigned long)veil_frames,
+                brr_shadow_ready() ? "ready" : "not ready: the veil's longest");
+    }
+    if (veil != 2)
+        return 256;
+    t = (double)(now - veil_lifted) / (VEIL_FADE * f);
+    if (t >= 1) {
+        veil = 0;
+        return 256;
+    }
+    return (int)(t * t * (3 - 2 * t) * 256);
+}
+
+/* A band's rows at the veil's brightness */
+static void veil_rows(const struct compose_job *j, int y0, int y1)
+{
+    uint32_t k = (uint32_t)j->veil;
+    int y, x;
+    for (y = y0; y < y1; y++) {
+        uint32_t *o = j->out + (size_t)y * j->out_pitch;
+        if (!k) {
+            fill32(o, 0, j->out_w);
+            continue;
+        }
+        for (x = 0; x < j->out_w; x++) {
+            uint32_t c = o[x];
+            o[x] = ((((c & 0xFF00FFu) * k) >> 8) & 0xFF00FFu) | ((((c & 0x00FF00u) * k) >> 8) & 0x00FF00u);
         }
     }
 }
@@ -986,6 +1143,8 @@ static void __cdecl compose_band(void *ctx, int band, int bands)
                         j->widen ? widen_index : NULL);
     if (j->hud)
         brr_hud_rows(j->out, y0, y1);
+    if (j->veil < 256)
+        veil_rows(j, y0, y1);
 }
 
 /* [debug] threads_check: each picture composed in bands is composed again, as one band on this
@@ -1216,6 +1375,7 @@ int brr_render_compose32(uint32_t *out, int out_w, int out_h, int out_pitch)
     else
         job.hud = shown_hud && brr_hud_prepare(origin, w, h, out_w, out_h, out_pitch, l.x, l.y, l.sx, l.sy, colours, 1);
     in_hud = brr_qpc() - hud_began;
+    job.veil = veil_level();
     bands = brr_threads_bands();
     if (bands > out_h)
         bands = out_h;
@@ -1710,17 +1870,25 @@ static void lod_log(const int32_t *table)
 }
 
 /* A depth (in any units) as the level-of-detail choices see it: the depth the object would
- * have in the game's 640-wide picture (matched), 0 (highest: the nearest of everything), or
- * itself. Also for the ground fitting (site fit_depth) and the models' own distance tests
- * (site if_distance_depth, through brr_lod_depth), so all three agree. */
+ * have in the game's 640-wide picture, divided by [display] detail_distance (matched), 0
+ * (highest: the nearest of everything), or itself. Also for the ground fitting (site
+ * fit_depth) and the models' own distance tests (site if_distance_depth, through
+ * brr_lod_depth), so all three agree. Matched never goes past the game's usual last version
+ * (39 squares): a model whose last version reaches it is drawn with that version on to the
+ * draw distance, as with highest, where the game stopped drawing it; a model that ends
+ * nearer (a detail drawn only close by) still stops where its last version ends. */
+#define LAST_VERSION 0x4E200000L  /* 20,000 units (39 squares), 16.16: the last version of 407 of 476 single-version models */
 int32_t __cdecl brr_lod_scale(int32_t depth)
 {
     int32_t scale = *(volatile int32_t *)G_proj_scale_x;
+    int64_t matched;
     if (cfg.object_detail == 2)
         return depth < 0 ? depth : 0;
-    if (cfg.object_detail == 1 && scale > 512)
-        return (int32_t)((int64_t)depth * 512 / scale);
-    return depth;
+    if (cfg.object_detail != 1)
+        return depth;
+    matched = (int64_t)depth * 512 * 1000 / ((int64_t)(scale > 512 ? scale : 512)
+                                             * (cfg.detail_distance_milli > 0 ? cfg.detail_distance_milli : 1000));
+    return matched > LAST_VERSION ? LAST_VERSION : (int32_t)matched;
 }
 
 /* The drivers' heads (HEADnn.3DW in TEAMS.TEA) have a close-up version the game draws only within
@@ -1733,11 +1901,148 @@ int32_t __cdecl brr_lod_scale(int32_t depth)
 #define CLOSE_UP_VERSION (128L << 16)  /* a quarter of a square, 16.16 */
 uint32_t brr_close_ups_skipped;
 
+/* [debug] lod_census=1 (tests; the performance study): for every object drawn, the version each
+ * rule would take and its corners (vertices), counted per rule and per model, logged with the clock
+ * log's report, so one run tells what each rule would draw. The rules: highest; original (nothing past
+ * the last version); matched (the depth x 512 / the scale); matched times 1.5, 2, 3 and 4 (the
+ * switches that much further out); and original, matched and matched x2 with the last version kept
+ * to the draw distance instead of nothing. */
+#define CENSUS_RULES 10
+#define CENSUS_MODELS 1024
+#define CENSUS_KEEP 0x100  /* the last version kept past its limit */
+static const int census_rule[CENSUS_RULES] = {   /* the matched depth divided by this (tenths); 0 highest; 1 original */
+    0, 1, 10, 15, 20, 30, 40, 1 | CENSUS_KEEP, 10 | CENSUS_KEEP, 20 | CENSUS_KEEP};
+static const char *const census_names[CENSUS_RULES] = {
+    "highest", "original", "matched", "matched x1.5", "matched x2", "matched x3", "matched x4",
+    "original, kept", "matched, kept", "matched x2, kept"};
+static struct census_model { const int32_t *table; uint32_t draws, far_draws; uint64_t corners[CENSUS_RULES]; }
+    census_models[CENSUS_MODELS];
+static int census_count;
+static uint64_t census_objects[CENSUS_RULES], census_corners[CENSUS_RULES];
+static uint32_t census_bands[6];  /* objects by depth: < 5, 10, 20, 39, 60 squares, beyond */
+static uint32_t census_frames;
+static int32_t census_last_tick = -1;
+
+static int32_t census_vertices(const int32_t *table, int k)
+{
+    const int32_t *block = (const int32_t *)((const uint8_t *)(table + 2 * k) + table[2 * k + 1]);
+    return block[0];
+}
+
+static void census_add(const int32_t *table, int32_t depth)
+{
+    int32_t scale = *(volatile int32_t *)G_proj_scale_x;
+    struct census_model *m = NULL;
+    int r, i, versions;
+    double squares = depth / 65536.0 / 512.0;
+    if (*GAME_TICK_COUNT != census_last_tick) {
+        census_last_tick = *GAME_TICK_COUNT;
+        census_frames++;
+    }
+    for (versions = 0; versions < 16 && table[2 * versions] != -1; versions++)
+        ;
+    if (!versions)
+        return;
+    for (i = 0; i < census_count; i++)
+        if (census_models[i].table == table) {
+            m = &census_models[i];
+            break;
+        }
+    if (!m && census_count < CENSUS_MODELS) {
+        m = &census_models[census_count++];
+        m->table = table;
+    }
+    census_bands[squares < 5 ? 0 : squares < 10 ? 1 : squares < 20 ? 2 : squares < 39 ? 3 : squares < 60 ? 4 : 5]++;
+    if (m) {
+        m->draws++;
+        if (squares >= 39)
+            m->far_draws++;
+    }
+    for (r = 0; r < CENSUS_RULES; r++) {
+        int rule = census_rule[r] & 0xFF, keep = (census_rule[r] & CENSUS_KEEP) != 0;
+        int32_t d;
+        int k = -1;
+        if (rule == 0)
+            d = depth < 0 ? depth : 0;
+        else if (rule == 1)  /* original */
+            d = depth;
+        else {
+            int64_t scaled = scale > 512 ? (int64_t)depth * 512 / scale : depth;
+            d = (int32_t)(scaled * 10 / rule);
+        }
+        if (d < 0)
+            k = 0;
+        else
+            for (i = 0; i < versions; i++)
+                if (table[2 * i] >= d) {
+                    k = i;
+                    break;
+                }
+        if (k < 0 && keep)
+            k = versions - 1;
+        if (k < 0)
+            continue;
+        census_objects[r]++;
+        census_corners[r] += (uint32_t)census_vertices(table, k);
+        if (m)
+            m->corners[r] += (uint32_t)census_vertices(table, k);
+    }
+}
+
+void brr_lod_census_report(void)
+{
+    char text[900];
+    int r, n = 0, i, shown;
+    if (!cfg.debug_lod_census || !census_frames)
+        return;
+    for (r = 0; r < CENSUS_RULES; r++)
+        n += wsprintfA(text + n, "%s%s %lu objects, %lu corners", r ? "; " : "", census_names[r],
+                       (unsigned long)(census_objects[r] / census_frames), (unsigned long)(census_corners[r] / census_frames));
+    brr_log("lod census: %lu frames, a frame: %s", (unsigned long)census_frames, text);
+    brr_log("lod census: objects drawn by depth (squares), a frame: under 5 %lu, 5-10 %lu, 10-20 %lu, 20-39 %lu, "
+            "39-60 %lu, beyond %lu", (unsigned long)(census_bands[0] / census_frames),
+            (unsigned long)(census_bands[1] / census_frames), (unsigned long)(census_bands[2] / census_frames),
+            (unsigned long)(census_bands[3] / census_frames), (unsigned long)(census_bands[4] / census_frames),
+            (unsigned long)(census_bands[5] / census_frames));
+    for (shown = 0; shown < 40; shown++) {   /* the models with the most corners under highest */
+        int best = -1;
+        for (i = 0; i < census_count; i++)
+            if (census_models[i].draws && (best < 0 || census_models[i].corners[0] > census_models[best].corners[0]))
+                best = i;
+        if (best < 0)
+            break;
+        {
+            struct census_model *m = &census_models[best];
+            const uint8_t *model = (const uint8_t *)m->table - 0x20;
+            int versions;
+            for (versions = 0; versions < 16 && m->table[2 * versions] != -1; versions++)
+                ;
+            n = 0;
+            for (r = 0; r < CENSUS_RULES; r++)
+                n += wsprintfA(text + n, " %lu", (unsigned long)(m->corners[r] / census_frames));
+            brr_log("lod census: %-12s %d version(s), %lu drawn a frame (%lu beyond 39 squares), corners a frame by rule:%s",
+                    brr_model_name(model), versions, (unsigned long)(m->draws / census_frames),
+                    (unsigned long)(m->far_draws / census_frames), text);
+            m->draws = 0;  /* shown */
+        }
+    }
+    for (i = 0; i < census_count; i++)
+        memset(&census_models[i], 0, sizeof census_models[i]);
+    census_count = 0;
+    for (r = 0; r < CENSUS_RULES; r++)
+        census_objects[r] = census_corners[r] = 0;
+    for (i = 0; i < 6; i++)
+        census_bands[i] = 0;
+    census_frames = 0;
+}
+
 void __cdecl brr_lod_select(const int32_t *table)
 {
     int32_t depth = *(volatile int32_t *)(G_object_view_pos + 0x8);
     if (cfg.debug_lod_log)
         lod_log(table);
+    if (cfg.debug_lod_census)
+        census_add(table, depth);
     brr_lod_depth = brr_lod_scale(depth);
     if (table[0] != -1 && table[0] < CLOSE_UP_VERSION && table[2] != -1 && depth > table[0]
         && brr_lod_depth <= table[0] && !cfg.debug_close_ups) {
@@ -1808,6 +2113,7 @@ void brr_display_list_report(void)
     brr_edge_squares = 0;
     brr_far_report();
     brr_fog_report();
+    brr_shadow_report();
     brr_flat_report();
     brr_near_clip_report();
     if (brr_count_unlit)
@@ -1817,6 +2123,7 @@ void brr_display_list_report(void)
         brr_log("object detail: %lu times a model's close-up version (the drivers' heads) left to the game's own "
                 "choice", (unsigned long)brr_close_ups_skipped);
     brr_close_ups_skipped = 0;
+    brr_lod_census_report();
     brr_count_project = brr_count_backface = brr_count_clip = brr_count_unlit = 0;
     if (list_frames) {
         uint32_t node_base, node_count, record_base, record_count;
@@ -1909,6 +2216,7 @@ int __cdecl brr_render_before_present(void)
 {
     present_mark = brr_qpc();
     brr_frames_present_begin();
+    brr_light_frame_end();  /* the game's own shade table and light for what's drawn next (light.c) */
     display_list_sample();
     brr_shade_census_report();
     brr_debug_every_frame();

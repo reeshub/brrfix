@@ -9,6 +9,8 @@
 #include <mmsystem.h>
 
 static int64_t freq, load_qpc, start_qpc;
+static int64_t held_at;          /* the race's start veil (render.c): the last frame's moment while the count stands */
+static volatile LONG holding;    /* ... and the helper thread leaves the count alone meanwhile */
 static volatile LONG running;
 static HANDLE thread;
 static UINT event_id;
@@ -65,7 +67,8 @@ static DWORD WINAPI updater(LPVOID unused)
 {
     (void)unused;
     while (running) {
-        InterlockedExchange(&brr_timer_count, (LONG)brr_clock_ticks_now());
+        if (!holding)
+            InterlockedExchange(&brr_timer_count, (LONG)brr_clock_ticks_now());
         Sleep(1);
     }
     return 0;
@@ -189,6 +192,11 @@ static void choose_pacing(void)
     }
     frame_limit_hz = cfg.frame_limit == FRAME_LIMIT_AUTO ? refresh_rate()
                    : cfg.frame_limit > 0 ? (uint32_t)cfg.frame_limit : 0;
+    if (cfg.debug_bench_ticks > 0) {
+        frame_limit_hz = 0;
+        brr_log("pacing: [debug] bench_ticks=%d: no frame limit, races at a fixed %d ticks a frame",
+                cfg.debug_bench_ticks, cfg.debug_bench_ticks);
+    }
     brr_log("pacing: by the drop-in%s; frame limit %s%lu fps; vsync %s", brr_cnc_ddraw ? " (cnc-ddraw present)" : "",
             frame_limit_hz ? "" : "unlocked: ", (unsigned long)frame_limit_hz,
             brr_vsync_active ? "on (before the windowed present; then frame_limit=auto steps aside in a window)" : "off");
@@ -285,6 +293,96 @@ void brr_clock_report(int final)
         stats_hist[i] = 0;
 }
 
+/* ---- [debug] bench_ticks=N: the same pictures in every run (python3 brr.py perf-bench) ----
+ * In a race (screen 0x80) every frame runs exactly N ticks, whatever the time, unpaced (choose_pacing),
+ * with the interpolation's fraction 0, so two runs of the same attract demo draw the same pictures and
+ * their frame splits compare picture for picture (a "timedemo"). While the race's start veil holds, the
+ * count stands, as it does without the bench. The clock log reports once the veil has lifted ("bench:
+ * begins") and once the race is over ("bench: ends"), so the reports between hold that race's frames
+ * alone; then the game closes. */
+#define RACE_SCREEN 0x80
+int brr_report_forced;           /* every module's report now, whatever its own timer (the bench's ends) */
+static int bench_state;          /* 0 before the race, 1 measuring, 2 done */
+static uint32_t bench_seen, bench_frames, bench_ticks;
+static int64_t bench_began, bench_thread_began, bench_process_began;  /* QPC; CPU times in 100 ns */
+
+/* The game thread's and the whole process's CPU time so far (user and kernel, 100 ns units). The
+ * functions are looked up at run time: Windows 95 doesn't have them, and the bench then reports 0. */
+static void cpu_times(int64_t *thread_time, int64_t *process_time)
+{
+    typedef HANDLE (WINAPI *current_fn)(void);
+    typedef BOOL (WINAPI *times_fn)(HANDLE, FILETIME *, FILETIME *, FILETIME *, FILETIME *);
+    HMODULE kernel32 = GetModuleHandleA("kernel32.dll");
+    current_fn current_thread = (current_fn)GetProcAddress(kernel32, "GetCurrentThread");
+    times_fn thread_times = (times_fn)GetProcAddress(kernel32, "GetThreadTimes");
+    times_fn process_times = (times_fn)GetProcAddress(kernel32, "GetProcessTimes");
+    FILETIME created, exited, kernel, user;
+    *thread_time = *process_time = 0;
+    if (current_thread && thread_times && thread_times(current_thread(), &created, &exited, &kernel, &user))
+        *thread_time = ((int64_t)kernel.dwHighDateTime << 32 | kernel.dwLowDateTime)
+                     + ((int64_t)user.dwHighDateTime << 32 | user.dwLowDateTime);
+    if (process_times && process_times(GetCurrentProcess(), &created, &exited, &kernel, &user))
+        *process_time = ((int64_t)kernel.dwHighDateTime << 32 | kernel.dwLowDateTime)
+                      + ((int64_t)user.dwHighDateTime << 32 | user.dwLowDateTime);
+}
+
+static void bench_report(void)
+{
+    brr_report_forced = 1;
+    brr_clock_report(0);
+    brr_report_forced = 0;
+}
+
+/* The count for this frame in a race, in *count (1), or 0 to leave it to the clock */
+static int bench_frame(uint32_t *count, uint32_t *fraction)
+{
+    int race, held;
+    if (cfg.debug_bench_ticks <= 0 || bench_state == 2 || !last_count)
+        return 0;
+    race = *(volatile uint16_t *)G_screen_current == RACE_SCREEN;
+    if (!race) {
+        if (bench_state == 1) {
+            int64_t took = qpc_raw() - bench_began, thread_time, process_time;
+            uint32_t f = bench_frames ? bench_frames : 1;
+            cpu_times(&thread_time, &process_time);
+            thread_time -= bench_thread_began;
+            process_time -= bench_process_began;
+            bench_state = 2;
+            brr_profile_end();
+            bench_report();
+            brr_log("bench: ends: %lu race frames of %d ticks (%lu ticks) in %ld.%03ld s, %ld.%03ld ms a frame; CPU time "
+                    "a frame: the game's thread %ld.%03ld ms, the whole process %ld.%03ld ms; the game closes",
+                    (unsigned long)bench_frames, cfg.debug_bench_ticks, (unsigned long)bench_ticks,
+                    (long)(took / freq), (long)(took * 1000 / freq % 1000),
+                    (long)(took * 1000 / freq / f), (long)(took * 1000000 / freq / f % 1000),
+                    (long)(thread_time / 10000 / f), (long)(thread_time / 10 / f % 1000),
+                    (long)(process_time / 10000 / f), (long)(process_time / 10 / f % 1000));
+            ExitProcess(0);
+        }
+        return 0;
+    }
+    held = brr_veil_holds();
+    if (bench_state == 0 && !held && bench_seen >= 2) {  /* the veil starts with the first picture */
+        bench_state = 1;
+        bench_report();
+        bench_began = qpc_raw();
+        cpu_times(&bench_thread_began, &bench_process_began);
+        brr_profile_begin();
+        brr_log("bench: begins: every race frame runs %d ticks, unpaced, the interpolation's fraction 0 "
+                "(race frame %lu, tick count %u)", cfg.debug_bench_ticks, (unsigned long)bench_seen,
+                (unsigned)*GAME_TICK_COUNT);
+    }
+    bench_seen++;
+    InterlockedExchange(&holding, 1);  /* the helper thread leaves the count alone */
+    *count = last_count + (held ? 0u : (uint32_t)cfg.debug_bench_ticks);
+    *fraction = 0;
+    if (bench_state == 1) {
+        bench_frames++;
+        bench_ticks += held ? 0u : (uint32_t)cfg.debug_bench_ticks;
+    }
+    return 1;
+}
+
 /* Called by the clock_read patch once per pass of run_screen_frame; returns the
  * count in EAX (the game uses AX). Also counts the ticks the previous frame ran. */
 uint32_t __cdecl brr_clock_read(void)
@@ -348,7 +446,19 @@ uint32_t __cdecl brr_clock_read(void)
     else
         this_wait = 0;  /* pace=present: frametime.c counts its own waits */
     brr_frames_moment(moment - load_qpc, pace_present);
+    /* the race's start veil (render.c): the count stands still, its time taken off the clock,
+     * so the race starts where it stood when the veil lifts (no catching up) */
+    if (brr_veil_holds()) {
+        InterlockedExchange(&holding, 1);
+        if (held_at && moment > held_at)
+            start_qpc += moment - held_at;
+        held_at = moment;
+    } else if (held_at) {
+        held_at = 0;
+        InterlockedExchange(&holding, 0);
+    }
     count = ticks_at(moment, &fraction);
+    bench_frame(&count, &fraction);
     brr_frames_add(FT_WAIT, this_wait);
     frame_fraction_milli = fraction;
     if (started && last_count) {

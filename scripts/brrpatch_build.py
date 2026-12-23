@@ -12,7 +12,8 @@
    files, EARLIER, so they can be updated or undone), as brrdata.h (also used by the
    launcher's "Patch the DOS version" button, built by dropin-build).
    With them, the model fixes: Big Red Launcher's content patches (data/dropin-patches.json,
-   "content": broken 3D models), made in place in the archives that hold the models. For
+   "content") of the broken 3D models' group ("fix": "content"; not the Modern renderer's), made
+   in place in the archives that hold the models. For
    each archive, the original's and the patched one's size and SHA-256, and for each model
    where its entry is, its size and SHA-256 unpacked, and our edits (the replacement bytes
    only). BRRPATCH copies the archive, unpacks the model from the player's own file, checks
@@ -249,7 +250,11 @@ def model_patches():
     import wap
     doc = json.loads((DATA / "dropin-patches.json").read_text())
     wanted = {}
+    # only the broken models' group ("content", [data] model_fixes): the others are the Windows
+    # Modern renderer's (Hawaii's palms, the signs' draw order) and the DOS patch is complete
     for entry in doc.get("content", []):
+        if entry["fix"] != "content":
+            continue
         wanted.setdefault(entry["archive"].upper(), {}).setdefault(entry["file"].upper(), []).append(entry)
     out = []
     for archive, models in sorted(wanted.items()):

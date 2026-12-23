@@ -15,7 +15,7 @@ IDI_APP ICON "launcher.ico"
  * experience's settings need (director, 2026-11-27), and it follows the display's scaling (the
  * manifest above declares it DPI-aware, so Windows doesn't stretch a blurred bitmap of it).
  * fit_window makes it as tall as the chosen experience's tallest page, again whenever the
- * experience changes (director, 2026-12-01). The settings are on nine tabs: one dialog, its
+ * experience changes (director, 2026-12-01). The settings are on ten tabs: one dialog, its
  * controls shown and hidden by tab (launcher.c, show_page). The tab control comes last, at the
  * bottom of the z-order, so the clicks reach the controls drawn over it; WS_CLIPSIBLINGS stops
  * it painting over them.
@@ -67,6 +67,7 @@ BEGIN
     LTEXT           "HUD si&ze:", IDC_HUDSIZE_LABEL, 180, 100, 56, 8
     COMBOBOX        IDC_HUDSIZE, 238, 98, 68, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
     AUTOCHECKBOX    "HUD &colour fix", IDC_HUD_COLOUR, 180, 116, 126, 10, WS_TABSTOP
+    AUTOCHECKBOX    "New &HUD art", IDC_HUD_ART, 180, 130, 126, 10, WS_TABSTOP
 
     /* Renderer (launcher.c, layout_renderer: the 1996 experience shows Camera smoothness and
      * Engine fixes' colour animation) */
@@ -86,21 +87,26 @@ BEGIN
     COMBOBOX        IDC_DETAIL, 232, 84, 74, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
     LTEXT           "Distance f&og:", IDC_FOG_COLOUR_LABEL, 18, 100, 48, 8
     COMBOBOX        IDC_FOG_COLOUR, 232, 98, 74, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
+    LTEXT           "Sun lighting:", IDC_SUN_LIGHT_LABEL, 180, 100, 50, 8
+    COMBOBOX        IDC_SUN_LIGHT, 232, 98, 74, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
     AUTOCHECKBOX    "Ground lighting (&sun)", IDC_GROUND_LIGHT, 18, 112, 144, 10, WS_TABSTOP
-    AUTOCHECKBOX    "Hill shado&ws", IDC_GROUND_SHADOWS, 180, 112, 126, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Sun shado&ws", IDC_GROUND_SHADOWS, 180, 112, 126, 10, WS_TABSTOP
     AUTOCHECKBOX    "Better draw ord&er", IDC_SORT_FOOT, 18, 126, 144, 10, WS_TABSTOP
     AUTOCHECKBOX    "I&ncrease colour depth", IDC_CONTRAST, 180, 126, 126, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Finished co&mpetitors move when hit", IDC_FINISHED_TRUCKS, 18, 140, 144, 10, WS_TABSTOP
+    AUTOCHECKBOX    "All &256 colours", IDC_FULL_PALETTE, 180, 140, 126, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Show sun glow in s&ky", IDC_SUN_GLOW, 18, 154, 144, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Pre-race loading fade", IDC_RACE_FADE, 180, 154, 126, 10, WS_TABSTOP
     /* one group since 2026-11-30 (the director: the experimental ones playtested; Horizon
      * culling no longer offered, its setting still read from BRRFIX.INI) */
     GROUPBOX        "Engine fixes", IDC_FIXES_GROUP, 12, 162, 300, 72
     AUTOCHECKBOX    "Steady &ground textures", IDC_GROUND_PERSP, 18, 174, 144, 10, WS_TABSTOP
     AUTOCHECKBOX    "Steady object te&xtures", IDC_OBJECT_PERSP, 180, 174, 126, 10, WS_TABSTOP
     AUTOCHECKBOX    "&Close gaps between polygons", IDC_CLOSE_GAPS, 18, 188, 144, 10, WS_TABSTOP
-    AUTOCHECKBOX    "Join barrier and b&lock runs", IDC_DATA_JOIN, 180, 188, 126, 10, WS_TABSTOP
-    AUTOCHECKBOX    "Join t&unnel sections", IDC_DATA_TUNNEL_JOIN, 18, 202, 144, 10, WS_TABSTOP
     AUTOCHECKBOX    "Tunnel draw o&rder", IDC_DATA_TUNNEL_ORDER, 180, 202, 126, 10, WS_TABSTOP
     AUTOCHECKBOX    "Reinstate colour &animation", IDC_COLOUR_ANIM, 18, 216, 144, 10, WS_TABSTOP
     AUTOCHECKBOX    "Flat object &face lighting", IDC_FLAT_OBJECTS, 180, 216, 126, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Ground in de&pth buffer", IDC_GROUND_DEPTH, 18, 230, 144, 10, WS_TABSTOP
 
     /* Audio */
     GROUPBOX        "Music", IDC_PAGE_AUDIO, 12, 24, 300, 72
@@ -111,9 +117,10 @@ BEGIN
     EDITTEXT        IDC_FOLDER, 62, 64, 198, 12, ES_AUTOHSCROLL | WS_TABSTOP
     PUSHBUTTON      "&Browse...", IDC_BROWSE, 264, 63, 42, 14, WS_TABSTOP
     LTEXT           "", IDC_TRACKS, 62, 80, 244, 8
-    GROUPBOX        "Sound effects", IDC_SFX_GROUP, 12, 100, 300, 44
+    GROUPBOX        "Sound effects", IDC_SFX_GROUP, 12, 100, 300, 58
     AUTOCHECKBOX    "Distant vehicles &quieter (bugfix)", IDC_DISTANCE_VOL, 18, 112, 144, 10, WS_TABSTOP
     AUTOCHECKBOX    "&Stereo fix (bugfix)", IDC_STEREO_PAN, 18, 126, 144, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Loop points (bugfix)", IDC_LOOP_POINTS, 18, 140, 144, 10, WS_TABSTOP
     LTEXT           "Sound &channels:", IDC_CHANNELS_LABEL, 180, 114, 56, 8
     COMBOBOX        IDC_CHANNELS, 238, 112, 50, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
 
@@ -153,13 +160,15 @@ BEGIN
     COMBOBOX        IDC_MENU_ANIM, 80, 50, 100, 60, CBS_DROPDOWNLIST | WS_TABSTOP
     AUTOCHECKBOX    "Disable animated &titles", IDC_MENU_TITLES, 188, 51, 118, 10, WS_TABSTOP
     AUTOCHECKBOX    "Suppress menu sound FX when track &intro is playing", IDC_QUIET_INTROS, 18, 68, 220, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Return to &globe screen after race", IDC_GLOBE_AFTER_RACE, 18, 82, 220, 10, WS_TABSTOP
     /* a tick box under a box of choices is 18 units below it, 4 more than a row (the director, 2026-12-01) */
-    GROUPBOX        "Graphics", IDC_MENU_3D_GROUP, 12, 90, 300, 76
-    LTEXT           "&Vehicles and characters resolution:", IDC_MENU_HIRES_LABEL, 18, 104, 118, 8
-    COMBOBOX        IDC_MENU_HIRES, 138, 102, 80, 60, CBS_DROPDOWNLIST | WS_TABSTOP
-    AUTOCHECKBOX    "Widescreen &menu backgrounds", IDC_WIDEMENUS, 18, 120, 200, 10, WS_TABSTOP
-    AUTOCHECKBOX    "&Results screen: vehicles to one scale (bugfix)", IDC_RESULTS_SCALE, 18, 134, 200, 10, WS_TABSTOP
-    AUTOCHECKBOX    "Menu &colour fix", IDC_MENU_COLOUR, 18, 148, 200, 10, WS_TABSTOP
+    GROUPBOX        "Graphics", IDC_MENU_3D_GROUP, 12, 104, 300, 90
+    LTEXT           "&Vehicles and characters resolution:", IDC_MENU_HIRES_LABEL, 18, 118, 118, 8
+    COMBOBOX        IDC_MENU_HIRES, 138, 116, 80, 60, CBS_DROPDOWNLIST | WS_TABSTOP
+    AUTOCHECKBOX    "Widescreen &menu backgrounds", IDC_WIDEMENUS, 18, 134, 200, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Results screen: vehicles to one scale (bugfix)", IDC_RESULTS_SCALE, 18, 148, 200, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Menu &colour fix", IDC_MENU_COLOUR, 18, 162, 200, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Use new &lighting model", IDC_MENU_LIGHTING, 18, 176, 200, 10, WS_TABSTOP
 
     /* Advanced (launcher.c, layout_advanced: Frames and Drawing threads are the Modern
      * experience's; Troubleshooting always last, Log its last row) */
@@ -196,19 +205,28 @@ BEGIN
     /* Data (both experiences, Windows 95, 98 and ME too; the Modern experience's own rows hidden
      * with the 1996 one, and the rest moved up: launcher.c, layout_data) */
     LTEXT           "Fixes to the game files. Original files are backed up and will be reinstated if these options are disabled.", IDC_DATA_NOTE, 14, 26, 296, 16
-    GROUPBOX        "Every track", IDC_DATA_GROUP, 12, 46, 300, 72
+    GROUPBOX        "Every track", IDC_DATA_GROUP, 12, 46, 300, 86
     AUTOCHECKBOX    "Patch &broken 3D models that can cause crashes (bugfix)", IDC_DATA_MODELS, 18, 66, 288, 10, WS_TABSTOP
     AUTOCHECKBOX    "Close track &gaps", IDC_DATA_GAPS, 18, 80, 288, 10, WS_TABSTOP
     AUTOCHECKBOX    "Fix track &collision data", IDC_DATA_COLLISION, 18, 94, 288, 10, WS_TABSTOP
     AUTOCHECKBOX    "Fix &trackside camera positions", IDC_DATA_CAMERAS, 18, 108, 288, 10, WS_TABSTOP
-    GROUPBOX        "Track-specific", IDC_DATA_LEVELS, 12, 130, 300, 44
-    AUTOCHECKBOX    "Reinstate &Japan's missing hay bales", IDC_DATA_BALES, 18, 142, 288, 10, WS_TABSTOP
-    AUTOCHECKBOX    "&Less offensive sky colour for Italy, Scotland, Australia, and Russia", IDC_DATA_SKIES, 18, 156, 288, 10, WS_TABSTOP
-    GROUPBOX        "Cut content", IDC_DATA_CUT_GROUP, 12, 178, 300, 70
-    LTEXT           "Tracks found in the game files but cut from release. Accessible via extra ""England"" and ""USA"" entries on the globe screen when enabled.", IDC_DATA_CUT_NOTE, 18, 190, 288, 16
-    AUTOCHECKBOX    "&Developer's square (Test 1): the developers' test track", IDC_DATA_TEST1, 18, 202, 288, 10, WS_TABSTOP
-    AUTOCHECKBOX    "&Unfinished city (City 3)", IDC_DATA_CITY3, 18, 216, 288, 10, WS_TABSTOP
-    AUTOCHECKBOX    "Make cut tracks r&aceable (checkpoints and laps added)", IDC_DATA_RACEABLE, 18, 230, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Reinstate dr&iver colours (bugfix)", IDC_DATA_HAIR, 18, 122, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Tidy the start lights' gl&ow", IDC_DATA_LIGHTS, 18, 136, 288, 10, WS_TABSTOP
+    GROUPBOX        "Track-specific", IDC_DATA_LEVELS, 12, 136, 300, 100
+    AUTOCHECKBOX    "Reinstate &Japan's missing hay bales", IDC_DATA_BALES, 18, 148, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Less offensive sky colour for Italy, Scotland, Australia, and Russia", IDC_DATA_SKIES, 18, 162, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "G&ermany: centre the start line, hang the last banner under its bridge", IDC_DATA_GERMANY, 18, 176, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Australia: tidy the construction site, solid ground under the ramps", IDC_DATA_AUSTRALIA, 18, 190, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Mars: make the spire's warning lights flash", IDC_DATA_MARS, 18, 204, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Hawaii and Australia: grass under the palm trees, not grey squares", IDC_DATA_HAWAII, 18, 218, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Egypt: no &dark red squares under the palm trees and rocks", IDC_DATA_EGYPT, 18, 232, 288, 10, WS_TABSTOP
+
+    /* Content: Cut content (both experiences, Windows 95, 98 and ME too; launcher.c, layout_cut) */
+    GROUPBOX        "Cut content", IDC_DATA_CUT_GROUP, 12, 24, 300, 70
+    LTEXT           "Tracks found in the game files but cut from release. Accessible via extra ""England"" and ""USA"" entries on the globe screen when enabled.", IDC_DATA_CUT_NOTE, 18, 36, 288, 16
+    AUTOCHECKBOX    "&Developer's square (Test 1): the developers' test track", IDC_DATA_TEST1, 18, 56, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Unfinished city (City 3)", IDC_DATA_CITY3, 18, 70, 288, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Make cut tracks r&aceable (checkpoints and laps added)", IDC_DATA_RACEABLE, 18, 84, 288, 10, WS_TABSTOP
 
     /* under the tabs (launcher.c, fit_window, moves them up and down with the tabs' height) */
     AUTOCHECKBOX    "S&kip this window next time (to see it again, hold Shift while starting, or use -setup)", IDC_SKIP, 8, 260, 310, 10, WS_TABSTOP
@@ -217,7 +235,7 @@ BEGIN
     PUSHBUTTON      "&Save", IDC_SAVE, 250, 276, 34, 16, WS_TABSTOP
     PUSHBUTTON      "&Quit", IDCANCEL, 286, 276, 32, 16, WS_TABSTOP
 
-    /* at launcher.c's TABS_X and TABS_Y; as tall as the tallest page (Data, the Modern
+    /* at launcher.c's TABS_X and TABS_Y; as tall as the tallest page (Advanced, the Modern
      * experience's), fit_window fitting it to the tallest the chosen experience shows */
     CONTROL         "", IDC_TABS, "SysTabControl32", WS_TABSTOP | WS_CLIPSIBLINGS, 6, 4, 312, 250
 END
@@ -235,6 +253,7 @@ BEGIN
             VALUE "CompanyName", "ctrl-alt-rees.com\0"
             VALUE "FileDescription", "Big Red Launcher\0"
             VALUE "FileVersion", BRRFIX_VERSION "\0"
+            VALUE "LegalCopyright", "Free software under the GNU GPL, version 3 (LICENSE.txt)\0"
             VALUE "Comments", "Big Red Launcher by ctrl-alt-rees. ctrl-alt-rees.com\0"
             VALUE "ProductName", "Big Red Launcher by ctrl-alt-rees\0"
             VALUE "ProductVersion", BRRFIX_VERSION "\0"

@@ -37,7 +37,20 @@
  *    or 5, which display_list_draw draws with engine_set_shading(1) and then puts smooth lighting
  *    back. Type 5 also fits it to the ground first, as 3 does; its darkening with distance starts
  *    2 squares nearer, which the distance fog moves out of the way (fog.c). The rest of the
- *    scenery, and every vehicle, keeps smooth lighting. */
+ *    scenery, and every vehicle, keeps smooth lighting.
+ *  - the tunnels' pieces (scenery classes 19, the sections, and 27, the mouths) are lit by face
+ *    too (the director, 2026-12-14: "multi-segment tunnels (like Italy's) have different lighting
+ *    gradients in each segment, which looks inconsistent"): lit smoothly, each piece's corners
+ *    take their normals from its own faces alone and the sun's angle to its own yaw, so every
+ *    section had a gradient of its own, stepping at each seam. By face, every wall, roof and
+ *    floor of a straight run has one shade, the same in every piece.
+ *  - so are the bridges' pieces (the director, 2026-12-15: "Could the same lighting fix that we
+ *    used for the interior of tunnels also be applied here to make the bridge walls appear as one
+ *    continuous run, lighting-wise? (bridge walls and top coping stones)"): Italy's and Spain's 16
+ *    BRIDGE pieces and Spain's BRIJBIT decks, Mars's BRIDGE and BRIDGEND, Venus's VBRIDGE and
+ *    VBRIDGEN, Kenya's WOODBRIJ, France's NEWBRIJ1 and 2, the Arctic's and Scotland's ICEBRIJ2,
+ *    Germany's and Norway's BR_END and BR_MID: by name (the model cache's), as their classes are
+ *    shared with other scenery; each model's answer kept by its address. */
 #include "brrfix.h"
 #include <string.h>
 
@@ -54,6 +67,8 @@ static const uint8_t signature[96] = {
     0x05, 0, 0, 0, 0x04, 0, 0, 0, 0x00, 0, 0, 0, 0x01, 0, 0, 0}; /* 5, 4, 0, 1 */
 
 static const uint8_t *models[MAX_MODELS];  /* the flat objects loaded (the cache's addresses) */
+static uint32_t added[MAX_MODELS], adds;   /* when each was kept, to reuse the oldest */
+static char table_level[9];                /* the course they're of (level_name, up to its '.') */
 static const uint8_t *pending;             /* recognised, its link to come */
 static const char *pending_name;           /* its file (NULL: a billboard not in the list) */
 static int pending_billboard, model_count;
@@ -97,7 +112,15 @@ void brr_flat_loaded(const uint8_t *data, const char *listed)
 }
 
 /* Just after model_link (thunks.asm, brr_hook_model_link): the model kept as a flat object. Any
- * other model at an address a flat object had (a new level's cache) is forgotten. */
+ * other model at an address a flat object had (a new level's cache) is forgotten. A course loads
+ * at most 17 flat objects, but its cache rarely puts them where the last course's were, so until
+ * 2026-12-10 the slots of courses played before filled up (seven or eight courses: a tournament,
+ * or the attract mode's demos; the director: England's billboard bases "still" had the gradient,
+ * "towards the end of a long tournament"). The table now holds one course's: the first flat
+ * object loaded for another course (level_name 0x44AF5A, which the game sets before it loads a
+ * level) empties it (the director, 2026-12-11: "There's no need to maintain lists like this
+ * outside of the specific race that it applies to"). Were it ever full, the slot taken longest ago
+ * is reused (each slot's `added` stamp). */
 void __cdecl brr_flat_linked(uint8_t *data)
 {
     int i = known(data);
@@ -109,12 +132,33 @@ void __cdecl brr_flat_linked(uint8_t *data)
         return;
     }
     pending = NULL;
+    {
+        const char *level = (const char *)G_level_name;
+        char now[sizeof table_level];
+        int k;
+        for (k = 0; k < (int)sizeof now - 1 && level[k] && level[k] != '.'; k++)
+            now[k] = level[k];
+        now[k] = 0;
+        if (strcmp(now, table_level) != 0) {
+            memset(models, 0, sizeof models);
+            memset(added, 0, sizeof added);
+            model_count = 0;
+            i = -1;
+            strcpy(table_level, now);
+        }
+    }
     if (i < 0) {
+        int j;
         for (i = 0; i < MAX_MODELS && models[i]; i++)
             ;
-        if (i == MAX_MODELS)
-            return;
+        if (i == MAX_MODELS) {
+            for (i = 0, j = 1; j < MAX_MODELS; j++)
+                if (added[j] < added[i])
+                    i = j;
+            model_count--;
+        }
         models[i] = data;
+        added[i] = ++adds;
         model_count++;
     }
     {
@@ -125,14 +169,75 @@ void __cdecl brr_flat_linked(uint8_t *data)
     }
 }
 
-/* Site display_list_call, before display_list_draw: each flat object lit by face (node types 0
- * and 3, plain and ground-following, become the mode-1 types 4 and 5) */
+/* Whether a model is one of the bridges' pieces, by its name (up to its '.', any case): each
+ * model's answer kept by its address, forgotten when the course changes (brr_flat_nodes) */
+#define BRIDGE_MODELS 64
+static const void *bridge_model[BRIDGE_MODELS];
+static uint8_t bridge_answer[BRIDGE_MODELS];
+static int bridge_next;
+static char bridge_level[9];
+static int bridge_piece(const void *model)
+{
+    static const char *const names[] = {"BRIDGE", "BRIDGEND", "BRIJBIT", "VBRIDGE", "VBRIDGEN", "WOODBRIJ",
+                                        "NEWBRIJ1", "NEWBRIJ2", "ICEBRIJ2", "BR_END", "BR_MID"};
+    const char *name;
+    char upper[16];
+    int i, answer = 0;
+    if (!model)
+        return 0;
+    for (i = 0; i < BRIDGE_MODELS; i++)
+        if (bridge_model[i] == model)
+            return bridge_answer[i];
+    name = brr_model_name(model);
+    for (i = 0; i < (int)sizeof upper - 1 && name[i] && name[i] != '.'; i++)
+        upper[i] = (char)(name[i] >= 'a' && name[i] <= 'z' ? name[i] - 32 : name[i]);
+    upper[i] = 0;
+    for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++)
+        if (!strcmp(upper, names[i]))
+            answer = 1;
+    bridge_model[bridge_next] = model;
+    bridge_answer[bridge_next] = (uint8_t)answer;
+    bridge_next = (bridge_next + 1) % BRIDGE_MODELS;
+    return answer;
+}
+
+/* the kept answers forgotten when the course changes: another course's models reuse addresses */
+static void bridge_course(void)
+{
+    const char *level = (const char *)G_level_name;
+    char now[sizeof bridge_level];
+    int k;
+    for (k = 0; k < (int)sizeof now - 1 && level[k] && level[k] != '.'; k++)
+        now[k] = level[k];
+    now[k] = 0;
+    if (strcmp(now, bridge_level) != 0) {
+        memset(bridge_model, 0, sizeof bridge_model);
+        bridge_next = 0;
+        strcpy(bridge_level, now);
+    }
+}
+
+/* Whether a node's item is one of the level's tunnel pieces (class 19 or 27) or a bridge's piece */
+static int tunnel_piece(const uint8_t *object)
+{
+    const uint8_t *base = *(const uint8_t *const *)G_scenery_objects;
+    int count = *(const uint16_t *)G_scenery_object_count;
+    int16_t kind;
+    if (!object || !base || object < base || object >= base + (size_t)count * 39 || (size_t)(object - base) % 39)
+        return 0;
+    memcpy(&kind, object + 0x22, 2);
+    return kind == 19 || kind == 27 || bridge_piece(*(const void *const *)(object + 0x18));
+}
+
+/* Site display_list_call, before display_list_draw: each flat object, and each tunnel piece, lit
+ * by face (node types 0 and 3, plain and ground-following, become the mode-1 types 4 and 5) */
 void __cdecl brr_flat_nodes(void)
 {
     uint8_t *node;
     int count = 0;
-    if (!brr_flat_wanted() || !model_count)
+    if (!brr_flat_wanted())
         return;
+    bridge_course();
     for (node = *(uint8_t **)(LIST_SENTINEL + 4); node && node != LIST_SENTINEL && count < BRR_RECORDS + BRR_NODES + 16;
          node = *(uint8_t **)(node + 4), count++) {
         uint8_t type = node[0xC];
@@ -140,7 +245,7 @@ void __cdecl brr_flat_nodes(void)
         if (type != 0 && type != 3)
             continue;
         object = *(const uint8_t **)(node + 0xD);
-        if (object && known(*(const uint8_t *const *)(object + 0x18)) >= 0) {
+        if (object && ((model_count && known(*(const uint8_t *const *)(object + 0x18)) >= 0) || tunnel_piece(object))) {
             node[0xC] = (uint8_t)(type == 0 ? 4 : 5);
             retyped++;
         }

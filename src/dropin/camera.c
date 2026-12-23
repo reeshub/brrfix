@@ -7,16 +7,26 @@
  *    rates, so it flicks between 0 and 2 degrees about 35 times a second;
  *  - with camera_smoothing > 0, a time-based low-pass filter on height, pitch and roll
  *    (yaw follows four times faster) takes out the truck's own jitter, which the camera
- *    is welded to.
+ *    is welded to; started afresh at a cut (CUT_DISTANCE, below);
+ *  - with [camera] tunnels, kept out of the hill over a tunnel (tunnels.c, brr_tunnel_camera).
  * The result goes into the global camera position and angles the renderer reads (no
  * tick code reads them); the game's own values are put back after the race is drawn. */
 #include "brrfix.h"
+#include <math.h>
 #include <string.h>
 
 #define CAMERA_POS    ((int32_t *)GAME_CAMERA_POS)     /* x, y, z */
 #define CAMERA_ANGLES ((int16_t *)GAME_CAMERA_ANGLES)  /* pitch, yaw, roll */
 #define HISTORY 64
 #define ROLL_WINDOW 7.0f  /* ticks: one frame at the developers' 10 fps */
+/* A cut: the view starts afresh, as on a change of mode, rather than being smoothed from the last
+ * place's height and angles to the new one's. The trackside cameras (mode 3) stand still between
+ * cuts, so any move is one; elsewhere a move of more than CUT_DISTANCE in a frame (the follow
+ * camera, which the tick moves every second tick, was seen moving up to about 320 in one), or
+ * another truck watched (F1). Smoothed across, a cut to a trackside point higher up a hill drew
+ * the camera inside the hill for up to a sixth of a second: sky (Germany's demo at tick 3,400, 560
+ * units under) */
+#define CUT_DISTANCE 1024.0f
 
 struct view_state {
     int valid, mode;
@@ -24,6 +34,8 @@ struct view_state {
     float y, pitch, yaw, roll; /* filtered */
     float unwrapped_yaw;       /* continuous yaw for rates */
     int16_t last_yaw;
+    int32_t last_pos[3];       /* the game's camera in the last frame */
+    uint32_t vehicle;          /* the truck it watches (+0x40) */
     float hist_time[HISTORY], hist_yaw[HISTORY];
     int hist_next, hist_count;
 };
@@ -32,7 +44,7 @@ static struct view_state views[2];
 static int32_t game_pos[3];
 static int16_t game_angles[3];
 static int have_game_values;
-static uint32_t frames_smoothed;
+static uint32_t frames_smoothed, cuts;
 
 static float wrap_angle(float a)  /* to -32768..32767 */
 {
@@ -78,7 +90,19 @@ void __cdecl brr_after_camera_update(uint32_t record)
     float now = (float)*GAME_TICK_COUNT + brr_clock_frame_fraction();
     float y = (float)CAMERA_POS[1];
     int16_t yaw16 = CAMERA_ANGLES[1];
-    if (!v->valid || v->mode != mode || now < v->last_time || now - v->last_time > 35.0f) {
+    uint32_t vehicle = *(const uint32_t *)(record + 0x40);
+    int cut = 0;
+    if (v->valid && v->mode == mode) {
+        float dx = (float)(CAMERA_POS[0] - v->last_pos[0]), dy = (float)(CAMERA_POS[1] - v->last_pos[1]);
+        float dz = (float)(CAMERA_POS[2] - v->last_pos[2]);
+        cut = vehicle != v->vehicle || (mode == 3 ? dx != 0.0f || dz != 0.0f
+                                                  : dx * dx + dy * dy + dz * dz > CUT_DISTANCE * CUT_DISTANCE);
+        if (cut && cfg.camera_smoothing > 0 && cuts++ < 4)
+            brr_log("camera: a cut at race tick %lu (mode %d, %s %.0f units): the smoothing starts afresh",
+                    (unsigned long)*GAME_TICK_COUNT, mode, vehicle != v->vehicle ? "another truck," : "moved",
+                    sqrt(dx * dx + dy * dy + dz * dz));
+    }
+    if (!v->valid || v->mode != mode || cut || now < v->last_time || now - v->last_time > 35.0f) {
         memset(v, 0, sizeof *v);
         v->valid = 1;
         v->mode = mode;
@@ -111,6 +135,8 @@ void __cdecl brr_after_camera_update(uint32_t record)
         float span = now - oldest < ROLL_WINDOW ? now - oldest : ROLL_WINDOW;
         roll_target = span > 0.5f ? 4.0f * (yaw_at(v, now - span) - v->unwrapped_yaw) / span : 0.0f;
     }
+    memcpy(v->last_pos, game_pos, sizeof v->last_pos);
+    v->vehicle = vehicle;
     float tau = (float)cfg.camera_smoothing / 10.0f;  /* time constant in ticks: 50 -> 5 ticks = 71 ms */
     float y_target = y, pitch_target = CAMERA_ANGLES[0];
     if (cfg.camera_smoothing > 0) {
@@ -143,6 +169,7 @@ void __cdecl brr_after_camera_update(uint32_t record)
         CAMERA_ANGLES[2] = (int16_t)(int32_t)wrap_angle(v->roll);
         frames_smoothed++;
     }
+    brr_tunnel_camera(record, CAMERA_POS, CAMERA_ANGLES);  /* tunnels.c: [camera] tunnels */
     brr_debug_camera_pin();  /* debug.c: [debug] camera_at */
 }
 

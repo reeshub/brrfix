@@ -50,6 +50,26 @@
  * to the start of the engine's one depth buffer (engine_set_buffer 0x4406E0), each view's are
  * copied after its list is painted.
  *
+ * The ground in the depth buffer ([display] ground_depth; the director, 2026-12-14: "finally
+ * identify and fix these gaps and z-fighting issues once and for all ... making fundamental
+ * changes to the renderer itself"): the engine's objects test and write its depth buffer, but
+ * the ground is painted without it, in the list's far-to-near order, so only the sort kept an
+ * object behind a hill, and a wrong key put a fence, a tunnel or a barrier in front of the
+ * ground that hides it (Australia's checkpoint 4, Hawaii's second tunnel seen from behind its
+ * mountain, Italy's barrier under checkpoint 3), or a hill sorted later over an object in front
+ * of it. So, with the ground's distances drawn here for every row, each band also seeds the
+ * engine's depth buffer with the ground's depth (2^21 / z, its own scale: ours over 8), set back
+ * by GROUND_BACK and one step so that what stands or lies on the ground (feet, shadows, markings)
+ * still passes, before anything is painted; and the list is relinked with every ground square
+ * first, in its own order, then everything else in its order. Every other node is drawn with the
+ * depth test, so an object is hidden by exactly the ground in front of it, and no ground square
+ * is painted over an object. Within a flat marking's outline the seed is set back as its ground
+ * is (fill_marking). The compose's tests (render.c: the ground's light where the ground's
+ * distance is at least the depth x 8) still hold where only the seed is.
+ * With [display] ground_culling (off by default: it costs more than it saves), each band also
+ * keeps its rows' least depth-buffer value per 8 columns once seeded (least_rows), and
+ * brr_ground_cull (horizon.c) unlinks the objects whose every pixel would fail the test.
+ *
  * Only the rows the fog can reach are drawn, split in bands across the thread pool (threads.c):
  * far things stand on the far ground, which the camera sees above the near ground, so nothing
  * below the lowest far polygon is fogged, and in each 16-pixel strip of columns the near ground
@@ -60,6 +80,8 @@
 #include <string.h>
 
 double brr_square_root(double v);  /* angles.c */
+extern uint32_t brr_shade_depths_delta;  /* shade.c */
+double brr_sine_units(int32_t angle);  /* angles.c */
 
 #define LIST_SENTINEL   ((uint8_t *)G_display_list)
 #define LIST_WRITE      (*(uint8_t *volatile *)G_display_list_next)
@@ -94,8 +116,12 @@ double brr_square_root(double v);  /* angles.c */
 #define LIST_MAX_NODES  (BRR_RECORDS + BRR_NODES + 16)
 #define MAX_VIEW_W      8192
 
-int brr_fog_active;      /* the ground's pass is on (features.c, FIX_fog): for the fog, ground lighting or both */
-static int fog_on, light_on, shadows_on;  /* what it's for */
+int brr_fog_active;      /* the ground's pass is on (features.c, FIX_fog): for the fog, ground lighting, the depth */
+static int fog_on, light_on, shadows_on, depth_on;  /* what it's for */
+static uint16_t *seed;   /* depth_on: the engine's depth buffer for the view being drawn, seeded with the ground's */
+static int seeded;       /* this view's depth buffer was seeded: the ground goes first in the list */
+#define GROUND_BACK_NUM 127  /* the ground's depth in the engine's buffer: 127/128 of it (set back 0.8%), less a step */
+#define GROUND_BACK_SHIFT 10 /* and over 8: 2^24 / z to 2^21 / z */
 int brr_fog_horizon;     /* the haze below the horizon in the horizon's colour (sky.c) */
 int brr_fog_fade_add;    /* added to the vision distance by the game's fades (site fade_*) */
 
@@ -105,9 +131,14 @@ static uint16_t *depth_all;   /* split screen: each view's depths, copied */
 static uint16_t *ground;      /* the view being drawn's part of ground_all */
 static uint8_t *light_all;    /* ground lighting: per pixel, the ground's brightness x 128 */
 static uint8_t *light;        /* the view being drawn's part of light_all */
+static uint16_t *rx_w_all, *rx_w;  /* the receivers' faces (ramps, decks, platforms): their 2^24 / z, 0 = none */
+static uint8_t *rx_l_all, *rx_l;   /* ... and the share of their light the shadows leave, x 128 */
 static uint8_t map_light[256 * 256];  /* per map point: its brightness x 128 (z x 256 + x) */
+static uint8_t map_sun[256 * 256];    /* with sun lighting's hill shadows: per map point, the share of the sun its hills leave, x 255 */
+static int sun_map_on;                /* map_sun is worked out (light.c's objects in the hills' shadows) */
 static uint32_t map_key = 0xFFFFFFFFu;  /* what map_light was worked out for */
 static uint8_t *corner_light;  /* per landscape record: its two triangles' corners' brightness (6 bytes) */
+static uint16_t *record_square;  /* per landscape record: its map square, z x 256 + x (the scenery's shadows) */
 static uint8_t table[65536];  /* fog (0-255) by the nearer of 2^24 / z */
 static size_t capacity, depth_capacity;
 static int table_r0 = -1, table_r1 = -1;
@@ -120,7 +151,7 @@ static struct {
     const uint16_t *depth;
     uint32_t serial;
 } frame;
-static uint32_t cells, cells_unmatched, frames_logged;
+static uint32_t cells, cells_unmatched, frames_logged, seeded_frames;
 static uint32_t verify_n[2], verify_far[2];  /* [debug] light_check=4: corners checked, and over a square out (near pass, far passes) */
 static double verify_sum[2];
 
@@ -142,9 +173,29 @@ static void verify_corner(int mx, int mz, int32_t z)
 }
 static int unmatched_logged;
 static int64_t t_pass, t_copy, t_fill;   /* the passes' time, for the report */
+/* [debug] ground_census (the performance study): per band, summed over the pool's threads,
+ * the bands' time by stage and the pixels each stage wrote; logged with the report */
+#define CENSUS_BANDS 64
+struct census {
+    int64_t polys, spans, seed, shadows, markings, receivers;
+    uint32_t poly_pixels, span_pixels, covered, rows;
+    uint32_t pad[4];             /* a cache line or two each, so the threads don't share one */
+};
+static struct census census[CENSUS_BANDS];
+static uint32_t census_views;
 static uint32_t timed_frames, timed_triangles;
 static int view_w, view_h, view_stride;
 static double scale_x, scale_y, centre_x, centre_y;
+/* objects behind the ground ([display] ground_culling; horizon.c, brr_ground_cull) */
+#define LEAST_SHIFT 3            /* columns per strip of `least`: 8 */
+static uint16_t *least;          /* per row, per strip: the depth buffer's least value once seeded */
+static size_t least_capacity;
+static int least_strips;         /* strips a row */
+static int culling;              /* this view: `least` made, objects culled */
+static int cull_turn;            /* ground_culling=2: every other view */
+static uint32_t cull_tested, cull_culled, cull_views;
+static int64_t t_cull, list_start, t_list[2];
+static uint32_t list_views[2];   /* views painted without [0] and with [1] culling, for the timing */
 
 void brr_fog_setup(void)
 {
@@ -152,6 +203,7 @@ void brr_fog_setup(void)
     fog_on = brr_fog_active && cfg.fog;
     light_on = brr_fog_active && cfg.ground_lighting;
     shadows_on = light_on && cfg.ground_shadows;
+    depth_on = brr_fog_active && cfg.ground_depth;
     brr_fog_horizon = fog_on && cfg.fog_colour == 1;
     if (fog_on)
         brr_log("fog: distance fog, fading into the %s; the game's own darkening with distance moved past the "
@@ -159,12 +211,20 @@ void brr_fog_setup(void)
                                                        : "level's haze below the horizon and the sky above it");
     if (light_on)
         brr_log("fog: ground lighting from the level's sun (experimental)%s", shadows_on ? ", with hill shadows" : "");
+    if (depth_on)
+        brr_log("fog: the ground in the depth buffer, painted before everything else%s",
+                !cfg.ground_culling ? "" : cfg.ground_culling == 2 ? "; objects behind it left out in every other view (timing)"
+                                                                   : "; objects wholly behind it left out");
 }
 
 /* ---- ground lighting: the map's light, once per course ---- */
 static int32_t round_int(double v);
-#define LIGHT_AMBIENT 0.45      /* brightness with the sun hidden, before the flat ground's is scaled to 1 */
-#define LIGHT_SUN     0.55      /* and what the sun adds, by the cosine of its angle to the slope */
+/* The light model, the objects' too with sun lighting (light.c; docs/LIGHTING.md):
+ *     B = (a + (1 - a) x cos x v) / (a + (1 - a) x sin e),
+ * a the fill light (brightness with the sun hidden, before the flat ground's is scaled to 1), cos
+ * the sun's angle to the slope, v the share of the sun the hills leave, e the sun's elevation.
+ * a is 0.45 unless sun lighting sets it (light.c, brr_light_setup). */
+double brr_ground_fill = 0.45;
 #define SHADOW_SOFT   48.0      /* units of hill above the sun's ray for a full shadow (softer edges) */
 #define LIGHT_MOST    1.35      /* the brightest, so sunlit snow and pale ground don't wash out */
 static double sun_x, sun_y, sun_z;      /* towards the sun: x east, y up, z north */
@@ -188,7 +248,7 @@ static int32_t height_between(int32_t px, int32_t pz)
 static void __cdecl light_band(void *ctx, int band, int bands)
 {
     int z0 = 256 * band / bands, z1 = 256 * (band + 1) / bands, x, z;
-    double flat = LIGHT_AMBIENT + LIGHT_SUN * (sun_y > 0.05 ? sun_y : 0.05);
+    double flat = brr_ground_fill + (1 - brr_ground_fill) * (sun_y > 0.05 ? sun_y : 0.05), lowest = brr_light_least();
     (void)ctx;
     for (z = z0; z < z1; z++)
         for (x = 0; x < 256; x++) {
@@ -199,7 +259,7 @@ static void __cdecl light_band(void *ctx, int band, int bands)
             double facing = (-gx * sun_x + sun_y - gz * sun_z) / length, shade = 0, value;
             if (facing < 0)
                 facing = 0;
-            if (shadows_on && facing > 0 && step_rise > 0) {  /* a hill between the point and the sun */
+            if (((shadows_on && facing > 0) || sun_map_on) && step_rise > 0) {  /* a hill between the point and the sun */
                 int32_t px = x << 16, pz = z << 16, ray = h0 + 8, k;
                 for (k = 1; k < 160 && ray < 4096 + 64; k++) {
                     int32_t over;
@@ -218,7 +278,13 @@ static void __cdecl light_band(void *ctx, int band, int bands)
                     }
                 }
             }
-            value = (LIGHT_AMBIENT + LIGHT_SUN * facing * (1 - shade)) / flat;
+            if (sun_map_on)
+                map_sun[z * 256 + x] = (uint8_t)round_int(255 * (1 - shade));
+            if (!shadows_on)
+                shade = 0;
+            value = (brr_ground_fill + (1 - brr_ground_fill) * facing * (1 - shade)) / flat;
+            if (value < lowest)  /* sun lighting: no darker than the default sun's shade (light.c) */
+                value = lowest;
             value = (value > LIGHT_MOST ? LIGHT_MOST : value) * 128.0;
             if (cfg.debug_light_check == 3)  /* tests: a checkerboard fixed on the map, 3 squares a side */
                 value = (x / 3 + z / 3) & 1 ? 200 : 60;
@@ -229,7 +295,8 @@ static void __cdecl light_band(void *ctx, int band, int bands)
 /* map_light for the course and sun now, if they've changed (a sample of the heights tells) */
 static void map_light_update(void)
 {
-    uint32_t key = ((uint16_t)SUN_PITCH * 65537u ^ (uint16_t)SUN_YAW ^ (uint32_t)shadows_on << 31) + (uint32_t)cfg.debug_light_check, i;
+    uint32_t key = ((uint16_t)SUN_PITCH * 65537u ^ (uint16_t)SUN_YAW ^ (uint32_t)shadows_on << 31 ^ (uint32_t)sun_map_on << 30)
+                 + (uint32_t)cfg.debug_light_check + (uint32_t)round_int(brr_ground_fill * 1000) * 7919u, i;
     double pitch, yaw, rise;
     for (i = 0; i < 65536; i += 61)
         key = key * 31 + LAND_HEIGHTS[i];
@@ -256,12 +323,61 @@ static void map_light_update(void)
             lit += map_light[i] > 140;
             dark += map_light[i] < 110;
         }
-        brr_log("fog: ground lighting: the sun %.1f degrees up, towards %.0f degrees (pitch %d, yaw %d); of the map's "
-                "65536 points %lu brighter and %lu darker than flat ground%s; %ld us",
+        brr_log("fog: ground lighting: the sun %.1f degrees up, towards %.0f degrees (pitch %d, yaw %d); fill light %.2f; "
+                "of the map's 65536 points %lu brighter and %lu darker than flat ground%s%s; %ld us",
                 asin(sun_y) * 57.2957795, atan2(sun_x, sun_z) * 57.2957795, (int)SUN_PITCH, (int)SUN_YAW,
-                (unsigned long)lit, (unsigned long)dark, shadows_on ? " (hill shadows)" : "",
-                (long)((brr_qpc() - t0) * 1000000 / brr_qpc_freq()));
+                brr_ground_fill, (unsigned long)lit, (unsigned long)dark, shadows_on ? " (hill shadows)" : "",
+                sun_map_on ? "; the hills' shadows for objects" : "", (long)((brr_qpc() - t0) * 1000000 / brr_qpc_freq()));
     }
+}
+
+/* Sun lighting (light.c): the map for the course and sun now; the sine of the sun's elevation
+ * (at least 0.05, as the ground's flat brightness takes it) */
+double brr_ground_light_update(void)
+{
+    sun_map_on = brr_light_active && cfg.ground_shadows;
+    map_light_update();
+    return sun_y > 0.05 ? sun_y : 0.05;
+}
+
+/* [debug] light_check=5 (light.c): the map's brightness x 128 and share of sun at map point x, z */
+int brr_ground_light_at(int x, int z, int *sun)
+{
+    *sun = map_sun[(z & 255) * 256 + (x & 255)];
+    return map_light[(z & 255) * 256 + (x & 255)];
+}
+
+/* Sun lighting: the share of the sun the hills leave at world position x, z (512 units a
+ * square), 0-256, between the map's points; 256 without hill shadows */
+int brr_sun_at(int32_t x, int32_t z)
+{
+    int mx = x >> 9, mz = z >> 9, fx = (x & 511) >> 1, fz = (z & 511) >> 1;
+    int a, b, c, d, top, bottom;
+    if (!sun_map_on)
+        return 256;
+    a = map_sun[(mz & 255) * 256 + (mx & 255)];
+    b = map_sun[(mz & 255) * 256 + ((mx + 1) & 255)];
+    c = map_sun[((mz + 1) & 255) * 256 + (mx & 255)];
+    d = map_sun[((mz + 1) & 255) * 256 + ((mx + 1) & 255)];
+    top = a * 256 + (b - a) * fx;
+    bottom = c * 256 + (d - c) * fx;
+    return ((top * 256 + (bottom - top) * fz) >> 16) * 256 / 255;
+}
+
+static int32_t round_int(double v);
+
+/* A flat surface's light at world x, z (ground lighting's units, x 128): flat ground's there, in
+ * the hills' shadow or not (light_band's formula for a level point). For markings lying where
+ * the level leaves the ground out (Kenya's start line) */
+static uint8_t flat_light_at(int32_t x, int32_t z)
+{
+    double flat = brr_ground_fill + (1 - brr_ground_fill) * (sun_y > 0.05 ? sun_y : 0.05), lowest = brr_light_least();
+    double facing = sun_y > 0 ? sun_y : 0, v = brr_sun_at(x, z) / 256.0;
+    double value = (brr_ground_fill + (1 - brr_ground_fill) * facing * (shadows_on ? v : 1)) / flat;
+    if (value < lowest)
+        value = lowest;
+    value = (value > LIGHT_MOST ? LIGHT_MOST : value) * 128.0;
+    return (uint8_t)(value >= 255 ? 255 : round_int(value));
 }
 
 /* The nearest whole number, without the library's slow conversion (|v| < 2^31) */
@@ -311,13 +427,16 @@ void __cdecl brr_fog_cell(void)
     static const int around[4] = {0, 1, 64, 65};
     uint8_t *record = LIST_WRITE;
     int cell = LANDSCAPE_CELL, t, k, c, index = -1, mx = 0, mz = 0;
-    if (!this_view || !record || cell < 0 || cell + 65 >= GRID_CORNERS)
+    if ((!this_view && !brr_weld_noting()) || !record || cell < 0 || cell + 65 >= GRID_CORNERS)
         return;
-    cells++;
-    if (light_on && corner_light) {  /* the square's map point: grid (gx, gy) is map (cx + gx - 31, cz + 32 - gy) */
+    if (this_view)
+        cells++;
+    if (this_view && light_on && corner_light) {  /* the square's map point: grid (gx, gy) is map (cx + gx - 31, cz + 32 - gy) */
         index = record_index(record);
         mx = (WALK_CAMERA_X >> 9) + brr_far_shift_x + (cell & 63) - 31;
         mz = (WALK_CAMERA_Z >> 9) + brr_far_shift_z + 32 - (cell >> 6);
+        if (index >= 0)  /* its corners are map points (mx, mz) to (mx + 1, mz - 1) */
+            record_square[index] = (uint16_t)(((mz - 1) & 255) * 256 + (mx & 255));
     }
     for (t = 0; t < 2; t++) {
         uint8_t *tri = record + (t ? 0x65 : 0x0D);
@@ -342,6 +461,13 @@ void __cdecl brr_fog_cell(void)
                     }
                 }
             }
+            if (found >= 0) {  /* the ground's corner at this map point, for the pieces' corners on it */
+                int gx = (WALK_CAMERA_X >> 9) + brr_far_shift_x + (cell & 63) - 31 + (found & 1);
+                int gz = (WALK_CAMERA_Z >> 9) + brr_far_shift_z + 32 - (cell >> 6) - (found >> 1);
+                brr_weld_ground(gx, gz, camera_space, v + 3 * k);  /* solid joins (weld.c) */
+            }
+            if (!this_view)  /* only solid joins' notes: the pass is off */
+                continue;
             if (index >= 0)
                 corner_light[index * 6 + t * 3 + k] = found < 0 ? 128
                     : map_light[((mz - (found >> 1)) & 255) * 256 + ((mx + (found & 1)) & 255)];
@@ -380,11 +506,15 @@ static void make_table(int r0, int r1)
 
 /* A ground polygon ready to draw: its edges (from the top corner of each, x and its step per
  * row), its rows, and w across it (w = a x + b y + c), or the near value throughout */
+#define MAX_EDGES 8  /* a triangle cut at the near plane (4 corners), then at the screen's 4 edges */
 struct poly {
-    int32_t ya[4], yb[4], xa[4], dx[4];  /* each edge from its top corner; dy = yb - ya > 0 */
+    int32_t ya[MAX_EDGES], yb[MAX_EDGES];  /* each edge from its top corner; dy = yb - ya > 0 */
+    int32_t x16[MAX_EDGES], step[MAX_EDGES];  /* its x at row ya and its step a row, 16.16, as the engine walks it */
     double a, b, c;
     double la, lb, lc;               /* ground lighting: the light across it, la x + lb y + lc */
+    double reach;                    /* a marking's: ground up to this many times nearer is under it (fill_marking) */
     int edges, row0, row1, near_only, valid, x_min, x_max;  /* x_min, x_max: the corners' columns */
+    int shadowed;                    /* its map square has the scenery's shadows (shadow.c) */
 };
 static struct poly *polys;      /* two slots per ground record of the list, in its order */
 static uint32_t *poly_rows;     /* each slot's rows, first << 16 | end (0: nothing to draw), for the bands' scan;
@@ -406,29 +536,192 @@ static int record_count, polys_drawn;
 #define MAX_SHADOWS     128     /* the game's buffer holds 100 */
 #define SHADOW_NEARER   (65.0 / 64.0)
 #define SHADOW_WIDER    2
+/* The ground's depth: a shadow is a flat polygon under its vehicle, which on a slope (Hawaii's
+ * helicopters over its hillsides) runs into the ground; the 1996 painter drew it whole. Within
+ * its outline the seed is set back to the shadow's own depth wherever the ground is no nearer
+ * than it by more than this, so it shows whole again, but not through a crest well in front */
+#define SHADOW_REACH    (9.0 / 8.0)
 static struct poly shadow_polys[MAX_SHADOWS];
 static int shadow_count;
+/* Ground lighting: the flat markings that lie on the ground (the start grids' S_GRID and S_LINES
+ * brackets, the helipads: level objects whose .FT box is at most FLAT_HEIGHT tall), drawn with
+ * the depth buffer, are as far as the ground under them, so each of their pixels was lit as
+ * ground or not by a rounding, differently every frame (the director, 2026-12-10: "Some vehicle
+ * startline ground markers flicker - ex: Kenya and Arctic", wherever the ground's light isn't
+ * flat sunlit ground's). Within each marking's outline (MARKING_WIDER pixels wider), ground as
+ * far as the marking or farther is set MARKING_FARTHER farther than it, so the marking's pixels
+ * are always the object's, lit by the engine as in 1996; ground clearly nearer (a crest in
+ * front) and the ground showing through a marking's see-through texels are left as they were */
+#define MAX_MARKINGS    96
+#define FLAT_HEIGHT     16
+#define MARKING_WIDER   2
+#define MARKING_FARTHER (63.0 / 64.0)
+/* Ground in front of a marking hides it only if it rises more than MARKING_BURIED units above the
+ * marking's plane: the levels lay markings flat on sloping ground (Australia's start brackets, 512
+ * units long, are up to 10 units under the ground at one end; 80 markings on 17 tracks more than 2),
+ * which the 1996 painter drew over the ground anyway. With w = 2^24 / z, the ground's height above
+ * the plane at a pixel is H (1 - w_marking / w_ground), H the camera's height above the plane, so
+ * ground up to 1 / (1 - BURIED / H) times nearer is under the marking (at most MARKING_REACH_MOST).
+ * A fixed ratio (33/32 until 2026-12-15) let the buried end go to the ground by an amount that
+ * changed with the camera's height: with the ground in the depth buffer, it flickered (the
+ * director, 2026-12-15: "some start line markers flicker (ie Australia at their right hand end)") */
+#define MARKING_BURIED  24.0
+#define MARKING_REACH_MOST 4.0
+/* With sun lighting (light.c), a marking is lit as the ground under it instead (the director,
+ * 2026-12-18, Kenya's start grid: "The row on the left is yellow while the row on the right is
+ * white"): the engine draws it in full sun (light.c, brr_marking_here), and its pixels take the
+ * ground's light in the compose, hill, scenery and vehicle shadows included, so it darkens with
+ * the ground as paint on it would. Its shades alone couldn't: in a hill's shadow its ramp's
+ * darkest, a saturated orange, was far brighter than the shaded ground round it. Within the
+ * outline the ground's distance is made MARKING_NEARER of the marking's, so its pixels count as
+ * ground (the compose: the ground's distance at least the objects'), whatever the rounding */
+#define MARKING_NEARER  (65.0 / 64.0)
+static struct poly marking_polys[2 * MAX_MARKINGS];
+static int marking_count;
+int brr_markings_lit;                     /* this view's markings are lit as the ground (light.c) */
+/* The receivers (shadow.c: ramps, decks and platforms): their faces filled here into buffers of
+ * their own (rx_w, rx_l), where they're in front of the ground, with the share of their light the
+ * scenery's and the vehicles' shadows leave, x 128 (the engine lights them with the hills' shadows
+ * alone, and the compose multiplies), and their distance. The compose gives a pixel that share
+ * only where the engine's depth there is the face's own (RX_SAME in render.c): the ground or water
+ * seen through a see-through texel (Kenya's bridge, between its slats: the director, 2026-12-19)
+ * keeps the ground's light, and a truck on the deck keeps its own. Their corners are where the
+ * engine draws them: with solid joins every corner of theirs is drawn from one place, and its
+ * pixel this view is the engine's (weld.c, brr_weld_receiver), as are those of the corners its
+ * edges gained (brr_weld_receiver_edge), so a face covers just the pixels drawn (filled from its
+ * own arithmetic, it missed a pixel here and there along its edges: a dotted unlit line) */
+#define MAX_RX_POLYS 4096
+static struct poly rx_polys[MAX_RX_POLYS];
+static float rx_normal[MAX_RX_POLYS][3];  /* each one's face's normal, out towards the camera, unit length */
+static int rx_poly_count;
+static uint32_t rx_faces_drawn, rx_views;
+static volatile uint32_t marking_census[4];  /* [debug] light_check=9: no ground, ground in front, set; lit by us */
+int brr_marking_n;                        /* and where they are: their objects' x and z */
+int32_t brr_marking_xz[2 * MAX_MARKINGS];
 static double z_start;          /* the fog's start: nearer everywhere, a polygon has none */
 
+/* The engine's arithmetic, for the polygons below to cover exactly its pixels */
+static int64_t trunc_div64(int64_t n, int64_t d)  /* IDIV: rounded towards 0 */
+{
+    uint64_t q = (uint64_t)(n < 0 ? -n : n) / (uint64_t)(d < 0 ? -d : d);
+    return (n < 0) != (d < 0) ? -(int64_t)q : (int64_t)q;
+}
+
+static int64_t floor_shift64(int64_t v, int bits)  /* SAR, SHRD: rounded down */
+{
+    return v >= 0 ? v >> bits : -((-v + ((int64_t)1 << bits) - 1) >> bits);
+}
+
+static int32_t floor_shift32(int32_t v, int bits)
+{
+    return v >= 0 ? v >> bits : ~((~v) >> bits);
+}
+
+static int precise_clip, precise_edges;  /* sites clip_x_t ... (precise_3d) and edge_slope_* (close_gaps) are on */
+
+/* Where the edge from corner (oc, oo) beyond the screen's edge to (ic, io) inside meets it, as
+ * clip_edge_x (0x4431C0) and clip_edge_y (0x443250) place it: from the corner outside, the
+ * fraction t = (oc - edge) << 16 / (oc - ic) rounded towards 0, then the other coordinate
+ * oo + ((io - oo) x t) >> 16 (sites clip_*_t and clip_*_lerp: the same in 64 bits) */
+static void clip_point(int32_t oc, int32_t oo, int32_t ic, int32_t io, int32_t edge, int32_t *rc, int32_t *ro)
+{
+    int32_t d = oc - ic, t;
+    if (d == 0) {  /* level: never with one corner either side */
+        *rc = oc;
+        *ro = oo;
+        return;
+    }
+    if (precise_clip) {
+        t = (int32_t)trunc_div64((int64_t)(oc - edge) * 65536, d);
+        *ro = (int32_t)floor_shift64((int64_t)(io - oo) * t, 16) + oo;
+    } else {
+        t = (int32_t)((uint32_t)(oc - edge) << 16) / d;
+        *ro = floor_shift32((int32_t)((uint32_t)(io - oo) * (uint32_t)t), 16) + oo;
+    }
+    *rc = edge;
+}
+
+/* The engine's screen clipping (poly_clip_and_fill 0x442AFA and poly_output_unlit: the left and
+ * right edges, then the top and the bottom, each only if a corner is beyond it): each run of
+ * corners beyond an edge (x < 0, x >= the view's width, y < 0, y >= its height) becomes two
+ * corners on it, one where the edge from the run's first corner to its neighbour inside meets it
+ * and one where the edge from its last does. The edges from the remaining corners to the new
+ * ones are those the engine fills, a pixel or so from the lines to the corners off screen (the
+ * new corners are whole pixels): drawn without the cut, a ground triangle beside an object would
+ * cover a pixel the engine leaves to the object, or leave it one the object doesn't draw, along
+ * every edge the screen's edge cuts. n corners in ring order; the new count, 0 if none is left */
+static int clip_to_view(int32_t *x, int32_t *y, int n)
+{
+    int side;
+    for (side = 0; side < 4; side++) {
+        int32_t *c = side < 2 ? x : y, *o = side < 2 ? y : x;
+        int32_t edge = side == 1 ? view_w : side == 3 ? view_h : 0;
+        int32_t nc[2 * MAX_EDGES], no[2 * MAX_EDGES];
+        int out[MAX_EDGES], i, count = 0, m = 0;
+        for (i = 0; i < n; i++) {
+            out[i] = (side & 1) ? c[i] >= edge : c[i] < edge;
+            count += out[i];
+        }
+        if (!count)
+            continue;
+        if (count == n)
+            return 0;  /* wholly beyond it: dropped */
+        for (i = 0; i < n; i++) {
+            int before = (i + n - 1) % n, after = (i + 1) % n;
+            if (!out[i]) {
+                nc[m] = c[i];
+                no[m++] = o[i];
+                continue;
+            }
+            if (!out[before]) {
+                clip_point(c[i], o[i], c[before], o[before], edge, &nc[m], &no[m]);
+                m++;
+            }
+            if (!out[after]) {
+                clip_point(c[i], o[i], c[after], o[after], edge, &nc[m], &no[m]);
+                m++;
+            }
+        }
+        if (m > MAX_EDGES)
+            return 0;  /* not convex: never for these */
+        memcpy(c, nc, sizeof *c * (size_t)m);
+        memcpy(o, no, sizeof *o * (size_t)m);
+        n = m;
+    }
+    return n;
+}
+
 /* One convex screen polygon (n corners in whole pixels, y down, facing the camera) into its slot,
- * the view depth z at each corner given; w = 2^24 / z is affine across it (from its first three) */
-static void add_polygon(struct poly *q, const int32_t *x, const int32_t *y, const double *z, const double *l, int n)
+ * the view depth z at each corner given; w = 2^24 / z is affine across it (from its first three).
+ * Its edges are cut at the screen's edges and stepped as the engine does (edge_scan 0x442CE0 and
+ * edge_scan_no_depth 0x442E10: x from the top corner's, x << 16, a step of dx x (2^32 / dy, the
+ * reciprocal table's, halved) >> 15 a row; sites edge_slope_*, or the game's dx x (that >> 15)),
+ * so each row's span is the engine's to the pixel */
+static void add_polygon(struct poly *q, const int32_t *x_in, const int32_t *y_in, const double *z, const double *l, int n)
 {
     double det, w[3];
-    int32_t ymin = y[0], ymax = y[0];
+    int32_t x[MAX_EDGES], y[MAX_EDGES], ymin, ymax;
     int i;
-    det = (double)(x[1] - x[0]) * (y[2] - y[0]) - (double)(x[2] - x[0]) * (y[1] - y[0]);
-    if (det == 0)
+    det = (double)(x_in[1] - x_in[0]) * (y_in[2] - y_in[0]) - (double)(x_in[2] - x_in[0]) * (y_in[1] - y_in[0]);
+    if (det == 0 || n > 4)
         return;
     q->near_only = 1;
-    q->x_min = q->x_max = x[0];
     for (i = 0; i < n; i++) {
+        x[i] = x_in[i];
+        y[i] = y_in[i];
+        if (z[i] > z_start || light_on || depth_on)
+            q->near_only = 0;
+    }
+    n = clip_to_view(x, y, n);
+    if (n < 3)
+        return;
+    ymin = ymax = y[0];
+    q->x_min = q->x_max = x[0];
+    for (i = 1; i < n; i++) {
         if (y[i] < ymin) ymin = y[i];
         if (y[i] > ymax) ymax = y[i];
         if (x[i] < q->x_min) q->x_min = x[i];
         if (x[i] > q->x_max) q->x_max = x[i];
-        if (z[i] > z_start || light_on)
-            q->near_only = 0;
     }
     q->row0 = ymin < 0 ? 0 : ymin;  /* rows from the top corner's to the bottom one's, not included */
     q->row1 = ymax > view_h ? view_h : ymax;
@@ -437,30 +730,34 @@ static void add_polygon(struct poly *q, const int32_t *x, const int32_t *y, cons
     q->edges = 0;
     for (i = 0; i < n; i++) {
         int j = (i + 1) % n, k = q->edges;
-        int32_t ya = y[i], yb = y[j], xa = x[i], xb = x[j];
+        int32_t ya = y[i], yb = y[j], xa = x[i], xb = x[j], dy;
+        uint32_t half;
         if (ya == yb)
             continue;
         if (ya > yb) {
             int32_t t = ya; ya = yb; yb = t;
             t = xa; xa = xb; xb = t;
         }
+        dy = yb - ya;
+        half = (dy < RECIPROCALS ? brr_reciprocals[dy] : 0xFFFFFFFFu / (uint32_t)dy) >> 1;
         q->ya[k] = ya;
         q->yb[k] = yb;
-        q->xa[k] = xa;
-        q->dx[k] = xb - xa;
+        q->x16[k] = (int32_t)((uint32_t)xa << 16);
+        q->step[k] = precise_edges ? (int32_t)floor_shift64((int64_t)(xb - xa) * half, 15)
+                                   : (xb - xa) * (int32_t)(half >> 15);
         q->edges++;
     }
-    if (!q->near_only) {
+    if (!q->near_only) {  /* from the corners as given: the plane is the same, cut or not */
         for (i = 0; i < 3; i++)
             w[i] = z[i] > 0 ? W_SCALE / z[i] : W_MAX;
-        q->a = ((w[1] - w[0]) * (y[2] - y[0]) - (w[2] - w[0]) * (y[1] - y[0])) / det;
-        q->b = ((double)(x[1] - x[0]) * (w[2] - w[0]) - (double)(x[2] - x[0]) * (w[1] - w[0])) / det;
-        q->c = w[0] - q->a * x[0] - q->b * y[0];
+        q->a = ((w[1] - w[0]) * (y_in[2] - y_in[0]) - (w[2] - w[0]) * (y_in[1] - y_in[0])) / det;
+        q->b = ((double)(x_in[1] - x_in[0]) * (w[2] - w[0]) - (double)(x_in[2] - x_in[0]) * (w[1] - w[0])) / det;
+        q->c = w[0] - q->a * x_in[0] - q->b * y_in[0];
     }
     if (light_on) {
-        q->la = ((l[1] - l[0]) * (y[2] - y[0]) - (l[2] - l[0]) * (y[1] - y[0])) / det;
-        q->lb = ((double)(x[1] - x[0]) * (l[2] - l[0]) - (double)(x[2] - x[0]) * (l[1] - l[0])) / det;
-        q->lc = l[0] - q->la * x[0] - q->lb * y[0];
+        q->la = ((l[1] - l[0]) * (y_in[2] - y_in[0]) - (l[2] - l[0]) * (y_in[1] - y_in[0])) / det;
+        q->lb = ((double)(x_in[1] - x_in[0]) * (l[2] - l[0]) - (double)(x_in[2] - x_in[0]) * (l[1] - l[0])) / det;
+        q->lc = l[0] - q->la * x_in[0] - q->lb * y_in[0];
     }
     q->valid = 1;
 }
@@ -486,30 +783,102 @@ static void fill16(uint16_t *out, uint16_t v, size_t count)
         *(uint16_t *)o = v;
 }
 
-/* n / d rounded down (d > 0) */
-static int32_t floor_quotient(int32_t n, int32_t d)
-{
-    int32_t q = n / d;
-    return (n % d != 0 && n < 0) ? q - 1 : q;
-}
-
 /* The polygons' rows from b0 to b1 - 1 into the ground buffer, in the list's order, as the
  * engine's fill rule fills them (rows top to bottom, pixels from floor(left) to floor(right),
- * where each edge crosses the row: exactly, in whole numbers, stepped row by row); a polygon
+ * where each edge crosses the row, stepped as the engine steps it: add_polygon); a polygon
  * nearer than the fog everywhere as the near value, 0xFFFF */
-static void fill_poly(const struct poly *q, int row, int end, int b0, int b1);
+static void fill_poly(const struct poly *q, int row, int end, int b0, int b1, struct census *cs);
 static void fill_shadow(const struct poly *q, int b0, int b1);
+static void fill_marking(const struct poly *q, int b0, int b1);
+static void fill_receiver(const struct poly *q, const float *normal, int b0, int b1);
 
-static void fill_rows(int b0, int b1)
+/* The engine's depth buffer for rows b0 to b1 - 1: the ground's depth where it has one, set back */
+static void seed_rows(int b0, int b1)
+{
+    int row, x;
+    for (row = b0; row < b1; row++) {
+        const uint16_t *g = ground + (size_t)row * (size_t)view_stride;
+        uint16_t *d = seed + (size_t)row * (size_t)view_stride;
+        for (x = 0; x < view_w; x++)
+            if (g[x]) {
+                uint32_t s = ((uint32_t)g[x] * GROUND_BACK_NUM) >> GROUND_BACK_SHIFT;
+                d[x] = (uint16_t)(s ? s - 1 : 0);
+            }
+    }
+}
+
+/* ground_culling: each row's least depth-buffer value per strip of columns, as the list will
+ * find it (seeded, shadows' and markings' set back); a pixel no ground covers keeps the buffer's
+ * clear value, 0, so nothing is culled there */
+static void least_rows(int b0, int b1)
+{
+    int row, s, x;
+    for (row = b0; row < b1; row++) {
+        const uint16_t *d = seed + (size_t)row * (size_t)view_stride;
+        uint16_t *out = least + (size_t)row * (size_t)least_strips;
+        for (s = 0, x = 0; s < least_strips; s++) {
+            int end = x + (1 << LEAST_SHIFT);
+            uint16_t m = 0xFFFF;
+            if (end > view_w)
+                end = view_w;
+            for (; x < end; x++)
+                if (d[x] < m)
+                    m = d[x];
+            out[s] = m;
+        }
+    }
+}
+
+static void fill_rows(int b0, int b1, struct census *cs)
 {
     int i, n = 2 * record_count;
+    int64_t t = cs ? brr_qpc() : 0, u;
     for (i = 0; i < n; i++) {
         uint32_t r = poly_rows[i];
-        fill_poly(&polys[i], (int)(r >> 16 & 0x7FFF), (int)(r & 0xFFFF), b0, b1);
+        fill_poly(&polys[i], (int)(r >> 16 & 0x7FFF), (int)(r & 0xFFFF), b0, b1, cs);
+    }
+    if (cs) {
+        int row, x;
+        u = brr_qpc();
+        cs->polys += u - t;
+        t = u;
+        for (row = b0; row < b1; row++) {  /* the pixels some ground covers */
+            const uint16_t *g = ground + (size_t)row * (size_t)view_stride;
+            for (x = 0; x < view_w; x++)
+                cs->covered += g[x] != 0;
+        }
+        cs->rows += (uint32_t)(b1 - b0);
+        t = brr_qpc();
+    }
+    if (seed)
+        seed_rows(b0, b1);
+    if (cs) {
+        u = brr_qpc();
+        cs->seed += u - t;
+        t = u;
     }
     for (i = 0; i < shadow_count; i++)  /* after all the ground: kept wherever nearer */
         if (shadow_polys[i].valid)
             fill_shadow(&shadow_polys[i], b0, b1);
+    if (cs) {
+        u = brr_qpc();
+        cs->shadows += u - t;
+        t = u;
+    }
+    for (i = 0; i < 2 * marking_count; i++)
+        if (marking_polys[i].valid)
+            fill_marking(&marking_polys[i], b0, b1);
+    if (cs) {
+        u = brr_qpc();
+        cs->markings += u - t;
+        t = u;
+    }
+    for (i = 0; i < rx_poly_count; i++)
+        fill_receiver(&rx_polys[i], rx_normal[i], b0, b1);
+    if (cs)
+        cs->receivers += brr_qpc() - t;
+    if (seed && culling)
+        least_rows(b0, b1);
 }
 
 /* A polygon's span on a row inside it (row0 <= row < row1), as fill_poly finds it: false if none */
@@ -520,9 +889,7 @@ static int span_at(const struct poly *q, int row, int32_t *x0, int32_t *x1)
     *x1 = -0x7FFFFFFF;
     for (e = 0; e < q->edges; e++)
         if (row >= q->ya[e] && row < q->yb[e]) {
-            int64_t n = (int64_t)q->dx[e] * (row - q->ya[e]), dy = q->yb[e] - q->ya[e];
-            int64_t f = n / dy - (n % dy != 0 && n < 0);  /* rounded down, as fill_poly's stepping */
-            int32_t x = q->xa[e] + (int32_t)(f > 0x3FFFFFFF ? 0x3FFFFFFF : f < -0x3FFFFFFF ? -0x3FFFFFFF : f);
+            int32_t x = floor_shift32(q->x16[e] + (row - q->ya[e]) * q->step[e], 16);  /* as fill_poly steps it */
             if (x < *x0) *x0 = x;
             if (x > *x1) *x1 = x;
         }
@@ -558,65 +925,171 @@ static void fill_shadow(const struct poly *q, int b0, int b1)
         v = (q->a * x0 + q->b * row + q->c) * SHADOW_NEARER;
         step = q->a * SHADOW_NEARER;
         for (x = x0; x < x1; x++, out++, v += step) {
-            uint16_t w = (uint16_t)(v > W_MAX ? W_MAX : v < 1 ? 1 : v);
-            if (*out && w > *out)
+            uint16_t w = (uint16_t)(v > W_MAX ? W_MAX : v < 1 ? 1 : brr_floor_int(v));
+            if (seed && *out && *out <= v * SHADOW_REACH) {
+                uint16_t *s = seed + (out - ground);
+                double own = v / SHADOW_NEARER;  /* the shadow's own distance */
+                uint32_t back = ((uint32_t)(own > W_MAX ? W_MAX : brr_trunc_int(own)) * GROUND_BACK_NUM) >> GROUND_BACK_SHIFT;
+                back = back > 1 ? back - 1 : 0;
+                if (*s > back)
+                    *s = (uint16_t)back;
+            }
+            if (light_on && *out && w > *out)
                 *out = w;
         }
     }
 }
 
+/* A flat marking's rows within b0 to b1 - 1, MARKING_WIDER pixels wider all round than it is drawn
+ * (as a shadow's): where there's ground no nearer than the marking by its reach (MARKING_BURIED), the ground's
+ * distance set MARKING_FARTHER of the marking's, so the marking's own depth is always the nearer */
+static void fill_marking(const struct poly *q, int b0, int b1)
+{
+    int row = q->row0 - MARKING_WIDER > b0 ? q->row0 - MARKING_WIDER : b0, d;
+    int end = q->row1 + MARKING_WIDER < b1 ? q->row1 + MARKING_WIDER : b1;
+    for (; row < end; row++) {
+        int32_t x0 = 0x7FFFFFFF, x1 = -0x7FFFFFFF, a, b, x;
+        uint16_t *out;
+        double v;
+        for (d = -MARKING_WIDER; d <= MARKING_WIDER; d++) {
+            int r = row + d;
+            if (r >= q->row0 && r < q->row1 && span_at(q, r, &a, &b)) {
+                if (a < x0) x0 = a;
+                if (b > x1) x1 = b;
+            }
+        }
+        if (x1 < x0)
+            continue;
+        x0 -= MARKING_WIDER;
+        x1 += MARKING_WIDER;
+        if (x0 < 0) x0 = 0;
+        if (x1 > view_w) x1 = view_w;
+        out = ground + (size_t)row * (size_t)view_stride + x0;
+        if (brr_markings_lit && row >= q->row0 && row < q->row1 && span_at(q, row, &a, &b)) {
+            /* its own pixels with no ground under them (the level leaves it out, as under Kenya's
+             * start line): flat ground's light there and the shadows, and its distance, so the
+             * compose lights them as the ground round them */
+            uint8_t *lo = light + (size_t)row * (size_t)view_stride;
+            uint16_t *g = ground + (size_t)row * (size_t)view_stride;
+            int32_t xa = a < 0 ? 0 : a, xb = b > view_w ? view_w : b, run = -1;
+            double w = q->a * xa + q->b * row + q->c;
+            for (x = xa; x <= xb; x++, w += q->a) {
+                if (x < xb && !g[x]) {
+                    double l = q->la * x + q->lb * row + q->lc, nearer = w * MARKING_NEARER;
+                    lo[x] = (uint8_t)(l > 255 ? 255 : l < 0 ? 0 : round_int(l));
+                    g[x] = (uint16_t)(nearer > W_MAX ? W_MAX : nearer < 1 ? 1 : brr_floor_int(nearer));
+                    if (run < 0)
+                        run = x;
+                    if (cfg.debug_light_check == 9)
+                        marking_census[3]++;
+                } else if (run >= 0) {
+                    if (brr_shadow_on)
+                        brr_shadow_span(lo + run, run, x, row, q->a, q->b, q->c, NULL);
+                    run = -1;
+                }
+            }
+        }
+        v = q->a * x0 + q->b * row + q->c;
+        for (x = x0; x < x1; x++, out++, v += q->a) {
+            double farther = v * MARKING_FARTHER;
+            if (cfg.debug_light_check == 9)
+                marking_census[!*out ? 0 : *out > v * q->reach ? 1 : 2]++;
+            if (*out && *out <= v * q->reach) {
+                if (*out > farther) {
+                    *out = (uint16_t)(farther < 1 ? 1 : brr_floor_int(farther));
+                    if (seed) {  /* the marking's own depth always passes, as the compose takes it */
+                        uint16_t *s = seed + (out - ground);
+                        uint32_t back = ((uint32_t)*out * GROUND_BACK_NUM) >> GROUND_BACK_SHIFT;
+                        back = back ? back - 1 : 0;
+                        if (*s > back)
+                            *s = (uint16_t)back;
+                    }
+                }
+                if (brr_markings_lit) {  /* lit as the ground: its pixels count as ground */
+                    double nearer = v * MARKING_NEARER;
+                    uint16_t w = (uint16_t)(nearer > W_MAX ? W_MAX : nearer < 1 ? 1 : brr_floor_int(nearer));
+                    if (w > *out)
+                        *out = w;
+                }
+            }
+        }
+    }
+}
+
+/* A receiver's face (a ramp's, deck's or platform's), rows b0 to b1 - 1: where it's nearer than
+ * the ground and the other receivers, its distance (rx_w: the compose gives the share only where
+ * the engine's depth is the face's own) and the share of its light the shadows leave, x 128 (rx_l) */
+static void fill_receiver(const struct poly *q, const float *normal, int b0, int b1)
+{
+    int row = q->row0 > b0 ? q->row0 : b0, end = q->row1 < b1 ? q->row1 : b1;
+    double least = brr_light_least() * 128.0;
+    uint8_t before[MAX_VIEW_W];
+    for (; row < end; row++) {
+        int32_t a, b, x, run = -1;
+        const uint16_t *g = ground + (size_t)row * (size_t)view_stride;
+        uint16_t *rw = rx_w + (size_t)row * (size_t)view_stride;
+        uint8_t *lo = rx_l + (size_t)row * (size_t)view_stride;
+        double w;
+        if (!span_at(q, row, &a, &b))
+            continue;
+        if (a < 0) a = 0;
+        if (b > view_w) b = view_w;
+        w = q->a * a + q->b * row + q->c;
+        for (x = a; x <= b; x++, w += q->a) {
+            if (x < b && w > g[x] && w > rw[x]) {  /* in front of the ground (or none) and the other receivers */
+                double l = q->la * x + q->lb * row + q->lc;
+                before[x] = (uint8_t)(l > 255 ? 255 : l < 1 ? 1 : round_int(l));
+                lo[x] = before[x];
+                rw[x] = (uint16_t)(w > W_MAX ? W_MAX : w < 1 ? 1 : brr_floor_int(w));
+                if (run < 0)
+                    run = x;
+            } else if (run >= 0) {
+                int32_t k;
+                brr_shadow_span(lo + run, run, x, row, q->a, q->b, q->c, normal);
+                for (k = run; k < x; k++) {  /* what's left of its light, as a share */
+                    double left = lo[k] < least && before[k] >= least ? least : lo[k];
+                    int32_t share = round_int(128.0 * left / before[k]);
+                    lo[k] = (uint8_t)(share > 128 ? 128 : share < 0 ? 0 : share);
+                }
+                run = -1;
+            }
+        }
+    }
+}
+
 /* One polygon's rows from row to end - 1, within b0 to b1 - 1 */
-static void fill_poly(const struct poly *q, int row, int end, int b0, int b1)
+static void fill_poly(const struct poly *q, int row, int end, int b0, int b1, struct census *cs)
 {
     {
         int e, edges;
-        int32_t ex[4], rem[4], div[4], mod[4], dy[4];
+        int32_t ex[MAX_EDGES];
         if (end <= b0 || row >= b1 || row >= end)
             return;
         if (row < b0) row = b0;
         if (end > b1) end = b1;
         edges = q->edges;
-        for (e = 0; e < edges; e++) {  /* x = xa + floor(dx (row - ya) / dy) at the first row it's used */
-            int32_t t = row > q->ya[e] ? row - q->ya[e] : 0;
-            double prod = (double)q->dx[e] * t;
-            dy[e] = q->yb[e] - q->ya[e];
-            div[e] = floor_quotient(q->dx[e], dy[e]);
-            mod[e] = q->dx[e] - div[e] * dy[e];
-            if (prod > 2.0e9 || prod < -2.0e9) {
-                int32_t f = round_int(prod / dy[e] - 0.4999999);
-                ex[e] = q->xa[e] + f;
-                rem[e] = round_int(prod - (double)f * dy[e]);
-                if (rem[e] < 0) rem[e] = 0;
-                if (rem[e] >= dy[e]) rem[e] = dy[e] - 1;
-            } else {
-                int32_t whole = round_int(prod);  /* a product of whole numbers: exact */
-                int32_t f = floor_quotient(whole, dy[e]);
-                ex[e] = q->xa[e] + f;
-                rem[e] = whole - f * dy[e];
-            }
-        }
+        for (e = 0; e < edges; e++)  /* each edge's x at the first row it's used, 16.16 */
+            ex[e] = q->x16[e] + (row > q->ya[e] ? row - q->ya[e] : 0) * q->step[e];
         for (; row < end; row++) {
             int32_t x0 = 0x7FFFFFFF, x1 = -0x7FFFFFFF;
             int k;
             uint16_t *out;
             for (e = 0; e < edges; e++)  /* the edges this row crosses, half-open in y */
                 if (row >= q->ya[e] && row < q->yb[e]) {
-                    if (ex[e] < x0) x0 = ex[e];
-                    if (ex[e] > x1) x1 = ex[e];
-                    ex[e] += div[e];
-                    rem[e] += mod[e];
-                    if (rem[e] >= dy[e]) {
-                        rem[e] -= dy[e];
-                        ex[e]++;
-                    }
+                    int32_t x = floor_shift32(ex[e], 16);
+                    if (x < x0) x0 = x;
+                    if (x > x1) x1 = x;
+                    ex[e] += q->step[e];
                 }
             if (x0 < 0) x0 = 0;
             if (x1 > view_w) x1 = view_w;
             if (x1 <= x0)
                 continue;
             out = ground + (size_t)row * (size_t)view_stride + x0;
+            if (cs)
+                cs->poly_pixels += (uint32_t)(x1 - x0);
             if (light_on) {  /* the light along the row, in 16.16 */
-                uint8_t *lo = light + (size_t)row * (size_t)view_stride + x0;
+                uint8_t *lo = light + (size_t)row * (size_t)view_stride + x0, *first = lo;
                 double start = (q->la * x0 + q->lb * row + q->lc) * 65536.0, step = q->la * 65536.0;
                 int32_t acc, inc;
                 if (start > 2.0e9) start = 2.0e9;
@@ -629,6 +1102,14 @@ static void fill_poly(const struct poly *q, int row, int end, int b0, int b1)
                     int32_t v = acc >> 16;
                     *lo++ = (uint8_t)(v > 255 ? 255 : v < 0 ? 0 : v);
                     acc += inc;
+                }
+                if (q->shadowed && !q->near_only) {  /* the scenery's shadows (shadow.c) */
+                    int64_t t = cs ? brr_qpc() : 0;
+                    brr_shadow_span(first, x0, x1, row, q->a, q->b, q->c, NULL);
+                    if (cs) {
+                        cs->spans += brr_qpc() - t;
+                        cs->span_pixels += (uint32_t)(x1 - x0);
+                    }
                 }
             }
             if (q->near_only) {
@@ -671,6 +1152,7 @@ static void __cdecl prepare_band(void *ctx, int band, int bands)
         int t, index = light_on && corner_light ? record_index(records[k]) : -1;
         triangle(records[k] + 0x0D, &polys[2 * k], index >= 0 ? corner_light + index * 6 : NULL);
         triangle(records[k] + 0x65, &polys[2 * k + 1], index >= 0 ? corner_light + index * 6 + 3 : NULL);
+        polys[2 * k].shadowed = polys[2 * k + 1].shadowed = index >= 0 && brr_shadow_on && brr_shadow_square(record_square[index]);
         for (t = 2 * k; t < 2 * k + 2; t++)
             poly_rows[t] = polys[t].valid ? (uint32_t)polys[t].row0 << 16 | (uint32_t)polys[t].row1
                                             | (polys[t].near_only ? 0 : 0x80000000u) : 0;
@@ -683,7 +1165,9 @@ static void __cdecl fill_band(void *ctx, int band, int bands)
     int b0 = clear_rows * band / bands, b1 = clear_rows * (band + 1) / bands;
     (void)ctx;
     fill16(ground + (size_t)b0 * (size_t)view_stride, 0, (size_t)(b1 - b0) * (size_t)view_stride);
-    fill_rows(b0, b1);
+    if (rx_w)
+        fill16(rx_w + (size_t)b0 * (size_t)view_stride, 0, (size_t)(b1 - b0) * (size_t)view_stride);
+    fill_rows(b0, b1, cfg.debug_ground_census ? &census[band % CENSUS_BANDS] : NULL);
 }
 
 /* A ground triangle of the list (the record's polygon at tri): screen corners with the z the
@@ -750,20 +1234,225 @@ static void triangle(const uint8_t *tri, struct poly *slot, const uint8_t *corne
 }
 
 /* A shadow triangle (display_list_add_polygon's copy: world corners, type 0x100) made into a
- * polygon as engine_draw_polygon draws it: each corner less the camera's position, through the
- * camera's matrix (its rows' lengths taken out: world units, as the ground's camera-space corners
- * are), then cut at the near plane and projected as those are */
+ * polygon as engine_draw_polygon draws it (world_triangle) */
+static void world_triangle(const int32_t *v, struct poly *slot);
+static void world_triangle_lit(const int32_t *v, struct poly *slot, const uint8_t *lights);
+static int front_only;  /* world_triangle_lit: a back face is left out, not turned round (receivers) */
+
+/* This view's receivers (shadow.c) within reach, made into polygons as the engine would draw them
+ * (front faces), with their light at each corner as the engine gives it with the hills' shadows
+ * (light.c: the ground's model, the face's own normal) */
+#define RX_OUTLINE 32  /* a face's corners with those its edges gained (weld.c's outlines: 24 at most) */
+static uint8_t rx_light(const float *c, double facing, double flat, double least)
+{
+    double v = shadows_on ? brr_sun_at(round_int(c[0]), round_int(c[2])) / 256.0 : 1;
+    double value = (brr_ground_fill + (1 - brr_ground_fill) * (facing > 0 ? facing : 0) * v) / flat;
+    if (value < least)
+        value = least;
+    value *= 128.0;
+    return (uint8_t)(value >= 255 ? 255 : round_int(value));
+}
+
+static void receivers(double reach)
+{
+    const struct brr_rx *faces;
+    const volatile int32_t *cam = (const volatile int32_t *)G_camera_position;
+    double flat = brr_ground_fill + (1 - brr_ground_fill) * (sun_y > 0.05 ? sun_y : 0.05), least = brr_light_least();
+    int n = brr_rx_faces(&faces), i, k;
+    rx_views++;
+    front_only = 1;
+    for (i = 0; i < n && rx_poly_count + RX_OUTLINE <= MAX_RX_POLYS; i++) {
+        const struct brr_rx *f = faces + i;
+        double ex = f->c[0][0] - cam[0], ey = f->c[0][1] - cam[1], ez = f->c[0][2] - cam[2];
+        double nx = f->nx, ny = f->ny, nz = f->nz, length = brr_square_root(nx * nx + ny * ny + nz * nz), facing;
+        int32_t corner[BRR_RX_CORNERS][3], tri[9], screen[BRR_RX_CORNERS][3], id[BRR_RX_CORNERS];
+        int32_t ring[RX_OUTLINE][3];
+        uint8_t lights[BRR_RX_CORNERS], three[3], ring_light[RX_OUTLINE];
+        int all = 1, m = 0;
+        if (length <= 0 || ex * ex + ey * ey + ez * ez > reach * reach)
+            continue;
+        if (nx * ex + ny * ey + nz * ez > 0) {  /* out towards the camera, the side drawn */
+            nx = -nx;
+            ny = -ny;
+            nz = -nz;
+        }
+        facing = (nx * sun_x - ny * sun_y + nz * sun_z) / length;  /* the world's y is down, the sun's up */
+        for (k = 0; k < f->n; k++) {
+            float c[3];
+            c[0] = f->c[k][0];
+            c[1] = f->c[k][1];
+            c[2] = f->c[k][2];
+            if (brr_weld_receiver(c, screen[k], &id[k]) != 2)  /* solid joins: where it's drawn, and its pixel */
+                all = 0;
+            lights[k] = rx_light(c, facing, flat, least);
+            corner[k][0] = round_int(c[0]);
+            corner[k][1] = round_int(c[1]);
+            corner[k][2] = round_int(c[2]);
+        }
+        /* with solid joins, the engine's own pixels: the face's outline as drawn, with the corners
+         * its edges gained (weld.c, brr_weld_receiver_edge), in screen corners, as a fan */
+        for (k = 0; all && k < f->n; k++) {
+            float place[RX_OUTLINE][3];
+            int32_t got[RX_OUTLINE][3];
+            int g, j;
+            memcpy(ring[m], screen[k], 12);
+            ring_light[m++] = lights[k];
+            g = brr_weld_receiver_edge(id[k], id[(k + 1) % f->n], place, got, RX_OUTLINE - m - (f->n - 1 - k));
+            if (g < 0) {
+                all = 0;
+                break;
+            }
+            for (j = 0; j < g; j++) {
+                memcpy(ring[m], got[j], 12);
+                ring_light[m++] = rx_light(place[j], facing, flat, least);
+            }
+        }
+        if (all) {
+            for (k = 1; k + 1 < m; k++) {
+                uint8_t at[0xC + 36];
+                int32_t *out = (int32_t *)(at + 0xC);
+                *(uint32_t *)at = 0;
+                memcpy(out, ring[0], 12);
+                memcpy(out + 3, ring[k], 12);
+                memcpy(out + 6, ring[k + 1], 12);
+                three[0] = ring_light[0];
+                three[1] = ring_light[k];
+                three[2] = ring_light[k + 1];
+                triangle(at, &rx_polys[rx_poly_count], three);
+                if (rx_polys[rx_poly_count].valid) {  /* its face's normal too, for the sun's map (shadow.c) */
+                    rx_normal[rx_poly_count][0] = (float)(nx / length);
+                    rx_normal[rx_poly_count][1] = (float)(ny / length);
+                    rx_normal[rx_poly_count][2] = (float)(nz / length);
+                    rx_poly_count++;
+                }
+            }
+            rx_faces_drawn++;
+            continue;
+        }
+        for (k = 1; k + 1 < f->n; k++) {  /* otherwise from the corners' places, as engine_draw_polygon projects */
+            three[0] = lights[0];
+            three[1] = lights[k];
+            three[2] = lights[k + 1];
+            memcpy(tri, corner[0], 12);
+            memcpy(tri + 3, corner[k], 12);
+            memcpy(tri + 6, corner[k + 1], 12);
+            world_triangle_lit(tri, &rx_polys[rx_poly_count], three);
+            if (rx_polys[rx_poly_count].valid) {
+                rx_normal[rx_poly_count][0] = (float)(nx / length);
+                rx_normal[rx_poly_count][1] = (float)(ny / length);
+                rx_normal[rx_poly_count][2] = (float)(nz / length);
+                rx_poly_count++;
+            }
+        }
+        rx_faces_drawn++;
+    }
+    front_only = 0;
+}
 static void shadow_triangle(const uint8_t *poly, struct poly *slot)
 {
+    slot->valid = 0;
+    if (!poly || *(const uint32_t *)poly != 0x100 || *(const int32_t *)(poly + 8) != 3)
+        return;
+    world_triangle((const int32_t *)(poly + 0xC), slot);
+}
+
+/* A node's level object, if it's a flat marking on the ground (its .FT box at most FLAT_HEIGHT
+ * tall, tilted no more than MARKING_TILT): its outline, the box's x and z turned as the engine
+ * turns the object, as two polygons into slots; 0 if it isn't one. Russia's start brackets lie
+ * pitched on the slope (-256), so tilted ones count too (the director, 2026-12-12: "FIXED, except
+ * Russia, oddly"); at whole quarters with no tilt the corners are the same as before */
+#define MARKING_TILT 0x1000  /* 22.5 degrees */
+static int marking(const uint8_t *obj, struct poly *slots)
+{
+    const uint8_t *base = *(const uint8_t *const *)G_scenery_objects, *info = *(const uint8_t *const *)G_shape_info, *box;
+    int count = *(const uint16_t *)G_scenery_object_count, i;
+    int16_t shape, pitch, yaw, roll, lx[4], lz[4];
+    int32_t corner[4][3], tri[9], at[3];
+    uint8_t lights[4] = {128, 128, 128, 128};
+    double sp, cp, sy, cy, sr, cr, m0, m2, m3, m5, m6, m8, reach;
+    if (!obj || !base || !info || obj < base || obj >= base + (size_t)count * 39 || (size_t)(obj - base) % 39)
+        return 0;
+    memcpy(&pitch, obj + 0xC, 2);
+    memcpy(&yaw, obj + 0xE, 2);
+    memcpy(&roll, obj + 0x10, 2);
+    memcpy(&shape, obj + 0x20, 2);
+    if (pitch > MARKING_TILT || pitch < -MARKING_TILT || roll > MARKING_TILT || roll < -MARKING_TILT || shape < 0)
+        return 0;
+    box = info + 0x76 * shape;  /* max x, min x, max y, min y, max z, min z */
+    {
+        int16_t b[6];
+        memcpy(b, box, sizeof b);
+        if (b[2] - b[3] > FLAT_HEIGHT || b[0] <= b[1] || b[4] <= b[5])
+            return 0;
+        lx[0] = b[1]; lz[0] = b[5];
+        lx[1] = b[0]; lz[1] = b[5];
+        lx[2] = b[0]; lz[2] = b[4];
+        lx[3] = b[1]; lz[3] = b[4];
+    }
+    /* rotation_matrix 0x446670's matrix (world = M x local; brr_rotation_fine, angles.c), its x and z columns */
+    sp = brr_sine_units(pitch); cp = brr_sine_units(pitch + 0x4000);
+    sy = brr_sine_units(yaw);   cy = brr_sine_units(yaw + 0x4000);
+    sr = brr_sine_units(roll);  cr = brr_sine_units(roll + 0x4000);
+    m0 = sy * sr * sp + cy * cr; m2 = cp * sy;
+    m3 = -cp * sr;               m5 = sp;
+    m6 = sp * cy * sr - sy * cr; m8 = cp * cy;
+    memcpy(at, obj, sizeof at);
+    for (i = 0; i < 4; i++) {
+        double x = m0 * lx[i] + m2 * lz[i], y = m3 * lx[i] + m5 * lz[i], z = m6 * lx[i] + m8 * lz[i];
+        corner[i][0] = at[0] + (int32_t)(x < 0 ? x - 0.5 : x + 0.5);
+        corner[i][1] = at[1] + (int32_t)(y < 0 ? y - 0.5 : y + 0.5);
+        corner[i][2] = at[2] + (int32_t)(z < 0 ? z - 0.5 : z + 0.5);
+    }
+    {   /* the camera's height above the marking's plane, and so its reach (MARKING_BURIED) */
+        const volatile int32_t *cam = (const volatile int32_t *)G_camera_position;
+        double ux = corner[1][0] - corner[0][0], uy = corner[1][1] - corner[0][1], uz = corner[1][2] - corner[0][2];
+        double vx = corner[2][0] - corner[0][0], vy = corner[2][1] - corner[0][1], vz = corner[2][2] - corner[0][2];
+        double nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        double length = brr_square_root(nx * nx + ny * ny + nz * nz), h;
+        h = length > 0 ? ((cam[0] - corner[0][0]) * nx + (cam[1] - corner[0][1]) * ny + (cam[2] - corner[0][2]) * nz) / length : 0;
+        if (h < 0)
+            h = -h;
+        reach = h > MARKING_BURIED ? 1.0 / (1.0 - MARKING_BURIED / h) : MARKING_REACH_MOST;
+        if (reach > MARKING_REACH_MOST)
+            reach = MARKING_REACH_MOST;
+    }
+    if (brr_markings_lit)  /* flat ground's light at its corners, for its pixels with no ground under them */
+        for (i = 0; i < 4; i++)
+            lights[i] = flat_light_at(corner[i][0], corner[i][2]);
+    for (i = 0; i < 2; i++) {  /* corners 0 1 2 and 0 2 3 */
+        uint8_t three[3];
+        three[0] = lights[0];
+        three[1] = lights[1 + i];
+        three[2] = lights[2 + i];
+        memcpy(tri, corner[0], 12);
+        memcpy(tri + 3, corner[1 + i], 12);
+        memcpy(tri + 6, corner[2 + i], 12);
+        world_triangle_lit(tri, &slots[i], brr_markings_lit ? three : NULL);
+        slots[i].reach = reach;
+    }
+    return slots[0].valid || slots[1].valid;
+}
+
+/* Three world corners (x, y, z each) made into a polygon as engine_draw_polygon draws a world
+ * polygon: each less the camera's position, through the camera's matrix (its rows' lengths taken
+ * out: world units, as the ground's camera-space corners are), then cut at the near plane and
+ * projected as those are; either winding */
+static void world_triangle_lit(const int32_t *v, struct poly *slot, const uint8_t *lights);
+static void world_triangle(const int32_t *v, struct poly *slot)
+{
+    world_triangle_lit(v, slot, NULL);
+}
+
+
+/* ... with a light at each corner (ground lighting's units, x 128), or none */
+static void world_triangle_lit(const int32_t *v, struct poly *slot, const uint8_t *lights)
+{
     const volatile int32_t *m = (const volatile int32_t *)G_camera_matrix, *cam = (const volatile int32_t *)G_camera_position;
-    const int32_t *v = (const int32_t *)(poly + 0xC);
-    uint8_t view[0xC + 36];
+    uint8_t view[0xC + 36], swapped[3];
     int32_t *out = (int32_t *)(view + 0xC);
     double len[3];
     int i, r;
     slot->valid = 0;
-    if (!poly || *(const uint32_t *)poly != 0x100 || *(const int32_t *)(poly + 8) != 3)
-        return;
     for (r = 0; r < 3; r++) {
         len[r] = brr_square_root((double)m[3 * r] * m[3 * r] + (double)m[3 * r + 1] * m[3 * r + 1]
                                  + (double)m[3 * r + 2] * m[3 * r + 2]);
@@ -776,15 +1465,63 @@ static void shadow_triangle(const uint8_t *poly, struct poly *slot)
             out[3 * i + r] = round_int((m[3 * r] * rx + m[3 * r + 1] * ry + m[3 * r + 2] * rz) / len[r]);
     }
     *(uint32_t *)view = 0x200;
-    triangle(view, slot, NULL);
-    if (!slot->valid) {  /* wound the other way (the fan of the outline vehicle_draw_shadow picks): the depth it leaves counts too */
+    triangle(view, slot, lights);
+    if (!slot->valid && !front_only) {  /* wound the other way (the fan of the outline vehicle_draw_shadow picks): the depth it leaves counts too */
         for (r = 0; r < 3; r++) {
             int32_t t = out[3 + r];
             out[3 + r] = out[6 + r];
             out[6 + r] = t;
         }
-        triangle(view, slot, NULL);
+        if (lights) {
+            swapped[0] = lights[0];
+            swapped[1] = lights[2];
+            swapped[2] = lights[1];
+        }
+        triangle(view, slot, lights ? swapped : NULL);
     }
+}
+
+/* depth_on: the list relinked with every ground square first (in its order), then the rest (in
+ * theirs); nothing if the list doesn't end where it should */
+static void ground_first(void)
+{
+    uint8_t *node, *next, *g_first = NULL, *g_last = NULL, *o_first = NULL, *o_last = NULL, *chain_first, *chain_last;
+    int count = 0;
+    for (node = *(uint8_t **)(LIST_SENTINEL + 4); node && node != LIST_SENTINEL && count < LIST_MAX_NODES;
+         node = *(uint8_t **)(node + 4))
+        count++;
+    if (node != LIST_SENTINEL)
+        return;
+    for (node = *(uint8_t **)(LIST_SENTINEL + 4); node != LIST_SENTINEL; node = next) {
+        next = *(uint8_t **)(node + 4);
+        if (node[0xC] == 7) {
+            *(uint8_t **)(node + 8) = g_last;
+            if (g_last)
+                *(uint8_t **)(g_last + 4) = node;
+            else
+                g_first = node;
+            g_last = node;
+        } else {
+            *(uint8_t **)(node + 8) = o_last;
+            if (o_last)
+                *(uint8_t **)(o_last + 4) = node;
+            else
+                o_first = node;
+            o_last = node;
+        }
+    }
+    if (g_last && o_first) {
+        *(uint8_t **)(g_last + 4) = o_first;
+        *(uint8_t **)(o_first + 8) = g_last;
+    }
+    chain_first = g_first ? g_first : o_first;
+    chain_last = o_last ? o_last : g_last;
+    if (!chain_first)
+        return;
+    *(uint8_t **)(chain_first + 8) = LIST_SENTINEL;
+    *(uint8_t **)(chain_last + 4) = LIST_SENTINEL;
+    *(uint8_t **)(LIST_SENTINEL + 4) = chain_first;
+    *(uint8_t **)(LIST_SENTINEL + 8) = chain_last;
 }
 
 /* Site display_list_call, before display_list_draw (after horizon culling): the ground's
@@ -795,15 +1532,22 @@ void __cdecl brr_fog_pass(void)
     int r1, r0, count = 0, far_passes = brr_far_distance > 0, depth = DETAIL_LEVEL;
     size_t need;
     int64_t started = brr_qpc();
+    seed = NULL;
+    seeded = 0;
+    culling = 0;
     if (!this_view)
         return;
     view_w = VIEW_W;
     view_h = VIEW_H;
     view_stride = VIEW_STRIDE;
+    precise_clip = brr_fix_on(FIX_precise_3d) == 1;
+    precise_edges = brr_fix_on(FIX_close_gaps) == 1;
     scale_x = SCALE_X;
     scale_y = SCALE_Y;
     centre_x = CENTRE_X;
     centre_y = CENTRE_Y;
+    if (light_on)
+        brr_shadow_view(scale_x, scale_y, centre_x, centre_y);  /* the scenery's shadows (shadow.c) */
     view_offset = SPLIT_SCREEN && VIEW_PICTURE > VIEW_BUFFER ? (size_t)(VIEW_PICTURE - VIEW_BUFFER) : 0;
     need = view_offset + (size_t)view_stride * (size_t)view_h;
     if (view_w <= 0 || view_h <= 0 || view_w > MAX_VIEW_W || view_stride < view_w || scale_x <= 0 || scale_y <= 0
@@ -825,18 +1569,32 @@ void __cdecl brr_fog_pass(void)
             HeapFree(GetProcessHeap(), 0, snap_all);
         if (light_all)
             HeapFree(GetProcessHeap(), 0, light_all);
+        if (rx_w_all)
+            HeapFree(GetProcessHeap(), 0, rx_w_all);
+        if (rx_l_all)
+            HeapFree(GetProcessHeap(), 0, rx_l_all);
+        rx_w_all = NULL;
+        rx_l_all = NULL;
         dirty_rows[0] = dirty_rows[1] = 1 << 15;
         ground_all = (uint16_t *)HeapAlloc(GetProcessHeap(), 0, need * 2);
         snap_all = (uint8_t *)HeapAlloc(GetProcessHeap(), 0, need);
         light_all = light_on ? (uint8_t *)HeapAlloc(GetProcessHeap(), 0, need) : NULL;
-        capacity = ground_all && snap_all && (light_all || !light_on) ? need : 0;
+        if (light_on) {  /* zeroed: rows no band has cleared yet hold no receivers */
+            rx_w_all = (uint16_t *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, need * 2);
+            rx_l_all = (uint8_t *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, need);
+        }
+        capacity = ground_all && snap_all && (light_all || !light_on) && ((rx_w_all && rx_l_all) || !light_on)
+                   ? need : 0;
         if (!capacity)
             return;
     }
     if (light_on && !corner_light) {
         corner_light = (uint8_t *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, (size_t)BRR_RECORDS * 6);
-        if (!corner_light)
+        record_square = (uint16_t *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, (size_t)BRR_RECORDS * 2);
+        if (!corner_light || !record_square) {
+            corner_light = NULL;
             return;
+        }
     }
     if (SPLIT_SCREEN && need > depth_capacity) {
         if (depth_all)
@@ -848,6 +1606,8 @@ void __cdecl brr_fog_pass(void)
     }
     ground = ground_all + view_offset;
     light = light_all ? light_all + view_offset : NULL;
+    rx_w = light_all && rx_w_all ? rx_w_all + view_offset : NULL;
+    rx_l = light_all && rx_l_all ? rx_l_all + view_offset : NULL;
     /* full at the edge: the far passes keep squares whose centre is within the distance (a
      * square's nearest part 106 units nearer), the game's rings end 1 square either side of it */
     r1 = far_passes ? depth * 512 - 192 : depth * 512 - 768;
@@ -855,13 +1615,48 @@ void __cdecl brr_fog_pass(void)
     if (r0 != table_r0 || r1 != table_r1)
         make_table(r0, r1);
     z_start = r0;
-    record_count = shadow_count = 0;
+    record_count = shadow_count = marking_count = 0;
+    brr_markings_lit = light_on && brr_light_on;
     for (node = *(uint8_t **)(LIST_SENTINEL + 4); node && node != LIST_SENTINEL && count < LIST_MAX_NODES;
          node = *(uint8_t **)(node + 4), count++)
         if (node[0xC] == 7 && record_count < BRR_RECORDS)
             records[record_count++] = node;
-        else if (node[0xC] == 2 && light_on && shadow_count < MAX_SHADOWS)
+        else if (node[0xC] == 2 && (light_on || depth_on) && shadow_count < MAX_SHADOWS)
             shadow_triangle(*(const uint8_t **)(node + 0xD), &shadow_polys[shadow_count++]);
+        else if (node[0xC] <= 5 && node[0xC] != 1 && node[0xC] != 2 && (light_on || depth_on) && marking_count < MAX_MARKINGS
+                 && marking(*(const uint8_t **)(node + 0xD), &marking_polys[2 * marking_count])) {
+            const int32_t *at = *(const int32_t **)(node + 0xD);
+            brr_marking_xz[2 * marking_count] = at[0];
+            brr_marking_xz[2 * marking_count + 1] = at[2];
+            marking_count++;
+        }
+    brr_marking_n = marking_count;
+    rx_poly_count = 0;
+    if (light_on && brr_shadow_on && cfg.ramp_shadows)
+        receivers(r1);
+    if (cfg.debug_light_check == 9) {
+        static uint32_t rx_logged;
+        const struct brr_rx *f_;
+        if (rx_logged++ % 60 == 0)
+            brr_log("receivers: %d faces known, %lu drawn over %lu views, %d polygons this view (shadows %d, light %d)",
+                    brr_rx_faces(&f_), (unsigned long)rx_faces_drawn, (unsigned long)rx_views, rx_poly_count,
+                    (int)brr_shadow_on, light_on);
+    }
+    if (cfg.debug_light_check == 9) {  /* the markings found, once a second or so */
+        static uint32_t views;
+        int i;
+        if (views++ % 60 == 0) {
+            brr_log("markings' pixels: no ground under %lu, ground in front %lu, marked %lu; lit here with no ground %lu",
+                    (unsigned long)marking_census[0], (unsigned long)marking_census[1], (unsigned long)marking_census[2],
+                    (unsigned long)marking_census[3]);
+            marking_census[0] = marking_census[1] = marking_census[2] = marking_census[3] = 0;
+            for (i = 0; i < marking_count; i++)
+                brr_log("marking %d: at %ld, %ld; polygons %d (rows %d-%d) and %d (rows %d-%d)", i,
+                        (long)brr_marking_xz[2 * i], (long)brr_marking_xz[2 * i + 1],
+                        marking_polys[2 * i].valid, marking_polys[2 * i].row0, marking_polys[2 * i].row1,
+                        marking_polys[2 * i + 1].valid, marking_polys[2 * i + 1].row0, marking_polys[2 * i + 1].row1);
+        }
+    }
     {
         int bands = brr_threads_bands(), k, strips = (view_w + STRIP - 1) / STRIP, b;
         int64_t filling;
@@ -890,10 +1685,10 @@ void __cdecl brr_fog_pass(void)
                     strip_low[b] = low;
         }
         fog_rows = fog_rows ? (fog_rows + 2 < view_h ? fog_rows + 2 : view_h) : 0;
-        if (light_on)
-            fog_rows = view_h;  /* ground lighting: every row, near ground with its own distance */
+        if (light_on || depth_on)
+            fog_rows = view_h;  /* ground lighting, the depth: every row, near ground with its own distance */
         /* near ground needn't be recorded below everything far in its columns */
-        for (k = 0; k < 2 * record_count && !light_on; k++) {
+        for (k = 0; k < 2 * record_count && !light_on && !depth_on; k++) {
             uint32_t r = poly_rows[k];
             int row0 = (int)(r >> 16 & 0x7FFF), row1 = (int)(r & 0xFFFF), s0, s1, low = 0;
             if (!r || (r & 0x80000000u))
@@ -918,9 +1713,37 @@ void __cdecl brr_fog_pass(void)
         filling = brr_qpc();
         if (bands > clear_rows / 8)
             bands = clear_rows / 8 > 0 ? clear_rows / 8 : 1;
-        if (clear_rows > 0)
+        seed = depth_on && DEPTH_BUFFER && clear_rows == view_h ? DEPTH_BUFFER : NULL;
+        culling = 0;
+        if (seed && cfg.ground_culling && (cfg.ground_culling != 2 || (cull_turn ^= 1))) {
+            size_t want;
+            least_strips = (view_w + (1 << LEAST_SHIFT) - 1) >> LEAST_SHIFT;
+            want = (size_t)least_strips * (size_t)view_h;
+            if (want > least_capacity) {
+                if (least)
+                    HeapFree(GetProcessHeap(), 0, least);
+                least = (uint16_t *)HeapAlloc(GetProcessHeap(), 0, want * 2);
+                least_capacity = least ? want : 0;
+            }
+            culling = least != NULL;
+        }
+        if (clear_rows > 0) {
             brr_threads_run(bands, fill_band, NULL);
+            census_views += cfg.debug_ground_census != 0;
+        }
         t_fill += brr_qpc() - filling;
+        if (seed) {
+            ground_first();
+            seeded = 1;
+            seeded_frames++;
+            if (culling) {
+                int64_t c = brr_qpc();
+                brr_ground_cull(least, least_strips, LEAST_SHIFT, &cull_tested, &cull_culled);
+                cull_views++;
+                t_cull += brr_qpc() - c;
+            }
+        }
+        seed = NULL;
     }
     if (frames_logged < 3 || (cells_unmatched && !unmatched_logged)) {
         frames_logged++;
@@ -931,6 +1754,7 @@ void __cdecl brr_fog_pass(void)
     }
     cells = 0;
     t_pass += brr_qpc() - started;
+    list_start = brr_qpc();
 }
 
 /* After display_list_draw: the picture as the list left it; the frame is ready */
@@ -938,6 +1762,10 @@ void __cdecl brr_fog_drawn(void)
 {
     int64_t started = brr_qpc();
     int w, h, vh;
+    if (seeded) {  /* display_list_draw's time, with or without the culling */
+        t_list[culling] += started - list_start;
+        list_views[culling]++;
+    }
     if (!this_view || !capacity || view_w != VIEW_W || view_h != VIEW_H)
         return;
     memcpy(snap_all + view_offset, VIEW_PICTURE, (size_t)view_stride * (size_t)fog_rows);
@@ -997,6 +1825,8 @@ int brr_fog_frame(const uint8_t *origin, int w, int h, int pitch, struct brr_fog
     out->snap = snap_all;
     out->table = table;
     out->light = light_on ? light_all : NULL;
+    out->rx_w = light_on ? rx_w_all : NULL;
+    out->rx_light = light_on ? rx_l_all : NULL;
     out->fog_on = fog_on;
     for (i = 0; i < 2; i++) {
         out->y0[i] = frame.drawn[i] ? frame.top[i] : 0;
@@ -1017,6 +1847,23 @@ void brr_fog_report(void)
                     (unsigned long)verify_far[i]);
     verify_n[0] = verify_n[1] = verify_far[0] = verify_far[1] = 0;
     verify_sum[0] = verify_sum[1] = 0;
+    if (seeded_frames)
+        brr_log("fog: the ground's depth seeded and the ground painted first in %lu views", (unsigned long)seeded_frames);
+    seeded_frames = 0;
+    if (cull_views)
+        brr_log("fog: objects behind the ground: %lu of %lu objects left out a view on average (%lu views); the test "
+                "%ld us a view", (unsigned long)(cull_culled / cull_views), (unsigned long)(cull_tested / cull_views),
+                (unsigned long)cull_views, (long)(t_cull * 1000000 / f / cull_views));
+    if (list_views[0] && list_views[1])
+        brr_log("fog: painting the list: %ld us a view without leaving them out (%lu views), %ld us with (%lu views)",
+                (long)(t_list[0] * 1000000 / f / list_views[0]), (unsigned long)list_views[0],
+                (long)(t_list[1] * 1000000 / f / list_views[1]), (unsigned long)list_views[1]);
+    else if (list_views[0] || list_views[1])
+        brr_log("fog: painting the list: %ld us a view (%lu views)",
+                (long)((t_list[0] + t_list[1]) * 1000000 / f / (list_views[0] + list_views[1])),
+                (unsigned long)(list_views[0] + list_views[1]));
+    cull_tested = cull_culled = cull_views = list_views[0] = list_views[1] = 0;
+    t_cull = t_list[0] = t_list[1] = 0;
     if (timed_frames)
         brr_log("fog: %lu frames, %lu ground polygons drawn a frame; us a frame: the ground's distances %ld (of "
                 "which drawing them, in bands, %ld), the picture's copy %ld", (unsigned long)timed_frames,
@@ -1024,4 +1871,31 @@ void brr_fog_report(void)
                 (long)(t_fill * 1000000 / f / timed_frames), (long)(t_copy * 1000000 / f / timed_frames));
     t_pass = t_copy = t_fill = 0;
     timed_frames = timed_triangles = 0;
+    if (census_views) {
+        struct census all;
+        double per = 1000000.0 / (double)f / census_views;
+        memset(&all, 0, sizeof all);
+        for (i = 0; i < CENSUS_BANDS; i++) {
+            all.polys += census[i].polys;
+            all.spans += census[i].spans;
+            all.seed += census[i].seed;
+            all.shadows += census[i].shadows;
+            all.markings += census[i].markings;
+            all.receivers += census[i].receivers;
+            all.poly_pixels += census[i].poly_pixels;
+            all.span_pixels += census[i].span_pixels;
+            all.covered += census[i].covered;
+            all.rows += census[i].rows;
+        }
+        memset(census, 0, sizeof census);
+        brr_log("fog census: %lu views; a view: %lu rows, %lu pixels covered by ground, %lu drawn (%.2f times), %lu of "
+                "them through the shadows; the bands' us a view, summed over the threads: the polygons %.0f (of which "
+                "the shadows %.0f), the depth's seed %.0f, the 1996 vehicle shadows %.0f, markings %.0f, receivers %.0f",
+                (unsigned long)census_views, (unsigned long)(all.rows / census_views),
+                (unsigned long)(all.covered / census_views), (unsigned long)(all.poly_pixels / census_views),
+                all.covered ? (double)all.poly_pixels / all.covered : 0.0, (unsigned long)(all.span_pixels / census_views),
+                all.polys * per, all.spans * per, all.seed * per, all.shadows * per, all.markings * per,
+                all.receivers * per);
+        census_views = 0;
+    }
 }

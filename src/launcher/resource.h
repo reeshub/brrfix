@@ -36,6 +36,7 @@
 #define IDC_HUDSIZE_LABEL 1239
 #define IDC_HUD_GROUP    1240
 #define IDC_HUD_COLOUR   1241  /* "HUD colour fix" ([display] hud_colour_fix) */
+#define IDC_HUD_ART      1242  /* "New HUD art" ([display] hud_art) */
 
 /* Renderer */
 #define IDC_PAGE_RENDERER 1300
@@ -59,9 +60,7 @@
 #define IDC_SORT_FOOT    1323
 #define IDC_CLOSE_GAPS   1324
 /* Engine fixes' experimental ones (drawing only; on the Data tab until 2026-11-27) */
-#define IDC_DATA_JOIN    1327
 #define IDC_OBJECT_PERSP 1328
-#define IDC_DATA_TUNNEL_JOIN 1329
 #define IDC_DATA_TUNNEL_ORDER 1330
 #define IDC_FOG_COLOUR_LABEL 1332
 #define IDC_FOG_COLOUR   1333
@@ -69,6 +68,13 @@
 #define IDC_GROUND_SHADOWS 1335
 #define IDC_CONTRAST     1336  /* "Increase colour depth" (the Display tab's Enhanced contrast until 2026-12-01) */
 #define IDC_FLAT_OBJECTS 1337  /* "Flat object face lighting" ([display] flat_objects; "Plain billboard bases" until 2026-12-01, "Billboard face lighting" until 2026-12-02) */
+#define IDC_FINISHED_TRUCKS 1338  /* "Finished competitors move when hit" ([fixes] finished_trucks; the Content tab's Gameplay group for a day) */
+#define IDC_GROUND_DEPTH 1339    /* "Ground in depth buffer" ([display] ground_depth; the director, 2026-12-14) */
+#define IDC_FULL_PALETTE 1340    /* "All 256 colours" ([display] full_palette; the director, 2026-12-15) */
+#define IDC_SUN_LIGHT_LABEL 1341
+#define IDC_SUN_LIGHT    1342    /* "Sun lighting" ([display] sun_lighting; the director, 2026-12-17) */
+#define IDC_SUN_GLOW     1343    /* "Show sun glow in sky" ([display] sun_glow; the director, 2026-12-19) */
+#define IDC_RACE_FADE    1344    /* "Pre-race loading fade" ([display] race_fade; the director, 2026-12-19) */
 
 /* Audio */
 #define IDC_PAGE_AUDIO   1400
@@ -84,6 +90,7 @@
 #define IDC_STEREO_PAN   1410
 #define IDC_CHANNELS     1411
 #define IDC_CHANNELS_LABEL 1412
+#define IDC_LOOP_POINTS  1413
 
 /* Input (the Controller tab until 2026-12-03) */
 #define IDC_PAGE_PAD     1500
@@ -130,7 +137,7 @@
 #define IDC_THREADS      2000
 #define IDC_THREADS_LABEL 2001
 
-/* Data (shown between Renderer and Audio: launcher.c, tab_pages) */
+/* Data (shown between Renderer and Content: launcher.c, tab_pages) */
 #define IDC_PAGE_DATA    1900
 #define IDC_DATA_NOTE    1901
 #define IDC_DATA_GROUP   1902
@@ -139,13 +146,24 @@
 #define IDC_DATA_LEVELS  1905
 #define IDC_DATA_BALES   1906
 #define IDC_DATA_CAMERAS 1907
-#define IDC_DATA_CUT_GROUP 1908
-#define IDC_DATA_CUT_NOTE  1909
-#define IDC_DATA_TEST1   1910
-#define IDC_DATA_CITY3   1911
-#define IDC_DATA_RACEABLE 1912
 #define IDC_DATA_SKIES   1913
 #define IDC_DATA_MODELS  1914
+#define IDC_DATA_GERMANY 1915    /* [data] germany (the director's list, 2026-12-10) */
+#define IDC_DATA_AUSTRALIA 1916  /* [data] australia_site */
+#define IDC_DATA_MARS    1917    /* [data] mars_spire */
+#define IDC_DATA_HAWAII  1918    /* [data] hawaii_palms */
+#define IDC_DATA_HAIR    1919
+#define IDC_DATA_LIGHTS  1920    /* [data] hair_colours (the director, 2026-12-11) */
+#define IDC_DATA_EGYPT   1921    /* [data] egypt (the director, 2026-12-14) */
+
+/* Content, with the Cut content group (the Data tab's group until 2026-12-10, the director: "maybe
+ * move "Cut Content" to its own tab"; named Content since 2026-12-11; launcher.c, tab_pages) */
+#define IDC_PAGE_CUT     2200
+#define IDC_DATA_CUT_GROUP 2201
+#define IDC_DATA_CUT_NOTE  2202
+#define IDC_DATA_TEST1   2203
+#define IDC_DATA_CITY3   2204
+#define IDC_DATA_RACEABLE 2205
 
 /* the Advanced tab's Frames group (the Modern renderer's): ids 1800-1849, which launcher.c's
  * page_of puts on the Advanced page */
@@ -172,6 +190,8 @@
 #define IDC_MENU_HIRES_LABEL 2111
 #define IDC_QUIET_INTROS 2112  /* [sound] quiet_intros (the director, 2026-12-02) */
 #define IDC_MENU_COLOUR  2113  /* "Menu colour fix" ([display] menu_colour_fix; the director, 2026-12-03) */
+#define IDC_GLOBE_AFTER_RACE 2114  /* [controller] globe_after_race (the director, 2026-12-14) */
+#define IDC_MENU_LIGHTING 2115  /* "Use new lighting model" ([display] menu_lighting; the director, 2026-12-19) */
 
 /* Updates */
 #define IDC_PAGE_UPDATES 1700

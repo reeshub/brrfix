@@ -15,8 +15,8 @@ DirectDraw in its place (winracep() below; src/launcher/winfix.c does the same).
    installed and header-corrected in place (as launchers before 2026-11-15 did): the DLL
    accepts all four; and the sites made into code (dropin_sites.py: fixes.h, sites.h,
    trampolines.asm, patch-listing.txt). The Data tab's fixes to the game's level files,
-   data/dropin-data.json, checked against the player's archives the same way, made into
-   datafix.h (dropin_data.py).
+   data/dropin-data.json and src/dropin/epson-vehicles.json (the Epson CD's distant vehicles),
+   checked against the player's archives the same way, made into datafix.h (dropin_data.py).
    Makes the settings' reader and the launcher's lists and rows from
    data/dropin-settings.json (dropin_settings.py: settings.h, settings_ui.h), checking
    src/dropin/BRRFIX.INI lists every setting with its default.
@@ -44,6 +44,8 @@ DirectDraw in its place (winracep() below; src/launcher/winfix.c does the same).
    and PE headers marked for Windows 4.0; and the DLL has exactly the original
    TIMER.DLL's exports and ordinals. Copies BRRFIX.INI and ddraw.ini beside them.
    WINRACEP.EXE itself is game content: only the launcher makes it, from the player's file.
+   Then tidies the three programs' headers (pe_tidy.py: the usual section names and header
+   fields, a checksum; code and data untouched), as antivirus heuristics weigh odd headers.
 6. Builds PATCHNT.DLL from src/dropin/nt/, the Modern renderer's companion for the Windows NT
    family (Windows 2000 onwards, Wine, Proton), which PATCH.DLL loads at run time only there:
    with MinGW-w64's i686 GCC (i686-w64-mingw32-gcc: from PATH, for example Homebrew's
@@ -73,6 +75,7 @@ import zlib
 import dropin_data
 import dropin_settings
 import dropin_sites
+import pe_tidy
 from common import DATA, ROOT, WORK
 from pathlib import Path
 from prepkit import rel
@@ -83,6 +86,7 @@ SOURCE = ROOT / "src" / "dropin"
 OUT = WORK / "build" / "dropin"
 PATCHES = DATA / "dropin-patches.json"
 DATA_FIXES = DATA / "dropin-data.json"
+EPSON_FIX = SOURCE / "epson-vehicles.json"  # one more Data fix: the Epson CD's distant vehicles (epson-lods)
 SETTINGS = DATA / "dropin-settings.json"
 WIN95_API = DATA / "win95-api.json"
 MANIFEST = DATA / "game-manifest.json"
@@ -95,7 +99,8 @@ C_FILES = ["main.c", "clock.c", "patch.c", "interp.c", "camera.c", "debug.c", "a
            "music.c", "decoders.c", "sha256.c", "tracks.c", "controller.c", "keys.c", "render.c", "distance.c",
            "sky.c", "shade.c", "palanim.c", "hud.c", "persp.c", "horizon.c", "sound.c", "menunav.c", "navwin.c",
            "splash.c", "pause.c", "features.c", "hooks.c", "gamesyms.c", "datafix.c", "threads.c",
-           "frametime.c", "joins.c", "menu3d.c", "tunnels.c", "fog.c", "nearclip.c", "flatobj.c"]
+           "frametime.c", "menu3d.c", "tunnels.c", "fog.c", "nearclip.c", "flatobj.c", "finish.c",
+           "loops.c", "light.c", "shadow.c", "weld.c", "hudart.c", "profile.c"]
 # Third-party code compiled in: pinned, downloaded at build time, checked by SHA-256, never committed
 THIRD_PARTY = ROOT / "tools" / "third-party"
 DECODERS = [
@@ -117,8 +122,12 @@ CONTROLLER_DB = ("SDL_GameControllerDB-01af257", "gamecontrollerdb.txt",
 QUIET_FILES = {"decoders.c"}
 ASM_FILES = ["thunks.asm"]
 # The original TIMER.DLL's exports: (ordinal, name, our symbol)
-EXPORTS = [(1, "_TIMER_Count", "_brr_timer_count"), (2, "_TIMER_Handler@20", "_brr_TIMER_Handler"),
-           (3, "TIMER_Init_", "_brr_TIMER_Init"), (4, "TIMER_Shutdown_", "_brr_TIMER_Shutdown")]
+# PATCH.DLL's exports: the original TIMER.DLL's four, which WINRACE.EXE imports by name, after
+# one that does nothing, first, for rundll32 and the like, which try a DLL's first export (the
+# timer's count, a variable, was first, and crashed them)
+NO_OP_EXPORT = (1, "BrrNoOp", "_brr_no_op@16")
+EXPORTS = [NO_OP_EXPORT, (2, "_TIMER_Count", "_brr_timer_count"), (3, "_TIMER_Handler@20", "_brr_TIMER_Handler"),
+           (4, "TIMER_Init_", "_brr_TIMER_Init"), (5, "TIMER_Shutdown_", "_brr_TIMER_Shutdown")]
 # -ecc: C calling convention by default (the thunks call our C that way); -4 -fp3: 486
 # instructions and inline 387 maths; -zp8 -ei: structure layout and enums as MSVC/GCC do them
 CFLAGS = ["-q", "-bt=nt", "-bd", "-za99", "-ecc", "-4", "-fp3", "-zp8", "-ei", "-s", "-ox",
@@ -139,7 +148,7 @@ NT_LDFLAGS = ["-shared", "-nostdlib", "-static-libgcc", "-s", "-Wl,-e,_patchnt_e
               "-Wl,--subsystem,windows:5.0", "-Wl,--major-os-version,5", "-Wl,--minor-os-version,0",
               "-Wl,--no-insert-timestamp", "-Wl,--dynamicbase", "-Wl,--nxcompat"]
 NT_LIBRARIES = ["-lkernel32", "-lgcc"]
-NT_EXPORTS = ["patchnt_processors", "patchnt_run", "patchnt_start", "patchnt_version"]
+NT_EXPORTS = ["patchnt_begin", "patchnt_join", "patchnt_processors", "patchnt_run", "patchnt_start", "patchnt_version"]
 WATCOM_RELEASE = "https://github.com/open-watcom/open-watcom-v2/releases/tag/2026-11-01-Build"
 
 
@@ -324,7 +333,8 @@ def check_sites(exe):
 def write_header(doc, exe_sha, exe_size):
     """exe.h: the checksums the DLL accepts and the protected ranges; then the sites (dropin_sites)."""
     lines = ["/* Generated by python3 brr.py dropin-build from data/dropin-patches.json and the game. */",
-             "struct range_info { const char *name; uint32_t address, size; const char *sha256; };",
+             "/* fix: the one patch group allowed to patch the range (its \"patched_by\"), or -1 */",
+             "struct range_info { const char *name; uint32_t address, size; const char *sha256; int fix; };",
              f'#define EXPECTED_EXE_SHA256 "{exe_sha}"',
              f'#define EXPECTED_EXE_CORRECTED_SHA256 "{corrected_sha256()}"',
              f'#define EXPECTED_WINRACEP_SHA256 "{winracep_sha256()}"',
@@ -333,7 +343,8 @@ def write_header(doc, exe_sha, exe_size):
              f"#define EXPECTED_EXE_SIZE {exe_size}u",
              "static const struct range_info PROTECTED[] = {"]
     for r in doc["protected"]:
-        lines.append(f'    {{"{r["name"]}", {r["address"]}u, {r["size"]}u, "{r["sha256"]}"}},')
+        fix = f'FIX_{r["patched_by"]}' if "patched_by" in r else "-1"
+        lines.append(f'    {{"{r["name"]}", {r["address"]}u, {r["size"]}u, "{r["sha256"]}", {fix}}},')
     lines.append("};")
     (OUT / "exe.h").write_text("\n".join(lines) + "\n")
     (OUT / "sites.h").unlink(missing_ok=True)
@@ -357,16 +368,73 @@ def write_header(doc, exe_sha, exe_size):
 
 
 def write_data_fixes():
-    """datafix.h from data/dropin-data.json (the launcher's Data tab), each file checked against
-    the player's archives where they're here."""
+    """datafix.h from data/dropin-data.json (the launcher's Data tab) and src/dropin/epson-vehicles.json,
+    each file checked against the player's archives where they're here."""
     doc = json.loads(DATA_FIXES.read_text())
+    doc["fixes"].append(json.loads(EPSON_FIX.read_text()))
     try:
         checked = dropin_data.check(doc, game_file())
         fixes, files, edits = dropin_data.write(doc, OUT)
     except dropin_data.DataError as error:
         raise BuildError(str(error))
-    print(f"  {fixes} data fixes ({files} files, {edits} edits) from {rel(DATA_FIXES)}"
+    print(f"  {fixes} data fixes ({files} files, {edits} edits) from {rel(DATA_FIXES)} and {rel(EPSON_FIX)}"
           + (f"; {checked} files checked against the game's archives" if checked else ""))
+
+
+HUD_ART = SOURCE / "hudart.json"
+HUD_ART_KINDS = {"aa": 0, "solid": 1, "blocks": 2}
+
+
+def hud_art_header(path=None):
+    """hudart.h from src/dropin/hudart.json (python3 brr.py hud-art): the new HUD art's outlines,
+    as tables for hudart.c. Also the preview's (scripts/hud_art.py)."""
+    import json
+    doc = json.loads(HUD_ART.read_text())
+    points, rings, blocks, layers, sprites, maps = [], [], [], [], [], []
+
+    def item(a, key):
+        first = len(layers)
+        for layer in a["layers"]:
+            colours = layer["colours"] if "colours" in layer else [layer.get("colour", 0), 0, 0, 0]
+            if layer["kind"] == "blocks":
+                start = len(blocks)
+                for x, y, w, h, c in layer["blocks"]:
+                    while w > 0:  # widths to 255
+                        blocks.append((x, y, min(w, 255), h, c))
+                        x, w = x + 255, w - 255
+                layers.append((2, colours, 0, start, len(blocks) - start))
+            else:
+                start = len(rings)
+                for r in layer["rings"]:
+                    rings.append((len(points) // 2, len(r) // 2))
+                    points.extend(r)
+                layers.append((HUD_ART_KINDS[layer["kind"]], colours, layer.get("width", 0), start, len(rings) - start))
+        return (key, a["w"], a["h"], first, len(layers) - first)
+
+    for index, a in doc["sprites"].items():
+        sprites.append(item(a, int(index)))
+    for m in doc["maps"]:
+        maps.append(item(m, int(m["key"], 16)))
+    if any(not -32768 <= v < 32768 for v in points):
+        raise BuildError(f"{rel(HUD_ART)}: a coordinate out of range")
+
+    def table(kind, name, rows, per_line=8):
+        out = [f"static const {kind} {name}[] = {{"]
+        for i in range(0, len(rows), per_line):
+            out.append("    " + " ".join(rows[i:i + per_line]))
+        out.append("};")
+        return out
+
+    lines = [f"/* Generated by dropin_build.py from {HUD_ART.name} (python3 brr.py hud-art): the new HUD art (hudart.c). */"]
+    lines += table("int16_t", "art_points", [f"{v}," for v in points], 24)
+    lines += table("struct art_ring", "art_rings", [f"{{{a},{b}}}," for a, b in rings])
+    lines += table("struct art_block", "art_blocks", [f"{{{x},{y},{w},{h},{c}}}," for x, y, w, h, c in blocks] or ["{0,0,0,0,0},"])
+    lines += table("struct art_layer", "art_layers",
+                   [f"{{{k},{{{c[0]},{c[1]},{c[2]},{c[3]}}},{wd},{f},{n}}}," for k, c, wd, f, n in layers], 4)
+    lines += table("struct art_item", "art_sprites", [f"{{{k}u,{w},{h},{f},{n}}}," for k, w, h, f, n in sprites], 4)
+    lines += table("struct art_item", "art_maps", [f"{{0x{k:08X}u,{w},{h},{f},{n}}}," for k, w, h, f, n in maps], 4)
+    (path or OUT / "hudart.h").write_text("\n".join(lines) + "\n")
+    return len(sprites), len(maps), len(points) // 2
 
 
 def write_settings():
@@ -572,6 +640,7 @@ def compile_dll(dll):
         run_tool([str(watcom_bin() / "wasm"), "-q", "-4", f"-i={SOURCE}", f"-fo={obj}", str(path)],
                  env, f"assembling {path.name}")
         files.append(obj)
+    res = compile_resource(SOURCE / "patch.rc", objects / "patch.res", env)
     script = OUT / "patch.lnk"
     script.write_text("\n".join([
         "system nt_dll initinstance terminstance",
@@ -579,11 +648,19 @@ def compile_dll(dll):
         f"option quiet, caseexact, statics, map='{OUT / 'PATCH.map'}'",
         "option osversion=4.0",
         "runtime windows=4.0",
+        f"option resource='{res}'",
         "library winmm.lib",
         *[f"file '{f}'" for f in files],
-        *[f"export '{name}'.{ordinal}={symbol}" for ordinal, name, symbol in EXPORTS],
+        *[f"export '{name}'.{ordinal}='{symbol}'" for ordinal, name, symbol in EXPORTS],
     ]) + "\n")
     run_tool([str(watcom_bin() / "wlink"), f"@{script}"], env, "linking")
+
+
+def compile_resource(rc, res, env):
+    """A .rc file (a DLL's version information) compiled with Open Watcom's wrc."""
+    run_tool([str(watcom_bin() / "wrc"), "-q", "-r", "-bt=nt", f"-i={SOURCE}", f"-i={WATCOM / 'h' / 'nt'}",
+              f"-i={WATCOM / 'h'}", str(rc), f"-fo={res}"], env, f"compiling {rc.name}")
+    return res
 
 
 LAUNCHER_SOURCE = ROOT / "src" / "launcher"
@@ -720,7 +797,9 @@ GAME_FILES_ORI = {"RACING.EXE", "CITY4.LEV", "INGAME.WAP", "TEAMS.TEA", "WINRACE
 def write_game_files(path):
     """gamefiles.h, the launcher's list of the v2.25 game's files (gamecheck.c): each one's name
     in the Game folder, size and SHA-256 (data/game-manifest.json's game tree), and how the check
-    treats it: the 1996 installer's own (origin "installer") only need to be there."""
+    treats it: the 1996 installer's own (origin "installer") only need to be there. The digests
+    are text (hexadecimal), as checksum lists usually are: as raw bytes they made 28 KB of
+    random-looking data, which antivirus heuristics read as an encrypted payload."""
     game = json.loads(MANIFEST.read_text())["game"]
     lines = ["/* Generated by dropin-build from data/game-manifest.json: the v2.25 game's files, each",
              " * with its size and SHA-256, for the launcher's check of the Game folder (gamecheck.c) */",
@@ -731,13 +810,15 @@ def write_game_files(path):
              "static const struct game_file {",
              "    const char *name;",
              "    uint32_t size;",
-             "    const char *sha256;  /* 32 bytes */",
+             "    const char *sha256;  /* 64 hexadecimal digits, lower case */",
              "    unsigned char flags;",
              "} game_files[] = {"]
     for name, entry in sorted(game.items()):
         if not re.fullmatch(r"[A-Za-z0-9_./ -]+", name):
             raise BuildError(f"data/game-manifest.json: can't list {name!r}")
-        digest = "".join(f"\\{b:03o}" for b in bytes.fromhex(entry["sha256"]))
+        digest = entry["sha256"].lower()
+        if not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise BuildError(f"data/game-manifest.json: {name}'s SHA-256 isn't 64 hexadecimal digits")
         flags = [flag for flag, on in (("GF_INSTALLER", entry["origin"] == "installer"),
                                        ("GF_ORI", name.upper() in GAME_FILES_ORI)) if on] or ["0"]
         lines.append(f'    {{"{name.replace("/", chr(92) * 2)}", {entry["size"]}u, "{digest}", {" | ".join(flags)}}},')
@@ -808,6 +889,12 @@ def build_launcher(manifest):
     count = check_windows95(LAUNCHER, pe)
     print(f"  built {rel(exe)} ({exe.stat().st_size:,} bytes): imports {', '.join(pe.imports())} "
           f"({count} functions, all in Windows 95); PE headers 4.0")
+    tidy_headers(exe)
+
+
+def tidy_headers(path):
+    """pe_tidy: the usual section names and header fields, after the checks above."""
+    print(f"  {path.name}'s headers tidied: {'; '.join(pe_tidy.tidy(path))}")
 
 
 def check_windows95(name, pe):
@@ -899,6 +986,8 @@ def build(nt=True):
           f"{len(doc['protected'])} protected functions match")
     write_header(doc, manifest["sha256"], manifest["size"])
     write_settings()
+    sprites, maps, points = hud_art_header()
+    print(f"  hudart.h: the new HUD art, {sprites} sprites and {maps} maps ({points} points)")
     write_splash()
     pads = write_padmaps()
     print(f"  padmaps.h: {pads} pads from SDL's controller database")
@@ -912,6 +1001,7 @@ def build(nt=True):
     text = (SOURCE / "ddraw.ini").read_text().replace("\r\n", "\n")
     (OUT / "ddraw.ini").write_bytes(text.replace("\n", "\r\n").encode("ascii"))
     check_dll(dll)
+    tidy_headers(dll)
     if nt:
         build_nt()
     else:
@@ -933,6 +1023,7 @@ def build_dplay():
              "compiling dplay.c")
     dll = OUT / "DPLAY.DLL"
     dll.unlink(missing_ok=True)
+    res = compile_resource(SOURCE / "dplay.rc", OUT / "obj" / "dplay.res", env)
     script = OUT / "dplay.lnk"
     script.write_text("\n".join([
         "system nt_dll initinstance terminstance",
@@ -940,6 +1031,7 @@ def build_dplay():
         f"option quiet, caseexact, map='{OUT / 'DPLAY.map'}'",
         "option osversion=4.0",
         "runtime windows=4.0",
+        f"option resource='{res}'",
         f"file '{obj}'",
         "export 'DirectPlayCreate'.1='_DirectPlayCreate@12'",
         "export 'DirectPlayEnumerate'.2='_DirectPlayEnumerate@8'",
@@ -953,14 +1045,19 @@ def build_dplay():
         raise BuildError(f"DPLAY.DLL imports non-system DLLs: {', '.join(extra)}")
     print(f"  built {rel(dll)} ({dll.stat().st_size:,} bytes): exports 1:DirectPlayCreate, "
           f"2:DirectPlayEnumerate; imports {', '.join(pe.imports())}")
+    tidy_headers(dll)
 
 
 def check_dll(dll):
     ours = PE(dll.read_bytes())
     original = PE((GAME / "TIMER.DLL").read_bytes())
-    if ours.exports() != original.exports():
-        raise BuildError(f"exports differ from the original TIMER.DLL: {ours.exports()} vs "
+    timer = [name for _ordinal, name in ours.exports() if name != NO_OP_EXPORT[1]]
+    if NO_OP_EXPORT[:2] not in ours.exports() or timer != [name for _ordinal, name in original.exports()]:
+        raise BuildError(f"exports aren't {NO_OP_EXPORT[1]} then the original TIMER.DLL's: {ours.exports()} vs "
                          f"{original.exports()}")
+    if b"timer.dll\0" not in (GAME / "WINRACE.EXE").read_bytes() or any(
+            name.startswith("#") for name in PE((GAME / "WINRACE.EXE").read_bytes()).imported_functions()["timer.dll"]):
+        raise BuildError("WINRACE.EXE doesn't import timer.dll's functions by name, so their ordinals matter")
     extra = [name for name in ours.imports() if name.lower() not in SYSTEM_DLLS]
     if extra:
         raise BuildError(f"the DLL imports non-system DLLs: {', '.join(extra)}")
@@ -969,7 +1066,8 @@ def check_dll(dll):
     if machine != 0x14C or os_version != (4, 0) or sub_version != (4, 0) or subsystem != 2:
         raise BuildError(f"PE header not marked for Windows 4.0: machine 0x{machine:X}, OS version "
                          f"{os_version}, subsystem {subsystem} version {sub_version}")
-    print(f"  exports match the original: {', '.join(f'{o}:{n}' for o, n in ours.exports())}")
+    print(f"  exports: {NO_OP_EXPORT[1]}, then the original's by name (the game imports them by name): "
+          f"{', '.join(f'{o}:{n}' for o, n in ours.exports())}")
     print(f"  imports only system DLLs: {', '.join(ours.imports())} ({count} functions, all in Windows 95)")
     print("  PE headers: i386, OS version 4.0, Windows GUI subsystem 4.0")
 

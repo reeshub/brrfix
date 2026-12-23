@@ -37,9 +37,22 @@
  * shimmering letters (font slots 2-6, WIBS1-5.SPR, drawn by the game's own
  * font_draw_sprite_char), typed out a letter a tick and changing font every 5 ticks, as the
  * menus' texts do. It scales with the rest of the HUD; the race picture and the rest of the
- * HUD are darkened behind it. */
+ * HUD are darkened behind it.
+ *
+ * The new HUD art ([display] hud_art, the default; the director, 2026-12-21: the art "as it would
+ * have looked had higher resolutions been available in 1996"): the place's digits and suffixes,
+ * FINAL LAP, WRONG WAY, MISSED CHECK, DAMAGE: and its digits, the nitro and the map's car dots
+ * (GAMEVGA.SPR's sprites) and the level's map (TOPMAP.SPR, known by a hash of its 128x128 sprite)
+ * are redrawn as outlines (hudart.c, hudart.json by python3 brr.py hud-art). The sprite hook
+ * notes each such sprite's place and returns without drawing it (brr_hud_skip); when the picture
+ * is composed, our drawing of it at the picture's own pixels per HUD pixel goes over its
+ * element's layer at that place, before the layer's own pixels (the nitro bar's fill). A map we
+ * don't know (a mod's) is drawn from a copy with its greys made plain (map_swap). The lap counter
+ * is the game's. Earlier tries (2026-12-19: a 5x7 pixel font, then the game's letters cleaned up)
+ * are in KNOWLEDGE, "New HUD art". */
 #include "brrfix.h"
 #include <string.h>
+#include "hudart_api.h"
 
 #define VIEW_W        (*(volatile int16_t *)G_view_record)
 #define VIEW_H        (*(volatile int16_t *)(G_view_record + GF_view_height))
@@ -52,6 +65,10 @@
 #define RACE_PAUSED   (*(volatile int32_t *)G_race_paused)   /* race_paused: Break, or a pad's Start */
 #define FONTS         ((void *const volatile *)G_fonts) /* fonts: 8 slots (fonts_load) */
 #define FONT_GLYPHS   ((const volatile uint8_t *)G_font_heights) /* character -> glyph + 0x20 */
+#define TOPMAP        (*(uint8_t *volatile *)G_topmap_sprites)  /* the level's TOPMAP.SPR, or 0 */
+#define HUD_SPRITES   (*(uint8_t *volatile *)G_hud_sprites)     /* GAMEVGA.SPR: the HUD's 320x200 art */
+#define ART_WHITE 16
+#define ART_BLACK 19
 #define HUD_W 320
 #define HUD_H 200
 #define HUD_PIXELS (HUD_W * HUD_H)
@@ -76,6 +93,7 @@ struct box { int x0, y0, x1, y1; };  /* HUD pixels, x1 and y1 past the end; empt
 
 int brr_hud_active;                /* decided at patch time */
 int brr_hud_drawing;               /* inside hud_draw: thunks.asm's sprite hook reads it */
+int brr_hud_skip;                  /* set by brr_hud_sprite: the hook returns without drawing (our art instead) */
 uint32_t brr_orig_hud_draw = G_hud_draw, brr_orig_hud_icon = G_hud_draw_playback_icon;
 
 static uint8_t *layers;            /* SETS x LAYERS layers */
@@ -97,6 +115,20 @@ static unsigned for_screen;
 static int16_t saved_w, saved_h;
 static int32_t saved_hires;
 static uint8_t *saved_target;
+static int art_on;                 /* [display] hud_art with our HUD */
+/* The new art's items this frame, per set: each in place of one of the game's sprites, at its
+ * 640-unit position, laid over its element's layer (before the layer's own pixels, so the nitro
+ * bar's fill, a rectangle the game draws after the frame, stays on top) */
+#define ITEMS 64
+struct art_use { const struct art_item *item; const struct brr_art_bitmap *bm; int16_t x, y; uint8_t element; };
+static struct art_use items[SETS][ITEMS];
+static int item_count[SETS];
+static const struct art_item *map_art;  /* the level's map redrawn, or NULL (then map_swap) */
+static const uint8_t *map_art_for;      /* the TOPMAP.SPR it was looked up for, and its hash */
+static uint32_t map_art_hash;
+static uint8_t *saved_topmap;      /* the level's map, while the HUD draws with our copy */
+static uint8_t *map_copy, *map_orig;  /* the copy with its greys made plain; the map it was made from */
+static size_t map_size, map_cap;
 
 /* Each of sprite_draw_scaled's HUD callers, by its return address (the CALL's address + 5;
  * WINRACE.EXE v2.25): its element, and whether it defines the element's edges. Anything else
@@ -127,6 +159,64 @@ void brr_hud_setup(void)
     brr_log("hud: the race HUD drawn from the game's 320x200 art on layers of its own, enlarged by "
             "whole numbers (%s, %s) and laid out by element ([display] hud=lowres)",
             cfg.hud_large ? "large" : "small", "square pixels");
+    art_on = cfg.hud_art != 0;
+    if (art_on)
+        brr_log("hud: the new HUD art: the lettering, nitro, car dots and maps redrawn at the screen's resolution ([display] hud_art)");
+}
+
+/* A sprite bank's size: its count (16 bits), the sprites' offsets (32 bits each), then each
+ * sprite's header (16-bit width and height, 4 more bytes) and its pixels */
+static size_t bank_size(const uint8_t *bank)
+{
+    int count = *(const uint16_t *)bank, i;
+    size_t end = 2 + 4 * (size_t)count;
+    for (i = 0; i < count; i++) {
+        const uint8_t *s = bank + *(const int32_t *)(bank + 2 + 4 * i);
+        size_t e = (size_t)(s - bank) + 8 + (size_t)*(const uint16_t *)s * *(const uint16_t *)(s + 2);
+        if (e > end)
+            end = e;
+    }
+    return end;
+}
+
+/* While the HUD draws, the level's map as a copy with its greys made plain: the light grey
+ * (17, its edges' smoothing) white and the dark grey (18) black. Made again when the map changes. */
+static void map_swap(void)
+{
+    uint8_t *map = TOPMAP;
+    int count, i;
+    size_t size;
+    if (!map)
+        return;
+    size = bank_size(map);
+    if (!map_copy || size != map_size || memcmp(map, map_orig, size)) {
+        if (size > map_cap) {
+            if (map_copy) {
+                HeapFree(GetProcessHeap(), 0, map_copy);
+                HeapFree(GetProcessHeap(), 0, map_orig);
+            }
+            map_copy = (uint8_t *)HeapAlloc(GetProcessHeap(), 0, size);
+            map_orig = (uint8_t *)HeapAlloc(GetProcessHeap(), 0, size);
+            map_cap = map_copy && map_orig ? size : 0;
+            if (!map_cap)
+                return;
+        }
+        memcpy(map_copy, map, size);
+        memcpy(map_orig, map, size);
+        map_size = size;
+        count = *(const uint16_t *)map;
+        for (i = 0; i < count; i++) {
+            uint8_t *s = map_copy + *(const int32_t *)(map_copy + 2 + 4 * i), *p = s + 8;
+            size_t n = (size_t)*(const uint16_t *)s * *(const uint16_t *)(s + 2), k;
+            for (k = 0; k < n; k++)
+                if (p[k] == 17)
+                    p[k] = ART_WHITE;
+                else if (p[k] == 18)
+                    p[k] = ART_BLACK;
+        }
+    }
+    saved_topmap = map;
+    TOPMAP = map_copy;
 }
 
 static uint8_t *layer_of(int set, int element)
@@ -330,6 +420,7 @@ void __cdecl brr_hud_begin(int first)
             boxes[set][i].x1 = boxes[set][i].y1 = -1;
         }
         set_drawn[set] = 1;
+        item_count[set] = 0;
     } else if (!valid || !set_drawn[set]) {
         return;
     }
@@ -344,6 +435,23 @@ void __cdecl brr_hud_begin(int first)
     VIEW_HIRES = 0;
     VIEW_TARGET = layer_of(cur, OTHER);
     touched[cur][OTHER] = 1;  /* anything drawn before a sprite (text) lands here */
+    if (art_on) {
+        const uint8_t *map = TOPMAP;
+        if (map) {  /* its 128x128 sprite's pixels name the map */
+            const uint8_t *big = map + *(const int32_t *)(map + 2);
+            uint32_t hash = brr_art_hash(big + 8, (size_t)*(const uint16_t *)big * *(const uint16_t *)(big + 2));
+            if (map != map_art_for || hash != map_art_hash) {
+                map_art_for = map;
+                map_art_hash = hash;
+                map_art = brr_art_map(hash);
+                brr_log("hud: the level's map (hash %08X): %s", hash, map_art ? "redrawn" : "not one we know; its own, in plain white and black");
+            }
+        } else {
+            map_art = NULL;
+        }
+        if (!map_art)
+            map_swap();
+    }
     brr_hud_drawing = 1;
 }
 
@@ -364,6 +472,10 @@ void __cdecl brr_hud_end(void)
     VIEW_H = saved_h;
     VIEW_HIRES = saved_hires;
     VIEW_TARGET = saved_target;
+    if (saved_topmap) {
+        TOPMAP = saved_topmap;
+        saved_topmap = NULL;
+    }
     brr_hud_drawing = 0;
     valid = 1;
 }
@@ -480,6 +592,22 @@ void __cdecl brr_hud_sprite(uint32_t ret, const uint8_t *bank, int32_t index, in
         if (element == PLACE && !place_height)
             measure_place(bank);
     }
+    if (art_on && bank && index >= 0 && item_count[cur] < ITEMS) {
+        const struct art_item *a = NULL;
+        if (bank == HUD_SPRITES)
+            a = brr_art_sprite(index);
+        else if (element == MAP && bank == TOPMAP && map_art)
+            a = map_art;
+        if (a) {
+            struct art_use *u = &items[cur][item_count[cur]++];
+            u->item = a;
+            u->bm = NULL;
+            u->x = (int16_t)x;
+            u->y = (int16_t)y;
+            u->element = (uint8_t)element;
+            brr_hud_skip = 1;  /* not the game's sprite */
+        }
+    }
 }
 
 /* The scale: kx x ky screen pixels per HUD pixel */
@@ -552,6 +680,8 @@ static struct {
     int out_w, out_h, out_pitch, w, h, px, py, sx, sy, kx, ky, sets;
     int ox[SETS][LAYERS], oy[SETS][LAYERS], clip0[SETS], clip1[SETS];
     const uint32_t *colours;
+    struct art_use items[SETS][ITEMS];
+    int item_count[SETS];
 } lay;
 
 /* Before laying the HUD over a composed race picture. origin, w x h: the game's picture (it must
@@ -640,8 +770,8 @@ int brr_hud_prepare(const uint8_t *origin, int w, int h, int out_w, int out_h, i
             brr_log("hud: on the %dx%d split-screen picture (two views %d rows tall): the 320x200 HUD's pixels %dx%d, "
                     "each view's laid out by element", w, h, split_view_h, lay.kx, lay.ky);
         else
-            brr_log("hud: on the %dx%d race picture: the 320x200 HUD's pixels %dx%d, laid out by element", w, h,
-                    lay.kx, lay.ky);
+            brr_log("hud: on the %dx%d race picture (composed at %dx%d, %dx%d to its pixel): the 320x200 HUD's pixels %dx%d, "
+                    "laid out by element", w, h, out_w, out_h, sx, sy, lay.kx, lay.ky);
         for (set = 0; set < lay.sets; set++)
             for (i = 0; i < LAYERS; i++)
                 if (boxes[set][i].x1 > boxes[set][i].x0)
@@ -661,7 +791,73 @@ int brr_hud_prepare(const uint8_t *origin, int w, int h, int out_w, int out_h, i
     lay.sy = sy;
     lay.colours = colours;
     message_colours(colours);
+    brr_art_reserve(SETS * ITEMS);
+    for (set = 0; set < lay.sets; set++) {  /* the art drawn here, on one thread; brr_hud_rows only reads it */
+        lay.item_count[set] = set_drawn[set] ? item_count[set] : 0;
+        for (i = 0; i < lay.item_count[set]; i++) {
+            lay.items[set][i] = items[set][i];
+            lay.items[set][i].bm = brr_art_draw(items[set][i].item, lay.kx * sx, lay.ky * sy);
+        }
+    }
     return 1;
+}
+
+/* One HUD pixel's colour v of layer i over out's row r, columns fx to fx + cols - 1 */
+static void put_run(void *out, int r, int fx, int cols, uint8_t v, int i, int dim)
+{
+    const uint32_t *colours = lay.colours;
+    int grey = message_fix && i == MESSAGE && v >= GREY_FIRST && v < GREY_FIRST + GREYS, c;
+    if (cols <= 0)
+        return;
+    if (colours) {
+        uint32_t *o = (uint32_t *)out + (size_t)r * (size_t)lay.out_pitch + fx;
+        uint32_t c32 = grey ? message_greys[v - GREY_FIRST] : colours[v];
+        uint32_t value = dim ? dim32(c32) : c32;
+        for (c = 0; c < cols; c++)
+            o[c] = value;
+    } else {
+        if (grey)
+            v = message_indices[v - GREY_FIRST];
+        if (dim)
+            v = dim_map[v];
+        memset((uint8_t *)out + (size_t)r * (size_t)lay.out_pitch + fx, v, (size_t)cols);
+    }
+}
+
+/* The new art's items of layer i of a set over out's rows y0 to y1 - 1: each at its sprite's
+ * place, at the picture's own resolution, clipped to the view's rows (lo to hi, in the game
+ * picture's) and the picture */
+static void art_rows(void *out, int set, int i, int lo, int hi, int y0, int y1, int dim)
+{
+    int n, sx = lay.sx, sy = lay.sy;
+    int top = lay.py + lo * sy, bottom = lay.py + hi * sy, left = lay.px, right = lay.px + lay.w * sx;
+    if (top < y0) top = y0;
+    if (bottom > y1) bottom = y1;
+    if (bottom > lay.out_h) bottom = lay.out_h;
+    if (right > lay.out_w) right = lay.out_w;
+    if (left < 0) left = 0;
+    for (n = 0; n < lay.item_count[set]; n++) {
+        const struct art_use *u = &lay.items[set][n];
+        const struct brr_art_bitmap *bm = u->bm;
+        int bx, by, y, x;
+        if (u->element != i || !bm)
+            continue;
+        bx = lay.px + lay.ox[set][i] * sx + u->x * lay.kx * sx / 2 - bm->ox;
+        by = lay.py + lay.oy[set][i] * sy + u->y * lay.ky * sy / 2 - bm->oy;
+        for (y = by < top ? top : by; y < by + bm->h && y < bottom; y++) {
+            const uint8_t *p = bm->pixels + (size_t)(y - by) * (size_t)bm->w;
+            for (x = bx < left ? left : bx; x < bx + bm->w && x < right; x++) {
+                uint8_t v = p[x - bx];
+                int e;
+                if (!v)
+                    continue;
+                for (e = x + 1; e < bx + bm->w && e < right && p[e - bx] == v; e++)
+                    ;
+                put_run(out, y, x, e - x, v, i, dim);
+                x = e - 1;
+            }
+        }
+    }
 }
 
 /* The prepared HUD laid over out's rows y0 to y1 - 1, only those (so bands of rows can be done
@@ -688,6 +884,7 @@ void brr_hud_rows(void *out, int y0, int y1)
         int lo = i == PROMPT ? 0 : lay.clip0[set], hi = i == PROMPT ? h : lay.clip1[set];
         if (!touched[set][i] || !set_drawn[set])
             continue;
+        art_rows(out, set, i, lo, hi, y0, y1, dim);
         for (y = 0; y < HUD_H; y++) {
             const uint8_t *p = layer + (size_t)y * HUD_W;
             int gy = lay.oy[set][i] + y * by, rows, fy, top, r0, r1, r;

@@ -37,5 +37,8 @@
 #define NAV_INVERTED     (cfg.menu_animations == 1)                /* [controller] menu_animations=inverted */
 #define NAV_STILL_TITLES (cfg.menu_still_titles)                   /* [controller] still_titles */
 #define NAV_RESULTS_OK   1  /* the results screen starts on OK (the director, 2026-11-27; not in the DOS patch) */
+#define NAV_CAR_ARROWS   1  /* car select shows the globe's arrows in place of Next (not in the DOS patch) */
+const void *nav_globe_arrows(void);  /* GLOBESCN.SPR, or NULL (navwin.c) */
+void nav_draw_sprite(const void *bank, int frame, int x, int y);  /* sprite_draw */
 
 #endif

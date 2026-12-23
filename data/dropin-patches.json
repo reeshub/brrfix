@@ -19,6 +19,18 @@
    "patch": "JMP to brr_hook_retrace: waits for the next 1/70 s instead of reading VGA port 0x3DA (privileged on Windows NT and Wine)"
   },
   {
+   "name": "depth_clear",
+   "fix": "full_colour",
+   "address": "0x440890",
+   "original": "57 FC 8B 3D 34",
+   "code": [
+    {
+     "jmp": "brr_hook_depth_clear"
+    }
+   ],
+   "patch": "depth_clear (render_view's, once a view): PUSH EDI; CLD; MOV EDI,[depth_buffer] -> JMP to brr_hook_depth_clear: the same fill of the depth buffer with depth_clear_value, in bands on the thread pool (render.c, brr_depth_clear)"
+  },
+  {
    "name": "clock_read",
    "fix": "clock",
    "address": "0x428C7D",
@@ -1199,6 +1211,150 @@
     }
    ],
    "patch": "ds_set_pan (0x42EC8C): IMUL EDX,EDX,10000; ... IDIV 127; clamp to +-10,000 (the game's pan, the sine of the vehicle's bearing from the camera, -128 to 127, scaled straight to IDirectSoundBuffer::SetPan's -10,000 to 10,000, which is the far speaker's attenuation in hundredths of a decibel: 30 degrees off centre was 50 dB down, nearly hard-panned) -> CALL brr_hook_ds_pan (thunks.asm) + 41 NOPs: brr_ds_pans (sound.c), a balance: the far speaker's level in proportion (half: -6 dB, full: silent), as the DOS version's Miles pans"
+  },
+  {
+   "name": "loop_load",
+   "fix": "loop_points",
+   "address": "0x41374D",
+   "original": "E8 56 B2 01 00",
+   "code": [
+    {
+     "call": "brr_hook_loop_load"
+    }
+   ],
+   "patch": "sound_channel_play (0x4136BC): CALL ds_load_sample (0x42E9A8: the whole file less its 44-byte header in one static DirectSound buffer, which ds_play then loops whole unless n3 = 1) -> CALL brr_hook_loop_load (thunks.asm): brr_loop_load (loops.c) loads it through ds_load_sample, but a loop (n3 = 0) whose loop points n1..n2 aren't the whole file gets a buffer laid out as DOS plays it: bytes 0 to n1 once (the start-up), then n1 to n2 for ever (written over the start-up once it has played); with n1 = 0 just bytes 0 to n2. Sounds that play once are loaded as before"
+  },
+  {
+   "name": "loop_stop_skid",
+   "fix": "loop_points",
+   "address": "0x415FC9",
+   "original": "E8 A6 D6 FF FF",
+   "code": [
+    {
+     "call": "brr_hook_loop_stop"
+    }
+   ],
+   "patch": "vehicle_sounds (0x415EE0): CALL sound_channel_stop (0x413674; the skid loop, no longer skidding or too far) -> CALL brr_hook_loop_stop (thunks.asm): brr_loop_stop (loops.c) stops as DOS's sound_channel_stop (RACING.EXE 0x39A80) does: a loop laid out for its loop points with n4 = 0 plays to the end of its start-up or of the pass under way, then ends (played on without looping, silence after it, stopped by brr_loops_tick); any other sound is cut, as before. Then sound_channel_stop as before, which frees the channel and its samples"
+  },
+  {
+   "name": "loop_stop_skid_surface",
+   "fix": "loop_points",
+   "address": "0x41600C",
+   "original": "E8 63 D6 FF FF",
+   "code": [
+    {
+     "call": "brr_hook_loop_stop"
+    }
+   ],
+   "patch": "vehicle_sounds (0x415EE0): CALL sound_channel_stop (0x413674; the skid loop, on a new surface) -> CALL brr_hook_loop_stop (thunks.asm): brr_loop_stop (loops.c) stops as DOS's sound_channel_stop (RACING.EXE 0x39A80) does: a loop laid out for its loop points with n4 = 0 plays to the end of its start-up or of the pass under way, then ends (played on without looping, silence after it, stopped by brr_loops_tick); any other sound is cut, as before. Then sound_channel_stop as before, which frees the channel and its samples"
+  },
+  {
+   "name": "loop_stop_ground",
+   "fix": "loop_points",
+   "address": "0x41606F",
+   "original": "E8 00 D6 FF FF",
+   "code": [
+    {
+     "call": "brr_hook_loop_stop"
+    }
+   ],
+   "patch": "vehicle_sounds (0x415EE0): CALL sound_channel_stop (0x413674; the ground loop, no longer rolling or too far) -> CALL brr_hook_loop_stop (thunks.asm): brr_loop_stop (loops.c) stops as DOS's sound_channel_stop (RACING.EXE 0x39A80) does: a loop laid out for its loop points with n4 = 0 plays to the end of its start-up or of the pass under way, then ends (played on without looping, silence after it, stopped by brr_loops_tick); any other sound is cut, as before. Then sound_channel_stop as before, which frees the channel and its samples"
+  },
+  {
+   "name": "loop_stop_ground_surface",
+   "fix": "loop_points",
+   "address": "0x4160B2",
+   "original": "E8 BD D5 FF FF",
+   "code": [
+    {
+     "call": "brr_hook_loop_stop"
+    }
+   ],
+   "patch": "vehicle_sounds (0x415EE0): CALL sound_channel_stop (0x413674; the ground loop, on a new surface) -> CALL brr_hook_loop_stop (thunks.asm): brr_loop_stop (loops.c) stops as DOS's sound_channel_stop (RACING.EXE 0x39A80) does: a loop laid out for its loop points with n4 = 0 plays to the end of its start-up or of the pass under way, then ends (played on without looping, silence after it, stopped by brr_loops_tick); any other sound is cut, as before. Then sound_channel_stop as before, which frees the channel and its samples"
+  },
+  {
+   "name": "loop_stop_engine",
+   "fix": "loop_points",
+   "address": "0x416119",
+   "original": "E8 56 D5 FF FF",
+   "code": [
+    {
+     "call": "brr_hook_loop_stop"
+    }
+   ],
+   "patch": "vehicle_sounds (0x415EE0): CALL sound_channel_stop (0x413674; the engine loop: engine off, too far, or 3 engines already) -> CALL brr_hook_loop_stop (thunks.asm): brr_loop_stop (loops.c) stops as DOS's sound_channel_stop (RACING.EXE 0x39A80) does: a loop laid out for its loop points with n4 = 0 plays to the end of its start-up or of the pass under way, then ends (played on without looping, silence after it, stopped by brr_loops_tick); any other sound is cut, as before. Then sound_channel_stop as before, which frees the channel and its samples"
+  },
+  {
+   "name": "loop_stop_nitro",
+   "fix": "loop_points",
+   "address": "0x41616E",
+   "original": "E8 01 D5 FF FF",
+   "code": [
+    {
+     "call": "brr_hook_loop_stop"
+    }
+   ],
+   "patch": "vehicle_sounds (0x415EE0): CALL sound_channel_stop (0x413674; the nitro loop, the flame out or too far) -> CALL brr_hook_loop_stop (thunks.asm): brr_loop_stop (loops.c) stops as DOS's sound_channel_stop (RACING.EXE 0x39A80) does: a loop laid out for its loop points with n4 = 0 plays to the end of its start-up or of the pass under way, then ends (played on without looping, silence after it, stopped by brr_loops_tick); any other sound is cut, as before. Then sound_channel_stop as before, which frees the channel and its samples"
+  },
+  {
+   "name": "loop_stop_leave_engine",
+   "fix": "loop_points",
+   "address": "0x41674B",
+   "original": "E8 24 CF FF FF",
+   "code": [
+    {
+     "call": "brr_hook_loop_stop"
+    }
+   ],
+   "patch": "sound_stop_vehicles (0x41670C, leaving a race): CALL sound_channel_stop (0x413674; each vehicle's engine loop) -> CALL brr_hook_loop_stop (thunks.asm): brr_loop_stop (loops.c) stops as DOS's sound_channel_stop (RACING.EXE 0x39A80) does: a loop laid out for its loop points with n4 = 0 plays to the end of its start-up or of the pass under way, then ends (played on without looping, silence after it, stopped by brr_loops_tick); any other sound is cut, as before. Then sound_channel_stop as before, which frees the channel and its samples"
+  },
+  {
+   "name": "loop_stop_leave_skid",
+   "fix": "loop_points",
+   "address": "0x41676A",
+   "original": "E8 05 CF FF FF",
+   "code": [
+    {
+     "call": "brr_hook_loop_stop"
+    }
+   ],
+   "patch": "sound_stop_vehicles (0x41670C, leaving a race): CALL sound_channel_stop (0x413674; each vehicle's skid loop) -> CALL brr_hook_loop_stop (thunks.asm): brr_loop_stop (loops.c) stops as DOS's sound_channel_stop (RACING.EXE 0x39A80) does: a loop laid out for its loop points with n4 = 0 plays to the end of its start-up or of the pass under way, then ends (played on without looping, silence after it, stopped by brr_loops_tick); any other sound is cut, as before. Then sound_channel_stop as before, which frees the channel and its samples"
+  },
+  {
+   "name": "loop_stop_leave_ground",
+   "fix": "loop_points",
+   "address": "0x416789",
+   "original": "E8 E6 CE FF FF",
+   "code": [
+    {
+     "call": "brr_hook_loop_stop"
+    }
+   ],
+   "patch": "sound_stop_vehicles (0x41670C, leaving a race): CALL sound_channel_stop (0x413674; each vehicle's ground loop) -> CALL brr_hook_loop_stop (thunks.asm): brr_loop_stop (loops.c) stops as DOS's sound_channel_stop (RACING.EXE 0x39A80) does: a loop laid out for its loop points with n4 = 0 plays to the end of its start-up or of the pass under way, then ends (played on without looping, silence after it, stopped by brr_loops_tick); any other sound is cut, as before. Then sound_channel_stop as before, which frees the channel and its samples"
+  },
+  {
+   "name": "loop_stop_leave_nitro",
+   "fix": "loop_points",
+   "address": "0x4167A7",
+   "original": "E8 C8 CE FF FF",
+   "code": [
+    {
+     "call": "brr_hook_loop_stop"
+    }
+   ],
+   "patch": "sound_stop_vehicles (0x41670C, leaving a race): CALL sound_channel_stop (0x413674; each vehicle's nitro loop) -> CALL brr_hook_loop_stop (thunks.asm): brr_loop_stop (loops.c) stops as DOS's sound_channel_stop (RACING.EXE 0x39A80) does: a loop laid out for its loop points with n4 = 0 plays to the end of its start-up or of the pass under way, then ends (played on without looping, silence after it, stopped by brr_loops_tick); any other sound is cut, as before. Then sound_channel_stop as before, which frees the channel and its samples"
+  },
+  {
+   "name": "loop_cut",
+   "fix": "loop_points",
+   "address": "0x41387B",
+   "original": "E8 F4 FD FF FF",
+   "code": [
+    {
+     "call": "brr_hook_loop_cut"
+    }
+   ],
+   "patch": "sound_stop_all (0x41386C, a level changing): CALL sound_channel_stop (0x413674) -> CALL brr_hook_loop_cut (thunks.asm): brr_loop_cut (loops.c) ends a loop still finishing its pass (sound_channel_stop, its channel already free, would leave it), as DOS's sound_stop_all ends every sample still playing; then sound_channel_stop as before"
   },
   {
    "name": "snd_sound_channels_init_413634",
@@ -2666,7 +2822,7 @@
   },
   {
    "name": "fog_cell",
-   "fix": "fog",
+   "fix": "ground_cells",
    "address": "0x42BC54",
    "original": "53 52 8B 15 F4 D6 52 00",
    "code": [
@@ -2761,20 +2917,8 @@
    "patch": "landscape_draw_cell_haze: the same level for the flat and fallback squares: MOV EAX,[detail_level] -> CALL brr_hook_fade_detail (thunks.asm): the vision distance plus brr_fog_fade_add (fog.c: 1,000 squares in a view the fog applies to, else 0), so with the fog the game's own darkening with distance never starts; the next instruction sets the flags itself"
   },
   {
-   "name": "scenery_snap",
-   "fix": "scenery_snap",
-   "address": "0x448D06",
-   "original": "8B 06 8B 5E 04 8B 4E 08",
-   "code": [
-    {
-     "call": "brr_hook_scenery_pos"
-    }
-   ],
-   "patch": "object_transform (0x448CA0): MOV EAX,[ESI]; MOV EBX,[ESI+4]; MOV ECX,[ESI+8] (the object's position) -> CALL brr_hook_scenery_pos (thunks.asm) + 3 NOPs: the same loads; for the level's own objects (scenery_objects *0x498054, 39-byte records, count 0x498572) an x or z one unit past a multiple of 256 is drawn on it. Across the 23 levels' MAP.DAT, 5,257 positions sit on a multiple of 256 and 5,053 one past it, the level editor's off-by-one: Italy's tunnel sections and the start's billboards were a world unit apart, a slit of sky 2 to 4 pixels wide at 1080 rows. Drawing only, and only when the Data tab's close_gaps copies aren't in use (they move these objects themselves, leaving those 13 joints as they are) (object_transform's callers are object_draw, view_setup and light_level); 13 joints of BLOCK1 pieces made one unit apart on purpose open instead"
-  },
-  {
-   "name": "join_runs",
-   "fix": "join_runs",
+   "name": "tunnel_fade",
+   "fix": "tunnel_fade",
    "address": "0x4411A2",
    "original": "E8 79 79 00 00",
    "code": [
@@ -2782,7 +2926,7 @@
      "call": "brr_hook_object_matrix"
     }
    ],
-   "patch": "Modern renderer, [data] join_runs, tunnel_joins and tunnel_order (experimental). object_draw: CALL matrix_multiply (0x448B20; camera_matrix x the object's world matrix into object_view_matrix 0x542BA0) -> CALL brr_hook_object_matrix (thunks.asm): the same call, then brr_join_stretch (joins.c). BARRIER and LONGBAR (510 long), the city blocks BLOCK1-3 (510 deep) and the water levels' PLAT1, PLAT2 and PLATX are placed in runs 512 apart, a slit of sky at every join. A level object of such a shape (its .FT length 2 short of a multiple of 512), turned a whole quarter with no pitch or roll, whose facing end is 1 to 3 units from a parallel piece of the same shape in line with it, has that end drawn half the gap further out: the matrix column of its length axis scaled and object_view_pos (0x54B480) moved along it, which model_op_vertices reads. Drawing only: the objects and their collisions are unchanged. With tunnel_joins, tunnel pieces (classes 19, 20, 27 and 28) that meet within a unit are drawn 2 units overlapped at each joint, and a mouth 1 unit longer at its open end (the engine rounds each piece's edges separately). With tunnel_order, brr_tunnel_fade (tunnels.c) first gives a tunnel piece added by its near side the brightness (draw_fade 0x44BD9F) its far key gave"
+   "patch": "Modern renderer, [data] tunnel_order (experimental). object_draw: CALL matrix_multiply (0x448B20; camera_matrix x the object's world matrix into object_view_matrix 0x542BA0) -> CALL brr_hook_object_matrix (thunks.asm): the same call, then brr_tunnel_object (tunnels.c), which gives a tunnel piece added by its near side the brightness (draw_fade 0x44BD9F) its far key gave"
   },
   {
    "name": "tunnel_order_section",
@@ -3251,7 +3395,7 @@
   },
   {
    "name": "backface_model",
-   "fix": "precise_3d",
+   "fix": "facing",
    "address": "0x445C19",
    "original": "0F AF C2 2B FB 8B 5E 0C 2B D9 0F AF FB 2B F8",
    "code": [
@@ -3259,11 +3403,11 @@
      "call": "brr_backface"
     }
    ],
-   "patch": "Modern renderer, [display] precise_3d. poly_cull_outcodes (model polygons): IMUL EAX,EDX; SUB EDI,EBX; MOV EBX,[ESI+0xC]; SUB EBX,ECX; IMUL EDI,EBX; SUB EDI,EAX (the screen cross product, 32 bits) -> CALL brr_backface (thunks.asm) and NOPs: the same in 64 bits, its sign for the JS after. With corners far off screen the 32-bit product's sign was wrong: faces dropped or back faces drawn"
+   "patch": "Modern renderer, [display] precise_3d or close_gaps. poly_cull_outcodes (model polygons): IMUL EAX,EDX; SUB EDI,EBX; MOV EBX,[ESI+0xC]; SUB EBX,ECX; IMUL EDI,EBX; SUB EDI,EAX (the screen cross product, 32 bits) -> CALL brr_backface (thunks.asm) and NOPs: the same in 64 bits, its sign for the JS after. With corners far off screen the 32-bit product's sign was wrong: faces dropped or back faces drawn. With solid joins, a ring the near clipper started again that holds a gained corner faces by its whole outline (weld.c, brr_weld_facing): after the clipper trims a corner behind the camera, the first three corners can lie along one edge"
   },
   {
    "name": "backface_polygon",
-   "fix": "precise_3d",
+   "fix": "facing",
    "address": "0x445E39",
    "original": "0F AF C2 2B FB 8B 5E 0C 2B D9 0F AF FB 2B F8",
    "code": [
@@ -3725,6 +3869,162 @@
    "patch": "The set-up's full-screen size check (320x200 -> cooperative level 0x51, 640x480 -> 0x11, else 'Invalid full screen size') from its 640x480 test -> JMP 0x42C782 (level 0x11, DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN) + NOPs, so the screen's own size is accepted"
   },
   {
+   "name": "full_palette_6bit_start",
+   "fix": "full_palette",
+   "address": "0x42D23A",
+   "original": "0A 00 00 00",
+   "code": [
+    {
+     "hex": "00 00 00 00"
+    }
+   ],
+   "patch": "dd_set_palette (0x42D1FC), 6-bit loop: MOV EBX,10 (the first entry filled) -> MOV EBX,0: the game's palette fills every entry, as DOS sends all 256 to the VGA ([display] full_palette, Modern renderer; renderer/world.md section 5.2)"
+  },
+  {
+   "name": "full_palette_6bit_source",
+   "fix": "full_palette",
+   "address": "0x42D23F",
+   "original": "1E 00 00 00",
+   "code": [
+    {
+     "hex": "00 00 00 00"
+    }
+   ],
+   "patch": "dd_set_palette (0x42D1FC), 6-bit loop: MOV ESI,30 (entry 10's offset in the RGB table) -> MOV ESI,0, with the loop's new start"
+  },
+  {
+   "name": "full_palette_6bit_end",
+   "fix": "full_palette",
+   "address": "0x42D282",
+   "original": "F6 00 00 00",
+   "code": [
+    {
+     "hex": "00 01 00 00"
+    }
+   ],
+   "patch": "dd_set_palette (0x42D1FC), 6-bit loop: CMP EAX,246 (the last entry filled 245) -> CMP EAX,256"
+  },
+  {
+   "name": "full_palette_8bit_start",
+   "fix": "full_palette",
+   "address": "0x42D28B",
+   "original": "0A 00 00 00",
+   "code": [
+    {
+     "hex": "00 00 00 00"
+    }
+   ],
+   "patch": "dd_set_palette (0x42D1FC), 8-bit loop: MOV EBX,10 -> MOV EBX,0"
+  },
+  {
+   "name": "full_palette_8bit_source",
+   "fix": "full_palette",
+   "address": "0x42D290",
+   "original": "1E 00 00 00",
+   "code": [
+    {
+     "hex": "00 00 00 00"
+    }
+   ],
+   "patch": "dd_set_palette (0x42D1FC), 8-bit loop: MOV ESI,30 -> MOV ESI,0"
+  },
+  {
+   "name": "full_palette_8bit_end",
+   "fix": "full_palette",
+   "address": "0x42D2CA",
+   "original": "F6 00 00 00",
+   "code": [
+    {
+     "hex": "00 01 00 00"
+    }
+   ],
+   "patch": "dd_set_palette (0x42D1FC), 8-bit loop: CMP EAX,246 -> CMP EAX,256"
+  },
+  {
+   "name": "full_palette_system_low",
+   "fix": "full_palette",
+   "address": "0x42D2F1",
+   "original": "0A",
+   "code": [
+    {
+     "hex": "00"
+    }
+   ],
+   "patch": "dd_set_palette (0x42D1FC): GetSystemPaletteEntries(hdc, 0, 10, entries) -> count 0: Windows' static colours no longer copied over entries 0-9 the first time the palette is made ([display] full_palette, Modern renderer)"
+  },
+  {
+   "name": "full_palette_system_high",
+   "fix": "full_palette",
+   "address": "0x42D304",
+   "original": "0A",
+   "code": [
+    {
+     "hex": "00"
+    }
+   ],
+   "patch": "dd_set_palette (0x42D1FC): GetSystemPaletteEntries(hdc, 246, 10, entries) -> count 0: Windows' static colours no longer copied over entries 246-255 the first time the palette is made ([display] full_palette, Modern renderer)"
+  },
+  {
+   "name": "full_palette_range_first",
+   "fix": "full_palette",
+   "address": "0x42D43E",
+   "original": "0A",
+   "code": [
+    {
+     "hex": "00"
+    }
+   ],
+   "patch": "dd_set_palette_range (0x42D400): CMP EAX,10 (a range starting below 10 moved up to 10, its first colours dropped) -> CMP EAX,0: entries 0-9 set as asked ([display] full_palette, Modern renderer)"
+  },
+  {
+   "name": "full_palette_range_count",
+   "fix": "full_palette",
+   "address": "0x42D470",
+   "original": "EC 00 00 00",
+   "code": [
+    {
+     "hex": "00 01 00 00"
+    }
+   ],
+   "patch": "dd_set_palette_range (0x42D400): CMP EAX,236 (at most 236 entries, so nothing past 245) -> CMP EAX,256"
+  },
+  {
+   "name": "full_palette_range_limit",
+   "fix": "full_palette",
+   "address": "0x42D47A",
+   "original": "EC 00",
+   "code": [
+    {
+     "hex": "00 01"
+    }
+   ],
+   "patch": "dd_set_palette_range (0x42D400): MOV word [ESP],236 (the count cut to 236) -> MOV word [ESP],256"
+  },
+  {
+   "name": "full_palette_range_system_low",
+   "fix": "full_palette",
+   "address": "0x42D546",
+   "original": "0A",
+   "code": [
+    {
+     "hex": "00"
+    }
+   ],
+   "patch": "dd_set_palette_range (0x42D400): GetSystemPaletteEntries(hdc, 0, 10, entries) -> count 0: Windows' static colours no longer copied over entries 0-9 the first time the palette is made ([display] full_palette, Modern renderer)"
+  },
+  {
+   "name": "full_palette_range_system_high",
+   "fix": "full_palette",
+   "address": "0x42D559",
+   "original": "0A",
+   "code": [
+    {
+     "hex": "00"
+    }
+   ],
+   "patch": "dd_set_palette_range (0x42D400): GetSystemPaletteEntries(hdc, 246, 10, entries) -> count 0: Windows' static colours no longer copied over entries 246-255 the first time the palette is made ([display] full_palette, Modern renderer)"
+  },
+  {
    "name": "dd_mode_bpp",
    "fix": "full_colour",
    "address": "0x42C7D8",
@@ -3747,6 +4047,31 @@
     }
    ],
    "patch": "render_view: CALL sky_draw (0x41A4D0) -> CALL brr_hook_sky_draw: the view's camera and projection recorded, the bands drawn in the marker colour 255, and coloured as a smooth gradient when the frame is presented (sky.c); also where smooth shading (shade.c) starts each view"
+  },
+  {
+   "name": "light_sun",
+   "fix": "sun_light",
+   "address": "0x54A348",
+   "original": "C0 69 44 00",
+   "code": [
+    {
+     "abs32": "brr_hook_light_sun"
+    }
+   ],
+   "patch": "light_type_handlers' entry for light type 0x11, the sun (light_add_directional 0x4469C0) -> brr_hook_light_sun (thunks.asm): in a race's view with sun lighting, the level B x 128 of the light model the ground uses (light.c), added to light_sum, then light_next (0x44694C); otherwise the game's handler"
+  },
+  {
+   "name": "vehicle_shadow_add",
+   "fix": "sun_light",
+   "address": "0x42C434",
+   "original": "53 51 52 56 57 55",
+   "code": [
+    {
+     "jmp": "brr_hook_shadow_polygon"
+    }
+   ],
+   "trampoline": "brr_tramp_shadow_polygon",
+   "patch": "display_list_add_polygon's first instructions (PUSH EBX; PUSH ECX; PUSH EDX; PUSH ESI; PUSH EDI; PUSH EBP) -> JMP brr_hook_shadow_polygon (thunks.asm) and a NOP. Its only caller is vehicle_draw_shadow (0x4258E0), which queues each vehicle's four dark triangles through it. In a race's view whose vehicles cast shadows from the sun (shadow.c, brr_vehicle_shadows_now) straight back, so the triangles aren't queued; vehicle_draw_shadow still runs, and still works out the box's corners before the start (+0x24E), which the physics uses. Otherwise its own code from the PUSHes (the trampoline)"
   },
   {
    "name": "fill_flat_smooth",
@@ -3795,6 +4120,112 @@
     }
    ],
    "patch": "fill_descriptors' Gouraud polygons (shades from the model): span_gouraud_z / span_gouraud -> our copies, as fill_flat_smooth; their lighting set-ups stay the game's"
+  },
+  {
+   "name": "light_texture_vertex",
+   "fix": "shading",
+   "address": "0x446F2F",
+   "original": "25 FF 00 00 00 66 89 47 22",
+   "code": [
+    {
+     "call": "brr_light_texture_vertex"
+    }
+   ],
+   "patch": "poly_light_smooth_texture (0x446EF0), the lighting set-up of smoothly lit textured polygons (descriptors 0x543360 and 0x543370, span_persp_gouraud_z and span_persp_gouraud): AND EAX,0xFF; MOV word ptr [EDI+0x22],AX, a corner's level as the high word of the 16.16 light the spans interpolate, the low word left as an earlier polygon had it -> CALL brr_light_texture_vertex (thunks.asm) and NOPs: the whole value, level + 0x8000. The spans light a texel by (value >> 16) & 0xFF, so an edge or span stepping down to a corner at level 0 with no fraction could round just under 0 and wrap to 255, a full-bright pixel; now half a level from either end, and each texel at the nearest level rather than the one below (2026-12-10, while looking into Australia's north walls, whose lines were shade.c's side words instead)"
+  },
+  {
+   "name": "head_slot_race",
+   "fix": "head_colours",
+   "address": "0x404D5F",
+   "original": "8B 52 2C 8B 40 18 C1 FA 10 01 D0",
+   "code": [
+    {
+     "call": "brr_hook_head_race"
+    }
+   ],
+   "patch": "[data] hair_colours, the Modern renderer: Derek's hair and Georgio's hat in the driver's team colour (the director, 2026-12-11). vehicle_part_model, a head part (flag 0x40): MOV EDX,[EDX+0x2C]; MOV EAX,[EAX+0x18]; SAR EDX,16; ADD EAX,EDX (the part's first slot + the vehicle's driver, +0x2E) -> CALL brr_hook_head_race (thunks.asm) and NOPs: brr_head_slot (datafix.c) with the vehicle's colour (+0x28) too, so drivers 0 and 3 take the copies data/dropin-data.json's hair_colours loads after the six heads. A race's vehicles"
+  },
+  {
+   "name": "head_slot_preview",
+   "fix": "head_colours",
+   "address": "0x404CED",
+   "original": "03 58 18 8B 0C 9D 90 85 49 00",
+   "code": [
+    {
+     "call": "brr_hook_head_preview"
+    }
+   ],
+   "patch": "[data] hair_colours, the Modern renderer: Derek's hair and Georgio's hat in the driver's team colour (the director, 2026-12-11). vehicle_part_model_preview, a head part: ADD EBX,[EAX+0x18]; MOV ECX,[EBX*4+shape_table] (the character's head) -> CALL brr_hook_head_preview and NOPs: the head for the character and colour (EDX), EBX as the game leaves it. The menus' vehicles (menu_vehicle_build: the vehicle screen, the results)"
+  },
+  {
+   "name": "head_slot_jeep",
+   "fix": "head_colours",
+   "address": "0x41113C",
+   "original": "A1 5E BB 44 00 C1 F8 10 01 D0",
+   "code": [
+    {
+     "call": "brr_hook_head_jeep"
+    }
+   ],
+   "patch": "[data] hair_colours, the Modern renderer: Derek's hair and Georgio's hat in the driver's team colour (the director, 2026-12-11). menu_jeep_setup: MOV EAX,[0x44BB5E]; SAR EAX,16; ADD EAX,EDX (team_head_shape_base + the character) -> CALL brr_hook_head_jeep and NOPs: the slot for the character and the jeep's colour (ECX). The logo screen's jeep"
+  },
+  {
+   "name": "patches_before_teams",
+   "fix": "head_colours",
+   "address": "0x424098",
+   "original": "E8 4F FF FF FF E8 02 1D 00 00 A1 38 B0 44 00 E8 70 D8 FE FF",
+   "code": [
+    {
+     "hex": "A1 38 B0 44 00",
+     "asm": "MOV EAX,[0x44B038]: patch_file_name, which site data_patch_list points at the Data folder's list"
+    },
+    {
+     "call": "G_file_patches_load"
+    },
+    {
+     "call": "G_teams_load"
+    },
+    {
+     "call": "G_video_start"
+    }
+   ],
+   "patch": "[data] hair_colours, the Modern renderer. game_init: CALL teams_load; CALL video_start; MOV EAX,[patch_file_name]; CALL file_patches_load -> the patch list read first, then the teams and the video as before. The game read its patch list (PATCHES.TXT, or the Data folder's) only after it had loaded the teams, so the teams' files took no patch until a later course change reloaded them (level_discard_if_changed): hair_colours' TEAMS.TXT, which loads the drivers' heads in the other colours, would have been ignored for a session's first course. The same four calls, reordered"
+  },
+  {
+   "name": "finished_tick",
+   "fix": "finished_trucks",
+   "address": "0x415410",
+   "original": "E8 07 FD FF FF",
+   "code": [
+    {
+     "call": "brr_hook_finished_tick"
+    }
+   ],
+   "patch": "[fixes] finished_trucks, the Modern renderer: finished computer trucks move when hit (the director, 2026-12-11). race_tick, state 0's trucks: CALL vehicle_tick_mode0 (EAX the vehicle) -> CALL brr_hook_finished_tick (thunks.asm): brr_finished_tick (finish.c) runs a released finished truck as vehicle_tick_driving does (vehicle_physics on even ticks, vehicle_effects), its tape still driven underneath with the record put back, so the time map is the race's; any other truck goes to vehicle_tick_mode0 as before"
+  },
+  {
+   "name": "finished_hit",
+   "fix": "finished_trucks",
+   "address": "0x40ED79",
+   "original": "66 A1 C0 C5 49 00",
+   "code": [
+    {
+     "call": "brr_hook_finished_hit"
+    }
+   ],
+   "patch": "[fixes] finished_trucks. vehicle_hit_vehicle, a side hit: MOV AX,[game_type] (then split screen 0x20: both trucks deflected and pushed apart; network 0x23; else only the mover) -> CALL brr_hook_finished_hit + NOP: brr_finished_hit_type (finish.c) gives split screen's 0x20 when both trucks are moved by the physics, in a single race or tournament (game mode 0), releasing a finished computer truck the first time such a truck hits it; else the game type as before"
+  },
+  {
+   "name": "finished_controls",
+   "fix": "finished_trucks",
+   "address": "0x41992C",
+   "original": "83 BE 8D 03 00 00 00",
+   "code": [
+    {
+     "call": "brr_hook_finished_controls"
+    }
+   ],
+   "patch": "[fixes] finished_trucks. vehicle_physics, the controls: CMP dword ptr [ESI+0x38D],0 (damage; JGE reads the keys, else all six released, as for a wreck) -> CALL brr_hook_finished_controls + NOPs: a truck in state 0 (in the physics only a released finished truck) gets the wreck's flags, so it reads no keys (player two's set would otherwise steer it); any other truck compares its damage as before"
   },
   {
    "name": "render_view_entry",
@@ -3869,9 +4300,93 @@
    ],
    "trampoline": "brr_tramp_sound_play",
    "patch": "[sound] quiet_intros=1 (both renderers). sound_play_sample's first instructions (PUSH EBX; PUSH ECX; PUSH EDX; PUSH ESI; PUSH EDI) -> JMP brr_hook_sound_play (thunks.asm): while a course's spoken introduction plays, away from races, brr_sound_play_allowed (sound.c) says no and the sample isn't played (every menu sound, and the selection's click, goes through here); otherwise sound_play_sample runs as before from 0x415A2D"
+  },
+  {
+   "name": "corner_op_entry",
+   "fix": "corner_ops",
+   "address": "0x4412F0",
+   "original": "8B 7E 04 8B C7",
+   "code": [
+    {
+     "jmp": "brr_hook_corner_entry"
+    }
+   ],
+   "patch": "Modern renderer, [display] close_gaps. The engine gives each corner a whole pixel, and an edge two polygons share fills without a crack only if both have the same pixels at its ends; a corner two level pieces share is worked out through each piece's own matrix (and a corner on the ground through the ground's sums), so they landed a pixel apart and the sky showed through. Solid joins (weld.c) give each such corner one place, worked out once per view from the camera for every piece that has it, or the pixel the ground gives its map point. Drawing only. model_op_vertices' start: MOV EDI,[ESI+4]; MOV EAX,EDI -> JMP brr_hook_corner_entry (thunks.asm): the op's address kept for its exits, the same two, on at 0x4412F5"
+  },
+  {
+   "name": "corner_op_exit",
+   "fix": "corner_ops",
+   "address": "0x4413F5",
+   "original": "FF 26 90 90 90",
+   "code": [
+    {
+     "jmp": "brr_hook_corner_exit"
+    }
+   ],
+   "patch": "Modern renderer, [display] close_gaps. The engine gives each corner a whole pixel, and an edge two polygons share fills without a crack only if both have the same pixels at its ends; a corner two level pieces share is worked out through each piece's own matrix (and a corner on the ground through the ground's sums), so they landed a pixel apart and the sky showed through. Solid joins (weld.c) give each such corner one place, worked out once per view from the camera for every piece that has it, or the pixel the ground gives its map point. Drawing only. model_op_vertices' exit after the last corner: JMP [ESI] (and 3 NOPs) -> JMP brr_hook_corner_exit: the op's shared corners from their one place (brr_weld_op) or its corners snapped (brr_snap_op), then JMP [ESI]"
+  },
+  {
+   "name": "corner_op_behind",
+   "fix": "corner_ops",
+   "address": "0x441400",
+   "original": "5E 58 59 83 C7 40",
+   "code": [
+    {
+     "jmp": "brr_hook_corner_behind"
+    }
+   ],
+   "patch": "Modern renderer, [display] close_gaps. The engine gives each corner a whole pixel, and an edge two polygons share fills without a crack only if both have the same pixels at its ends; a corner two level pieces share is worked out through each piece's own matrix (and a corner on the ground through the ground's sums), so they landed a pixel apart and the sky showed through. Solid joins (weld.c) give each such corner one place, worked out once per view from the camera for every piece that has it, or the pixel the ground gives its map point. Drawing only. model_op_vertices after a corner behind the near plane: POP ESI; POP EAX; POP ECX; ADD EDI,40h -> JMP brr_hook_corner_behind and a NOP: the same, then the loop's DEC ECX; JNZ 0x441304, leaving through brr_hook_corner_exit after the last corner"
+  },
+  {
+   "name": "weld_poly_flat",
+   "fix": "solid_joins",
+   "address": "0x441640",
+   "original": "B8 E0 30 54 00",
+   "code": [
+    {
+     "jmp": "brr_hook_weld_flat"
+    }
+   ],
+   "patch": "Modern renderer, [display] close_gaps. Where another piece's corner, or the ground's corner beside a hole in it (Hawaii's tunnels, the start grids), lies part-way along a level piece's edge, the piece's edge is one straight line between its end pixels and the neighbour's a chain through that corner's pixel, and pixels between the two belong to neither: the sky showed through. Solid joins (weld.c) give such a polygon the corners along its edges, once a level: as its op starts, our copy runs instead, the same op with the gained corners in its outline (their records ours, worked out each view as the shared corners are), then a jump back past the polygon. The models aren't changed. model_op_poly_flat (op 2): MOV EAX,0x5430E0 (its fill descriptors) -> JMP brr_hook_weld_flat (thunks.asm): an op whose address hashes where a polygon has gained corners asks brr_weld_split for our copy (ESI to it, JMP [ESI]); otherwise the MOV and on at 0x441645"
+  },
+  {
+   "name": "weld_poly_textured",
+   "fix": "solid_joins",
+   "address": "0x4417E0",
+   "original": "B8 20 33 54 00",
+   "code": [
+    {
+     "jmp": "brr_hook_weld_textured"
+    }
+   ],
+   "patch": "Modern renderer, [display] close_gaps. Where another piece's corner, or the ground's corner beside a hole in it (Hawaii's tunnels, the start grids), lies part-way along a level piece's edge, the piece's edge is one straight line between its end pixels and the neighbour's a chain through that corner's pixel, and pixels between the two belong to neither: the sky showed through. Solid joins (weld.c) give such a polygon the corners along its edges, once a level: as its op starts, our copy runs instead, the same op with the gained corners in its outline (their records ours, worked out each view as the shared corners are), then a jump back past the polygon. The models aren't changed. model_op_poly_textured (op 6): MOV EAX,0x543320 -> JMP brr_hook_weld_textured: as weld_poly_flat; our copy starts with its own op 5 (the polygon's texture slot and the outline's texels, a gained corner's from along its edge)"
+  },
+  {
+   "name": "weld_poly_stipple",
+   "fix": "solid_joins",
+   "address": "0x441890",
+   "original": "B8 40 31 54 00",
+   "code": [
+    {
+     "jmp": "brr_hook_weld_stipple"
+    }
+   ],
+   "patch": "Modern renderer, [display] close_gaps. Where another piece's corner, or the ground's corner beside a hole in it (Hawaii's tunnels, the start grids), lies part-way along a level piece's edge, the piece's edge is one straight line between its end pixels and the neighbour's a chain through that corner's pixel, and pixels between the two belong to neither: the sky showed through. Solid joins (weld.c) give such a polygon the corners along its edges, once a level: as its op starts, our copy runs instead, the same op with the gained corners in its outline (their records ours, worked out each view as the shared corners are), then a jump back past the polygon. The models aren't changed. model_op_poly_stipple (op 14): MOV EAX,0x543140 -> JMP brr_hook_weld_stipple: as weld_poly_flat"
+  },
+  {
+   "name": "results_next_globe",
+   "fix": "globe_after_race",
+   "address": "0x40AAFB",
+   "original": "BA 08 00 00 00",
+   "code": [
+    {
+     "call": "brr_hook_results_next"
+    }
+   ],
+   "patch": "[controller] globe_after_race (on by default; the Modern renderer). results_next_screen: MOV EDX,8 (the main menu: where a single race, game type 0x1E, falls through the switch, as do a two-player series' and a network game's last race) -> CALL brr_hook_results_next (thunks.asm): 0, the globe, after a single race played (game_mode 0, not a recording's playback), else 8. A quit race goes through the results too (race_quit sets screen 0x11), so both end on the globe. globe_enter sets up everything it needs itself (the races chosen, the cursor, the zoom), as after a tournament's race (the director, 2026-12-14: \"After a single race, following the results screen, rather than returning to the main menu, please modify the game to return to the globe screen instead\")"
   }
  ],
- "protected_about": "Game functions reachable from the race tick (direct calls, Phase 3 call graph) except approach_clamped and menu_mouse_update (0x4274FC, the menus' mouse position, skipped in a race), which are patched on purpose, and (2026-11-16, [sound] distance_volume) ds_set_volume, ds_set_pan ([sound] stereo_pan) and sound_update_vehicles: the volume and pan DirectSound is given, and the order the vehicles' sounds are gathered in (each still once, so as many rand() calls); neither changes the game's state. Nor do sound_sample_load (2026-11-29, site sample_folder: the path of a sample in a course folder the game doesn't have, the Data tab's cut courses) and sound_play_sample (2026-12-02, site sound_play_entry, [sound] quiet_intros: which menu sound plays; a race's pass through unchanged). The DLL hashes them before and after patching. With [sound] channels=16 the sound channel layer is patched throughout (ds_is_playing, ds_load_sample, ds_play, ds_set_frequency, ds_shutdown, ds_stop, sound_channel_find, sound_channel_find_free, sound_channel_mark_oneshot, sound_channel_play, sound_channel_stop, sound_channels_shutdown, sound_request_add, sound_update_channels, vehicle_sounds): its tables move to 16 channels and requests of our own, with the same layout, and its loops and limits follow; vehicle_sounds still calls rand() once per vehicle, so the game's state is unchanged.",
+ "protected_about": "Game functions reachable from the race tick (direct calls, Phase 3 call graph) except approach_clamped and menu_mouse_update (0x4274FC, the menus' mouse position, skipped in a race), which are patched on purpose, and (2026-11-16, [sound] distance_volume) ds_set_volume, ds_set_pan ([sound] stereo_pan) and sound_update_vehicles: the volume and pan DirectSound is given, and the order the vehicles' sounds are gathered in (each still once, so as many rand() calls); neither changes the game's state. Nor do sound_sample_load (2026-11-29, site sample_folder: the path of a sample in a course folder the game doesn't have, the Data tab's cut courses) and sound_play_sample (2026-12-02, site sound_play_entry, [sound] quiet_intros: which menu sound plays; a race's pass through unchanged). The DLL hashes them before and after patching. With [sound] channels=16 the sound channel layer is patched throughout (ds_is_playing, ds_load_sample, ds_play, ds_set_frequency, ds_shutdown, ds_stop, sound_channel_find, sound_channel_find_free, sound_channel_mark_oneshot, sound_channel_play, sound_channel_stop, sound_channels_shutdown, sound_request_add, sound_update_channels, vehicle_sounds): its tables move to 16 channels and requests of our own, with the same layout, and its loops and limits follow; vehicle_sounds still calls rand() once per vehicle, so the game's state is unchanged. Three are changed on purpose by one setting, [fixes] finished_trucks (2026-12-11, the director: finished computer trucks move when hit; finish.c): race_tick (site finished_tick), vehicle_hit_vehicle (finished_hit) and vehicle_physics (finished_controls), marked patched_by: the DLL leaves them out of its check after patching only while that group is on, and checks them as before when it is off.",
  "protected": [
   {
    "name": "fixed_mul15",
@@ -4247,6 +4762,7 @@
   },
   {
    "name": "vehicle_hit_vehicle",
+   "patched_by": "finished_trucks",
    "address": "0x40EBC8",
    "size": 585,
    "sha256": "4a373ed049aa6c6285609adec5af120f44b5dba7d6816d1becd6adac7de8bc30"
@@ -4433,6 +4949,7 @@
   },
   {
    "name": "race_tick",
+   "patched_by": "finished_trucks",
    "address": "0x415204",
    "size": 837,
    "sha256": "6b0351359fca988933d26f6f3d67dadea45bf48d2f9e98ee5c888986727c128b"
@@ -4661,6 +5178,7 @@
   },
   {
    "name": "vehicle_physics",
+   "patched_by": "finished_trucks",
    "address": "0x4197F8",
    "size": 3274,
    "sha256": "3a8a7e95c7520c314c1ea0a53ff4501aa188b879a93b19a430d94fa91f40e19e"
@@ -5286,6 +5804,2955 @@
    "replacement": "06 00 00 00 03 00 00 00 00 00 00 00 04 00 00 00 01 00 00 00 03 00 00 00 06 00 00 00 03 00 00 00 01 00 00 00 04 00 00 00 03 00 00 00 01 00 00 00 06 00 00 00 03 00 00 00 02 00 00 00 04 00 00 00 02 00 00 00 00 00 00 00 06 00 00 00 03 00 00 00 03 00 00 00 04 00 00 00 00 00 00 00 02 00 00 00 07 00 00 00 0C 00 00 00 07 00 00 00 04 00 00 00",
    "made_by": "model-check --write-content",
    "patch": "FLAMES.3DW (INGAME.WAP): version 0's 4 textured polygons, [4, 4, 1, 3], [4, 4, 3, 1], [4, 4, 2, 0], [4, 4, 0, 2]: each its first corner once (3 corners), then a jump to +0x528. A polygon listing a corner twice breaks the ring its op links and the count of corners behind the near plane, so clip_poly_near (0x443330) could walk round one corner forever or divide by zero (0x44343B) when the camera came that close (KNOWLEDGE \"Polygons the near clipper can't clip\")"
+  },
+  {
+   "name": "hawaii_palm_base_0",
+   "fix": "hawaii_palms",
+   "file": "PALM_0.3DW",
+   "archive": "CHOPPER3.LEV",
+   "size": 1700,
+   "sha256": "656448038d21c01f74a524a259455f8e65d8b39a2b49624ecf636efb0ddee604",
+   "offset": "0x23C",
+   "original": "02 00 00 00 04 00 00 00 CD 00 00 00 00 00 00 00 23 00 00 00 24 00 00 00 25 00 00 00 26 00 00 00",
+   "replacement": "07 00 00 00 1C 00 00 00 07 00 00 00 14 00 00 00 07 00 00 00 0C 00 00 00 07 00 00 00 04 00 00 00",
+   "patch": "Hawaii (CHOPPER3) and Australia (CITY1) only ([data] hawaii_palms, the Modern renderer): PALM_0's base, a flat diamond 240 model units across on the ground (op 2, colour 205, face 0, corners 35-38), grey in Hawaii's palette where the palms stand on grass, so a grey square at every palm's foot (the director, 2026-12-10; Australia's, on dark grass, 2026-12-14) -> four jumps to the op's end: not drawn, the grass shows. The same file is the USA's (CITY2), where the palms stand on paving and the base suits: the group's rule checks the level being loaded (features.c)."
+  },
+  {
+   "name": "hawaii_palm_base_1",
+   "fix": "hawaii_palms",
+   "file": "PALM_1.3DW",
+   "archive": "CHOPPER3.LEV",
+   "size": 1700,
+   "sha256": "420698e9822bd89998906f1bec657621a6cd095a5e79a7528a727c625b76e1ca",
+   "offset": "0x23C",
+   "original": "02 00 00 00 04 00 00 00 CD 00 00 00 00 00 00 00 23 00 00 00 24 00 00 00 25 00 00 00 26 00 00 00",
+   "replacement": "07 00 00 00 1C 00 00 00 07 00 00 00 14 00 00 00 07 00 00 00 0C 00 00 00 07 00 00 00 04 00 00 00",
+   "patch": "Hawaii (CHOPPER3) and Australia (CITY1) only ([data] hawaii_palms, the Modern renderer): PALM_1's base, a flat diamond 240 model units across on the ground (op 2, colour 205, face 0, corners 35-38), grey in Hawaii's palette where the palms stand on grass, so a grey square at every palm's foot (the director, 2026-12-10; Australia's, on dark grass, 2026-12-14) -> four jumps to the op's end: not drawn, the grass shows. The same file is the USA's (CITY2), where the palms stand on paving and the base suits: the group's rule checks the level being loaded (features.c)."
+  },
+  {
+   "name": "hawaii_palm_base_2",
+   "fix": "hawaii_palms",
+   "file": "PALM_2.3DW",
+   "archive": "CHOPPER3.LEV",
+   "size": 1700,
+   "sha256": "a0026325ef6fc77d829b628d235caf7956c5ed30c2f72e3e22740f4982e9ab96",
+   "offset": "0x23C",
+   "original": "02 00 00 00 04 00 00 00 CD 00 00 00 00 00 00 00 23 00 00 00 24 00 00 00 25 00 00 00 26 00 00 00",
+   "replacement": "07 00 00 00 1C 00 00 00 07 00 00 00 14 00 00 00 07 00 00 00 0C 00 00 00 07 00 00 00 04 00 00 00",
+   "patch": "Hawaii (CHOPPER3) and Australia (CITY1) only ([data] hawaii_palms, the Modern renderer): PALM_2's base, a flat diamond 240 model units across on the ground (op 2, colour 205, face 0, corners 35-38), grey in Hawaii's palette where the palms stand on grass, so a grey square at every palm's foot (the director, 2026-12-10; Australia's, on dark grass, 2026-12-14) -> four jumps to the op's end: not drawn, the grass shows. The same file is the USA's (CITY2), where the palms stand on paving and the base suits: the group's rule checks the level being loaded (features.c)."
+  },
+  {
+   "name": "egypt_palm_base_0",
+   "fix": "egypt_palms",
+   "file": "PALM_0.3DW",
+   "archive": "RUF2.LEV",
+   "size": 1700,
+   "sha256": "29299aa684e743bf5ea46b3ed75ce9baa7877ea591ba3e828b20921faffd2d19",
+   "offset": "0x23C",
+   "original": "02 00 00 00 04 00 00 00 CD 00 00 00 00 00 00 00 23 00 00 00 24 00 00 00 25 00 00 00 26 00 00 00",
+   "replacement": "07 00 00 00 1C 00 00 00 07 00 00 00 14 00 00 00 07 00 00 00 0C 00 00 00 07 00 00 00 04 00 00 00",
+   "patch": "Egypt (RUF2) only ([data] egypt, the Modern renderer): PALM_0's base, a flat diamond 240 model units across on the ground (op 2, colour 205, face 0, corners 35-38), dark red in Egypt's palette, on its sand (the director, 2026-12-14: \"I don't think that the red bases on the Egypt rocks are a deliberate design decision - they appear to suffer the same issue as the palm trees\") -> four jumps to the op's end: not drawn. Egypt's palm files differ from Hawaii's (their own SHA-256), so these are patches of their own; the group's rule checks the level being loaded (features.c)."
+  },
+  {
+   "name": "egypt_palm_base_1",
+   "fix": "egypt_palms",
+   "file": "PALM_1.3DW",
+   "archive": "RUF2.LEV",
+   "size": 1700,
+   "sha256": "1640cf3d49e2aff01389b752f0d7b29b1691327faa0f08014174e695b6787f05",
+   "offset": "0x23C",
+   "original": "02 00 00 00 04 00 00 00 CD 00 00 00 00 00 00 00 23 00 00 00 24 00 00 00 25 00 00 00 26 00 00 00",
+   "replacement": "07 00 00 00 1C 00 00 00 07 00 00 00 14 00 00 00 07 00 00 00 0C 00 00 00 07 00 00 00 04 00 00 00",
+   "patch": "Egypt (RUF2) only ([data] egypt, the Modern renderer): PALM_1's base, a flat diamond 240 model units across on the ground (op 2, colour 205, face 0, corners 35-38), dark red in Egypt's palette, on its sand (the director, 2026-12-14: \"I don't think that the red bases on the Egypt rocks are a deliberate design decision - they appear to suffer the same issue as the palm trees\") -> four jumps to the op's end: not drawn. Egypt's palm files differ from Hawaii's (their own SHA-256), so these are patches of their own; the group's rule checks the level being loaded (features.c)."
+  },
+  {
+   "name": "egypt_palm_base_2",
+   "fix": "egypt_palms",
+   "file": "PALM_2.3DW",
+   "archive": "RUF2.LEV",
+   "size": 1700,
+   "sha256": "9ce1b93fe874183e59afdb6b99a67cb8b17dfe6a1473e39a116ea609c8e24b2c",
+   "offset": "0x23C",
+   "original": "02 00 00 00 04 00 00 00 CD 00 00 00 00 00 00 00 23 00 00 00 24 00 00 00 25 00 00 00 26 00 00 00",
+   "replacement": "07 00 00 00 1C 00 00 00 07 00 00 00 14 00 00 00 07 00 00 00 0C 00 00 00 07 00 00 00 04 00 00 00",
+   "patch": "Egypt (RUF2) only ([data] egypt, the Modern renderer): PALM_2's base, a flat diamond 240 model units across on the ground (op 2, colour 205, face 0, corners 35-38), dark red in Egypt's palette, on its sand (the director, 2026-12-14: \"I don't think that the red bases on the Egypt rocks are a deliberate design decision - they appear to suffer the same issue as the palm trees\") -> four jumps to the op's end: not drawn. Egypt's palm files differ from Hawaii's (their own SHA-256), so these are patches of their own; the group's rule checks the level being loaded (features.c)."
+  },
+  {
+   "name": "beetle1_logo_last_077834_f94",
+   "fix": "decal_order",
+   "file": "BEETLE1.3DW",
+   "archive": "BEETLE.VHC",
+   "size": 13440,
+   "sha256": "07783461d83c574b37ee04511a1323e249dab10f76d07a2784de31595725d1b8",
+   "offset": "0xF94",
+   "moves": [
+    [
+     "0x1014",
+     3764
+    ],
+    [
+     "0xF94",
+     128
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1E4C",
+     -3764
+    ],
+    [
+     "0x11E4",
+     128
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. BEETLE1.3DW (BEETLE.VHC): version 0: the logo (+0xF94; 3 polygons) drawn after the 5 body polygon(s) up to 16 units behind it (the last +0x1EA8), 2 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "beetle2_logo_last_385a16_f94",
+   "fix": "decal_order",
+   "file": "BEETLE2.3DW",
+   "archive": "BEETLE.VHC",
+   "size": 13440,
+   "sha256": "385a16015e2d508f1d581e4e0f83b6312e532bc31faabf05c0c7a24d97736ae3",
+   "offset": "0xF94",
+   "moves": [
+    [
+     "0x1014",
+     3764
+    ],
+    [
+     "0xF94",
+     128
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1E4C",
+     -3764
+    ],
+    [
+     "0x11E4",
+     128
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. BEETLE2.3DW (BEETLE.VHC): version 0: the logo (+0xF94; 3 polygons) drawn after the 5 body polygon(s) up to 16 units behind it (the last +0x1EA8), 2 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "beetle3_logo_last_304591_f94",
+   "fix": "decal_order",
+   "file": "BEETLE3.3DW",
+   "archive": "BEETLE.VHC",
+   "size": 13440,
+   "sha256": "304591b1cc34bfdbb8eb30e1b13d2576c03d9bdaf882e7f7b51015c4a65dbe28",
+   "offset": "0xF94",
+   "moves": [
+    [
+     "0x1014",
+     3764
+    ],
+    [
+     "0xF94",
+     128
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1E4C",
+     -3764
+    ],
+    [
+     "0x11E4",
+     128
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. BEETLE3.3DW (BEETLE.VHC): version 0: the logo (+0xF94; 3 polygons) drawn after the 5 body polygon(s) up to 16 units behind it (the last +0x1EA8), 2 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "beetle4_logo_last_1ad0f0_f94",
+   "fix": "decal_order",
+   "file": "BEETLE4.3DW",
+   "archive": "BEETLE.VHC",
+   "size": 13440,
+   "sha256": "1ad0f07db3f579c864bc48fa601fb9f5cc116b75a4bf131babe7be1fe5bad62b",
+   "offset": "0xF94",
+   "moves": [
+    [
+     "0x1014",
+     3764
+    ],
+    [
+     "0xF94",
+     128
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1E4C",
+     -3764
+    ],
+    [
+     "0x11E4",
+     128
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. BEETLE4.3DW (BEETLE.VHC): version 0: the logo (+0xF94; 3 polygons) drawn after the 5 body polygon(s) up to 16 units behind it (the last +0x1EA8), 2 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "beetle5_logo_last_06165b_f94",
+   "fix": "decal_order",
+   "file": "BEETLE5.3DW",
+   "archive": "BEETLE.VHC",
+   "size": 13440,
+   "sha256": "06165b6c8976f6adacbd1c166ae8b67fb2f4dacceb03b42dbbbb3627e7cf71ff",
+   "offset": "0xF94",
+   "moves": [
+    [
+     "0x1014",
+     3764
+    ],
+    [
+     "0xF94",
+     128
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1E4C",
+     -3764
+    ],
+    [
+     "0x11E4",
+     128
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. BEETLE5.3DW (BEETLE.VHC): version 0: the logo (+0xF94; 3 polygons) drawn after the 5 body polygon(s) up to 16 units behind it (the last +0x1EA8), 2 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "beetle6_logo_last_8e7e99_f94",
+   "fix": "decal_order",
+   "file": "BEETLE6.3DW",
+   "archive": "BEETLE.VHC",
+   "size": 13440,
+   "sha256": "8e7e994eab3c9af4fe8213e9b0d8f9cb76cea3c394e56e74c307ddbbaf7a2156",
+   "offset": "0xF94",
+   "moves": [
+    [
+     "0x1014",
+     3764
+    ],
+    [
+     "0xF94",
+     128
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1E4C",
+     -3764
+    ],
+    [
+     "0x11E4",
+     128
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. BEETLE6.3DW (BEETLE.VHC): version 0: the logo (+0xF94; 3 polygons) drawn after the 5 body polygon(s) up to 16 units behind it (the last +0x1EA8), 2 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "cabbet1_logo_last_1ad4fc_73c",
+   "fix": "decal_order",
+   "file": "CABBET1.3DW",
+   "archive": "CABBET.VHC",
+   "size": 12728,
+   "sha256": "1ad4fcc9fc931a145b8d091180ae9dd6f4a9328afc225d0f907b9fd7d78c89df",
+   "offset": "0x73C",
+   "moves": [
+    [
+     "0x7BC",
+     5740
+    ],
+    [
+     "0x73C",
+     128
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1DAC",
+     -5740
+    ],
+    [
+     "0x11F0",
+     128
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. CABBET1.3DW (CABBET.VHC): version 0: the logo (+0x73C; 3 polygons) drawn after the 5 body polygon(s) up to 16 units behind it (the last +0x1E08), 2 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "cabbet2_logo_last_800240_73c",
+   "fix": "decal_order",
+   "file": "CABBET2.3DW",
+   "archive": "CABBET.VHC",
+   "size": 12728,
+   "sha256": "800240a1b6e7d5a30ab07515d24731f41f4f41ff07a1e5ea75d9d95e1971993f",
+   "offset": "0x73C",
+   "moves": [
+    [
+     "0x7BC",
+     5740
+    ],
+    [
+     "0x73C",
+     128
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1DAC",
+     -5740
+    ],
+    [
+     "0x11F0",
+     128
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. CABBET2.3DW (CABBET.VHC): version 0: the logo (+0x73C; 3 polygons) drawn after the 5 body polygon(s) up to 16 units behind it (the last +0x1E08), 2 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "cabbet3_logo_last_138a95_73c",
+   "fix": "decal_order",
+   "file": "CABBET3.3DW",
+   "archive": "CABBET.VHC",
+   "size": 12728,
+   "sha256": "138a9537a403545e7c9572200aba0ff42d27416c327eb5d4275656089aa23aab",
+   "offset": "0x73C",
+   "moves": [
+    [
+     "0x7BC",
+     5740
+    ],
+    [
+     "0x73C",
+     128
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1DAC",
+     -5740
+    ],
+    [
+     "0x11F0",
+     128
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. CABBET3.3DW (CABBET.VHC): version 0: the logo (+0x73C; 3 polygons) drawn after the 5 body polygon(s) up to 16 units behind it (the last +0x1E08), 2 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "cabbet4_logo_last_db2a61_73c",
+   "fix": "decal_order",
+   "file": "CABBET4.3DW",
+   "archive": "CABBET.VHC",
+   "size": 12728,
+   "sha256": "db2a61d75e6c9bdf6db1d8507958b307062504860439a03d8bd04e892a6e8983",
+   "offset": "0x73C",
+   "moves": [
+    [
+     "0x7BC",
+     5740
+    ],
+    [
+     "0x73C",
+     128
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1DAC",
+     -5740
+    ],
+    [
+     "0x11F0",
+     128
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. CABBET4.3DW (CABBET.VHC): version 0: the logo (+0x73C; 3 polygons) drawn after the 5 body polygon(s) up to 16 units behind it (the last +0x1E08), 2 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "cabbet5_logo_last_d3f48d_73c",
+   "fix": "decal_order",
+   "file": "CABBET5.3DW",
+   "archive": "CABBET.VHC",
+   "size": 12728,
+   "sha256": "d3f48dcd3317c89eeac2f21cd2ccd023096c3290e9af904bda3500cdd571f3bd",
+   "offset": "0x73C",
+   "moves": [
+    [
+     "0x7BC",
+     5740
+    ],
+    [
+     "0x73C",
+     128
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1DAC",
+     -5740
+    ],
+    [
+     "0x11F0",
+     128
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. CABBET5.3DW (CABBET.VHC): version 0: the logo (+0x73C; 3 polygons) drawn after the 5 body polygon(s) up to 16 units behind it (the last +0x1E08), 2 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "cabbet6_logo_last_7e09f4_73c",
+   "fix": "decal_order",
+   "file": "CABBET6.3DW",
+   "archive": "CABBET.VHC",
+   "size": 12728,
+   "sha256": "7e09f477519bbdbf66003d17ddd48afb8f67872a36c76801f45287d09d87d61a",
+   "offset": "0x73C",
+   "moves": [
+    [
+     "0x7BC",
+     5740
+    ],
+    [
+     "0x73C",
+     128
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1DAC",
+     -5740
+    ],
+    [
+     "0x11F0",
+     128
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. CABBET6.3DW (CABBET.VHC): version 0: the logo (+0x73C; 3 polygons) drawn after the 5 body polygon(s) up to 16 units behind it (the last +0x1E08), 2 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "cabmini1_logo_last_5b9c4e_125c",
+   "fix": "decal_order",
+   "file": "CABMINI1.3DW",
+   "archive": "CABMINI.VHC",
+   "size": 12528,
+   "sha256": "5b9c4e1c721abe62a5f896d4e90c27ed9948ffc11a227b67b59838c38824bfe7",
+   "offset": "0x125C",
+   "moves": [
+    [
+     "0x12EC",
+     108
+    ],
+    [
+     "0x13BC",
+     1404
+    ],
+    [
+     "0x12A4",
+     72
+    ],
+    [
+     "0x1938",
+     32
+    ],
+    [
+     "0x125C",
+     72
+    ],
+    [
+     "0x1958",
+     4140
+    ],
+    [
+     "0x1358",
+     100
+    ]
+   ],
+   "adjust": [
+    [
+     "0x18B0",
+     -1616
+    ],
+    [
+     "0x1848",
+     -1440
+    ],
+    [
+     "0x2924",
+     -5576
+    ],
+    [
+     "0x2434",
+     100
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. CABMINI1.3DW (CABMINI.VHC): version 0: the logos (+0x125C, +0x12A4, +0x1358; 4 polygons) each drawn after the 10 body polygon(s) up to 16 units behind them (the last +0x1938, +0x1918, +0x2960), 4 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "cabmini2_logo_last_f33523_125c",
+   "fix": "decal_order",
+   "file": "CABMINI2.3DW",
+   "archive": "CABMINI.VHC",
+   "size": 12528,
+   "sha256": "f33523b1f36729f12cee68c8c1f665293b675303d4d455a3c814705bfd6123e4",
+   "offset": "0x125C",
+   "moves": [
+    [
+     "0x12EC",
+     108
+    ],
+    [
+     "0x13BC",
+     1404
+    ],
+    [
+     "0x12A4",
+     72
+    ],
+    [
+     "0x1938",
+     32
+    ],
+    [
+     "0x125C",
+     72
+    ],
+    [
+     "0x1958",
+     4140
+    ],
+    [
+     "0x1358",
+     100
+    ]
+   ],
+   "adjust": [
+    [
+     "0x18B0",
+     -1616
+    ],
+    [
+     "0x1848",
+     -1440
+    ],
+    [
+     "0x2924",
+     -5576
+    ],
+    [
+     "0x2434",
+     100
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. CABMINI2.3DW (CABMINI.VHC): version 0: the logos (+0x125C, +0x12A4, +0x1358; 4 polygons) each drawn after the 10 body polygon(s) up to 16 units behind them (the last +0x1938, +0x1918, +0x2960), 4 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "cabmini3_logo_last_6ed01a_125c",
+   "fix": "decal_order",
+   "file": "CABMINI3.3DW",
+   "archive": "CABMINI.VHC",
+   "size": 12528,
+   "sha256": "6ed01ad65e1d8c47c4869cfd73fca4cc802247c02ffa921e57bb62d7a4aec1d5",
+   "offset": "0x125C",
+   "moves": [
+    [
+     "0x12EC",
+     108
+    ],
+    [
+     "0x13BC",
+     1404
+    ],
+    [
+     "0x12A4",
+     72
+    ],
+    [
+     "0x1938",
+     32
+    ],
+    [
+     "0x125C",
+     72
+    ],
+    [
+     "0x1958",
+     4140
+    ],
+    [
+     "0x1358",
+     100
+    ]
+   ],
+   "adjust": [
+    [
+     "0x18B0",
+     -1616
+    ],
+    [
+     "0x1848",
+     -1440
+    ],
+    [
+     "0x2924",
+     -5576
+    ],
+    [
+     "0x2434",
+     100
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. CABMINI3.3DW (CABMINI.VHC): version 0: the logos (+0x125C, +0x12A4, +0x1358; 4 polygons) each drawn after the 10 body polygon(s) up to 16 units behind them (the last +0x1938, +0x1918, +0x2960), 4 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "cabmini4_logo_last_87c616_125c",
+   "fix": "decal_order",
+   "file": "CABMINI4.3DW",
+   "archive": "CABMINI.VHC",
+   "size": 12528,
+   "sha256": "87c6162520c321b8871e25970f1a518579b0325b912148a36f13ddc153be22d7",
+   "offset": "0x125C",
+   "moves": [
+    [
+     "0x12EC",
+     108
+    ],
+    [
+     "0x13BC",
+     1404
+    ],
+    [
+     "0x12A4",
+     72
+    ],
+    [
+     "0x1938",
+     32
+    ],
+    [
+     "0x125C",
+     72
+    ],
+    [
+     "0x1958",
+     4140
+    ],
+    [
+     "0x1358",
+     100
+    ]
+   ],
+   "adjust": [
+    [
+     "0x18B0",
+     -1616
+    ],
+    [
+     "0x1848",
+     -1440
+    ],
+    [
+     "0x2924",
+     -5576
+    ],
+    [
+     "0x2434",
+     100
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. CABMINI4.3DW (CABMINI.VHC): version 0: the logos (+0x125C, +0x12A4, +0x1358; 4 polygons) each drawn after the 10 body polygon(s) up to 16 units behind them (the last +0x1938, +0x1918, +0x2960), 4 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "cabmini5_logo_last_8ab757_125c",
+   "fix": "decal_order",
+   "file": "CABMINI5.3DW",
+   "archive": "CABMINI.VHC",
+   "size": 12528,
+   "sha256": "8ab7576de499c8fec87c3551d1ee4fb6d6baeedf9430158b8e6956a5e9aa1c51",
+   "offset": "0x125C",
+   "moves": [
+    [
+     "0x12EC",
+     108
+    ],
+    [
+     "0x13BC",
+     1404
+    ],
+    [
+     "0x12A4",
+     72
+    ],
+    [
+     "0x1938",
+     32
+    ],
+    [
+     "0x125C",
+     72
+    ],
+    [
+     "0x1958",
+     4140
+    ],
+    [
+     "0x1358",
+     100
+    ]
+   ],
+   "adjust": [
+    [
+     "0x18B0",
+     -1616
+    ],
+    [
+     "0x1848",
+     -1440
+    ],
+    [
+     "0x2924",
+     -5576
+    ],
+    [
+     "0x2434",
+     100
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. CABMINI5.3DW (CABMINI.VHC): version 0: the logos (+0x125C, +0x12A4, +0x1358; 4 polygons) each drawn after the 10 body polygon(s) up to 16 units behind them (the last +0x1938, +0x1918, +0x2960), 4 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "cabmini6_logo_last_201dee_125c",
+   "fix": "decal_order",
+   "file": "CABMINI6.3DW",
+   "archive": "CABMINI.VHC",
+   "size": 12528,
+   "sha256": "201deee6d9397aa451c6a7cdb6641f39f0ee3bbbc700b3683889318bbc4eb671",
+   "offset": "0x125C",
+   "moves": [
+    [
+     "0x12EC",
+     108
+    ],
+    [
+     "0x13BC",
+     1404
+    ],
+    [
+     "0x12A4",
+     72
+    ],
+    [
+     "0x1938",
+     32
+    ],
+    [
+     "0x125C",
+     72
+    ],
+    [
+     "0x1958",
+     4140
+    ],
+    [
+     "0x1358",
+     100
+    ]
+   ],
+   "adjust": [
+    [
+     "0x18B0",
+     -1616
+    ],
+    [
+     "0x1848",
+     -1440
+    ],
+    [
+     "0x2924",
+     -5576
+    ],
+    [
+     "0x2434",
+     100
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. CABMINI6.3DW (CABMINI.VHC): version 0: the logos (+0x125C, +0x12A4, +0x1358; 4 polygons) each drawn after the 10 body polygon(s) up to 16 units behind them (the last +0x1938, +0x1918, +0x2960), 4 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "roadsign_post_first_5caf8e_174",
+   "fix": "sign_order",
+   "file": "ROADSIGN.3DW",
+   "archive": "CHOPPER1.LEV",
+   "size": 2312,
+   "sha256": "5caf8e72d41f9d18cae261a9b31cadd1c9612a36490bbadbfd4c9b96cd3abed5",
+   "offset": "0x174",
+   "moves": [
+    [
+     "0x194",
+     160
+    ],
+    [
+     "0x174",
+     32
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. ROADSIGN.3DW (CHOPPER1.LEV's and any identical copy): version 0: the post's 5 polygons (+0x194) drawn before the panel (+0x174), so the post loses every depth tie to the sign and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "chevrons_post_first_ac9651_b8",
+   "fix": "sign_order",
+   "file": "CHEVRONS.3DW",
+   "archive": "CHOPPER1.LEV",
+   "size": 1908,
+   "sha256": "ac9651bd9bbb42b98983876588d126d74ab7fc2c50f1969a420f4ecdfc38bac3",
+   "offset": "0xB8",
+   "moves": [
+    [
+     "0xF8",
+     820
+    ],
+    [
+     "0xB8",
+     64
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. CHEVRONS.3DW (CHOPPER1.LEV's and any identical copy): version 0: the post's 5 polygons (+0x38C) drawn before the panel (+0xB8), so the post loses every depth tie to the sign and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "chevrons_post_first_ac9651_6ac",
+   "fix": "sign_order",
+   "file": "CHEVRONS.3DW",
+   "archive": "CHOPPER1.LEV",
+   "size": 1908,
+   "sha256": "ac9651bd9bbb42b98983876588d126d74ab7fc2c50f1969a420f4ecdfc38bac3",
+   "offset": "0x6AC",
+   "moves": [
+    [
+     "0x75C",
+     16
+    ],
+    [
+     "0x6AC",
+     176
+    ]
+   ],
+   "adjust": [
+    [
+     "0x6F4",
+     -16
+    ],
+    [
+     "0x728",
+     -16
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. CHEVRONS.3DW (CHOPPER1.LEV's and any identical copy): version 1: the post's 1 line (+0x75C) drawn before the panel (+0x6AC), 2 relative field(s) adjusted, so the post loses every depth tie to the sign and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "copter1_logo_last_437bbc_bb8",
+   "fix": "decal_order",
+   "file": "COPTER1.3DW",
+   "archive": "COPTER.VHC",
+   "size": 16356,
+   "sha256": "437bbc0bfe6738180aff0a1d7ccf217fd1c909b3274cf2c7cc24746be0aea9f0",
+   "offset": "0xBB8",
+   "moves": [
+    [
+     "0xC1C",
+     3156
+    ],
+    [
+     "0xBB8",
+     100
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1810",
+     -3156
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. COPTER1.3DW (COPTER.VHC): version 0: the logo (+0xBB8; 2 polygons) drawn after the 2 body polygon(s) up to 16 units behind it (the last +0x184C), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "copter2_logo_last_088490_bb8",
+   "fix": "decal_order",
+   "file": "COPTER2.3DW",
+   "archive": "COPTER.VHC",
+   "size": 16356,
+   "sha256": "088490d51c1517e7bb48858ffe9d4aa999072121ef4e260682256a7f282a78c6",
+   "offset": "0xBB8",
+   "moves": [
+    [
+     "0xC1C",
+     3156
+    ],
+    [
+     "0xBB8",
+     100
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1810",
+     -3156
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. COPTER2.3DW (COPTER.VHC): version 0: the logo (+0xBB8; 2 polygons) drawn after the 2 body polygon(s) up to 16 units behind it (the last +0x184C), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "copter3_logo_last_aee15f_bb8",
+   "fix": "decal_order",
+   "file": "COPTER3.3DW",
+   "archive": "COPTER.VHC",
+   "size": 16356,
+   "sha256": "aee15f3a5cf72a9036b9d46fddd01e7a8482f71a99e38c891432df407dce63f7",
+   "offset": "0xBB8",
+   "moves": [
+    [
+     "0xC1C",
+     3156
+    ],
+    [
+     "0xBB8",
+     100
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1810",
+     -3156
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. COPTER3.3DW (COPTER.VHC): version 0: the logo (+0xBB8; 2 polygons) drawn after the 2 body polygon(s) up to 16 units behind it (the last +0x184C), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "copter4_logo_last_c4d93a_bb8",
+   "fix": "decal_order",
+   "file": "COPTER4.3DW",
+   "archive": "COPTER.VHC",
+   "size": 16356,
+   "sha256": "c4d93a118c27fce43549df7e97e7c211a2d7d60db02337a9dc4e598abf95ade8",
+   "offset": "0xBB8",
+   "moves": [
+    [
+     "0xC1C",
+     3156
+    ],
+    [
+     "0xBB8",
+     100
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1810",
+     -3156
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. COPTER4.3DW (COPTER.VHC): version 0: the logo (+0xBB8; 2 polygons) drawn after the 2 body polygon(s) up to 16 units behind it (the last +0x184C), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "copter5_logo_last_ea2416_bb8",
+   "fix": "decal_order",
+   "file": "COPTER5.3DW",
+   "archive": "COPTER.VHC",
+   "size": 16356,
+   "sha256": "ea241689aaf2f6b9aa2c11147447d48552b61008c4b2d6f58d9132cae3926a36",
+   "offset": "0xBB8",
+   "moves": [
+    [
+     "0xC1C",
+     3156
+    ],
+    [
+     "0xBB8",
+     100
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1810",
+     -3156
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. COPTER5.3DW (COPTER.VHC): version 0: the logo (+0xBB8; 2 polygons) drawn after the 2 body polygon(s) up to 16 units behind it (the last +0x184C), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "copter6_logo_last_296518_bb8",
+   "fix": "decal_order",
+   "file": "COPTER6.3DW",
+   "archive": "COPTER.VHC",
+   "size": 16356,
+   "sha256": "296518c2cda8cb99fbdc50ddd4865978086cba60358c371448593b75dc124dce",
+   "offset": "0xBB8",
+   "moves": [
+    [
+     "0xC1C",
+     3156
+    ],
+    [
+     "0xBB8",
+     100
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1810",
+     -3156
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. COPTER6.3DW (COPTER.VHC): version 0: the logo (+0xBB8; 2 polygons) drawn after the 2 body polygon(s) up to 16 units behind it (the last +0x184C), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "roadsign_post_first_86f423_184",
+   "fix": "sign_order",
+   "file": "ROADSIGN.3DW",
+   "archive": "DIRT1.LEV",
+   "size": 4340,
+   "sha256": "86f423f8d0223073d84621b514103770575f5d7a5ca36530aac17828e46a6d22",
+   "offset": "0x184",
+   "moves": [
+    [
+     "0x1A4",
+     160
+    ],
+    [
+     "0x184",
+     32
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. ROADSIGN.3DW (DIRT1.LEV's and any identical copy): version 0: the post's 5 polygons (+0x1A4) drawn before the panel (+0x184), so the post loses every depth tie to the sign and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "roadsign_post_first_86f423_9ac",
+   "fix": "sign_order",
+   "file": "ROADSIGN.3DW",
+   "archive": "DIRT1.LEV",
+   "size": 4340,
+   "sha256": "86f423f8d0223073d84621b514103770575f5d7a5ca36530aac17828e46a6d22",
+   "offset": "0x9AC",
+   "moves": [
+    [
+     "0x9CC",
+     16
+    ],
+    [
+     "0x9AC",
+     32
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. ROADSIGN.3DW (DIRT1.LEV's and any identical copy): version 1: the post's 1 line (+0x9CC) drawn before the panel (+0x9AC), so the post loses every depth tie to the sign and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "roadsign_post_first_86f423_109c",
+   "fix": "sign_order",
+   "file": "ROADSIGN.3DW",
+   "archive": "DIRT1.LEV",
+   "size": 4340,
+   "sha256": "86f423f8d0223073d84621b514103770575f5d7a5ca36530aac17828e46a6d22",
+   "offset": "0x109C",
+   "moves": [
+    [
+     "0x10DC",
+     16
+    ],
+    [
+     "0x109C",
+     64
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. ROADSIGN.3DW (DIRT1.LEV's and any identical copy): version 2: the post's 1 line (+0x10DC) drawn before the panel (+0x109C), so the post loses every depth tie to the sign and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "chevrons_post_first_ec916a_b8",
+   "fix": "sign_order",
+   "file": "CHEVRONS.3DW",
+   "archive": "DIRT1.LEV",
+   "size": 1932,
+   "sha256": "ec916a2c62b6731b6ab77d1c527e1402f7c51c4f6746f248bf8a8bc9ac47978f",
+   "offset": "0xB8",
+   "moves": [
+    [
+     "0xF8",
+     820
+    ],
+    [
+     "0xB8",
+     64
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. CHEVRONS.3DW (DIRT1.LEV's and any identical copy): version 0: the post's 5 polygons (+0x38C) drawn before the panel (+0xB8), so the post loses every depth tie to the sign and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "chevrons_post_first_ec916a_6c4",
+   "fix": "sign_order",
+   "file": "CHEVRONS.3DW",
+   "archive": "DIRT1.LEV",
+   "size": 1932,
+   "sha256": "ec916a2c62b6731b6ab77d1c527e1402f7c51c4f6746f248bf8a8bc9ac47978f",
+   "offset": "0x6C4",
+   "moves": [
+    [
+     "0x774",
+     16
+    ],
+    [
+     "0x6C4",
+     176
+    ]
+   ],
+   "adjust": [
+    [
+     "0x70C",
+     -16
+    ],
+    [
+     "0x740",
+     -16
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. CHEVRONS.3DW (DIRT1.LEV's and any identical copy): version 1: the post's 1 line (+0x774) drawn before the panel (+0x6C4), 2 relative field(s) adjusted, so the post loses every depth tie to the sign and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "heli1_logo_last_c4844b_ef4",
+   "fix": "decal_order",
+   "file": "HELI1.3DW",
+   "archive": "HELI.VHC",
+   "size": 18328,
+   "sha256": "c4844becdd60c7bfa4fdcdbe5438adfe5fc218a533bfbdda44ac0a8309a8159b",
+   "offset": "0xEF4",
+   "moves": [
+    [
+     "0xF58",
+     6940
+    ],
+    [
+     "0xEF4",
+     100
+    ]
+   ],
+   "adjust": [
+    [
+     "0x2A14",
+     -6940
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. HELI1.3DW (HELI.VHC): version 0: the logo (+0xEF4; 2 polygons) drawn after the 3 body polygon(s) up to 16 units behind it (the last +0x2A64), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "heli2_logo_last_930a53_ef4",
+   "fix": "decal_order",
+   "file": "HELI2.3DW",
+   "archive": "HELI.VHC",
+   "size": 18328,
+   "sha256": "930a53efc16043c64d422d40cede1fa026fff651a6179ea9956ba79ef3553fdd",
+   "offset": "0xEF4",
+   "moves": [
+    [
+     "0xF58",
+     6940
+    ],
+    [
+     "0xEF4",
+     100
+    ]
+   ],
+   "adjust": [
+    [
+     "0x2A14",
+     -6940
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. HELI2.3DW (HELI.VHC): version 0: the logo (+0xEF4; 2 polygons) drawn after the 3 body polygon(s) up to 16 units behind it (the last +0x2A64), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "heli3_logo_last_a3ce35_ef4",
+   "fix": "decal_order",
+   "file": "HELI3.3DW",
+   "archive": "HELI.VHC",
+   "size": 18328,
+   "sha256": "a3ce357c59df988fb8c187736b2b6819e19ed979103aa7385ff35f46cd1ec488",
+   "offset": "0xEF4",
+   "moves": [
+    [
+     "0xF58",
+     6940
+    ],
+    [
+     "0xEF4",
+     100
+    ]
+   ],
+   "adjust": [
+    [
+     "0x2A14",
+     -6940
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. HELI3.3DW (HELI.VHC): version 0: the logo (+0xEF4; 2 polygons) drawn after the 3 body polygon(s) up to 16 units behind it (the last +0x2A64), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "heli4_logo_last_5a424d_ef4",
+   "fix": "decal_order",
+   "file": "HELI4.3DW",
+   "archive": "HELI.VHC",
+   "size": 18328,
+   "sha256": "5a424d68d07170f66596d43ae70ea3225aa8f6e41d3ceb77bbbaef3b07119746",
+   "offset": "0xEF4",
+   "moves": [
+    [
+     "0xF58",
+     6940
+    ],
+    [
+     "0xEF4",
+     100
+    ]
+   ],
+   "adjust": [
+    [
+     "0x2A14",
+     -6940
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. HELI4.3DW (HELI.VHC): version 0: the logo (+0xEF4; 2 polygons) drawn after the 3 body polygon(s) up to 16 units behind it (the last +0x2A64), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "heli5_logo_last_470253_ef4",
+   "fix": "decal_order",
+   "file": "HELI5.3DW",
+   "archive": "HELI.VHC",
+   "size": 18328,
+   "sha256": "470253313bdc42661d3a55358d55879bd76d22754e32adb06abbd3945e81e332",
+   "offset": "0xEF4",
+   "moves": [
+    [
+     "0xF58",
+     6940
+    ],
+    [
+     "0xEF4",
+     100
+    ]
+   ],
+   "adjust": [
+    [
+     "0x2A14",
+     -6940
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. HELI5.3DW (HELI.VHC): version 0: the logo (+0xEF4; 2 polygons) drawn after the 3 body polygon(s) up to 16 units behind it (the last +0x2A64), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "heli6_logo_last_6c13b3_ef4",
+   "fix": "decal_order",
+   "file": "HELI6.3DW",
+   "archive": "HELI.VHC",
+   "size": 18328,
+   "sha256": "6c13b37d87544de4b1c8676d19dfdd4fcad4cb814ab2d03b71456160d5364a3f",
+   "offset": "0xEF4",
+   "moves": [
+    [
+     "0xF58",
+     6940
+    ],
+    [
+     "0xEF4",
+     100
+    ]
+   ],
+   "adjust": [
+    [
+     "0x2A14",
+     -6940
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. HELI6.3DW (HELI.VHC): version 0: the logo (+0xEF4; 2 polygons) drawn after the 3 body polygon(s) up to 16 units behind it (the last +0x2A64), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "mini1_logo_last_576c69_c20",
+   "fix": "decal_order",
+   "file": "MINI1.3DW",
+   "archive": "MINI.VHC",
+   "size": 11740,
+   "sha256": "576c696e56600e2edd3ff3ae1da32493b389324fa74eb38546f10ea0f3d6c39c",
+   "offset": "0xC20",
+   "moves": [
+    [
+     "0xCB0",
+     108
+    ],
+    [
+     "0xD80",
+     2188
+    ],
+    [
+     "0xC68",
+     72
+    ],
+    [
+     "0x160C",
+     32
+    ],
+    [
+     "0xC20",
+     72
+    ],
+    [
+     "0x162C",
+     4164
+    ],
+    [
+     "0xD1C",
+     100
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1584",
+     -2400
+    ],
+    [
+     "0x151C",
+     -2224
+    ],
+    [
+     "0x2610",
+     -6384
+    ],
+    [
+     "0x2120",
+     100
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. MINI1.3DW (MINI.VHC): version 0: the logos (+0xC20, +0xC68, +0xD1C; 4 polygons) each drawn after the 10 body polygon(s) up to 16 units behind them (the last +0x160C, +0x15EC, +0x264C), 4 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "mini2_logo_last_f46471_c20",
+   "fix": "decal_order",
+   "file": "MINI2.3DW",
+   "archive": "MINI.VHC",
+   "size": 11740,
+   "sha256": "f46471033494ab1ffaf95b0da69aaa04bc5e210a7206dbc88db3220c375bb8f9",
+   "offset": "0xC20",
+   "moves": [
+    [
+     "0xCB0",
+     108
+    ],
+    [
+     "0xD80",
+     2188
+    ],
+    [
+     "0xC68",
+     72
+    ],
+    [
+     "0x160C",
+     32
+    ],
+    [
+     "0xC20",
+     72
+    ],
+    [
+     "0x162C",
+     4164
+    ],
+    [
+     "0xD1C",
+     100
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1584",
+     -2400
+    ],
+    [
+     "0x151C",
+     -2224
+    ],
+    [
+     "0x2610",
+     -6384
+    ],
+    [
+     "0x2120",
+     100
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. MINI2.3DW (MINI.VHC): version 0: the logos (+0xC20, +0xC68, +0xD1C; 4 polygons) each drawn after the 10 body polygon(s) up to 16 units behind them (the last +0x160C, +0x15EC, +0x264C), 4 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "mini3_logo_last_2dfbe0_c20",
+   "fix": "decal_order",
+   "file": "MINI3.3DW",
+   "archive": "MINI.VHC",
+   "size": 11740,
+   "sha256": "2dfbe0e88583fce423e210bc3fd02adf30bddf5f6d09543c835f08d88fcd58a3",
+   "offset": "0xC20",
+   "moves": [
+    [
+     "0xCB0",
+     108
+    ],
+    [
+     "0xD80",
+     2188
+    ],
+    [
+     "0xC68",
+     72
+    ],
+    [
+     "0x160C",
+     32
+    ],
+    [
+     "0xC20",
+     72
+    ],
+    [
+     "0x162C",
+     4164
+    ],
+    [
+     "0xD1C",
+     100
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1584",
+     -2400
+    ],
+    [
+     "0x151C",
+     -2224
+    ],
+    [
+     "0x2610",
+     -6384
+    ],
+    [
+     "0x2120",
+     100
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. MINI3.3DW (MINI.VHC): version 0: the logos (+0xC20, +0xC68, +0xD1C; 4 polygons) each drawn after the 10 body polygon(s) up to 16 units behind them (the last +0x160C, +0x15EC, +0x264C), 4 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "mini4_logo_last_4e53bd_c20",
+   "fix": "decal_order",
+   "file": "MINI4.3DW",
+   "archive": "MINI.VHC",
+   "size": 11740,
+   "sha256": "4e53bd8675d696a40a6bbdba2b6b5441ea454835c591176960fa42584ef1382a",
+   "offset": "0xC20",
+   "moves": [
+    [
+     "0xCB0",
+     108
+    ],
+    [
+     "0xD80",
+     2188
+    ],
+    [
+     "0xC68",
+     72
+    ],
+    [
+     "0x160C",
+     32
+    ],
+    [
+     "0xC20",
+     72
+    ],
+    [
+     "0x162C",
+     4164
+    ],
+    [
+     "0xD1C",
+     100
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1584",
+     -2400
+    ],
+    [
+     "0x151C",
+     -2224
+    ],
+    [
+     "0x2610",
+     -6384
+    ],
+    [
+     "0x2120",
+     100
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. MINI4.3DW (MINI.VHC): version 0: the logos (+0xC20, +0xC68, +0xD1C; 4 polygons) each drawn after the 10 body polygon(s) up to 16 units behind them (the last +0x160C, +0x15EC, +0x264C), 4 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "mini5_logo_last_5b7707_c20",
+   "fix": "decal_order",
+   "file": "MINI5.3DW",
+   "archive": "MINI.VHC",
+   "size": 11740,
+   "sha256": "5b7707abf14d890ce5f8e9f8fdb428324d333f9c30b0b87145698051d21ebe5e",
+   "offset": "0xC20",
+   "moves": [
+    [
+     "0xCB0",
+     108
+    ],
+    [
+     "0xD80",
+     2188
+    ],
+    [
+     "0xC68",
+     72
+    ],
+    [
+     "0x160C",
+     32
+    ],
+    [
+     "0xC20",
+     72
+    ],
+    [
+     "0x162C",
+     4164
+    ],
+    [
+     "0xD1C",
+     100
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1584",
+     -2400
+    ],
+    [
+     "0x151C",
+     -2224
+    ],
+    [
+     "0x2610",
+     -6384
+    ],
+    [
+     "0x2120",
+     100
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. MINI5.3DW (MINI.VHC): version 0: the logos (+0xC20, +0xC68, +0xD1C; 4 polygons) each drawn after the 10 body polygon(s) up to 16 units behind them (the last +0x160C, +0x15EC, +0x264C), 4 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "mini6_logo_last_646e52_c20",
+   "fix": "decal_order",
+   "file": "MINI6.3DW",
+   "archive": "MINI.VHC",
+   "size": 11740,
+   "sha256": "646e523c10afc08a20b16cbac9af5df6bd03c7c7896f798b0f14554460cd8efe",
+   "offset": "0xC20",
+   "moves": [
+    [
+     "0xCB0",
+     108
+    ],
+    [
+     "0xD80",
+     2188
+    ],
+    [
+     "0xC68",
+     72
+    ],
+    [
+     "0x160C",
+     32
+    ],
+    [
+     "0xC20",
+     72
+    ],
+    [
+     "0x162C",
+     4164
+    ],
+    [
+     "0xD1C",
+     100
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1584",
+     -2400
+    ],
+    [
+     "0x151C",
+     -2224
+    ],
+    [
+     "0x2610",
+     -6384
+    ],
+    [
+     "0x2120",
+     100
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. MINI6.3DW (MINI.VHC): version 0: the logos (+0xC20, +0xC68, +0xD1C; 4 polygons) each drawn after the 10 body polygon(s) up to 16 units behind them (the last +0x160C, +0x15EC, +0x264C), 4 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "monster1_logo_last_144505_c70",
+   "fix": "decal_order",
+   "file": "MONSTER1.3DW",
+   "archive": "MONS.VHC",
+   "size": 6048,
+   "sha256": "144505ebc6f4992c4cc1723a03e86eea3dd91c772e8e4e138267f7c25184f4b5",
+   "offset": "0xC70",
+   "moves": [
+    [
+     "0xCF0",
+     768
+    ],
+    [
+     "0xC70",
+     128
+    ]
+   ],
+   "adjust": [
+    [
+     "0xF74",
+     -768
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. MONSTER1.3DW (MONS.VHC): version 0: the logo (+0xC70; 3 polygons) drawn after the 3 body polygon(s) up to 16 units behind it (the last +0xFD0), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "monster2_logo_last_abe980_c70",
+   "fix": "decal_order",
+   "file": "MONSTER2.3DW",
+   "archive": "MONS.VHC",
+   "size": 6048,
+   "sha256": "abe980ecddf4661fca1f70a121b1703fc447e432de533fb250396ccc13838e71",
+   "offset": "0xC70",
+   "moves": [
+    [
+     "0xCF0",
+     768
+    ],
+    [
+     "0xC70",
+     128
+    ]
+   ],
+   "adjust": [
+    [
+     "0xF74",
+     -768
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. MONSTER2.3DW (MONS.VHC): version 0: the logo (+0xC70; 3 polygons) drawn after the 3 body polygon(s) up to 16 units behind it (the last +0xFD0), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "monster3_logo_last_82aee8_c70",
+   "fix": "decal_order",
+   "file": "MONSTER3.3DW",
+   "archive": "MONS.VHC",
+   "size": 6048,
+   "sha256": "82aee85dfa23d8a0050551055f8dfbb2569fb777207bd2ce5561762d463ad011",
+   "offset": "0xC70",
+   "moves": [
+    [
+     "0xCF0",
+     768
+    ],
+    [
+     "0xC70",
+     128
+    ]
+   ],
+   "adjust": [
+    [
+     "0xF74",
+     -768
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. MONSTER3.3DW (MONS.VHC): version 0: the logo (+0xC70; 3 polygons) drawn after the 3 body polygon(s) up to 16 units behind it (the last +0xFD0), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "monster4_logo_last_c2b48b_c70",
+   "fix": "decal_order",
+   "file": "MONSTER4.3DW",
+   "archive": "MONS.VHC",
+   "size": 6048,
+   "sha256": "c2b48bca64bd0aba619f9a5d0250ec35ada0c0ebe8d1267f57b8c080572276ff",
+   "offset": "0xC70",
+   "moves": [
+    [
+     "0xCF0",
+     768
+    ],
+    [
+     "0xC70",
+     128
+    ]
+   ],
+   "adjust": [
+    [
+     "0xF74",
+     -768
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. MONSTER4.3DW (MONS.VHC): version 0: the logo (+0xC70; 3 polygons) drawn after the 3 body polygon(s) up to 16 units behind it (the last +0xFD0), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "monster5_logo_last_48aa25_c70",
+   "fix": "decal_order",
+   "file": "MONSTER5.3DW",
+   "archive": "MONS.VHC",
+   "size": 6048,
+   "sha256": "48aa259c51bb64ff2e7b9da9cfe7e115836dbcb313e74589f4b76e99237c8509",
+   "offset": "0xC70",
+   "moves": [
+    [
+     "0xCF0",
+     768
+    ],
+    [
+     "0xC70",
+     128
+    ]
+   ],
+   "adjust": [
+    [
+     "0xF74",
+     -768
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. MONSTER5.3DW (MONS.VHC): version 0: the logo (+0xC70; 3 polygons) drawn after the 3 body polygon(s) up to 16 units behind it (the last +0xFD0), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "monster6_logo_last_55214e_c70",
+   "fix": "decal_order",
+   "file": "MONSTER6.3DW",
+   "archive": "MONS.VHC",
+   "size": 6048,
+   "sha256": "55214ead91071eb8b994194bb0d795bf1548e37e4a153074e9150d9396139a58",
+   "offset": "0xC70",
+   "moves": [
+    [
+     "0xCF0",
+     768
+    ],
+    [
+     "0xC70",
+     128
+    ]
+   ],
+   "adjust": [
+    [
+     "0xF74",
+     -768
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. MONSTER6.3DW (MONS.VHC): version 0: the logo (+0xC70; 3 polygons) drawn after the 3 body polygon(s) up to 16 units behind it (the last +0xFD0), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "plough1_logo_last_d2ea50_a6c",
+   "fix": "decal_order",
+   "file": "PLOUGH1.3DW",
+   "archive": "PLOUGH.VHC",
+   "size": 8400,
+   "sha256": "d2ea5029fa0bd4600d8d3d52c0e738bed116cffa1738b34bf4033003dc767a8e",
+   "offset": "0xA6C",
+   "moves": [
+    [
+     "0xAB4",
+     1144
+    ],
+    [
+     "0xA6C",
+     72
+    ]
+   ],
+   "adjust": [
+    [
+     "0xEE8",
+     -1144
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. PLOUGH1.3DW (PLOUGH.VHC): version 0: the logo (+0xA6C; 1 polygon) drawn after the 1 body polygon(s) up to 16 units behind it (the last +0xF0C), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "plough2_logo_last_ba4662_a6c",
+   "fix": "decal_order",
+   "file": "PLOUGH2.3DW",
+   "archive": "PLOUGH.VHC",
+   "size": 8400,
+   "sha256": "ba466219671836b64d0f3335338eaab4144c1b994aba866769507a74b8c1964c",
+   "offset": "0xA6C",
+   "moves": [
+    [
+     "0xAB4",
+     1144
+    ],
+    [
+     "0xA6C",
+     72
+    ]
+   ],
+   "adjust": [
+    [
+     "0xEE8",
+     -1144
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. PLOUGH2.3DW (PLOUGH.VHC): version 0: the logo (+0xA6C; 1 polygon) drawn after the 1 body polygon(s) up to 16 units behind it (the last +0xF0C), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "plough3_logo_last_6a4a0c_a6c",
+   "fix": "decal_order",
+   "file": "PLOUGH3.3DW",
+   "archive": "PLOUGH.VHC",
+   "size": 8400,
+   "sha256": "6a4a0cd198e08f491e0caada4a619b8393715abb29cc578578c6aba215c26062",
+   "offset": "0xA6C",
+   "moves": [
+    [
+     "0xAB4",
+     1144
+    ],
+    [
+     "0xA6C",
+     72
+    ]
+   ],
+   "adjust": [
+    [
+     "0xEE8",
+     -1144
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. PLOUGH3.3DW (PLOUGH.VHC): version 0: the logo (+0xA6C; 1 polygon) drawn after the 1 body polygon(s) up to 16 units behind it (the last +0xF0C), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "plough4_logo_last_3ea5f9_a6c",
+   "fix": "decal_order",
+   "file": "PLOUGH4.3DW",
+   "archive": "PLOUGH.VHC",
+   "size": 8400,
+   "sha256": "3ea5f94adc5c00eebeee20b0aa17482e6fffc63ed37f45285955f36c9f04f49b",
+   "offset": "0xA6C",
+   "moves": [
+    [
+     "0xAB4",
+     1144
+    ],
+    [
+     "0xA6C",
+     72
+    ]
+   ],
+   "adjust": [
+    [
+     "0xEE8",
+     -1144
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. PLOUGH4.3DW (PLOUGH.VHC): version 0: the logo (+0xA6C; 1 polygon) drawn after the 1 body polygon(s) up to 16 units behind it (the last +0xF0C), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "plough5_logo_last_3637a7_a6c",
+   "fix": "decal_order",
+   "file": "PLOUGH5.3DW",
+   "archive": "PLOUGH.VHC",
+   "size": 8400,
+   "sha256": "3637a77123fa49e2d86724e8fe74f13838de98a7618f85e891b57a97175c1deb",
+   "offset": "0xA6C",
+   "moves": [
+    [
+     "0xAB4",
+     1144
+    ],
+    [
+     "0xA6C",
+     72
+    ]
+   ],
+   "adjust": [
+    [
+     "0xEE8",
+     -1144
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. PLOUGH5.3DW (PLOUGH.VHC): version 0: the logo (+0xA6C; 1 polygon) drawn after the 1 body polygon(s) up to 16 units behind it (the last +0xF0C), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "plough6_logo_last_0b5388_a6c",
+   "fix": "decal_order",
+   "file": "PLOUGH6.3DW",
+   "archive": "PLOUGH.VHC",
+   "size": 8400,
+   "sha256": "0b5388876ec4b13e78d2d78c49d2125946bf9e9a6475ba6c3ea3846338682d1c",
+   "offset": "0xA6C",
+   "moves": [
+    [
+     "0xAB4",
+     1144
+    ],
+    [
+     "0xA6C",
+     72
+    ]
+   ],
+   "adjust": [
+    [
+     "0xEE8",
+     -1144
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. PLOUGH6.3DW (PLOUGH.VHC): version 0: the logo (+0xA6C; 1 polygon) drawn after the 1 body polygon(s) up to 16 units behind it (the last +0xF0C), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "chevrons_post_first_3931d4_b8",
+   "fix": "sign_order",
+   "file": "CHEVRONS.3DW",
+   "archive": "RUF1.LEV",
+   "size": 1908,
+   "sha256": "3931d4fb691ac728ea2f37b8cd585bdc938e10766d0793a5dcc6b707cf7e1691",
+   "offset": "0xB8",
+   "moves": [
+    [
+     "0xF8",
+     820
+    ],
+    [
+     "0xB8",
+     64
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. CHEVRONS.3DW (RUF1.LEV's and any identical copy): version 0: the post's 5 polygons (+0x38C) drawn before the panel (+0xB8), so the post loses every depth tie to the sign and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "chevrons_post_first_3931d4_6ac",
+   "fix": "sign_order",
+   "file": "CHEVRONS.3DW",
+   "archive": "RUF1.LEV",
+   "size": 1908,
+   "sha256": "3931d4fb691ac728ea2f37b8cd585bdc938e10766d0793a5dcc6b707cf7e1691",
+   "offset": "0x6AC",
+   "moves": [
+    [
+     "0x75C",
+     16
+    ],
+    [
+     "0x6AC",
+     176
+    ]
+   ],
+   "adjust": [
+    [
+     "0x6F4",
+     -16
+    ],
+    [
+     "0x728",
+     -16
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. CHEVRONS.3DW (RUF1.LEV's and any identical copy): version 1: the post's 1 line (+0x75C) drawn before the panel (+0x6AC), 2 relative field(s) adjusted, so the post loses every depth tie to the sign and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "chpost_post_first_328bd7_27c",
+   "fix": "sign_order",
+   "file": "CHPOST.3DW",
+   "archive": "WATER3.LEV",
+   "size": 1808,
+   "sha256": "328bd7adbd78761939eb00783fd3c7f3bf38b6c902f89872984f7d4e3f7d1ba8",
+   "offset": "0x27C",
+   "moves": [
+    [
+     "0x298",
+     160
+    ],
+    [
+     "0x27C",
+     28
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. CHPOST.3DW (WATER3.LEV's and any identical copy): version 0: the post's 5 polygons (+0x298) drawn before the panel (+0x27C), so the post loses every depth tie to the sign and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "beetle1_logo_last_5eea48_fa4",
+   "fix": "decal_order",
+   "file": "BEETLE1.3DW",
+   "archive": "BEETLE.VHC",
+   "data_fix": "epson_vehicles",
+   "size": 21588,
+   "sha256": "5eea489c20be82a7e08b8fc2a0832d828fe300ca0d550098bef02246cec0ccae",
+   "offset": "0xFA4",
+   "moves": [
+    [
+     "0x1024",
+     3764
+    ],
+    [
+     "0xFA4",
+     128
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1E5C",
+     -3764
+    ],
+    [
+     "0x11F4",
+     128
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. BEETLE1.3DW (BEETLE.VHC): version 0: the logo (+0xFA4; 3 polygons) drawn after the 5 body polygon(s) up to 16 units behind it (the last +0x1EB8), 2 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "beetle2_logo_last_f64062_fa4",
+   "fix": "decal_order",
+   "file": "BEETLE2.3DW",
+   "archive": "BEETLE.VHC",
+   "data_fix": "epson_vehicles",
+   "size": 21588,
+   "sha256": "f6406264bd5128d7d109eb5be59c2c450ef9fbe256c08f712c92a92f8666117a",
+   "offset": "0xFA4",
+   "moves": [
+    [
+     "0x1024",
+     3764
+    ],
+    [
+     "0xFA4",
+     128
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1E5C",
+     -3764
+    ],
+    [
+     "0x11F4",
+     128
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. BEETLE2.3DW (BEETLE.VHC): version 0: the logo (+0xFA4; 3 polygons) drawn after the 5 body polygon(s) up to 16 units behind it (the last +0x1EB8), 2 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "beetle3_logo_last_df4b7d_fa4",
+   "fix": "decal_order",
+   "file": "BEETLE3.3DW",
+   "archive": "BEETLE.VHC",
+   "data_fix": "epson_vehicles",
+   "size": 21588,
+   "sha256": "df4b7d1df179b6df912ffc68f4640e5242ac3abd7fcbb51df3938794bfeac9c1",
+   "offset": "0xFA4",
+   "moves": [
+    [
+     "0x1024",
+     3764
+    ],
+    [
+     "0xFA4",
+     128
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1E5C",
+     -3764
+    ],
+    [
+     "0x11F4",
+     128
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. BEETLE3.3DW (BEETLE.VHC): version 0: the logo (+0xFA4; 3 polygons) drawn after the 5 body polygon(s) up to 16 units behind it (the last +0x1EB8), 2 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "beetle4_logo_last_9752b3_fa4",
+   "fix": "decal_order",
+   "file": "BEETLE4.3DW",
+   "archive": "BEETLE.VHC",
+   "data_fix": "epson_vehicles",
+   "size": 21588,
+   "sha256": "9752b302f144542f38c5aefe1a2fa66a8768a522c00e6fcc679d64dd7a932856",
+   "offset": "0xFA4",
+   "moves": [
+    [
+     "0x1024",
+     3764
+    ],
+    [
+     "0xFA4",
+     128
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1E5C",
+     -3764
+    ],
+    [
+     "0x11F4",
+     128
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. BEETLE4.3DW (BEETLE.VHC): version 0: the logo (+0xFA4; 3 polygons) drawn after the 5 body polygon(s) up to 16 units behind it (the last +0x1EB8), 2 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "beetle5_logo_last_38a3a9_fa4",
+   "fix": "decal_order",
+   "file": "BEETLE5.3DW",
+   "archive": "BEETLE.VHC",
+   "data_fix": "epson_vehicles",
+   "size": 21588,
+   "sha256": "38a3a9a09df836c31499a0b1b4a612d539ad0b5803bc2c54a47984f2f1ab6fc0",
+   "offset": "0xFA4",
+   "moves": [
+    [
+     "0x1024",
+     3764
+    ],
+    [
+     "0xFA4",
+     128
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1E5C",
+     -3764
+    ],
+    [
+     "0x11F4",
+     128
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. BEETLE5.3DW (BEETLE.VHC): version 0: the logo (+0xFA4; 3 polygons) drawn after the 5 body polygon(s) up to 16 units behind it (the last +0x1EB8), 2 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "beetle6_logo_last_0fdcf9_fa4",
+   "fix": "decal_order",
+   "file": "BEETLE6.3DW",
+   "archive": "BEETLE.VHC",
+   "data_fix": "epson_vehicles",
+   "size": 21588,
+   "sha256": "0fdcf9b1419d2832506c5393df890bd3adc90f4a539715e73da24331a80f60ff",
+   "offset": "0xFA4",
+   "moves": [
+    [
+     "0x1024",
+     3764
+    ],
+    [
+     "0xFA4",
+     128
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1E5C",
+     -3764
+    ],
+    [
+     "0x11F4",
+     128
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. BEETLE6.3DW (BEETLE.VHC): version 0: the logo (+0xFA4; 3 polygons) drawn after the 5 body polygon(s) up to 16 units behind it (the last +0x1EB8), 2 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "mini1_logo_last_e4edfb_c30",
+   "fix": "decal_order",
+   "file": "MINI1.3DW",
+   "archive": "MINI.VHC",
+   "data_fix": "epson_vehicles",
+   "size": 17032,
+   "sha256": "e4edfbefa7f1e207a0521d6830a89e03746262df5dda6902c5b087fabb54ef76",
+   "offset": "0xC30",
+   "moves": [
+    [
+     "0xCC0",
+     108
+    ],
+    [
+     "0xD90",
+     2188
+    ],
+    [
+     "0xC78",
+     72
+    ],
+    [
+     "0x161C",
+     32
+    ],
+    [
+     "0xC30",
+     72
+    ],
+    [
+     "0x163C",
+     4164
+    ],
+    [
+     "0xD2C",
+     100
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1594",
+     -2400
+    ],
+    [
+     "0x152C",
+     -2224
+    ],
+    [
+     "0x2620",
+     -6384
+    ],
+    [
+     "0x2130",
+     100
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. MINI1.3DW (MINI.VHC): version 0: the logos (+0xC30, +0xC78, +0xD2C; 4 polygons) each drawn after the 10 body polygon(s) up to 16 units behind them (the last +0x161C, +0x15FC, +0x265C), 4 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "mini2_logo_last_d6daed_c30",
+   "fix": "decal_order",
+   "file": "MINI2.3DW",
+   "archive": "MINI.VHC",
+   "data_fix": "epson_vehicles",
+   "size": 17032,
+   "sha256": "d6daed67e3103a931a3361e90f6b954b8e178e9426c803d6b038fd9b21d334a9",
+   "offset": "0xC30",
+   "moves": [
+    [
+     "0xCC0",
+     108
+    ],
+    [
+     "0xD90",
+     2188
+    ],
+    [
+     "0xC78",
+     72
+    ],
+    [
+     "0x161C",
+     32
+    ],
+    [
+     "0xC30",
+     72
+    ],
+    [
+     "0x163C",
+     4164
+    ],
+    [
+     "0xD2C",
+     100
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1594",
+     -2400
+    ],
+    [
+     "0x152C",
+     -2224
+    ],
+    [
+     "0x2620",
+     -6384
+    ],
+    [
+     "0x2130",
+     100
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. MINI2.3DW (MINI.VHC): version 0: the logos (+0xC30, +0xC78, +0xD2C; 4 polygons) each drawn after the 10 body polygon(s) up to 16 units behind them (the last +0x161C, +0x15FC, +0x265C), 4 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "mini3_logo_last_150e5b_c30",
+   "fix": "decal_order",
+   "file": "MINI3.3DW",
+   "archive": "MINI.VHC",
+   "data_fix": "epson_vehicles",
+   "size": 17032,
+   "sha256": "150e5b69d7de2de58694b21f1f2c2d4ccd11dd017488c8e018333a1c1912e561",
+   "offset": "0xC30",
+   "moves": [
+    [
+     "0xCC0",
+     108
+    ],
+    [
+     "0xD90",
+     2188
+    ],
+    [
+     "0xC78",
+     72
+    ],
+    [
+     "0x161C",
+     32
+    ],
+    [
+     "0xC30",
+     72
+    ],
+    [
+     "0x163C",
+     4164
+    ],
+    [
+     "0xD2C",
+     100
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1594",
+     -2400
+    ],
+    [
+     "0x152C",
+     -2224
+    ],
+    [
+     "0x2620",
+     -6384
+    ],
+    [
+     "0x2130",
+     100
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. MINI3.3DW (MINI.VHC): version 0: the logos (+0xC30, +0xC78, +0xD2C; 4 polygons) each drawn after the 10 body polygon(s) up to 16 units behind them (the last +0x161C, +0x15FC, +0x265C), 4 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "mini4_logo_last_e1f497_c30",
+   "fix": "decal_order",
+   "file": "MINI4.3DW",
+   "archive": "MINI.VHC",
+   "data_fix": "epson_vehicles",
+   "size": 17032,
+   "sha256": "e1f497599f6d1eee9fbe539573e954f9fdac6c574f6637069f72a1a0c66698f9",
+   "offset": "0xC30",
+   "moves": [
+    [
+     "0xCC0",
+     108
+    ],
+    [
+     "0xD90",
+     2188
+    ],
+    [
+     "0xC78",
+     72
+    ],
+    [
+     "0x161C",
+     32
+    ],
+    [
+     "0xC30",
+     72
+    ],
+    [
+     "0x163C",
+     4164
+    ],
+    [
+     "0xD2C",
+     100
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1594",
+     -2400
+    ],
+    [
+     "0x152C",
+     -2224
+    ],
+    [
+     "0x2620",
+     -6384
+    ],
+    [
+     "0x2130",
+     100
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. MINI4.3DW (MINI.VHC): version 0: the logos (+0xC30, +0xC78, +0xD2C; 4 polygons) each drawn after the 10 body polygon(s) up to 16 units behind them (the last +0x161C, +0x15FC, +0x265C), 4 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "mini5_logo_last_cb9cda_c30",
+   "fix": "decal_order",
+   "file": "MINI5.3DW",
+   "archive": "MINI.VHC",
+   "data_fix": "epson_vehicles",
+   "size": 17032,
+   "sha256": "cb9cdafd380005101a756458e9fe08d152e6ba6ccd213f611d1c66ac732010d1",
+   "offset": "0xC30",
+   "moves": [
+    [
+     "0xCC0",
+     108
+    ],
+    [
+     "0xD90",
+     2188
+    ],
+    [
+     "0xC78",
+     72
+    ],
+    [
+     "0x161C",
+     32
+    ],
+    [
+     "0xC30",
+     72
+    ],
+    [
+     "0x163C",
+     4164
+    ],
+    [
+     "0xD2C",
+     100
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1594",
+     -2400
+    ],
+    [
+     "0x152C",
+     -2224
+    ],
+    [
+     "0x2620",
+     -6384
+    ],
+    [
+     "0x2130",
+     100
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. MINI5.3DW (MINI.VHC): version 0: the logos (+0xC30, +0xC78, +0xD2C; 4 polygons) each drawn after the 10 body polygon(s) up to 16 units behind them (the last +0x161C, +0x15FC, +0x265C), 4 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "mini6_logo_last_ec7873_c30",
+   "fix": "decal_order",
+   "file": "MINI6.3DW",
+   "archive": "MINI.VHC",
+   "data_fix": "epson_vehicles",
+   "size": 17032,
+   "sha256": "ec7873f2d1027c5e920dae1132cd5f64101cbe71bf813fe7d47f711fb4f9b750",
+   "offset": "0xC30",
+   "moves": [
+    [
+     "0xCC0",
+     108
+    ],
+    [
+     "0xD90",
+     2188
+    ],
+    [
+     "0xC78",
+     72
+    ],
+    [
+     "0x161C",
+     32
+    ],
+    [
+     "0xC30",
+     72
+    ],
+    [
+     "0x163C",
+     4164
+    ],
+    [
+     "0xD2C",
+     100
+    ]
+   ],
+   "adjust": [
+    [
+     "0x1594",
+     -2400
+    ],
+    [
+     "0x152C",
+     -2224
+    ],
+    [
+     "0x2620",
+     -6384
+    ],
+    [
+     "0x2130",
+     100
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. MINI6.3DW (MINI.VHC): version 0: the logos (+0xC30, +0xC78, +0xD2C; 4 polygons) each drawn after the 10 body polygon(s) up to 16 units behind them (the last +0x161C, +0x15FC, +0x265C), 4 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "plough1_logo_last_b99016_a7c",
+   "fix": "decal_order",
+   "file": "PLOUGH1.3DW",
+   "archive": "PLOUGH.VHC",
+   "data_fix": "epson_vehicles",
+   "size": 14128,
+   "sha256": "b99016acfa5cdb280c85081ee19dd79d26e38e5ec7a7804930f6321a09d4e29c",
+   "offset": "0xA7C",
+   "moves": [
+    [
+     "0xAC4",
+     1144
+    ],
+    [
+     "0xA7C",
+     72
+    ]
+   ],
+   "adjust": [
+    [
+     "0xEF8",
+     -1144
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. PLOUGH1.3DW (PLOUGH.VHC): version 0: the logo (+0xA7C; 1 polygon) drawn after the 1 body polygon(s) up to 16 units behind it (the last +0xF1C), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "plough1_logo_last_b99016_26a4",
+   "fix": "decal_order",
+   "file": "PLOUGH1.3DW",
+   "archive": "PLOUGH.VHC",
+   "data_fix": "epson_vehicles",
+   "size": 14128,
+   "sha256": "b99016acfa5cdb280c85081ee19dd79d26e38e5ec7a7804930f6321a09d4e29c",
+   "offset": "0x26A4",
+   "moves": [
+    [
+     "0x26EC",
+     664
+    ],
+    [
+     "0x26A4",
+     72
+    ]
+   ],
+   "adjust": [
+    [
+     "0x2940",
+     -664
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. PLOUGH1.3DW (PLOUGH.VHC): version 1: the logo (+0x26A4; 1 polygon) drawn after the 1 body polygon(s) up to 16 units behind it (the last +0x2964), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "plough2_logo_last_b9a37f_a7c",
+   "fix": "decal_order",
+   "file": "PLOUGH2.3DW",
+   "archive": "PLOUGH.VHC",
+   "data_fix": "epson_vehicles",
+   "size": 14128,
+   "sha256": "b9a37f3ef3a115ab3896812d885a37cd1c4b0cdf0fc299ce63b0def046e3764a",
+   "offset": "0xA7C",
+   "moves": [
+    [
+     "0xAC4",
+     1144
+    ],
+    [
+     "0xA7C",
+     72
+    ]
+   ],
+   "adjust": [
+    [
+     "0xEF8",
+     -1144
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. PLOUGH2.3DW (PLOUGH.VHC): version 0: the logo (+0xA7C; 1 polygon) drawn after the 1 body polygon(s) up to 16 units behind it (the last +0xF1C), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "plough2_logo_last_b9a37f_26a4",
+   "fix": "decal_order",
+   "file": "PLOUGH2.3DW",
+   "archive": "PLOUGH.VHC",
+   "data_fix": "epson_vehicles",
+   "size": 14128,
+   "sha256": "b9a37f3ef3a115ab3896812d885a37cd1c4b0cdf0fc299ce63b0def046e3764a",
+   "offset": "0x26A4",
+   "moves": [
+    [
+     "0x26EC",
+     664
+    ],
+    [
+     "0x26A4",
+     72
+    ]
+   ],
+   "adjust": [
+    [
+     "0x2940",
+     -664
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. PLOUGH2.3DW (PLOUGH.VHC): version 1: the logo (+0x26A4; 1 polygon) drawn after the 1 body polygon(s) up to 16 units behind it (the last +0x2964), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "plough3_logo_last_718d8b_a7c",
+   "fix": "decal_order",
+   "file": "PLOUGH3.3DW",
+   "archive": "PLOUGH.VHC",
+   "data_fix": "epson_vehicles",
+   "size": 14128,
+   "sha256": "718d8bc1a1bad7895574a29ea5e3fb0f62af9984df06628b652b42f5c51f0665",
+   "offset": "0xA7C",
+   "moves": [
+    [
+     "0xAC4",
+     1144
+    ],
+    [
+     "0xA7C",
+     72
+    ]
+   ],
+   "adjust": [
+    [
+     "0xEF8",
+     -1144
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. PLOUGH3.3DW (PLOUGH.VHC): version 0: the logo (+0xA7C; 1 polygon) drawn after the 1 body polygon(s) up to 16 units behind it (the last +0xF1C), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "plough3_logo_last_718d8b_26a4",
+   "fix": "decal_order",
+   "file": "PLOUGH3.3DW",
+   "archive": "PLOUGH.VHC",
+   "data_fix": "epson_vehicles",
+   "size": 14128,
+   "sha256": "718d8bc1a1bad7895574a29ea5e3fb0f62af9984df06628b652b42f5c51f0665",
+   "offset": "0x26A4",
+   "moves": [
+    [
+     "0x26EC",
+     664
+    ],
+    [
+     "0x26A4",
+     72
+    ]
+   ],
+   "adjust": [
+    [
+     "0x2940",
+     -664
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. PLOUGH3.3DW (PLOUGH.VHC): version 1: the logo (+0x26A4; 1 polygon) drawn after the 1 body polygon(s) up to 16 units behind it (the last +0x2964), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "plough4_logo_last_603d2a_a7c",
+   "fix": "decal_order",
+   "file": "PLOUGH4.3DW",
+   "archive": "PLOUGH.VHC",
+   "data_fix": "epson_vehicles",
+   "size": 14128,
+   "sha256": "603d2a669ce81b240b8c846eaf06fc7b11294299607d2a15a49aabf01848d3c2",
+   "offset": "0xA7C",
+   "moves": [
+    [
+     "0xAC4",
+     1144
+    ],
+    [
+     "0xA7C",
+     72
+    ]
+   ],
+   "adjust": [
+    [
+     "0xEF8",
+     -1144
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. PLOUGH4.3DW (PLOUGH.VHC): version 0: the logo (+0xA7C; 1 polygon) drawn after the 1 body polygon(s) up to 16 units behind it (the last +0xF1C), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "plough4_logo_last_603d2a_26a4",
+   "fix": "decal_order",
+   "file": "PLOUGH4.3DW",
+   "archive": "PLOUGH.VHC",
+   "data_fix": "epson_vehicles",
+   "size": 14128,
+   "sha256": "603d2a669ce81b240b8c846eaf06fc7b11294299607d2a15a49aabf01848d3c2",
+   "offset": "0x26A4",
+   "moves": [
+    [
+     "0x26EC",
+     664
+    ],
+    [
+     "0x26A4",
+     72
+    ]
+   ],
+   "adjust": [
+    [
+     "0x2940",
+     -664
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. PLOUGH4.3DW (PLOUGH.VHC): version 1: the logo (+0x26A4; 1 polygon) drawn after the 1 body polygon(s) up to 16 units behind it (the last +0x2964), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "plough5_logo_last_143702_a7c",
+   "fix": "decal_order",
+   "file": "PLOUGH5.3DW",
+   "archive": "PLOUGH.VHC",
+   "data_fix": "epson_vehicles",
+   "size": 14128,
+   "sha256": "143702cba2e3d3353418902ba6a6b17a22b489bc80e0fe52140c92474ad497b9",
+   "offset": "0xA7C",
+   "moves": [
+    [
+     "0xAC4",
+     1144
+    ],
+    [
+     "0xA7C",
+     72
+    ]
+   ],
+   "adjust": [
+    [
+     "0xEF8",
+     -1144
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. PLOUGH5.3DW (PLOUGH.VHC): version 0: the logo (+0xA7C; 1 polygon) drawn after the 1 body polygon(s) up to 16 units behind it (the last +0xF1C), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "plough5_logo_last_143702_26a4",
+   "fix": "decal_order",
+   "file": "PLOUGH5.3DW",
+   "archive": "PLOUGH.VHC",
+   "data_fix": "epson_vehicles",
+   "size": 14128,
+   "sha256": "143702cba2e3d3353418902ba6a6b17a22b489bc80e0fe52140c92474ad497b9",
+   "offset": "0x26A4",
+   "moves": [
+    [
+     "0x26EC",
+     664
+    ],
+    [
+     "0x26A4",
+     72
+    ]
+   ],
+   "adjust": [
+    [
+     "0x2940",
+     -664
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. PLOUGH5.3DW (PLOUGH.VHC): version 1: the logo (+0x26A4; 1 polygon) drawn after the 1 body polygon(s) up to 16 units behind it (the last +0x2964), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "plough6_logo_last_4281b4_a7c",
+   "fix": "decal_order",
+   "file": "PLOUGH6.3DW",
+   "archive": "PLOUGH.VHC",
+   "data_fix": "epson_vehicles",
+   "size": 14128,
+   "sha256": "4281b4c35f9668c5f90106981bdac184c97f9ec083b96599e6671498ea79b58b",
+   "offset": "0xA7C",
+   "moves": [
+    [
+     "0xAC4",
+     1144
+    ],
+    [
+     "0xA7C",
+     72
+    ]
+   ],
+   "adjust": [
+    [
+     "0xEF8",
+     -1144
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. PLOUGH6.3DW (PLOUGH.VHC): version 0: the logo (+0xA7C; 1 polygon) drawn after the 1 body polygon(s) up to 16 units behind it (the last +0xF1C), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
+  },
+  {
+   "name": "plough6_logo_last_4281b4_26a4",
+   "fix": "decal_order",
+   "file": "PLOUGH6.3DW",
+   "archive": "PLOUGH.VHC",
+   "data_fix": "epson_vehicles",
+   "size": 14128,
+   "sha256": "4281b4c35f9668c5f90106981bdac184c97f9ec083b96599e6671498ea79b58b",
+   "offset": "0x26A4",
+   "moves": [
+    [
+     "0x26EC",
+     664
+    ],
+    [
+     "0x26A4",
+     72
+    ]
+   ],
+   "adjust": [
+    [
+     "0x2940",
+     -664
+    ]
+   ],
+   "made_by": "model-check --write-order",
+   "patch": "[display] sort_footprint (Better draw order), the Modern renderer. PLOUGH6.3DW (PLOUGH.VHC): version 1: the logo (+0x26A4; 1 polygon) drawn after the 1 body polygon(s) up to 16 units behind it (the last +0x2964), 1 relative field(s) adjusted, so the body loses every depth tie to the logo and stays behind it at any distance (the director, 2026-12-12). The same ops, moved: no bytes of the model kept here, only where each stretch goes"
   }
  ],
  "flat_objects": [

@@ -29,6 +29,10 @@ Windows and on Linux/Steam Deck through Proton, and makes it run smoothly:
   removed (kept on Windows 95, 98 and ME, where it works).
 - The colour animation of four tracks (Hawaii, Italy, Venus and Spain), lost in
   the Windows version, restored as in DOS.
+- With the Modern experience, all 256 colours of the game's palettes, as in
+  DOS: the Windows version kept 20 of them for Windows' own colours, which
+  showed in Developer's square's track picture ("All 256 colours", Renderer
+  tab; BRRFIX.INI, [display] full_palette).
 - The main menu says V2.25, the official update you installed (the game
   itself still said V2.24), with Big Red Launcher's version, and its credits
   line at the top includes "Camera / Modern Windows fix by ctrl-alt-rees".
@@ -177,7 +181,7 @@ advanced settings, and writes them into BRRFIX.INI and ddraw.ini (keeping their
 comments). Its General tab chooses between two experiences, each setting every
 setting: the 1996 experience (the game drawn as in 1996, with the fixes) and
 the Modern experience (the Modern renderer; not on Windows 95, 98 and ME). Its
-Updates tab can check GitHub for a newer version each time it opens (not on
+Updates tab can check GitHub for a newer version when you open it (not on
 Windows 95, 98 and ME; "Check for updates automatically"). It works with the keyboard alone: Tab, arrow keys, Enter (Play) and
 Esc (Quit), so a controller mapped to keys by Steam Input can use it.
 - "Skip this window next time" starts the game straight away from then on.
@@ -220,7 +224,12 @@ as the DOS version plays them: far trucks are quieter, the game's effects
 volume option works, and the three engines heard at once are the nearest
 trucks'. The stereo works too: the game panned a truck only a little off
 centre almost entirely into one speaker; it now moves smoothly between them
-("Stereo fix (bugfix)"; [sound] stereo_pan). And with the Modern renderer it
+("Stereo fix (bugfix)"; [sound] stereo_pan). Engines, nitros and water noises
+loop as the DOS version loops them: each vehicle's sound lines mark which part
+of a recording repeats, which the Windows version ignored, looping the whole
+recording, so an engine went back to its start-up every couple of seconds; now
+the start-up plays once, then only the loop ("Loop points (bugfix)", on by
+default; [sound] loop_points). And with the Modern renderer it
 has 32 sound channels instead of 8 (or 16, or the game's 8: "Sound channels"),
 with every truck's engine heard instead of 3 ([sound] channels). The 1996
 experience, and so Windows 95, 98 and ME, keeps the game's 8: there each sound
@@ -344,7 +353,8 @@ player1_tkl and player2_tkl): player 1 the arrow keys, Space for nitro and Tab
 to respot; player 2 W, S, A, D, Ctrl for nitro and Alt to respot (left or right
 alike). They replace only the 1996 keys (player 1 keypad 0 and right Ctrl;
 player 2 Q, A, R, T, left Alt and left Ctrl); keys chosen in the game's Define
-Controls are kept. Deadzone,
+Controls are kept. With either on, P also pauses a race and carries it on, as
+Pause does, for keyboards without a Pause key. Deadzone,
 sensitivity, the response curve and how to accelerate and brake (triggers, or
 the stick up and down) are in the launcher and in BRRFIX.INI. The pad buzzes when your vehicle takes damage and
 rumbles while its nitro flames show (the launcher's Vibration settings: either

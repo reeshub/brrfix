@@ -11,6 +11,9 @@ lists the game files it changes: a file in an archive (a level's MAP.DAT, say), 
 and SHA-256, and its edits. An edit is a line of text:
   object N x|y|z OLD>NEW            a placed object's position (MAP.DAT: 22-byte records,
                                     x, y, z at +1, +5, +9)
+  object N pitch|yaw|roll OLD>NEW   its angles (16-bit, at +13, +15, +17)
+  object N code OLD>NEW             its type code (a byte at +20: levels.md, "Type codes
+                                    and classes")
   zone N x|z|half_x|half_z|first|end|margin OLD>NEW
                                     a zone's field (MAP.GRP: 22-byte records <iiiihhh)
   zone + X Z HALF_X HALF_Z FIRST END MARGIN
@@ -36,10 +39,12 @@ Writes into work/build/dropin/:
 """
 
 import hashlib
+import json
 import struct
 
 OBJECT = 22
-OBJECT_FIELDS = {"x": 1, "y": 5, "z": 9}
+OBJECT_FIELDS = {"x": (1, "<i"), "y": (5, "<i"), "z": (9, "<i"), "pitch": (13, "<h"), "yaw": (15, "<h"),
+                 "roll": (17, "<h"), "code": (20, "<B")}
 ZONE = 22
 ZONE_FIELDS = {"x": (0, "<i"), "z": (4, "<i"), "half_x": (8, "<i"), "half_z": (12, "<i"),
                "first": (16, "<h"), "end": (18, "<h"), "margin": (20, "<h")}
@@ -67,9 +72,10 @@ def parse(edit):
     words = edit.split()
     try:
         if words[0] == "object" and len(words) == 4 and words[2] in OBJECT_FIELDS:
+            at, kind = OBJECT_FIELDS[words[2]]
             old, new = (int(v) for v in words[3].split(">"))
-            old, new = struct.pack("<i", old), struct.pack("<i", new)
-            return int(words[1]) * OBJECT + OBJECT_FIELDS[words[2]], old, new, len(old)
+            old, new = struct.pack(kind, old), struct.pack(kind, new)
+            return int(words[1]) * OBJECT + at, old, new, len(old)
         if words[0] == "zone" and words[1] == "+" and len(words) == 9:
             values = [int(v) for v in words[2:]]
             return None, b"", struct.pack("<iiiihhh", *values), 0
@@ -256,25 +262,32 @@ def render(doc):
               "/* the edits, each file's in the order they're made: offset (or DATA_ADD: at the end), length,",
               " * bytes removed, old bytes (NULL: an insertion, unchecked), new bytes */",
               "static const struct data_edit DATA_EDITS[] = {"]
-    rows, count = [], 0
+    rows, count, shared = [], 0, {}
     for fix_index, fix in enumerate(doc["fixes"]):
         for entry in fix["files"]:
-            first = count
-            for offset, old, new, removed in ordered([parse(edit) for edit in entry["edits"]]):
-                if offset is None:
-                    lines.append(f'    {{DATA_ADD, {len(new)}u, 0u, NULL, (const uint8_t *)"{c_bytes(new)}"}},')
-                elif not old:
-                    lines.append(f'    {{{offset}u, {len(new)}u, {removed}u, NULL, (const uint8_t *)"{c_bytes(new)}"}},')
-                else:
-                    offset, old, new = trimmed(offset, old, new)
-                    lines.append(f'    {{{offset}u, {len(new)}u, {len(new)}u, (const uint8_t *)"{c_bytes(old)}", '
-                                 f'(const uint8_t *)"{c_bytes(new)}"}},')
-                count += 1
+            # files with the same edits (the start lights' 14 texture pages) share one copy of them
+            key = json.dumps(entry["edits"], sort_keys=True)
+            if key in shared:
+                first, n = shared[key]
+            else:
+                first = count
+                for offset, old, new, removed in ordered([parse(edit) for edit in entry["edits"]]):
+                    if offset is None:
+                        lines.append(f'    {{DATA_ADD, {len(new)}u, 0u, NULL, (const uint8_t *)"{c_bytes(new)}"}},')
+                    elif not old:
+                        lines.append(f'    {{{offset}u, {len(new)}u, {removed}u, NULL, (const uint8_t *)"{c_bytes(new)}"}},')
+                    else:
+                        offset, old, new = trimmed(offset, old, new)
+                        lines.append(f'    {{{offset}u, {len(new)}u, {len(new)}u, (const uint8_t *)"{c_bytes(old)}", '
+                                     f'(const uint8_t *)"{c_bytes(new)}"}},')
+                    count += 1
+                n = count - first
+                shared[key] = (first, n)
             from_archive, from_name = source(entry["archive"], entry)
             made_from = (f'"{from_archive}", "{from_name}"' if (from_archive, from_name) !=
                          (entry["archive"].upper(), entry["file"].upper()) else "NULL, NULL")
             rows.append(f'    {{{fix_index}, "{entry["archive"].upper()}", "{entry["file"].upper()}", {made_from}, '
-                        f'{entry["size"]}u, "{entry["sha256"]}", {first}u, {count - first}u}},')
+                        f'{entry["size"]}u, "{entry["sha256"]}", {first}u, {n}u}},')
     if not count:
         lines.append("    {0, 0, 0, NULL, NULL}")
     lines += ["};", "", "/* the files: fix, archive, file, the archive and entry it's made from (NULL: itself), that",

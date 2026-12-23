@@ -20,7 +20,7 @@
         extrn   _brr_reciprocals:dword
         extrn   _brr_proj_scale:dword
         extrn   _brr_count_project:dword
-        extrn   _brr_count_backface:dword
+        extrn   _brr_count_backface:dword, _brr_weld_rings:dword
         extrn   _brr_count_clip:dword
         extrn   _brr_count_unlit:dword
         extrn   _brr_shading_threshold:near
@@ -31,6 +31,7 @@
         extrn   _brr_hud_end:near
         extrn   _brr_hud_sprite:near
         extrn   _brr_hud_drawing:dword
+        extrn   _brr_hud_skip:dword
         extrn   _brr_orig_hud_draw:dword
         extrn   _brr_orig_hud_icon:dword
         extrn   _brr_raw_loaded:near
@@ -44,7 +45,7 @@
         extrn   _brr_tunnel_go:dword
         extrn   _brr_horizon_cull:near
         extrn   _brr_horizon_drawn:near
-        extrn   _brr_join_stretch:near
+        extrn   _brr_tunnel_object:near
         extrn   _brr_menu3d_prepare:near
         extrn   _brr_menu3d_high_begin:near
         extrn   _brr_menu3d_high_end:near
@@ -54,6 +55,7 @@
         extrn   _brr_sound_debug:near
         extrn   _brr_sound_debug_on:dword
         extrn   _brr_ds_pans:dword
+        extrn   _brr_loop_load:near, _brr_loop_stop:near, _brr_loop_cut:near
         extrn   _brr_orig_race_tick:dword
         extrn   _brr_orig_race_draw:dword
         extrn   _brr_orig_playback_tick:dword
@@ -66,7 +68,7 @@
         extrn   _brr_tramp_present:near, _brr_tramp_set_view:near, _brr_tramp_dd_setup:near
         extrn   _brr_tramp_sound_play:near, _brr_sound_play_filter:near
         extrn   _brr_tramp_render_view:near, _brr_tramp_sprite_scaled:near, _brr_tramp_rotation:near
-        extrn   _brr_tramp_split_resize:near
+        extrn   _brr_tramp_split_resize:near, _brr_tramp_shadow_polygon:near
         extrn   _brr_before_present_window:near
         extrn   _brr_display_choice:near
         extrn   _brr_before_joystick:near
@@ -112,7 +114,7 @@
         extrn   _brr_shade_lo:dword
         extrn   _brr_shade_hi:dword
         extrn   _brr_shade_side_off:dword
-        extrn   _brr_shade_delta:dword
+        extrn   _brr_shade_delta:dword, _brr_shade_depths_delta:dword
         extrn   _brr_shade_vertex_delta:dword
         extrn   _brr_light_level_fn:dword
         extrn   _brr_menu_pad_commit:near
@@ -143,8 +145,14 @@
         public  _brr_hook_tunnel_section, _brr_hook_tunnel_mouth
         public  _brr_hook_splash_present, _brr_hook_frame_message
         public  _brr_hook_sound_nearest, _brr_hook_ds_pan
+        public  _brr_hook_loop_load, _brr_hook_loop_stop, _brr_hook_loop_cut
         public  _brr_hook_proj_scale, _brr_hook_landscape_width
         public  _brr_backface, _brr_clip_t_x, _brr_clip_t_y, _brr_cull_margin, _brr_shading_restore
+        public  _brr_light_texture_vertex
+        public  _brr_hook_head_race, _brr_hook_head_preview, _brr_hook_head_jeep
+        extrn   _brr_head_slot:near
+        public  _brr_hook_finished_tick, _brr_hook_finished_hit, _brr_hook_finished_controls
+        extrn   _brr_finished_tick:near, _brr_finished_hit_type:near
         public  _brr_project_x, _brr_project_y, _brr_hook_shading_threshold, _brr_hook_lod
         public  _brr_hook_fit_depth, _brr_hook_model_link
         public  _brr_hook_split_resize, _brr_hook_split_divider
@@ -155,9 +163,19 @@
         extrn   _brr_content_model:near, _brr_flat_linked:near
         extrn   _brr_data_sample_path:near
         extrn   _brr_data_courses_added:dword
-        extrn   _brr_fog_cell:near, _brr_fog_pass:near, _brr_fog_drawn:near
+        extrn   _brr_fog_cell:near, _brr_fog_pass:near, _brr_fog_drawn:near, _brr_shade_list_drawn:near
+        public  _brr_hook_depth_clear
+        extrn   _brr_depth_clear:near
         extrn   _brr_flat_nodes:near
+        public  _brr_hook_corner_entry, _brr_hook_corner_exit, _brr_hook_corner_behind, _brr_hook_results_next
+        public  _brr_hook_weld_flat, _brr_hook_weld_textured, _brr_hook_weld_stipple
+        public  _brr_op_texels_fine, _brr_op_texels_back
+        extrn   _brr_weld_op:near, _brr_weld_split:near, _brr_weld_list_begin:near, _brr_weld_list_end:near, _brr_weld_facing:near
+        extrn   _brr_weld_op_at:dword, _brr_weld_hash:byte
         extrn   _brr_fog_fade_add:dword
+        public  _brr_hook_light_sun, _brr_hook_shadow_polygon
+        extrn   _brr_vehicle_shadows_now:dword
+        extrn   _brr_light_on:dword, _brr_light_sun:near
 
         .code
 
@@ -199,6 +217,15 @@ _brr_hook_retrace:                      ; reached by JMP from vga_wait_retrace
         pushad
         call    _brr_retrace
         popad
+        ret
+
+; Site depth_clear (depth_clear 0x440890, which render_view calls once a view) -> JMP here: the
+; depth buffer filled in bands on the pool (render.c, brr_depth_clear) as the original fills it,
+; four bytes at a time; EAX and ECX were its scratch, so only EDX needs keeping from our C
+_brr_hook_depth_clear:
+        push    edx
+        call    _brr_depth_clear
+        pop     edx
         ret
 
 _brr_hook_race_tick:
@@ -630,7 +657,10 @@ py_ok:
 ; 0x445E39): the screen cross product (x1 - x0)(y2 - y0) - (x2 - x0)(y1 - y0), whose sign drops
 ; back faces, in 64 bits. On entry, as at the site: EAX = x2 - x0, EDX = y1 - y0, EDI = x1,
 ; EBX = x0, ECX = y0, ESI = the third vertex (y at +0Ch). Leaves SF the result's sign for the
-; game's JS; EAX, EBX, EDX and EDI are reloaded after it.
+; game's JS; EAX, EBX, EDX and EDI are reloaded after it. While a level has polygons with gained
+; corners (solid joins, brr_weld_rings), brr_weld_facing (weld.c) may answer instead: a ring the
+; near clipper started again that holds one faces as its whole outline does, as its first three
+; corners can then lie in a line.
 _brr_backface:
         sub     edi, ebx
         mov     ebx, dword ptr [esi + 0Ch]
@@ -648,9 +678,22 @@ _brr_backface:
         jns     bf_same
         inc     dword ptr [_brr_count_backface]
 bf_same:
+        cmp     dword ptr [_brr_weld_rings], 0
+        jne     bf_ring
+bf_sign:
         test    edx, edx                        ; SF: the true sign, for the game's JS
         mov     edi, edx
         ret
+bf_ring:
+        pushad
+        cld
+        push    edx
+        push    esi
+        call    _brr_weld_facing
+        add     esp, 8
+        mov     dword ptr [esp + 20], eax       ; pushad's EDX: the sign to go by
+        popad
+        jmp     bf_sign
 
 ; Sites clip_x_t (clip_edge_x 0x4431F9) and clip_y_t (clip_edge_y 0x443289): the fraction of the
 ; edge at the screen's edge, (v0 - edge) x 65536 / (v0 - v1), with the dividend in 64 bits (the
@@ -722,6 +765,121 @@ sr_set:
         push    eax
         mov     eax, G_engine_set_shading
         call    eax
+        ret
+
+; Sites head_slot_race, head_slot_preview and head_slot_jeep ([data] hair_colours): a driver's
+; head's shape slot from brr_head_slot (datafix.c; first slot, driver, colour), where the game
+; took the first slot + the driver. cdecl: EAX, ECX and EDX are the C function's.
+;
+; vehicle_part_model 0x404D5F (MOV EDX,[EDX+2Ch]; MOV EAX,[EAX+18h]; SAR EDX,16; ADD EAX,EDX):
+; EAX the part, EDX the vehicle (+28h its colour, +2Eh its driver) -> EAX the slot. The game's
+; EDX (the driver) isn't read after.
+_brr_hook_head_race:
+        push    ecx
+        movzx   ecx, byte ptr [edx + 28h]
+        push    ecx
+        movsx   ecx, word ptr [edx + 2Eh]
+        push    ecx
+        push    dword ptr [eax + 18h]
+        call    _brr_head_slot
+        add     esp, 12
+        pop     ecx
+        ret
+
+; vehicle_part_model_preview 0x404CED (ADD EBX,[EAX+18h]; MOV ECX,[EBX*4+shape_table]): EAX the
+; part, EBX the character, EDX the colour (unless the part takes a colour too, flag 80h, which
+; added its first slot to EDX) -> ECX the model, EBX the first slot + the character, as the game
+; leaves them.
+_brr_hook_head_preview:
+        push    eax
+        push    edx
+        test    byte ptr [eax + 36h], 80h
+        jz      hp_colour
+        xor     edx, edx
+hp_colour:
+        push    edx
+        push    ebx
+        push    dword ptr [eax + 18h]
+        call    _brr_head_slot
+        add     esp, 12
+        mov     ecx, dword ptr [eax*4 + G_shape_table]
+        pop     edx
+        pop     eax
+        add     ebx, dword ptr [eax + 18h]
+        ret
+
+; menu_jeep_setup 0x41113C (MOV EAX,[44BB5Eh]; SAR EAX,16; ADD EAX,EDX: team_head_shape_base +
+; the character): ECX the colour, EDX the character -> EAX the slot.
+_brr_hook_head_jeep:
+        push    ecx
+        push    edx
+        push    ecx
+        push    edx
+        movsx   eax, word ptr ds:[G_team_head_shape_base]
+        push    eax
+        call    _brr_head_slot
+        add     esp, 12
+        pop     edx
+        pop     ecx
+        ret
+
+; Sites finished_tick, finished_hit and finished_controls ([fixes] finished_trucks, finish.c):
+; finished computer trucks that move when hit.
+;
+; race_tick 0x415410 (CALL vehicle_tick_mode0, EAX the vehicle, every register but EAX kept):
+; brr_finished_tick, which calls the game's routine unless the truck is a released one.
+_brr_hook_finished_tick:
+        push    ecx
+        push    edx
+        push    eax
+        call    _brr_finished_tick
+        add     esp, 4
+        pop     edx
+        pop     ecx
+        ret
+
+; vehicle_hit_vehicle 0x40ED79 (MOV AX,[game_type], then the response by game type; ECX the other
+; truck; EAX free): AX the game type, or split screen's for two trucks the physics moves.
+_brr_hook_finished_hit:
+        push    ecx
+        push    edx
+        push    ecx
+        call    _brr_finished_hit_type
+        add     esp, 4
+        pop     edx
+        pop     ecx
+        ret
+
+; vehicle_physics 0x41992C (CMP dword ptr [ESI+38Dh],0, then JGE to read the keys; ESI the truck):
+; a truck in state 0, which only a released one is in the physics, reads no controls, as a wrecked
+; truck doesn't: the flags of -1 against 0.
+_brr_hook_finished_controls:
+        cmp     word ptr [esi + 30h], 0
+        je      fc_none
+        cmp     dword ptr [esi + 38Dh], 0
+        ret
+fc_none:
+        push    eax
+        or      eax, -1
+        cmp     eax, 0
+        pop     eax
+        ret
+
+; Site light_texture_vertex (poly_light_smooth_texture 0x446F2F: AND EAX,0xFF; MOV word ptr
+; [EDI+0x22],AX: a corner's light level, 0-255 from light_level, as the high word of the 16.16
+; value at +0x20 the span interpolates; the low word kept whatever an earlier polygon left, so
+; each corner had a random fraction). span_persp_gouraud_z and _gouraud (0x444CE0, 0x444EA0)
+; light a texel by level (value >> 16) & 0xFF: stepping down an edge or a span to a corner at
+; level 0 with no fraction, the rounding could take it just under 0, which wraps to 255, a
+; full-bright pixel. Here the whole value, the level and half a level (8000h): no wrap within
+; the rounding, and each texel's level the nearest, not the one below. EAX changed, as the
+; original did. (2026-12-10, found while looking into Australia's north walls, whose lines
+; turned out to be shade.c's side words.)
+_brr_light_texture_vertex:
+        and     eax, 0FFh
+        shl     eax, 16
+        or      eax, 8000h
+        mov     [edi+20h], eax
         ret
 
 ; Site lod_select (object_draw 0x4411BE: CMP dword ptr [0x54B488],0 before the level-of-detail
@@ -1000,23 +1158,208 @@ dp_high:
         mov     edx, dword ptr [_brr_ds_pans + 127 * 4 + edx * 4]
         ret
 
+; Site loop_load (sound_channel_play 0x41374D: CALL ds_load_sample, EAX the channel, EDX the
+; samples, EBX their length, ESI the sample's descriptor) -> CALL here: brr_loop_load (loops.c)
+; loads the channel's buffer through ds_load_sample, laid out for the loop points. Every register
+; is kept (the caller reads ECX, which ds_load_sample keeps).
+_brr_hook_loop_load:
+        pushad
+        cld
+        push    esi
+        push    ebx
+        push    edx
+        push    eax
+        call    _brr_loop_load
+        add     esp, 16
+        popad
+        ret
+
+; Sites loop_stop_* (vehicle_sounds' and sound_stop_vehicles' CALL sound_channel_stop, EAX the
+; channel) -> CALL here: brr_loop_stop (loops.c) lets a loop with n4 = 0 finish its pass, as DOS
+; does, and calls sound_channel_stop. Every register is kept (sound_channel_stop keeps EBX, ECX
+; and EDX, and the callers then use ECX or EBX).
+_brr_hook_loop_stop:
+        pushad
+        cld
+        push    eax
+        call    _brr_loop_stop
+        add     esp, 4
+        popad
+        ret
+
+; Site loop_cut (sound_stop_all 0x41387B: CALL sound_channel_stop, EAX the channel) -> CALL here:
+; brr_loop_cut (loops.c) ends a loop still finishing its pass, then calls sound_channel_stop.
+_brr_hook_loop_cut:
+        pushad
+        cld
+        push    eax
+        call    _brr_loop_cut
+        add     esp, 4
+        popad
+        ret
+
 ; Site display_list_call (render_view 0x417808: CALL display_list_draw) -> here: horizon culling
 ; (horizon.c) takes out what nearer ground will paint over, the flat objects are lit by face
 ; (flatobj.c), the ground pass (fog.c), then display_list_draw (0x42B8B4), which returns to
-; render_view.
+; render_view; after it, smooth shading's side words drawn over are cleared (shade.c).
 _brr_hook_display_list:
         pushad
         cld
         call    _brr_horizon_cull
         call    _brr_flat_nodes
         call    _brr_fog_pass
+        call    _brr_weld_list_begin
         popad
         mov     eax, G_display_list_draw
         call    eax
         pushad
         cld
+        call    _brr_weld_list_end
         call    _brr_horizon_drawn
         call    _brr_fog_drawn
+        call    _brr_shade_list_drawn
+        popad
+        ret
+
+; Site results_next_globe (results_next_screen 0x40AAFB: MOV EDX,8, the main menu after a single
+; race, a series' last race or a network game) -> CALL here: EDX = 0, the globe, after a single
+; race (game_type 0x1E) played (game_mode 0: not a recording's playback), else 8. A MOV follows,
+; so the flags don't matter ([controller] globe_after_race; the director, 2026-12-14).
+_brr_hook_results_next:
+        mov     edx, 8
+        cmp     word ptr ds:[G_game_type], 1Eh
+        jne     results_next_done
+        cmp     word ptr ds:[G_game_mode], 0
+        jne     results_next_done
+        xor     edx, edx
+results_next_done:
+        ret
+
+; ---- Corners worked out again ([display] close_gaps: weld.c's shared corners) ----
+; Site corner_op_entry (model_op_vertices 0x4412F0: MOV EDI,[ESI+4]; MOV EAX,EDI) -> JMP here: the
+; op's address kept for its exits (brr_weld_op_at), then the same two and on at
+; 0x4412F5.
+_brr_hook_corner_entry:
+        mov     dword ptr [_brr_weld_op_at], esi
+        mov     edi, dword ptr [esi + 4]
+        mov     eax, edi
+        push    G_model_op_vertices + 5
+        ret
+
+; Site corner_op_exit (model_op_vertices 0x4413F5: JMP [ESI], on to the next op, after the last
+; corner) -> JMP here: the op's shared corners from their one place (brr_weld_op), doing nothing
+; unless on; then JMP [ESI]. Every register kept.
+_brr_hook_corner_exit:
+        pushad
+        cld
+        call    _brr_weld_op
+        popad
+        jmp     dword ptr [esi]
+
+; Site corner_op_behind (model_op_vertices 0x441400, after a corner behind the near plane: POP ESI;
+; POP EAX; POP ECX; ADD EDI,40h, then DEC ECX; JNZ 0x441304; JMP [ESI]) -> JMP here: the same,
+; leaving through corner_op_exit's thunk after the last corner.
+_brr_hook_corner_behind:
+        pop     esi
+        pop     eax
+        pop     ecx
+        add     edi, 40h
+        dec     ecx
+        jz      corner_behind_last
+        push    G_model_op_vertices + 14h
+        ret
+corner_behind_last:
+        jmp     _brr_hook_corner_exit
+
+; ---- Solid joins' polygons ([display] close_gaps; weld.c) ----
+; Sites weld_poly_flat (model_op_poly_flat 0x441640), weld_poly_textured (model_op_poly_textured
+; 0x4417E0) and weld_poly_stipple (model_op_poly_stipple 0x441890): each handler's first
+; instruction, MOV EAX,<its fill descriptors>, -> JMP here, ESI the op. An op whose address hashes
+; where weld.c has a polygon with corners gained (brr_weld_hash, (ESI >> 2) & 4095) asks
+; brr_weld_split: given our copy of the polygon, ESI moves there and it runs (JMP [ESI]: the same
+; op with the gained corners, then a jump back past the original). Otherwise the MOV and on in the
+; handler. The flags don't matter there (an ADD follows the MOV).
+_brr_hook_weld_flat:
+        mov     eax, esi
+        shr     eax, 2
+        and     eax, 0FFFh
+        cmp     byte ptr [_brr_weld_hash + eax], 0
+        jne     weld_flat_ask
+weld_flat_plain:
+        mov     eax, G_fill_descriptors
+        push    G_model_op_poly_flat + 5
+        ret
+weld_flat_ask:
+        call    weld_split_ask
+        jz      weld_flat_plain
+        jmp     dword ptr [esi]
+
+_brr_hook_weld_textured:
+        mov     eax, esi
+        shr     eax, 2
+        and     eax, 0FFFh
+        cmp     byte ptr [_brr_weld_hash + eax], 0
+        jne     weld_textured_ask
+weld_textured_plain:
+        mov     eax, G_fill_descriptors + 240h
+        push    G_model_op_poly_textured + 5
+        ret
+weld_textured_ask:
+        call    weld_split_ask
+        jz      weld_textured_plain
+        jmp     dword ptr [esi]
+
+_brr_hook_weld_stipple:
+        mov     eax, esi
+        shr     eax, 2
+        and     eax, 0FFFh
+        cmp     byte ptr [_brr_weld_hash + eax], 0
+        jne     weld_stipple_ask
+weld_stipple_plain:
+        mov     eax, G_fill_descriptors + 60h
+        push    G_model_op_poly_stipple + 5
+        ret
+weld_stipple_ask:
+        call    weld_split_ask
+        jz      weld_stipple_plain
+        jmp     dword ptr [esi]
+
+; Two model ops of ours, for those copies of textured polygons (weld.c, make_split). A gained
+; corner's texel coordinates lie part-way between its edge's ends, rarely on whole texels, and
+; op 5 (model_op_texture_uvs 0x4417A0) takes whole ones (<< 16 into uv_list 0x543030, room for 16
+; corners): rounded, a start grid's half-texel came to 17 units and bent its squares (the
+; director, 2026-12-19: "odd warped parts where it curves"). brr_op_texels_fine is op 5 with
+; them 16.16 already, read where they stand (poly_uv_list_ptr 0x542B98, which op 6 reads: [op,
+; texture offset, n, n x (u, v)], as op 5), worked out from those the op 5 that ran set
+; (brr_weld_split), whose texture it keeps: a billboard picks one of six pictures by its state,
+; each branch with its own op 5 before the one op 6. brr_op_texels_back, after op 6, points that
+; back at uv_list for the polygons after, as engine_draw_polygon leaves it. EDI is left alone
+; (op 5's own scratch).
+_brr_op_texels_fine:
+        add     esi, 4
+        mov     ecx, dword ptr [esi + 4]
+        lea     eax, [esi + 8]
+        mov     dword ptr ds:[G_poly_uv_list_ptr], eax
+        lea     esi, [esi + ecx * 8 + 8]
+        jmp     dword ptr [esi]
+
+_brr_op_texels_back:
+        mov     dword ptr ds:[G_poly_uv_list_ptr], G_uv_list
+        add     esi, 4
+        jmp     dword ptr [esi]
+
+; brr_weld_split(ESI): ZF clear and ESI our copy if the polygon has one; ZF set and ESI as it was
+; if not. Every other register kept (EAX is the handler's to set).
+weld_split_ask:
+        pushad
+        cld
+        push    esi
+        call    _brr_weld_split
+        add     esp, 4
+        test    eax, eax
+        jz      weld_split_none
+        mov     dword ptr [esp + 4], eax        ; pushad's ESI
+weld_split_none:
         popad
         ret
 
@@ -1042,57 +1385,54 @@ _brr_hook_fade_detail:
         add     eax, dword ptr [_brr_fog_fade_add]
         ret
 
-; Site scenery_snap (object_transform 0x448D06: MOV EAX,[ESI]; MOV EBX,[ESI+4]; MOV ECX,[ESI+8],
-; the object's position, for drawing) -> CALL here + 3 NOPs: the same loads; then, for the level's
-; own objects (scenery_objects, 39-byte records from *0x498054, the count a word at 0x498572),
-; an x or z one unit past a multiple of 256 is put back on it. The level editor placed about half
-; the pieces meant to meet (tunnel sections, the start's billboards) one unit apart, a slit of
-; sky at today's resolutions. Drawing only: the records themselves aren't changed. EDX and the
-; flags are kept (both paths into 0x448D06 have EDX set).
-_brr_hook_scenery_pos:
-        mov     eax, [esi]
-        mov     ebx, [esi + 4]
-        mov     ecx, [esi + 8]
-        pushfd
-        push    edx
-        push    ebx
-        mov     edx, dword ptr ds:[G_scenery_objects]
-        cmp     esi, edx
-        jb      short sp_done
-        movzx   ebx, word ptr ds:[G_scenery_object_count]
-        imul    ebx, ebx, 39
-        add     ebx, edx
-        cmp     esi, ebx
-        jae     short sp_done
-        mov     edx, eax
-        and     edx, 0FFh
-        cmp     edx, 1
-        jne     short sp_z
-        dec     eax
-sp_z:
-        mov     edx, ecx
-        and     edx, 0FFh
-        cmp     edx, 1
-        jne     short sp_done
-        dec     ecx
-sp_done:
-        pop     ebx
-        pop     edx
-        popfd
+; Site light_sun (light_type_handlers 0x54A344's entry for type 0x11, the sun: light_add_directional
+; 0x4469C0) -> here, jumped to by light_level's loop (0x44694A) with EAX the light's transform, ESI
+; the object's matrix, EDI the normal and the loop's count on the stack. In a race's view with sun
+; lighting (light.c, brr_light_on) the level brr_light_sun works out is added to light_sum, and on
+; to the loop's tail light_next (0x44694C), as the game's handler goes; otherwise the game's
+; handler. Every register as it came.
+_brr_hook_light_sun:
+        cmp     dword ptr [_brr_light_on], 0
+        je      short light_sun_game
+        pushad
+        cld
+        push    edi
+        push    esi
+        push    eax
+        call    _brr_light_sun
+        add     esp, 12
+        add     dword ptr ds:[G_light_sum], eax
+        popad
+        push    G_light_next
+        ret
+light_sun_game:
+        push    G_light_add_directional
         ret
 
-; Site join_runs (object_draw 0x4411A2: CALL matrix_multiply, camera_matrix x the object's world
+; Site vehicle_shadow_add (display_list_add_polygon 0x42C434's first instructions, its six PUSHes;
+; its only caller is vehicle_draw_shadow 0x4258E0, the vehicles' hexagons) -> JMP here: in a race's
+; view whose vehicles cast shadows from the sun (shadow.c, brr_vehicle_shadows_now) straight back,
+; the triangle not queued; else its own code, from the PUSHes (the trampoline). Every register as
+; it came.
+_brr_hook_shadow_polygon:
+        cmp     dword ptr [_brr_vehicle_shadows_now], 0
+        jne     short shadow_polygon_skip
+        jmp     _brr_tramp_shadow_polygon
+shadow_polygon_skip:
+        ret
+
+; Site tunnel_fade (object_draw 0x4411A2: CALL matrix_multiply, camera_matrix x the object's world
 ; matrix into object_view_matrix 0x542BA0) -> CALL here: the same call, entered with every
 ; register as object_draw set it (the return address pushed, then a RET into it), then
-; brr_join_stretch (joins.c), which draws a level piece in a straight run longer towards its
-; neighbours. object_draw reloads what it needs and sets the flags before it tests them.
+; brr_tunnel_object (tunnels.c), which lights a near-sorted tunnel piece as its far key would.
+; object_draw reloads what it needs and sets the flags before it tests them.
 _brr_hook_object_matrix:
         push    offset om_joined
         push    G_matrix_multiply
         ret
 om_joined:
         pushad
-        call    _brr_join_stretch
+        call    _brr_tunnel_object
         popad
         ret
 
@@ -1273,7 +1613,8 @@ _brr_hook_hud_icon:
 ; Site sprite_scaled_entry: sprite_draw_scaled's first instructions (0x426F90: PUSH ESI;
 ; PUSH EDI; PUSH EBP; SUB ESP,50h) -> JMP here. While the HUD draws, brr_hud_sprite(its
 ; caller, the bank in EAX, the index in DX, x in BX, y in CX) picks the element's layer and
-; measures it; then those instructions and on from 0x426F96.
+; measures it; then those instructions and on from 0x426F96, unless it set brr_hud_skip (the
+; new HUD art draws that sprite itself): then back to the caller.
 _brr_hook_sprite_scaled:
         cmp     dword ptr [_brr_hud_drawing], 0
         je      hss_continue
@@ -1289,6 +1630,10 @@ _brr_hook_sprite_scaled:
         call    _brr_hud_sprite
         add     esp, 20
         popad
+        cmp     dword ptr [_brr_hud_skip], 0
+        je      hss_continue
+        mov     dword ptr [_brr_hud_skip], 0
+        ret                                     ; our art instead: its arguments are all in registers
 hss_continue:
         jmp     _brr_tramp_sprite_scaled
 
@@ -1538,11 +1883,14 @@ sgz_pixel:
         cmp     bx, word ptr [esi]
         jc      sgz_hidden
         mov     word ptr [esi], bx
+        add     esi, _brr_shade_delta
+        add     esi, _brr_shade_depths_delta
+        mov     word ptr [esi], bx              ; ours: the depth it's drawn at (shade.c)
+        sub     esi, _brr_shade_depths_delta
         shld    ebx, ecx, 16
         mov     byte ptr [edi], bl
         mov     ebx, ecx                        ; ours: BH the index, BL the fraction
         shr     ebx, 8
-        add     esi, _brr_shade_delta
         mov     word ptr [esi], bx
         sub     esi, _brr_shade_delta
 sgz_hidden:
