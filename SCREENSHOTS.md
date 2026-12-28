@@ -157,7 +157,7 @@ The control centre for the Windows version of the game - sets various options an
   </tr>
 </table>
 
-On first run, if the game files aren't present - or don't look correct - Big Red Launcher prompts to run the `Install Game Files.bat` command to create its own v2.25 patched installation and rip the CD audio tracks from the disc image:
+On first run, if the game files aren't present - or don't look correct - Big Red Launcher prompts to run the `Install Game Files.ps1` PowerShell script to create its own v2.25 patched installation and rip the CD audio tracks from the disc image:
 
 <img src="media/screenshot-game-files-bat.png" alt="Game file batch script" width="100%" style="margin-bottom: 0.5em;">
 
